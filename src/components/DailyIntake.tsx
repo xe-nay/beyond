@@ -16,10 +16,13 @@ export function DailyIntake({ date }: { date: string }) {
   const router = useRouter();
   const s = useStore();
   // Supplements that existed that day, plus ticks of ones removed since.
-  const list = s.supplements.filter((x) => x.createdAt.slice(0, 10) <= date).sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
+  // Switched-off ones stay listed, greyed and last; they still tick but do not count.
+  const list = s.supplements.filter((x) => x.createdAt.slice(0, 10) <= date)
+    .sort((a, b) => Number(!!a.paused) - Number(!!b.paused) || (a.time ?? '99').localeCompare(b.time ?? '99'));
+  const counted = list.filter((x) => !x.paused);
   const gone = s.intakes.filter((i) => i.date === date && !s.supplements.some((x) => x.id === i.supplementId));
   const taken = (id: string) => s.intakes.some((i) => i.supplementId === id && i.date === date);
-  const done = list.filter((x) => taken(x.id)).length + gone.length;
+  const done = counted.filter((x) => taken(x.id)).length + gone.length;
 
   const add = (
     <Press onPress={() => router.push({ pathname: '/scan', params: { mode: 'intake' } })} hitSlop={8}>
@@ -54,7 +57,7 @@ export function DailyIntake({ date }: { date: string }) {
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={6}>
           <T v="caption" color={colors.faint}>Daily intake</T>
-          <T v="caption" color={done === list.length + gone.length ? colors.lime : colors.faint} style={type.num}>{done}/{list.length + gone.length}</T>
+          <T v="caption" color={done === counted.length + gone.length ? colors.lime : colors.faint} style={type.num}>{done}/{counted.length + gone.length}</T>
         </Row>
         {add}
       </Row>
@@ -62,7 +65,7 @@ export function DailyIntake({ date }: { date: string }) {
         {list.map((x) => {
           const on = taken(x.id);
           return (
-            <Row key={x.id} style={{ padding: space.sm }}>
+            <Row key={x.id} style={{ padding: space.sm, opacity: x.paused ? 0.45 : 1 }}>
               {/* Tap ticks it; hold opens it to change. */}
               <Press onPress={() => tick(x.id)} onLongPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); router.push({ pathname: '/intake', params: { id: x.id } }); }} haptic={false} style={{ flex: 1 }} label={`${x.name}: tap to tick, hold to change`}>
                 <Row>
@@ -71,7 +74,7 @@ export function DailyIntake({ date }: { date: string }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <T v="headline" numberOfLines={1} color={on ? colors.dim : colors.text}>{x.name}</T>
-                    <T v="footnote" color={colors.faint}>{formatDose(x)}{x.time ? ` · ${x.time}` : ''}{!on && s.skipped.some((k) => k.supplementId === x.id && k.date === date) ? ' · skipped' : ''}</T>
+                    <T v="footnote" color={colors.faint}>{formatDose(x)}{x.paused ? ' · off, no reminders' : x.time ? ` · ${x.time}` : ''}{!on && s.skipped.some((k) => k.supplementId === x.id && k.date === date) ? ' · skipped' : ''}</T>
                     {/* What it adds to the day's nutrition, or a nudge when it adds nothing yet */}
                     <T v="footnote" color={doseMicros(x).length ? colors.cyan : colors.amber} numberOfLines={1}>
                       {doseMicros(x).length ? doseMicros(x).slice(0, 3).map((v) => `${v.label} ${v.amount} ${v.unit}`).join(' · ') : 'No label values · hold to add'}

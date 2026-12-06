@@ -6,13 +6,38 @@ import { AppState } from 'react-native';
 import { endLive, liveAvailable, liveLog, startLive, updateLive, type LiveState } from '../modules/live-activity';
 import { exercise } from './catalog';
 import { currentExercise } from './components/WorkoutDock';
+import { straight } from './domain/calc';
 import { elapsed, phaseTitle, position, timeline } from './domain/intervals';
+import { formatWeight } from './domain/plates';
+import type { Session } from './domain/types';
 import { settingsText } from './domain/machines';
 import { cueWords } from './domain/track';
 import { useStore, type State } from './store';
 
 const PHASE_COLOR = { warmup: '#FFB340', work: '#40E0F0', recovery: '#C2F95C', cooldown: '#7D8BFF' } as const;
 const ACTIVITY: Record<string, string> = { Running: 'figure.run', Walking: 'figure.walk', Cycling: 'bicycle', Rowing: 'figure.rower', Swimming: 'figure.pool.swim', HIIT: 'figure.highintensity.intervaltraining' };
+
+/**
+ * The next set as the Lock Screen shows it: "Warm-up · 20 kg × 8", "Set 2 of 3 · 40 kg × 12 (8–12) ·
+ * RIR 2", "Drop 1 of 2 · 32 kg · to failure". The weight and reps are those set up on the workout
+ * screen for that exercise; before it was opened, the plan's range and RIR.
+ */
+export function nextSetText(session: Session, unit: 'kg' | 'lb'): string {
+  const now = currentExercise(session);
+  const p = now && session.plan.find((x) => x.exerciseId === now.exerciseId);
+  if (!now || !p || !now.of) return '';
+  const d = session.drafts?.[p.exerciseId];
+  const range = p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`;
+  const w = (kg: number) => `${formatWeight(kg, unit)} ${unit}${d?.implements === 2 ? ' each' : ''}`;
+  if (d?.technique) {
+    const n = d.count ?? p.technique?.count ?? 1;
+    return d.technique === 'drop' ? `Drop ${d.step ?? 1} of ${n} · ${w(d.kg)} · close to failure` : `Rest-pause ${d.step ?? 1} of ${n} · ${w(d.kg)} · as many as clean`;
+  }
+  if (d?.warmup) return `Warm-up · ${w(d.kg)} × ${d.reps}`;
+  const done = straight(session.sets.filter((x) => x.exerciseId === p.exerciseId)).length;
+  const head = `Set ${Math.min(done + 1, p.sets)} of ${p.sets}`;
+  return d && d.kg > 0 ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${p.rir}` : `${head} · ${range} reps · RIR ${p.rir}`;
+}
 
 export function liveState(s: State): { name: string; state: LiveState } | null {
   const run = s.cardioRun;
@@ -55,6 +80,7 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
         // island turns itself to "rest over" then, still showing the session's clock.
         startedAt: session.startedAt ? Date.parse(session.startedAt) : null,
         staleAt: s.rest.endsAt,
+        detail: nextSetText(session, s.profile.unit),
       },
     };
   }
@@ -68,6 +94,7 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
       accent: '#C2F95C',
       startedAt: session.startedAt ? Date.parse(session.startedAt) : Date.now(),
       total: 0,
+      detail: nextSetText(session, s.profile.unit),
     },
   };
 }

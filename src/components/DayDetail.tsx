@@ -44,7 +44,7 @@ export function DayDetail({ date }: { date: string }) {
   const open = isToday ? s.sessions.find((x) => x.id === s.activeSession && !x.finishedAt) : undefined;
   const entries = s.entries.filter((e) => e.date === date);
   const taken = s.intakes.filter((i) => i.date === date);
-  const missed = s.supplements.filter((x) => x.createdAt.slice(0, 10) <= date && !taken.some((i) => i.supplementId === x.id)).length;
+  const missed = s.supplements.filter((x) => !x.paused && x.createdAt.slice(0, 10) <= date && !taken.some((i) => i.supplementId === x.id)).length;
   const eaten = eatenOn(s, date);
   const body = s.body.find((b) => b.date === date);
   const check = s.checks.find((c) => c.date === date);

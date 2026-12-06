@@ -100,6 +100,8 @@ interface Actions {
   startSession(input: { dayId?: string; sessionId?: string; empty?: boolean }): string;
   logSet(sessionId: string, set: Omit<WorkoutSet, 'id' | 'completedAt' | 'restSeconds'>): WorkoutSet;
   updateSet(sessionId: string, setId: string, patch: Partial<WorkoutSet>): void;
+  /** Moves sets logged on the wrong exercise to another one, keeping their time, rest, weight and reps. */
+  moveSets(sessionId: string, setIds: string[], exerciseId: string): void;
   deleteSet(sessionId: string, setId: string): void;
   /** Adds a set to a workout after the fact, right after the set it copies. */
   addSet(sessionId: string, after: WorkoutSet): void;
@@ -115,6 +117,8 @@ interface Actions {
   stopRest(): void;
   saveFood(food: Food): void;
   toggleFavorite(id: string): void;
+  /** Removes a food from the library; meals already logged keep their own name and nutrients. */
+  deleteFood(id: string): void;
   logFood(food: Food, amount: number, meal: Meal, date: string, nutrients: FoodEntry['nutrients'], time?: string): void;
   deleteEntry(id: string): void;
   saveSupplement(x: Supplement): void;
@@ -243,6 +247,10 @@ export const useStore = create<State>((set, get) => ({
   updateSet(sessionId, setId, patch) {
     set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => ({ ...x, sets: x.sets.map((y) => (y.id === setId ? { ...y, ...patch } : y)) })) }));
   },
+  moveSets(sessionId, setIds, exerciseId) {
+    const ids = new Set(setIds);
+    set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => ({ ...x, sets: x.sets.map((y) => (ids.has(y.id) ? { ...y, exerciseId } : y)) })) }));
+  },
   deleteSet(sessionId, setId) {
     set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== setId) })) }));
   },
@@ -304,6 +312,7 @@ export const useStore = create<State>((set, get) => ({
   stopRest() { set({ rest: initial.rest }); },
 
   saveFood(food) { set((s) => ({ foods: { ...s.foods, [food.id]: { ...s.foods[food.id], ...food, favorite: s.foods[food.id]?.favorite ?? food.favorite } } })); },
+  deleteFood(id) { set((s) => { const foods = { ...s.foods }; delete foods[id]; return { foods }; }); },
   toggleFavorite(id) { set((s) => (s.foods[id] ? { foods: { ...s.foods, [id]: { ...s.foods[id], favorite: !s.foods[id].favorite } } } : {})); },
   logFood(food, amount, meal, date, nutrients, time = clock()) {
     get().saveFood({ ...food, lastUsed: new Date().toISOString() });

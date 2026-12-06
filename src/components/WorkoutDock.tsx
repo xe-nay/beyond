@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { exercise } from '../catalog';
-import { working } from '../domain/calc';
+import { straight } from '../domain/calc';
 import { elapsed, formatClock, phaseTitle, position, timeline } from '../domain/intervals';
 import { settingsText } from '../domain/machines';
 import { useStore } from '../store';
@@ -19,7 +19,7 @@ import { Press, Ring, T } from './ui';
 /** The exercise to do next: the first one in the plan with sets still to go. */
 export function currentExercise(session: { plan: { exerciseId: string; sets: number }[]; sets: { exerciseId: string; warmup: boolean }[] }) {
   for (const p of session.plan) {
-    const done = working(session.sets as any).filter((x) => x.exerciseId === p.exerciseId).length;
+    const done = straight(session.sets as any).filter((x) => x.exerciseId === p.exerciseId).length;
     if (done < p.sets) return { exerciseId: p.exerciseId, set: done + 1, of: p.sets };
   }
   const last = session.sets[session.sets.length - 1];

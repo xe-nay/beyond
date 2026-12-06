@@ -145,6 +145,15 @@ export default function IntakeSetup() {
       </View>
 
       <Divider />
+      {/* Off: kept in the list (greyed) with its history, but no reminders and not counted as missed. */}
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}>
+          <T v="headline">Taking it now</T>
+          <T v="footnote" color={colors.dim}>{x.paused ? 'Off: stays in your list, greyed, with no reminders' : 'On: reminders and counted in your day'}</T>
+        </View>
+        <Toggle value={!x.paused} onChange={(on) => up({ paused: on ? undefined : true })} />
+      </Row>
+      <Divider />
       <Row style={{ justifyContent: 'space-between' }}>
         <View>
           <T v="headline">Remind me every day</T>

@@ -74,6 +74,15 @@ export default function Food() {
         <AddButton icon="magnifyingglass" label="Search" onPress={() => router.push({ pathname: '/food-search', params: { date } })} />
         <AddButton icon="square.and.pencil" label="Create" onPress={() => router.push({ pathname: '/food-new', params: { date } })} />
       </Row>
+      {/* The foods typed in by hand: change or delete them. */}
+      {Object.values(s.foods).some((f) => f.custom || f.id.startsWith('custom-')) && (
+        <Press onPress={() => router.push({ pathname: '/my-foods', params: { date } })} haptic={false}>
+          <Row gap={6} style={{ justifyContent: 'center' }}>
+            <Icon name="books.vertical.fill" size={13} color={colors.cyan} />
+            <T v="label" color={colors.cyan}>My foods · {Object.values(s.foods).filter((f) => f.custom || f.id.startsWith('custom-')).length}</T>
+          </Row>
+        </Press>
+      )}
 
       {recent.length > 0 && (
         <Section title="Quick add">

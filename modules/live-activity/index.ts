@@ -11,6 +11,8 @@ export interface LiveState {
   startedAt?: number | null;
   endsAt?: number | null;
   total: number;
+  /** Lock Screen only: the next set, warm-up or working, with its weight, target reps and RIR. */
+  detail?: string | null;
   /** When the content is out of date by itself (a rest that has ended): the island then shows that, without an update. */
   staleAt?: number | null;
 }

@@ -18,7 +18,7 @@ export default function Inbox() {
   const date = today();
   const now = clock();
   const due = dueNow(s.supplements, s.intakes, s.skipped, date, now);
-  const low = s.supplements.filter((x) => { const d = daysLeft(x, s.intakes); return d !== null && d <= LOW_DAYS; });
+  const low = s.supplements.filter((x) => { if (x.paused) return false; const d = daysLeft(x, s.intakes); return d !== null && d <= LOW_DAYS; });
 
   // Opening the panel reads what is in it.
   useEffect(() => {

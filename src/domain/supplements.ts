@@ -111,10 +111,14 @@ export const answered = (id: string, date: string, intakes: Intake[], skipped: {
  * time is answered. In the first `nagDays` days each reminder comes back after each of `nags` minutes
  * until it is answered (Taken or Skip). Rebuilt whenever supplements or answers change and when the app opens.
  */
+/** The supplements switched on: those that remind, are due and count as missed when not taken. */
+export const activeSupplements = <T extends { paused?: boolean }>(xs: T[]) => xs.filter((x) => !x.paused);
+
 export function reminderPlan(
   supplements: Supplement[], intakes: Intake[], now: Date, days = 14,
   { skipped = [], nags = [], nagDays = 2, max = 60 }: { skipped?: { supplementId: string; date: string }[]; nags?: number[]; nagDays?: number; max?: number } = {},
 ): Reminder[] {
+  supplements = activeSupplements(supplements);
   const times = [...new Set(supplements.map((x) => x.time).filter(Boolean) as string[])].sort();
   const out: Reminder[] = [];
   for (let d = 0; d < days; d++) {
@@ -190,6 +194,7 @@ export function formatAmount(n: number, unit: DoseUnit) {
 
 /** Today's reminder times already passed with something not yet taken or skipped. */
 export function dueNow(supplements: Supplement[], intakes: Intake[], skipped: { supplementId: string; date: string }[], date: string, now: string) {
+  supplements = activeSupplements(supplements);
   const times = [...new Set(supplements.map((x) => x.time).filter((t): t is string => !!t && t <= now))].sort();
   return times
     .map((time) => ({ time, list: supplements.filter((x) => x.time === time && x.createdAt.slice(0, 10) <= date && !answered(x.id, date, intakes, skipped)) }))

@@ -80,6 +80,35 @@ export default function PrescriptionSheet() {
           ))}
         </Row>
       </View>
+      {/* Intensity technique after the working set: a drop set (lighter, no rest) or rest-pause (same
+          weight, short pauses). Logged as their own mini-sets, which progression leaves out. */}
+      <View style={{ gap: space.sm }}>
+        <T v="caption" color={colors.faint}>Technique</T>
+        <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
+          <Chip label="None" active={!p.technique} onPress={() => patch({ technique: undefined })} />
+          <Chip label="Drop set" active={p.technique?.kind === 'drop'} onPress={() => patch({ technique: { kind: 'drop', count: 2, dropPercent: 20, on: p.technique?.on ?? 'last' } })} />
+          <Chip label="Rest-pause" active={p.technique?.kind === 'restPause'} onPress={() => patch({ technique: { kind: 'restPause', count: 3, restSeconds: 15, on: p.technique?.on ?? 'last' } })} />
+        </Row>
+        {p.technique && (
+          <>
+            <Row>
+              <Stepper label={p.technique.kind === 'drop' ? 'Drops' : 'Mini-sets'} value={p.technique.count} onChange={(count) => patch({ technique: { ...p.technique!, count } })} min={1} max={5} />
+              {p.technique.kind === 'drop'
+                ? <Stepper label="Drop %" value={p.technique.dropPercent ?? 20} onChange={(dropPercent) => patch({ technique: { ...p.technique!, dropPercent } })} step={5} min={10} max={50} />
+                : <Stepper label="Pause" value={p.technique.restSeconds ?? 15} onChange={(restSeconds) => patch({ technique: { ...p.technique!, restSeconds } })} step={5} min={5} max={45} format={(v) => `${v}s`} />}
+            </Row>
+            <Row gap={space.sm}>
+              <Chip label="Last set" active={p.technique.on === 'last'} onPress={() => patch({ technique: { ...p.technique!, on: 'last' } })} />
+              <Chip label="Every set" active={p.technique.on === 'all'} onPress={() => patch({ technique: { ...p.technique!, on: 'all' } })} />
+            </Row>
+            <T v="footnote" color={colors.dim}>
+              {p.technique.kind === 'drop'
+                ? `After the ${p.technique.on === 'last' ? 'last set' : 'each set'}: ${p.technique.count} × drop the weight by ${p.technique.dropPercent ?? 20}% and go again close to failure, no rest.`
+                : `After the ${p.technique.on === 'last' ? 'last set' : 'each set'}: ${p.technique.count} mini-sets with the same weight, ${p.technique.restSeconds ?? 15}s apart.`}
+            </T>
+          </>
+        )}
+      </View>
       <Row>
         <Button style={{ flex: 1 }} title="Done" onPress={() => router.back()} />
         <Button kind="danger" icon="trash" onPress={() => { patch(null); router.back(); }} />

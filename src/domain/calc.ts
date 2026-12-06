@@ -16,6 +16,8 @@ export const REGION_NAMES: Record<Region, string> = {
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 export const working = (sets: WorkoutSet[]) => sets.filter((s) => !s.warmup);
+/** Working sets without the drops and rest-pause mini-sets that follow them: what progression compares. */
+export const straight = (sets: WorkoutSet[]) => sets.filter((s) => !s.warmup && !s.technique);
 
 /** Epley estimate, trusted only up to 10 reps; a single is its own 1RM. */
 export function e1rm(loadKg: number, reps: number): number | null {
@@ -240,36 +242,89 @@ export function previousSets(sessions: Session[], exerciseId: string, excludeId?
   const last = sessions
     .filter((s) => s.finishedAt && s.id !== excludeId && s.sets.some((x) => x.exerciseId === exerciseId))
     .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))[0];
-  return last ? working(last.sets).filter((x) => x.exerciseId === exerciseId) : [];
+  return last ? straight(last.sets).filter((x) => x.exerciseId === exerciseId) : [];
 }
 
 export interface Advice { kind: 'increase' | 'reps' | 'hold' | 'reduce' | 'start'; title: string; basis: string; nextKg: number | null }
 
+export interface StartWeight { kg: number | null; kind: 'start' | 'program' | 'increase' | 'reps' | 'reduce'; basis: string }
+
 /**
- * Double progression: add load after every set reaches the top of the range at or above the target RIR,
- * twice in a row. Bodyweight exercises (`bw`) start from reps, and load is added with a vest or belt.
+ * The weight to start an exercise with, from last session's working sets and how hard they were:
+ * - Reps + RIR = reps possible (the RIR-based RPE scale, Zourdos et al. 2016; Helms et al. 2016), and
+ *   load scales with reps possible as in Epley (loadForRir). Each set at last time's working weight
+ *   gives the load for the reps you train at (last time's typical reps, kept inside the range) with the
+ *   planned RIR; the median of those is the suggestion, so one odd set does not swing it. Sets done
+ *   with more in reserve than planned move the weight up, harder ones move it down: autoregulating by
+ *   RIR this way beat fixed loading (Graham & Cleather 2021, JSCR).
+ * - Double progression on top (the rule the rep range describes): every set at the top of the range
+ *   with the planned RIR or more means at least one step up; most sets under the bottom, at least one
+ *   step down. A change is at most 10% at once (beyond a single step).
+ * - Without any RIR logged, double progression alone: same weight and add reps, a step up at the top
+ *   of the range, a step down when most sets fell short.
+ * Last time's working weight is the one most of its sets used; sets under 3 reps are left out, so a
+ * mis-entry or an aborted set does not count. Bodyweight exercises (`bw`) count added load from 0 and
+ * use double progression only. `round` snaps to what the equipment allows.
  */
-export function progression(sessions: Session[], p: Prescription, stepKg = 2.5, bw = false): Advice {
-  const recent = sessions
-    .filter((s) => s.finishedAt && working(s.sets).some((x) => x.exerciseId === p.exerciseId))
+export function startWeight(p: Prescription, sessions: Session[], stepKg = 2.5, bw = false, round = (kg: number) => Math.round(kg / stepKg) * stepKg): StartWeight {
+  if (p.loadKg) return { kg: p.loadKg, kind: 'program', basis: 'Weight set in the program.' };
+  const last = sessions
+    .filter((x) => x.finishedAt)
     .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))
-    .slice(0, 2)
-    .map((s) => working(s.sets).filter((x) => x.exerciseId === p.exerciseId));
-  if (!recent.length) {
+    .map((x) => straight(x.sets).filter((y) => y.exerciseId === p.exerciseId && y.reps >= 3 && (bw || y.loadKg > 0)))
+    .find((sets) => sets.length);
+  if (!last) {
     return bw
-      ? { kind: 'start', title: 'Find your reps', basis: `Do clean reps up to ${p.maxReps}, stopping with about ${p.rir} left.`, nextKg: p.loadKg }
-      : { kind: 'start', title: 'Find your working weight', basis: `Pick a load you can lift ${p.maxReps} times with about ${p.rir} reps left.`, nextKg: p.loadKg };
+      ? { kg: null, kind: 'start', basis: `Do clean reps up to ${p.maxReps}, stopping with about ${p.rir} left.` }
+      : { kg: null, kind: 'start', basis: `Pick a load you can lift ${p.maxReps} times with about ${p.rir} reps left.` };
   }
-  const last = recent[0];
-  const load = last[0].loadKg;
-  const kg = (n: number) => (bw ? (n > 0 ? `+${n} kg` : 'body weight') : `${n} kg`);
-  const top = (sets: WorkoutSet[]) => sets.length >= p.sets && sets.every((x) => x.reps >= p.maxReps && (x.rir ?? 0) >= p.rir && x.loadKg === load);
-  if (recent.length === 2 && recent.every(top))
-    return { kind: 'increase', title: bw ? `Add ${stepKg} kg (vest or belt) or a harder variation` : `Go up to ${load + stepKg} kg`, basis: `Two sessions with all ${p.sets} sets at ${p.maxReps}+ reps and ${p.rir}+ RIR at ${kg(load)}.`, nextKg: load + stepKg };
-  const failed = last.filter((x) => x.reps < p.minReps).length;
-  if (failed >= Math.ceil(last.length / 2))
-    return { kind: 'reduce', title: bw && load <= 0 ? 'Hold, or use an easier variation' : `Hold or drop to ${kg(Math.max(0, load - stepKg))}`, basis: `${failed} of ${last.length} sets fell below ${p.minReps} reps last time.`, nextKg: Math.max(0, load - stepKg) };
-  return { kind: 'reps', title: `Stay at ${kg(load)}, add reps`, basis: `Aim for ${p.maxReps} reps on every set before adding load.`, nextKg: load };
+  const uses = new Map<number, number>();
+  for (const x of last) uses.set(x.loadKg, (uses.get(x.loadKg) ?? 0) + 1);
+  const load = [...uses].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
+  const at = last.filter((x) => x.loadKg === load);
+  // A weight off the usual step (3.75 kg on a cable with 1.25 kg plates) means finer steps are there.
+  const fine = Math.abs(load / stepKg - Math.round(load / stepKg)) > 1e-6;
+  if (fine) { stepKg /= 2; round = (n: number) => Math.round(n / stepKg) * stepKg; }
+  const kg = (n: number) => (bw ? (n > 0 ? `+${n} kg` : 'body weight') : `${Math.round(n * 100) / 100} kg`);
+  const done = at.map((x) => `${x.reps}${x.rir === null ? '' : ` @${x.rir >= 5 ? '5+' : x.rir}`}`).join(', ');
+  const enough = (x: WorkoutSet) => x.rir === null || x.rir >= p.rir;
+  const topped = at.length >= Math.min(2, p.sets) && at.every((x) => x.reps >= p.maxReps && enough(x));
+  const short = at.filter((x) => x.reps < p.minReps).length * 2 >= at.length && at.some((x) => x.reps < p.minReps);
+  const median = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+  const reps = Math.min(p.maxReps, Math.max(p.minReps, Math.round(median(at.map((x) => x.reps)))));
+  const rated = bw ? [] : at.filter((x) => x.rir !== null);
+  const ests = rated.map((x) => loadForRir({ ...x, rir: Math.min(x.rir!, 5) }, reps, p.rir)).filter((x): x is number => x !== null);
+
+  let next = load;
+  let why: string;
+  if (ests.length) {
+    // The RIR estimate, kept within 10% of last time's weight.
+    const est = Math.min(load * 1.1, Math.max(load * 0.9, median(ests)));
+    next = round(est);
+    why = `for ${reps} reps at RIR ${p.rir} that is about ${kg(Math.round(est * 10) / 10)} (reps + RIR, Epley)`;
+    if (topped && next < load + stepKg) { next = load + stepKg; why += `; every set reached the top of the range, so at least a step up`; }
+    if (short && next > load - stepKg) { next = Math.max(0, load - stepKg); why += `; most sets fell under ${p.minReps} reps, so at least a step down`; }
+  } else if (topped) {
+    next = load + stepKg;
+    why = `every set reached ${p.maxReps}+ reps; log RIR for a weight matched to it`;
+  } else if (short) {
+    next = Math.max(0, load - stepKg);
+    why = `most sets fell under ${p.minReps} reps`;
+  } else {
+    why = `same weight, add reps; a step up once every set reaches ${p.maxReps}`;
+  }
+  const kind = next > load + 1e-9 ? 'increase' : next < load - 1e-9 ? 'reduce' : 'reps';
+  return { kg: next, kind, basis: `Last time ${kg(load)} × ${done}: ${why}.` };
+}
+
+/** The start-of-exercise advice, from the same rule as the weight it fills in (startWeight). */
+export function progression(sessions: Session[], p: Prescription, stepKg = 2.5, bw = false, round?: (kg: number) => number): Advice {
+  const w = startWeight({ ...p, loadKg: null }, sessions, stepKg, bw, round);
+  const kg = (n: number) => (bw ? (n > 0 ? `+${n} kg` : 'body weight') : `${Math.round(n * 100) / 100} kg`);
+  if (w.kind === 'start') return { kind: 'start', title: bw ? 'Find your reps' : 'Find your working weight', basis: w.basis, nextKg: p.loadKg };
+  if (w.kind === 'increase') return { kind: 'increase', title: bw ? `Add ${stepKg} kg (vest or belt) or a harder variation` : `Go up to ${kg(w.kg!)}`, basis: w.basis, nextKg: w.kg };
+  if (w.kind === 'reduce') return { kind: 'reduce', title: bw && (w.kg ?? 0) <= 0 ? 'Hold, or use an easier variation' : `Hold or drop to ${kg(w.kg!)}`, basis: w.basis, nextKg: w.kg };
+  return { kind: 'reps', title: `Stay at ${kg(w.kg!)}, add reps`, basis: w.basis, nextKg: w.kg };
 }
 
 export type PRKind = 'first' | 'weight' | 'e1rm' | 'reps' | 'volume';
@@ -291,10 +346,10 @@ export const strength = (load: number, reps: number) => (load > 0 && reps >= 1 &
 export function personalRecords(sessions: Session[], session: Session): PR[] {
   const end = session.finishedAt ?? '9999';
   const prior = sessions.filter((s) => s.id !== session.id && s.finishedAt && (s.date < session.date || (s.date === session.date && s.finishedAt < end)));
-  return groupByExercise(working(session.sets)).flatMap(({ exerciseId, sets }) => {
+  return groupByExercise(straight(session.sets)).flatMap(({ exerciseId, sets }) => {
     const done = sets.filter((x) => x.reps > 0);
     if (!done.length) return [];
-    const before = prior.flatMap((s) => working(s.sets).filter((x) => x.exerciseId === exerciseId && x.reps > 0));
+    const before = prior.flatMap((s) => straight(s.sets).filter((x) => x.exerciseId === exerciseId && x.reps > 0));
     const top = done.reduce((a, b) => (totalLoad(b) > totalLoad(a) || (totalLoad(b) === totalLoad(a) && b.reps > a.reps) ? b : a));
     const pr = (kind: PRKind, value: number, previous: number | null, x = top): PR[] => [{ exerciseId, kind, value, previous, reps: x.reps, loadKg: totalLoad(x) }];
     if (!before.length) return pr('first', totalLoad(top), null);
@@ -352,26 +407,10 @@ export interface PlannedSets {
  * at the middle of the rep range from the latest set logged with an RIR (see loadForRir), else the
  * last weight used. `round` snaps a weight to what the equipment allows.
  */
-export function planSets(p: Prescription, sessions: Session[], round: (kg: number) => number): PlannedSets {
-  const past = sessions
-    .filter((s) => s.finishedAt)
-    .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))
-    .flatMap((s) => [...working(s.sets)].reverse().filter((x) => x.exerciseId === p.exerciseId && x.reps > 0));
-  const target = Math.round((p.minReps + p.maxReps) / 2);
-  let workKg: number | null = null;
-  let basis = 'No weight yet: pick one you can lift for the reps with the RIR left, then the next plan suggests from it.';
-  const withRir = past.find((x) => x.rir !== null);
-  const est = withRir ? loadForRir(withRir, target, p.rir) : null;
-  if (p.loadKg) {
-    workKg = p.loadKg;
-    basis = 'Weight set in the program.';
-  } else if (withRir && est !== null) {
-    workKg = round(est);
-    basis = `For ${target} reps at RIR ${p.rir}, from your ${withRir.loadKg} × ${withRir.reps} at RIR ${withRir.rir} (reps + RIR possible, Epley).`;
-  } else if (past[0]) {
-    workKg = past[0].loadKg;
-    basis = 'Your last weight; log the RIR to get a weight matched to the target.';
-  }
+export function planSets(p: Prescription, sessions: Session[], round: (kg: number) => number, stepKg = 2.5): PlannedSets {
+  const w = startWeight(p, sessions, stepKg, false, round);
+  const workKg = w.kg === null ? null : w.kind === 'program' ? w.kg : round(w.kg);
+  const basis = w.kg === null ? 'No weight yet: pick one you can lift for the reps with the RIR left, then the next plan suggests from it.' : w.basis;
   const ramp: [number, number][] = p.warmups?.length ? p.warmups.map((w) => [w.share, w.reps]) : RAMPS[Math.min(5, p.warmupSets ?? 0)];
   return {
     workKg,
@@ -379,4 +418,24 @@ export function planSets(p: Prescription, sessions: Session[], round: (kg: numbe
     warmups: ramp.map(([share, reps]) => ({ share, reps, kg: workKg === null ? null : round(workKg * share) })),
     working: Array.from({ length: p.sets }, () => ({ reps: p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`, rir: p.rir, restSeconds: p.restSeconds })),
   };
+}
+
+/**
+ * Seconds of a session still to go, from what is left of its plan: each working set about 45 s of
+ * lifting plus its planned rest (as the plan cards estimate), each warm-up not yet done about 30 s plus
+ * 60 s, each drop or rest-pause mini-set about 20 s plus its pause. With the time already spent this
+ * gives the session's progress by time: elapsed / (elapsed + left).
+ */
+export function sessionLeft(plan: Prescription[], sets: WorkoutSet[]): number {
+  let t = 0;
+  for (const p of plan) {
+    const mine = sets.filter((x) => x.exerciseId === p.exerciseId);
+    const doneStraight = straight(mine).length;
+    const sets_ = Math.max(0, p.sets - doneStraight);
+    const warmPlanned = p.warmups?.length ?? p.warmupSets ?? 0;
+    const warm = doneStraight ? 0 : Math.max(0, warmPlanned - mine.filter((x) => x.warmup).length);
+    const tech = p.technique ? (p.technique.on === 'all' ? sets_ : sets_ ? 1 : 0) * p.technique.count : 0;
+    t += sets_ * (45 + p.restSeconds) + warm * 90 + tech * (20 + (p.technique?.kind === 'restPause' ? p.technique.restSeconds ?? 15 : 5));
+  }
+  return t;
 }

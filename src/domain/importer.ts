@@ -4,7 +4,7 @@ import { findMachine, MACHINES, readSettings } from './machines.ts';
 import { parseAttachment } from './attachments.ts';
 import { defaultImplements } from './equipment.ts';
 import { paceInText, readPace } from './track.ts';
-import type { CardioSegment, CardioSession, Exercise, IntervalPlan, MachineSettings, PaceRange, Prescription, Session, WorkoutSet } from './types.ts';
+import type { CardioSegment, CardioSession, Exercise, IntervalPlan, MachineSettings, PaceRange, Prescription, Session, Technique, WorkoutSet } from './types.ts';
 
 /** Something already in the app on the same date and of the same type as an imported entry. */
 export interface Clash { id: string; name: string; kind: 'plan' | 'history' }
@@ -187,6 +187,24 @@ export function readIntervals(iv: any): IntervalPlan | string {
   return plan;
 }
 
+/**
+ * A drop set or rest-pause from an import: { "type": "dropSet", "count": 2, "dropPercent": 20, "on":
+ * "last" } or { "type": "restPause", "count": 3, "restSeconds": 15 }; "dropSets": 2 is short for a
+ * drop set. Undefined without one; a sentence when the type is unknown.
+ */
+export function readTechnique(x: any): Technique | undefined | string {
+  const t = x?.technique ?? (x?.dropSets ? { type: 'drop', count: x.dropSets } : x?.restPause ? { type: 'restPause', ...(typeof x.restPause === 'object' ? x.restPause : {}) } : undefined);
+  if (!t) return undefined;
+  const type = String(t.type ?? t.kind ?? '').toLowerCase().replace(/[^a-z]/g, '');
+  const kind = ['drop', 'dropset', 'drops', 'stripset'].includes(type) ? 'drop' : ['restpause', 'myo', 'myoreps', 'cluster'].includes(type) ? 'restPause' : null;
+  if (!kind) return `technique type "${t.type ?? t.kind}" is not "dropSet" or "restPause".`;
+  const num = (v: unknown, d: number, lo: number, hi: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+  const on = ['all', 'every', 'each'].includes(String(t.on ?? '').toLowerCase()) ? 'all' : 'last';
+  return kind === 'drop'
+    ? { kind, count: num(t.count ?? t.drops, 2, 1, 5), dropPercent: num(t.dropPercent ?? t.percent, 20, 5, 50), on }
+    : { kind, count: num(t.count ?? t.miniSets, 3, 1, 5), restSeconds: num(t.restSeconds, 15, 5, 60), on };
+}
+
 /** Warm-ups from an import: [{ "percent": 50, "reps": 8 }, ...]; null when absent or unreadable. */
 function warmups(v: unknown): { share: number; reps: number }[] | null {
   if (!Array.isArray(v) || !v.length) return null;
@@ -268,6 +286,8 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
     for (const x of entry.exercises ?? []) {
       const e = find(x.exerciseId ?? x.name ?? '');
       if (!e) return out.errors.push(`${where}: unknown exercise "${x.exerciseId ?? x.name}".`);
+      const technique = readTechnique(x);
+      if (typeof technique === 'string') return out.errors.push(`${where}: ${x.name ?? x.exerciseId}: ${technique}`);
       const minReps = clamp(+x.minReps || 8, 1, 50);
       plan.push({
         exerciseId: e.id,
@@ -280,6 +300,7 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
         warmupSets: Array.isArray(x.warmups) && x.warmups.length ? Math.min(6, x.warmups.length) : clamp(+x.warmupSets || 0, 0, 5),
         ...(warmups(x.warmups) ? { warmups: warmups(x.warmups)! } : {}),
         superset: x.superset || undefined,
+        ...(technique ? { technique } : {}),
         ...(parseAttachment(x.attachment) ? { attachment: parseAttachment(x.attachment) } : {}),
       });
     }
@@ -290,7 +311,7 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
         const e = find(s.exerciseId ?? s.name ?? '');
         return e && {
           id: `${id}-s${n}`, exerciseId: e.id, reps: +s.reps || 0, loadKg: +s.loadKg || 0, rir: typeof s.rir === 'number' ? clamp(s.rir, 0, 10) : null, implements: s.implements === 1 || s.implements === 2 ? s.implements : defaultImplements(e),
-          warmup: !!s.warmup, completedAt: s.completedAt ?? `${entry.date}T12:00:00Z`, restSeconds: s.actualRestSeconds ?? null,
+          warmup: !!s.warmup, ...(/^(drop|dropset)$/i.test(String(s.type ?? '')) ? { technique: 'drop' as const } : /^(restpause|rest-pause|myo|myorep)$/i.test(String(s.type ?? '')) ? { technique: 'restPause' as const } : {}), completedAt: s.completedAt ?? `${entry.date}T12:00:00Z`, restSeconds: s.actualRestSeconds ?? null,
         };
       });
       if (sets.some((s) => !s)) return out.errors.push(`${where}: a performed set names an unknown exercise.`);

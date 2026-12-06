@@ -8,7 +8,7 @@
 import { AppState } from 'react-native';
 
 import { endIntake, intakeSlots, onIntakeAnswer, planIntakes, takeIntakeAnswers } from '../modules/live-activity';
-import { answered, formatDose } from './domain/supplements';
+import { activeSupplements, answered, formatDose } from './domain/supplements';
 import type { Intake, Supplement } from './domain/types';
 import { answerSlot } from './intakeActions';
 import { soon as replanReminders } from './reminders';
@@ -24,14 +24,15 @@ export function upcomingSlots(
   s: { supplements: Supplement[]; intakes: Intake[]; skipped: { supplementId: string; date: string }[] },
   now = new Date(),
 ) {
-  const times = [...new Set(s.supplements.map((x) => x.time).filter((t): t is string => !!t))].sort();
+  const on = activeSupplements(s.supplements);
+  const times = [...new Set(on.map((x) => x.time).filter((t): t is string => !!t))].sort();
   const out: { date: string; time: string; slot: string; dueAt: number; items: string[] }[] = [];
   for (const offset of [0, 1]) {
     const date = today(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12));
     for (const time of times) {
       const dueAt = new Date(`${date}T${time}:00`).getTime();
       if (dueAt - now.getTime() > DAY) continue;
-      const due = s.supplements.filter((x) => x.time === time && x.createdAt.slice(0, 10) <= date && !answered(x.id, date, s.intakes, s.skipped));
+      const due = on.filter((x) => x.time === time && x.createdAt.slice(0, 10) <= date && !answered(x.id, date, s.intakes, s.skipped));
       if (due.length) out.push({ date, time, slot: `${date}|${time}`, dueAt, items: due.map((x) => `${x.name} · ${formatDose(x)}`) });
     }
   }

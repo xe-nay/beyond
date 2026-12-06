@@ -16,6 +16,7 @@ This guide explains every part of the file Beyond imports. It is written so you 
 - Make a new file "id" for every file, unless I ask you to correct a file you already gave me: then keep the same file id and entry ids.
 - For a plan, give every date of its period an entry: a workout, a cardio session or a rest day ("type": "rest").
 - For cardio, put every pace in the pace fields (workPace, recoveryPace, warmupPace, cooldownPace) as minutes:seconds per km, a window "7:15-8:15" or one value "7:30". Follow the checklist at the end of section 8.
+- For strength, use the set types in section 4 when the plan calls for them: supersets and giant sets ("superset" letters), drop sets and rest-pause ("technique"). Put them where they make sense (usually the last set of an isolation exercise), not everywhere.
 - When a cardio session changes as it goes (a treadmill at one incline then another, an incline or level pyramid, a ride with different climbs, a run that speeds up), write it with "segments" (section 8), one segment per change, on any machine or none. Do not split it into several entries or flatten it to one setting.
 
 
@@ -87,7 +88,9 @@ The planned exercises, in the order they are done:
     "exercises": [
       { "name": "Bench Press", "sets": 4, "minReps": 6, "maxReps": 8, "rir": 2, "restSeconds": 180, "loadKg": 80, "warmupSets": 2 },
       { "name": "Incline Dumbbell Press", "sets": 3, "minReps": 8, "maxReps": 12, "rir": 1, "restSeconds": 120, "superset": "A" },
-      { "name": "Cable Fly", "sets": 3, "minReps": 12, "maxReps": 15, "rir": 1, "restSeconds": 60, "superset": "A" }
+      { "name": "Cable Fly", "sets": 3, "minReps": 12, "maxReps": 15, "rir": 1, "restSeconds": 60, "superset": "A" },
+      { "name": "Cable Lateral Raise", "sets": 3, "minReps": 12, "maxReps": 15, "rir": 1, "restSeconds": 60, "technique": { "type": "dropSet", "count": 2, "dropPercent": 25, "on": "last" } },
+      { "name": "Leg Extension", "sets": 2, "minReps": 12, "maxReps": 15, "rir": 0, "restSeconds": 90, "technique": { "type": "restPause", "count": 3, "restSeconds": 15 } }
     ]
 
 - name or exerciseId (one required): the exercise. See section 7 for how names are matched.
@@ -99,10 +102,17 @@ The planned exercises, in the order they are done:
 - loadKg (optional): target weight (see section 6 for what the number means per equipment).
 - warmupSets: warm-up sets before the working sets, 0 to 5. Default 0.
 - warmups (optional): the warm-up sets written out, each a percentage of the working weight and its reps, lightest first, up to 6, such as [{ "percent": 40, "reps": 6 }, { "percent": 80, "reps": 4 }]. They replace the app's default ramp and set warmupSets. Without them the app ramps up to the working weight by itself: 1 set at 70% x 5; 2 sets at 40% x 6 and 80% x 4; 3 sets at 40% x 8, 60% x 5 and 80% x 3. Compound lifts usually take 1 to 3 warm-ups; isolation exercises later in a session often need none.
-- superset (optional): a letter, "A", "B" or "C". Exercises with the same letter are done back to back.
+- superset (optional): a letter, "A", "B" or "C". Exercises with the same letter are done back to back: one set of each, then the rest. Two exercises make a superset, three or more a giant set.
+- technique (optional): an intensity technique right after the working set, logged as its own mini-sets (they count for volume, not for the weight progression):
+  - Drop set: { "type": "dropSet", "count": 2, "dropPercent": 20, "on": "last" }. After the set, lower the weight by dropPercent (5 to 50, default 20) and go again close to failure with no rest, count times (1 to 5, default 2). "dropSets": 2 is short for this.
+  - Rest-pause: { "type": "restPause", "count": 3, "restSeconds": 15, "on": "last" }. After the set, rest restSeconds (5 to 60, default 15) and do mini-sets with the same weight, count times (1 to 5, default 3).
+  - on: "last" (default) after the last working set only, or "all" after every working set.
+  - The app sets the next drop's weight, skips the rest timer between drops, times the rest-pause pauses, shows the chain under its set and on the Lock Screen.
 - attachment (optional, lat pulldowns and seated cable rows only): the bar or handle on the cable, one of "neutral-wide", "neutral-medium", "neutral-shoulder", "neutral-close", "v-handle" (handles with palms facing each other, from wide to hands almost together), "straight-bar", "lat-bar" (the classic wide bar with angled ends). Give one when the plan asks for a particular grip, such as { "name": "Lat Pulldown", "attachment": "neutral-medium" }; the lifter can change it during the workout.
 
-Values outside a range are brought to the nearest allowed value. The app uses the rep range and RIR for its progression advice: when you reach the top of the range at the target RIR, it suggests adding weight.
+Values outside a range are brought to the nearest allowed value.
+
+How the app picks each exercise's starting weight from the rep range and RIR: from last session's working sets, reps + RIR gives the reps possible, and the weight for the reps trained at with the planned RIR follows (Epley), using the median of the sets. Sets done with more in reserve than planned move the weight up, harder ones down. Every set at the top of the range with the planned RIR means at least one step up; most sets under the bottom, at least one step down; never more than 10% at once. So set rep ranges and RIR you mean, and ask for RIR on every set.
 
 
 ## 5. Strength results: "performed"
@@ -132,6 +142,7 @@ Values outside a range are brought to the nearest allowed value. The app uses th
   - implements (optional): for dumbbells and kettlebells, 1 or 2 held at once. When left out, the app decides from the exercise: 2 for two-handed dumbbell work (presses, curls, raises), 1 for one-arm, single-leg, goblet, concentration and most kettlebell moves.
   - completedAt (optional): when the set was finished, ISO 8601. Default noon on the entry's date.
   - actualRestSeconds (optional): rest taken before this set.
+  - type (optional): "drop" for a drop-set mini-set, "restPause" for a rest-pause mini-set, right after the working set it extends. Leave it out for normal sets.
 
 A history entry may have only "performed" (the usual case for past workouts) or also "exercises" (what was planned that day).
 

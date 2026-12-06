@@ -77,6 +77,21 @@ export interface Prescription {
   warmups?: { share: number; reps: number }[];
   superset?: string;
   attachment?: string; // cable pulldowns and rows: the bar or handle (domain/attachments.ts)
+  /** A drop set or rest-pause after the last working set, or after every one. */
+  technique?: Technique;
+}
+
+/**
+ * Intensity techniques that follow a working set with no or little rest:
+ * - drop: lower the weight by dropPercent and go again, `count` times, close to failure.
+ * - restPause: rest restSeconds (10-20 s) and do mini-sets with the same weight, `count` times.
+ */
+export interface Technique {
+  kind: 'drop' | 'restPause';
+  count: number;
+  dropPercent?: number;
+  restSeconds?: number;
+  on: 'last' | 'all';
 }
 
 export interface ProgramDay {
@@ -110,6 +125,8 @@ export interface WorkoutSet {
   bodyKg?: number; // bodyweight exercises: the share of body weight moved, from the weight on that day (loadKg is then the added load)
   completedAt: string;
   restSeconds: number | null; // measured rest before this set
+  /** A drop or rest-pause mini-set following the working set before it (not compared for progression). */
+  technique?: 'drop' | 'restPause';
 }
 
 export interface Session {
@@ -126,7 +143,7 @@ export interface Session {
   notes: string;
   source?: 'app' | 'import';
   /** Values being entered per exercise, kept so a closed app resumes exactly where it was. */
-  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string }>;
+  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: 'drop' | 'restPause'; step?: number; count?: number; pct?: number; pause?: number }>;
 }
 
 /** A pace window in seconds per km: `fast` is the quickest allowed, `slow` the slowest (equal for one target). */
@@ -234,6 +251,8 @@ export interface Food {
   nova: number | null;
   favorite: boolean;
   lastUsed: string;
+  /** Typed in by the user (Create food), listed under My foods to change or delete. */
+  custom?: boolean;
 }
 
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -299,6 +318,8 @@ export interface Supplement {
   serving?: Record<string, number>; // per one capsule, tablet or scoop (or servingG grams), by micronutrient key
   custom?: Record<string, number>; // per daily dose, typed by the user; wins over the label
   stock?: Stock | null; // what the pack holds, to know when it runs out
+  /** Switched off: no reminders, no Lock Screen check-off, not counted as missed; still listed, greyed. */
+  paused?: boolean;
   createdAt: string;
 }
 

@@ -20,14 +20,18 @@ const FIELDS: { key: string; label: string; unit: string; sub?: boolean; require
 
 /** A food typed from its label, for products no database knows. Linked to the scanned barcode when there is one. */
 export default function NewFood() {
-  const { barcode, q, brand: knownBrand, image, date, meal } = useLocalSearchParams<{ barcode?: string; q?: string; brand?: string; image?: string; date?: string; meal?: string }>();
+  const { barcode, q, brand: knownBrand, image, date, meal, edit } = useLocalSearchParams<{ barcode?: string; q?: string; brand?: string; image?: string; date?: string; meal?: string; edit?: string }>();
   const router = useRouter();
   const s = useStore();
-  const [name, setName] = useState(q ?? '');
-  const [brand, setBrand] = useState(knownBrand ?? '');
-  const [basis, setBasis] = useState<'g' | 'ml'>('g');
-  const [serving, setServing] = useState('');
-  const [v, setV] = useState<Record<string, string>>({});
+  // Editing one of My foods: its values fill the form and saving keeps its id (and its barcode link).
+  const old = edit ? s.foods[edit] : undefined;
+  const [name, setName] = useState(old?.name ?? q ?? '');
+  const [brand, setBrand] = useState(old?.brand ?? knownBrand ?? '');
+  const [basis, setBasis] = useState<'g' | 'ml'>(old?.basis ?? 'g');
+  const [serving, setServing] = useState(old?.servingSize ? String(old.servingSize) : '');
+  const [v, setV] = useState<Record<string, string>>(() => (old
+    ? Object.fromEntries(Object.entries(old.per100).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => [k, String(x)]))
+    : {}));
   const num = (k: string) => {
     const n = parseFloat((v[k] ?? '').replace(',', '.'));
     return Number.isFinite(n) ? n : null;
@@ -37,20 +41,21 @@ export default function NewFood() {
   const ready = name.trim() && kcal !== null && FIELDS.every((f) => !f.required || num(f.key) !== null);
 
   const save = () => {
-    const id = barcode || `custom-${uid()}`;
+    const id = old?.id ?? (barcode || `custom-${uid()}`);
     const size = parseFloat(serving.replace(',', '.'));
     const food: Food = {
-      id, barcode: barcode || null, name: name.trim(), brand: brand.trim() || null, image: image || null, basis,
+      id, barcode: old ? old.barcode : barcode || null, name: name.trim(), brand: brand.trim() || null, image: old ? old.image : image || null, basis,
       per100: { kcal: kcal!, protein: num('protein')!, carbs: num('carbs')!, fat: num('fat')!, sugar: num('sugar'), fiber: num('fiber'), satFat: num('satFat'), salt: num('salt') },
-      servingSize: Number.isFinite(size) && size > 0 ? size : null, servingLabel: null, nutriScore: null, nova: null, favorite: false, lastUsed: new Date().toISOString(),
+      servingSize: Number.isFinite(size) && size > 0 ? size : null, servingLabel: null, nutriScore: null, nova: null, favorite: old?.favorite ?? false, lastUsed: old?.lastUsed ?? new Date().toISOString(), custom: true,
     };
     s.saveFood(food);
+    if (old) return router.back();
     router.replace({ pathname: '/food/[id]', params: { id, date: date ?? '', meal: meal ?? '' } });
   };
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 120 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
-      <T v="title">Create food</T>
+      <T v="title">{old ? 'Edit food' : 'Create food'}</T>
       <T v="footnote" color={colors.dim}>{barcode ? `Linked to ${barcode}: scanning it next time opens this food. ` : ''}Type the values per 100 {basis} from the label.</T>
       <TextInput value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={colors.faint} style={styles.input} />
       <TextInput value={brand} onChangeText={setBrand} placeholder="Brand (optional)" placeholderTextColor={colors.faint} style={styles.input} />
@@ -77,7 +82,7 @@ export default function NewFood() {
           <T v="footnote" color={colors.dim} style={{ width: 30 }}>{basis}</T>
         </Row>
       </Row>
-      <Button kind="lime" icon="checkmark" title="Save and add" disabled={!ready} onPress={save} />
+      <Button kind="lime" icon="checkmark" title={old ? 'Save changes' : 'Save and add'} disabled={!ready} onPress={save} />
       <T v="footnote" color={colors.faint} style={{ textAlign: 'center' }}>Saved on this iPhone only.</T>
     </ScrollView>
   );

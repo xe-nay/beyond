@@ -146,6 +146,7 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
                     <Pill text={`RIR ${x.rir}`} />
                     <Pill text={`Rest ${formatClock(x.restSeconds)}`} />
                     {x.loadKg ? <Pill text={`${formatWeight(x.loadKg, unit)} ${unit}`} /> : null}
+                    {x.technique ? <Pill tint={colors.amber} text={`${x.technique.kind === 'drop' ? `Drop ×${x.technique.count} −${x.technique.dropPercent ?? 20}%` : `Rest-pause ×${x.technique.count}`} · ${x.technique.on === 'all' ? 'every set' : 'last set'}`} /> : null}
                   </Row>
                 </View>
               </Row>

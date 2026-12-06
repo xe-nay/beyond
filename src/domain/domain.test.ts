@@ -773,3 +773,57 @@ test('a rest day in an import replaces what was only planned that day, even unde
   assert.deepEqual(chosen.remove, ['imp-plan-lower-b-14']);
   assert.deepEqual(chosen.rest.days, ['2030-11-14', '2030-11-22']);
 });
+
+test('start weight: from last session sets, reps + RIR, with progression guarantees', async () => {
+  const { startWeight, progression: prog } = await import('./calc.ts');
+  const p: Prescription = { exerciseId: 'row', sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: 120, loadKg: null };
+  const at = (sets: WorkoutSet[]) => [session('2026-11-01', sets.map((x) => ({ ...x, exerciseId: 'row' })))];
+  // 40 × 12, 12, 12 at RIR 2: on target, every set at the top: one step up.
+  assert.equal(startWeight(p, at([set(12, 40, 2), set(12, 40, 2), set(12, 40, 2)])).kg, 42.5);
+  // Easier than planned (RIR 4) at 12 reps: the RIR estimate, more than one step (40 × 16/14.4 ≈ 43.2, capped at +10%).
+  assert.equal(startWeight(p, at([set(12, 40, 4), set(12, 40, 4), set(12, 40, 4)])).kg, 42.5);
+  // Mid-range, on target RIR: same weight, add reps.
+  const mid = startWeight(p, at([set(10, 40, 2), set(10, 40, 2), set(9, 40, 2)]));
+  assert.equal(mid.kind, 'reps');
+  assert.equal(mid.kg, 40);
+  assert.match(mid.basis, /Last time 40 kg × 10 @2, 10 @2, 9 @2/);
+  // Harder than planned and under the range: at least a step down.
+  assert.equal(startWeight(p, at([set(6, 40, 0), set(6, 40, 0), set(7, 40, 1)])).kind, 'reduce');
+  // One odd set (a mis-entry of 1.25 kg × 2) does not move it: under 3 reps and not the usual weight.
+  assert.equal(startWeight(p, at([set(2, 1.25, 3), set(10, 40, 2), set(10, 40, 2)])).kg, 40);
+  // Drops after the last set are not compared.
+  assert.equal(startWeight(p, at([set(10, 40, 2), set(10, 40, 2), set(8, 30, 0, { technique: 'drop' })])).kg, 40);
+  // Way over the range at the planned RIR: up by what the reps say, at most 10% (15 × 27 for 10–15 → 16.5 → one step 17.5).
+  const tri: Prescription = { ...p, minReps: 10, maxReps: 15, rir: 1 };
+  assert.equal(startWeight(tri, at([set(27, 15, 1), set(25, 15, 1)])).kg, 17.5);
+  // A cable weight on 1.25 kg plates keeps 1.25 kg steps.
+  assert.equal(startWeight({ ...p, minReps: 10, maxReps: 18, rir: 1 }, at([set(18, 3.75, 1), set(18, 3.75, 1)])).kg, 5);
+  // No RIR logged: double progression alone.
+  assert.equal(startWeight(p, at([set(12, 40, null), set(12, 40, null)])).kg, 42.5);
+  assert.equal(startWeight(p, at([set(10, 40, null), set(9, 40, null)])).kg, 40);
+  // The advice says the same as the weight it fills in.
+  assert.equal(prog(at([set(12, 40, 2), set(12, 40, 2), set(12, 40, 2)]), p).title, 'Go up to 42.5 kg');
+});
+
+test('drop sets and rest-pause: import, plan and time left', async () => {
+  const { parseTrainingFile, readTechnique } = await import('./importer.ts');
+  const { sessionLeft, straight } = await import('./calc.ts');
+  assert.deepEqual(readTechnique({ technique: { type: 'dropSet', count: 2, dropPercent: 25 } }), { kind: 'drop', count: 2, dropPercent: 25, on: 'last' });
+  assert.deepEqual(readTechnique({ dropSets: 3 }), { kind: 'drop', count: 3, dropPercent: 20, on: 'last' });
+  assert.deepEqual(readTechnique({ technique: { type: 'myo-reps', restSeconds: 20, on: 'all' } }), { kind: 'restPause', count: 3, restSeconds: 20, on: 'all' });
+  assert.match(readTechnique({ technique: { type: 'cheat' } }) as string, /not "dropSet" or "restPause"/);
+  const all = [{ id: 'lat', name: 'Cable Lateral Raise', primary: [], secondary: [], equipment: 'cable' }] as any;
+  const r = parseTrainingFile(JSON.stringify({ format: 'beyond-training', version: 1, id: 't', entries: [
+    { id: 'p', date: '2030-01-02', type: 'strength', exercises: [{ name: 'Cable Lateral Raise', sets: 3, technique: { type: 'dropSet', count: 2 } }] },
+    { id: 'h', date: '2026-01-02', type: 'strength', performed: { sets: [{ name: 'Cable Lateral Raise', reps: 12, loadKg: 10, rir: 1 }, { name: 'Cable Lateral Raise', reps: 8, loadKg: 7.5, type: 'drop' }] } },
+  ] }), all, { sessions: [], cardio: [] });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.sessions.find((x) => x.id.endsWith('-p'))!.plan[0].technique!.kind, 'drop');
+  const hist = r.sessions.find((x) => x.id.endsWith('-h'))!;
+  assert.equal(hist.sets[1].technique, 'drop');
+  assert.equal(straight(hist.sets).length, 1);
+  // Time left: 3 sets × (45 s + 60 s rest) + 2 drops × 25 s on the last set.
+  assert.equal(sessionLeft([{ exerciseId: 'lat', sets: 3, minReps: 10, maxReps: 15, rir: 1, restSeconds: 60, loadKg: null, technique: { kind: 'drop', count: 2, dropPercent: 20, on: 'last' } }], []), 3 * 105 + 2 * 25);
+  // Two of three sets done: one set and the drops left.
+  assert.equal(sessionLeft([{ exerciseId: 'lat', sets: 3, minReps: 10, maxReps: 15, rir: 1, restSeconds: 60, loadKg: null }], [set(12, 10, 1, { exerciseId: 'lat' }), set(12, 10, 1, { exerciseId: 'lat' })]), 105);
+});

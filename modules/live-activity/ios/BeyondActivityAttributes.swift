@@ -14,6 +14,7 @@ struct BeyondActivityAttributes: ActivityAttributes {
     var startedAt: Date? // counts up from here (lifting)
     var endsAt: Date? // counts down to here (rest, cardio phase)
     var total: Double // seconds of the countdown, for its ring
+    var detail: String? = nil // Lock Screen only: the next set (warm-up or working), weight, target reps, RIR
   }
 
   var name: String

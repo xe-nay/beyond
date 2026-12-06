@@ -66,6 +66,7 @@ export default function RootLayout() {
           <Stack.Screen name="food/[id]" options={{ ...sheet, sheetAllowedDetents: [0.92] }} />
           <Stack.Screen name="food-search" options={{ ...sheet, sheetAllowedDetents: [0.92] }} />
           <Stack.Screen name="food-new" options={{ ...sheet, sheetAllowedDetents: [0.92] }} />
+          <Stack.Screen name="my-foods" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="program" options={{ title: 'Program', headerLargeTitle: true }} />
           <Stack.Screen name="templates" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="plan-day" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />

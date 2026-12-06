@@ -92,6 +92,10 @@ private struct LockScreen: View {
       VStack(alignment: .leading, spacing: 2) {
         Text(state.title).font(.headline).foregroundStyle(.white).lineLimit(1)
         Text(state.subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+        // The next set: warm-up or working, weight, target reps and reps in reserve.
+        if let detail = state.detail, !detail.isEmpty {
+          Text(detail).font(.footnote.weight(.semibold)).foregroundStyle(Color(hex: state.accent)).lineLimit(1).minimumScaleFactor(0.8)
+        }
       }
       Spacer(minLength: 8)
       Clock(state: state)

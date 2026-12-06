@@ -219,7 +219,8 @@ public class LiveActivityModule: Module {
       accent: s["accent"] as? String ?? "#40E0F0",
       startedAt: date(s["startedAt"]),
       endsAt: date(s["endsAt"]),
-      total: s["total"] as? Double ?? 0
+      total: s["total"] as? Double ?? 0,
+      detail: s["detail"] as? String
     )
   }
 }
