@@ -52,6 +52,8 @@ interface Data {
   offDays: string[]; // dates cleared by hand (a planned workout removed, a program day skipped): no program workout there
   mealPick: { date: string; meal: Meal } | null; // the meal chosen by hand: new foods that day go there until another is chosen
   savedMeals: SavedMeal[]; // foods eaten together, saved under a name to log again in one go
+  /** Logged workouts and cardio the last import that took any away replaced or removed, to bring back. */
+  importUndo: { at: string; sessions: Session[]; cardio: CardioSession[] } | null;
 }
 
 const initial: Data = {
@@ -85,6 +87,7 @@ const initial: Data = {
   offDays: [],
   mealPick: null,
   savedMeals: [],
+  importUndo: null,
 };
 
 interface Actions {
@@ -141,6 +144,8 @@ interface Actions {
   /** Adds imported entries next to everything else; only same ids and the ids in remove are replaced. */
   importData(sessions: Session[], cardio: CardioSession[], remove?: string[], rest?: { from: string | null; until: string | null; days: string[] }): void;
   /** Plans a workout or a cardio session on its date. */
+  /** Puts back the logged workouts and cardio the last import replaced or removed. */
+  undoImport(): void;
   planOn(item: { session?: Session; cardio?: CardioSession }): void;
   /** Removes a planned (not started) workout or cardio session; the program does not fill the day back in. */
   removePlanned(id: string): void;
@@ -395,10 +400,27 @@ export const useStore = create<State>((set, get) => ({
     set((s) => {
       // Replacing a period also replaces its rest days.
       const kept = rest?.from && rest.until ? s.restDays.filter((d) => d < rest.from! || d > rest.until!) : s.restDays;
+      // Anything logged that goes is kept aside, so it can be brought back.
+      const lost = { sessions: s.sessions.filter((x) => out.has(x.id) && (x.sets.length > 0 || !!x.finishedAt)), cardio: s.cardio.filter((x) => out.has(x.id) && x.completed) };
       return {
+        ...(lost.sessions.length || lost.cardio.length ? { importUndo: { at: new Date().toISOString(), ...lost } } : {}),
         sessions: [...s.sessions.filter((x) => !out.has(x.id)), ...sessions],
         cardio: [...s.cardio.filter((x) => !out.has(x.id)), ...cardio],
         restDays: [...new Set([...kept, ...(rest?.days ?? [])])].sort(),
+      };
+    });
+  },
+  undoImport() {
+    set((s) => {
+      const u = s.importUndo;
+      if (!u) return {};
+      const ids = new Set([...u.sessions.map((x) => x.id), ...u.cardio.map((x) => x.id)]);
+      const dates = new Set([...u.sessions.map((x) => x.date), ...u.cardio.map((x) => x.date)]);
+      return {
+        sessions: [...s.sessions.filter((x) => !ids.has(x.id)), ...u.sessions],
+        cardio: [...s.cardio.filter((x) => !ids.has(x.id)), ...u.cardio],
+        restDays: s.restDays.filter((d) => !dates.has(d)),
+        importUndo: null,
       };
     });
   },

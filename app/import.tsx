@@ -9,7 +9,8 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { exercises } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
 import { Button, Card, Press, Row, Segmented, T, Toggle } from '../src/components/ui';
-import { applyChoices, needsChoice, parseTrainingFile, type Choice, type ImportResult, type ImportRow } from '../src/domain/importer';
+import { applyChoices, keepLogs, logsAtRisk, needsChoice, parseTrainingFile, type Choice, type ImportResult, type ImportRow } from '../src/domain/importer';
+import { askKeepLogs, confirmRemove } from '../src/confirm';
 import { IMPORT_GUIDE } from '../src/importGuide';
 import { readUri } from '../src/storage';
 import { useStore } from '../src/store';
@@ -65,6 +66,16 @@ export default function Import() {
   };
 
   const plan = result && !result.errors.length ? applyChoices(result, choices, mode) : null;
+  // Logged workouts this import would overwrite or remove: each is asked about before anything changes.
+  const atRisk = plan ? logsAtRisk(plan, { sessions: s.sessions, cardio: s.cardio }) : [];
+  const apply = async () => {
+    if (!plan) return;
+    const keep = atRisk.length ? await askKeepLogs(atRisk) : [];
+    if (keep === null) return;
+    const go = keepLogs(plan, keep, { sessions: s.sessions, cardio: s.cardio });
+    s.importData(go.sessions, go.cardio, go.remove, go.rest);
+    router.back();
+  };
   const count = plan ? plan.sessions.length + plan.cardio.length : 0;
   const conflicts = mode === 'keep' ? result?.rows.filter(needsChoice) ?? [] : [];
   const period = result?.period;
@@ -89,7 +100,15 @@ export default function Import() {
   return (
     <ScrollView ref={scroll} contentContainerStyle={{ padding: space.xl, gap: space.lg }} keyboardShouldPersistTaps="handled">
       <T v="title">Import training</T>
-      <T v="label" color={colors.dim}>Plans and past workouts from one JSON file or a reply copied from an AI chat. Nothing already in the app is deleted.</T>
+      <T v="label" color={colors.dim}>Plans and past workouts from one JSON file or a reply copied from an AI chat. Nothing you logged is replaced without asking you first.</T>
+      {/* What the last import replaced that held logs: one tap puts it back. */}
+      {s.importUndo && (s.importUndo.sessions.length + s.importUndo.cardio.length) > 0 && (
+        <Card style={{ gap: space.sm, borderColor: alpha(colors.amber, 0.5) }}>
+          <T v="headline">Logs the last import replaced</T>
+          <T v="footnote" color={colors.dim}>{[...s.importUndo.sessions.map((x) => `${x.name} (${nice(x.date)})`), ...s.importUndo.cardio.map((x) => `${x.name ?? x.activity} (${nice(x.date)})`)].join(' · ')}</T>
+          <Button small kind="secondary" icon="arrow.uturn.backward" title="Bring them back" onPress={() => confirmRemove('Bring back these logs?', 'They take the place of what the import put on those days.', 'Bring back', () => s.undoImport())} />
+        </Card>
+      )}
       <Row gap={space.sm}>
         <Button icon="doc.on.clipboard" title="Paste" kind={result ? 'secondary' : 'primary'} onPress={paste} style={{ flex: 1 }} />
         <Button icon="doc.badge.plus" title="File" kind="secondary" onPress={pick} style={{ flex: 1 }} />
@@ -117,10 +136,18 @@ export default function Import() {
                   />
                   <T v="footnote" color={colors.dim}>
                     {mode === 'replace'
-                      ? `Everything planned between these dates is removed${removing.length ? ` (${plural(removing.length, 'planned session')})` : ''} and the file's plan goes in. Days with nothing in the file become rest days.${result.doneInPeriod ? ` Your ${plural(result.doneInPeriod, 'logged session')} ${result.doneInPeriod === 1 ? 'stays' : 'stay'}.` : ' Logged workouts always stay.'}`
+                      ? `Everything planned between these dates is removed${removing.length ? ` (${plural(removing.length, 'planned session')})` : ''} and the file's plan goes in. Days with nothing in the file become rest days.${atRisk.length ? '' : result.doneInPeriod ? ` Your ${plural(result.doneInPeriod, 'logged session')} ${result.doneInPeriod === 1 ? 'stays' : 'stay'}.` : ' Logged workouts always stay.'}`
                       : 'Your plans stay. Where a day already has something, choose below: yours, the import, or both.'}
                   </T>
                   {mode === 'replace' && plan?.rest.days.length ? <T v="footnote" color={colors.cyan}>{plural(plan.rest.days.length, 'rest day')} in this period</T> : null}
+                  {atRisk.length > 0 && (
+                    <Row gap={space.sm} style={{ alignItems: 'flex-start' }}>
+                      <Icon name="exclamationmark.triangle.fill" size={14} color={colors.amber} />
+                      <T v="footnote" color={colors.amber} style={{ flex: 1 }}>
+                        {atRisk.map((x) => `${x.name} (${nice(x.date)})`).join(', ')} {atRisk.length === 1 ? 'has' : 'have'} your logs and the file would replace {atRisk.length === 1 ? 'it' : 'them'}. You choose for each before anything changes.
+                      </T>
+                    </Row>
+                  )}
                 </Card>
               )}
               {conflicts.length > 0 && (
@@ -172,7 +199,7 @@ export default function Import() {
               <Button
                 kind="lime" icon="checkmark" disabled={!count && !plan?.rest.days.length}
                 title={mode === 'replace' ? `Replace with ${plural(count, 'session')}` : count ? `Import ${plural(count, 'entry', 'entries')}` : plan?.rest.days.length ? `Add ${plural(plan.rest.days.length, 'rest day')}` : 'Nothing new'}
-                onPress={() => { s.importData(plan!.sessions, plan!.cardio, plan!.remove, plan!.rest); router.back(); }}
+                onPress={apply}
               />
             </>
           )}

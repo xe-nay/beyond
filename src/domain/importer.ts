@@ -427,3 +427,38 @@ export function weekTemplate(name: string, start: Date, days: { weekday: number;
     }),
   };
 }
+
+/** A workout or cardio session already logged in the app that an import would overwrite or remove. */
+export interface LoggedAtRisk { id: string; date: string; name: string; type: 'strength' | 'cardio'; sets: number }
+interface Applied { sessions: Session[]; cardio: CardioSession[]; remove: string[]; rest: { from: string | null; until: string | null; days: string[] } }
+const logged = (x: Session) => x.sets.length > 0 || !!x.finishedAt;
+
+/**
+ * What an import is about to take away that holds logs: anything it removes, and anything it
+ * overwrites because the file reuses its id (a plan imported before and then trained, say).
+ */
+export function logsAtRisk(applied: Applied, existing: { sessions: Session[]; cardio: CardioSession[] }): LoggedAtRisk[] {
+  const gone = new Set([...applied.remove, ...applied.sessions.map((x) => x.id), ...applied.cardio.map((x) => x.id)]);
+  return [
+    ...existing.sessions.filter((x) => gone.has(x.id) && logged(x)).map((x) => ({ id: x.id, date: x.date, name: x.name, type: 'strength' as const, sets: x.sets.filter((y) => !y.warmup).length })),
+    ...existing.cardio.filter((c) => gone.has(c.id) && c.completed).map((c) => ({ id: c.id, date: c.date, name: c.name ?? c.activity, type: 'cardio' as const, sets: 0 })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * The import with these logged entries left as they are: they are not removed, and the file's entry
+ * for that day (same id, or the same kind of session on that date) is not imported; the day is not
+ * made a rest day either.
+ */
+export function keepLogs(applied: Applied, keep: string[], existing: { sessions: Session[]; cardio: CardioSession[] }): Applied {
+  if (!keep.length) return applied;
+  const k = new Set(keep);
+  const liftDays = new Set(existing.sessions.filter((x) => k.has(x.id)).map((x) => x.date));
+  const runDays = new Set(existing.cardio.filter((c) => k.has(c.id)).map((c) => c.date));
+  return {
+    sessions: applied.sessions.filter((x) => !k.has(x.id) && !liftDays.has(x.date)),
+    cardio: applied.cardio.filter((c) => !k.has(c.id) && !runDays.has(c.date)),
+    remove: applied.remove.filter((id) => !k.has(id)),
+    rest: { ...applied.rest, days: applied.rest.days.filter((d) => !liftDays.has(d) && !runDays.has(d)) },
+  };
+}

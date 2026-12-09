@@ -859,3 +859,31 @@ test('warm-ups ahead of the first set, weights shown as kept, servings and saved
   assert.equal(total.kcal, 450);
   assert.equal(total.protein, 15);
 });
+
+test('an import never replaces a logged workout without asking: keep my logs, or replace anyway', async () => {
+  const { parseTrainingFile, applyChoices, logsAtRisk, keepLogs } = await import('./importer.ts');
+  const all = [{ id: 'bench-press', name: 'Bench Press', primary: [], secondary: [], equipment: 'barbell' }] as any;
+  const file = JSON.stringify({ format: 'beyond-training', version: 1, id: 'plan', entries: [
+    { id: 'mon', date: '2026-12-07', type: 'strength', name: 'Upper A', exercises: [{ name: 'Bench Press', sets: 3 }] },
+    { id: 'wed', date: '2026-12-09', type: 'strength', name: 'Lower A', exercises: [{ name: 'Bench Press', sets: 3 }] },
+  ] });
+  // First import: the plan. Then Monday is trained in the app, in that same imported session.
+  const first = parseTrainingFile(file, all, { sessions: [], cardio: [] });
+  const trained = first.sessions.map((x) => (x.date === '2026-12-07' ? { ...x, startedAt: '2026-12-07T18:00:00Z', finishedAt: '2026-12-07T19:00:00Z', sets: [set(8, 60, 2), set(8, 60, 1)] } : x));
+  const existing = { sessions: trained, cardio: [] };
+  // The same file again (a revised week), period replaced: Monday's logs are in the way and named.
+  const again = parseTrainingFile(file, all, existing);
+  const plan = applyChoices(again, {}, 'replace');
+  const risk = logsAtRisk(plan, existing);
+  assert.equal(risk.length, 1);
+  assert.equal(risk[0].date, '2026-12-07');
+  assert.equal(risk[0].sets, 2);
+  // Keep my logs: Monday is not imported or removed, Wednesday still is.
+  const kept = keepLogs(plan, [risk[0].id], existing);
+  assert.deepEqual(kept.sessions.map((x) => x.date), ['2026-12-09']);
+  assert.ok(!kept.remove.includes(risk[0].id));
+  assert.ok(!kept.rest.days.includes('2026-12-07'));
+  assert.equal(logsAtRisk(kept, existing).length, 0);
+  // Replace anyway: as before.
+  assert.equal(keepLogs(plan, [], existing), plan);
+});
