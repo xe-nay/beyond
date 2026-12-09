@@ -827,3 +827,35 @@ test('drop sets and rest-pause: import, plan and time left', async () => {
   // Two of three sets done: one set and the drops left.
   assert.equal(sessionLeft([{ exerciseId: 'lat', sets: 3, minReps: 10, maxReps: 15, rir: 1, restSeconds: 60, loadKg: null }], [set(12, 10, 1, { exerciseId: 'lat' }), set(12, 10, 1, { exerciseId: 'lat' })]), 105);
 });
+
+test('warm-ups ahead of the first set, weights shown as kept, servings and saved meals', async () => {
+  const { warmupAhead } = await import('./calc.ts');
+  const { formatWeight } = await import('./plates.ts');
+  const { servingOf, mealItem, mealTotal } = await import('./nutrition.ts');
+  const p: Prescription = { exerciseId: 'crunch', sets: 2, minReps: 12, maxReps: 15, rir: 3, restSeconds: 90, loadKg: null, warmupSets: 1 };
+  const live = (sets: WorkoutSet[], drafts?: Session['drafts']) => session('2026-12-09', sets, { plan: [p], finishedAt: null, drafts });
+  // Nothing done on the exercise yet: its first set is the warm-up, not "Set 1".
+  assert.deepEqual(warmupAhead(live([]), 'crunch', []), { n: 1, of: 1, reps: 5 });
+  // Warm-up logged, or switched off on the workout screen, or a working set done: the working sets.
+  assert.equal(warmupAhead(live([set(5, 30, 5, { exerciseId: 'crunch', warmup: true })]), 'crunch', []), null);
+  assert.equal(warmupAhead(live([], { crunch: { kg: 45, reps: 12, rir: 3, warmup: false, implements: 1 } }), 'crunch', []), null);
+  assert.equal(warmupAhead(live([set(12, 45, 3, { exerciseId: 'crunch' })]), 'crunch', []), null);
+  // No warm-up planned: none ahead.
+  assert.equal(warmupAhead(session('2026-12-09', [], { plan: [{ ...p, warmupSets: 0 }], finishedAt: null }), 'crunch', []), null);
+  // 47.25 kg reads 47.25 (it read 47.5 before), whole and half kilograms stay short.
+  assert.equal(formatWeight(47.25, 'kg'), '47.25');
+  assert.equal(formatWeight(47.5, 'kg'), '47.5');
+  assert.equal(formatWeight(40, 'kg'), '40');
+  assert.equal(formatWeight(103.37, 'kg'), '103.4');
+  // A serving set by hand wins over the label's; a product without one gets one.
+  assert.equal(servingOf({ servingSize: null, servingLabel: null }), null);
+  assert.deepEqual(servingOf({ servingSize: 30, servingLabel: '1 bar', myServing: { size: 45, label: '1 bowl' } }), { size: 45, label: '1 bowl', mine: true });
+  // A saved meal's item keeps the food's values per 100, or works them back from the entry.
+  const entry = { id: 'e', date: '2026-12-09', meal: 'breakfast' as const, foodId: 'oats', name: 'Oats', brand: null, image: null, amount: 80, basis: 'g' as const, nutrients: { kcal: 300, protein: 10, carbs: 48, fat: 6 }, loggedAt: '' };
+  const item = mealItem(entry);
+  assert.equal(item.per100.kcal, 375);
+  assert.equal(item.per100.protein, 12.5);
+  const total = mealTotal([item, { ...item, amount: 40 }]);
+  assert.equal(total.kcal, 450);
+  assert.equal(total.protein, 15);
+});

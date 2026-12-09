@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { exercise } from '../catalog';
-import { straight } from '../domain/calc';
+import { straight, warmupAhead } from '../domain/calc';
 import { elapsed, formatClock, phaseTitle, position, timeline } from '../domain/intervals';
 import { settingsText } from '../domain/machines';
 import { useStore } from '../store';
@@ -67,6 +67,7 @@ export function WorkoutDock() {
     const resting = rest.endsAt !== null || rest.paused !== null;
     const now = currentExercise(session);
     const name = now ? exercise(now.exerciseId)?.name ?? '' : session.name;
+    const warm = now?.of ? warmupAhead(session, now.exerciseId, useStore.getState().sessions.filter((x) => x.finishedAt)) : null;
     if (resting) {
       const remaining = rest.endsAt ? Math.max(0, (rest.endsAt - Date.now()) / 1000) : (rest.paused ?? 0) / 1000;
       body = (
@@ -76,7 +77,7 @@ export function WorkoutDock() {
               <Icon name="timer" size={14} color={colors.cyan} />
             </Ring>
             <View style={{ flex: 1 }}>
-              <T v="footnote" color={colors.cyan}>{rest.paused !== null ? 'Rest paused' : 'Rest'}{now?.of ? ` · next set ${now.set}/${now.of}` : ''}</T>
+              <T v="footnote" color={colors.cyan}>{rest.paused !== null ? 'Rest paused' : 'Rest'}{warm ? ` · next warm-up ${warm.n}/${warm.of}` : now?.of ? ` · next set ${now.set}/${now.of}` : ''}</T>
               <T v="headline" numberOfLines={1}>{name}</T>
             </View>
             <T v="title3" color={colors.cyan} style={type.num}>{formatClock(remaining)}</T>
@@ -92,7 +93,7 @@ export function WorkoutDock() {
         <Press onPress={() => router.push('/workout')} haptic={false} style={styles.row}>
           <View style={styles.icon}><Icon name="dumbbell.fill" size={15} color={colors.black} /></View>
           <View style={{ flex: 1 }}>
-            <T v="footnote" color={colors.lime}>{now?.of ? `Set ${now.set} of ${now.of}` : 'In progress'}</T>
+            <T v="footnote" color={colors.lime}>{warm ? `Warm-up ${warm.n} of ${warm.of}` : now?.of ? `Set ${now.set} of ${now.of}` : 'In progress'}</T>
             <T v="headline" numberOfLines={1}>{name}</T>
           </View>
           <T v="title3" style={type.num}>{formatClock(since)}</T>

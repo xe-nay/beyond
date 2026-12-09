@@ -10,7 +10,8 @@ import { DayFlash, shortDate } from '../../../src/components/DayFlash';
 import { DailyIntake } from '../../../src/components/DailyIntake';
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { NutritionCard } from '../../../src/components/NutritionCard';
-import { Card, Press, Row, Screen, Section, T } from '../../../src/components/ui';
+import { Card, Chip, Press, Row, Screen, Section, T } from '../../../src/components/ui';
+import { mealTotal } from '../../../src/domain/nutrition';
 import type { FoodEntry } from '../../../src/domain/types';
 import { MEALS } from '../../../src/meals';
 import { eatenOn, isPlanned, today, useStore } from '../../../src/store';
@@ -84,6 +85,20 @@ export default function Food() {
         </Press>
       )}
 
+      {/* Saved meals: log one in one go, or make one from this day's foods. */}
+      {(entries.length > 0 || s.savedMeals.length > 0) && (
+        <Section title="Meals">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} style={{ marginHorizontal: -space.lg }}>
+            <View style={{ width: space.sm }} />
+            {entries.length > 0 && <Chip icon="plus" label="Create meal" onPress={() => router.push({ pathname: '/meal-new', params: { date } })} />}
+            {[...s.savedMeals].sort((a, b) => b.lastUsed.localeCompare(a.lastUsed)).map((m) => (
+              <Chip key={m.id} icon="takeoutbag.and.cup.and.straw" label={`${m.name} · ${mealTotal(m.items).kcal} kcal`} onPress={() => router.push({ pathname: '/meal/[id]', params: { id: m.id, date } })} />
+            ))}
+            <View style={{ width: space.sm }} />
+          </ScrollView>
+        </Section>
+      )}
+
       {recent.length > 0 && (
         <Section title="Quick add">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} style={{ marginHorizontal: -space.lg }}>
@@ -145,7 +160,7 @@ function EntryRow({ e, onPress }: { e: FoodEntry; onPress: () => void }) {
         </View>
         <View style={{ flex: 1 }}>
           <T v="headline" numberOfLines={1}>{e.name}</T>
-          <T v="label" color={planned ? colors.amber : colors.dim} numberOfLines={1}>{[planned ? `Planned ${e.time}` : e.time, e.brand, `${Math.round(e.amount)} ${e.basis}`].filter(Boolean).join(' · ')}</T>
+          <T v="label" color={planned ? colors.amber : colors.dim} numberOfLines={1}>{[planned ? `Planned ${e.time}` : e.time, e.from ?? e.brand, `${Math.round(e.amount)} ${e.basis}`].filter(Boolean).join(' · ')}</T>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <T v="headline" style={type.num}>{e.nutrients.kcal}</T>

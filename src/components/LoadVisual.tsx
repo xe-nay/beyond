@@ -381,7 +381,14 @@ export function StackView({ kg, unit, onPick, pulse = 0 }: { kg: number; unit: U
   );
 }
 
-const formatNum = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
+// To the hundredth with no trailing zeros, so the field shows exactly the weight that is kept (47.25, not 47.3).
+const formatNum = (v: number) => String(Math.round(v * 100) / 100);
+
+/** A typed weight: "47,5", "47.5" and "47," all read; anything else is null. */
+export function readWeight(t: string) {
+  const n = parseFloat(t.trim().replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 
 /** The weight picker shown in a workout: visual + number + steps + kg/lb switch (+ one/two for dumbbells). */
 export function WeightControl({ kg, onChange, unit, onUnit, kind, pulse, count = 1, onCount, motion, body }: {
@@ -437,10 +444,16 @@ export function WeightControl({ kg, onChange, unit, onUnit, kind, pulse, count =
                 value={text ?? label}
                 autoFocus={bw && text === ''}
                 onFocus={() => setText(formatNum(display))}
-                onChangeText={setText}
+                // Kept as it is typed ("47,5" or "47.5"), so tapping Complete with the keyboard still up
+                // logs the number on screen, not the one from before.
+                onChangeText={(t) => {
+                  setText(t);
+                  const n = readWeight(t);
+                  if (n !== null) set(n);
+                }}
                 onBlur={() => {
-                  const n = parseFloat((text ?? '').replace(',', '.'));
-                  if (Number.isFinite(n)) set(n);
+                  const n = readWeight(text ?? '');
+                  if (n !== null) set(n);
                   else if (bw) set(0);
                   setText(null);
                 }}

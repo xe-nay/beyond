@@ -2,11 +2,11 @@ import { create } from 'zustand';
 
 import { byId } from './catalog';
 import { bodyKg, fillBodyKg, refillBodyKg } from './domain/bodyweight';
-import { sum } from './domain/nutrition';
+import { scale, sum } from './domain/nutrition';
 import { generateProgram, TEMPLATES } from './domain/program';
 import { doseNutrients, formatDose } from './domain/supplements';
 import type {
-  BodyEntry, CardioSession, Food, FoodEntry, Intake, InboxItem, IntervalPlan, Meal, SavedCardio, NutritionTargets, Prescription, Profile, Program,
+  BodyEntry, CardioSession, Food, FoodEntry, Intake, InboxItem, IntervalPlan, Meal, MealItem, SavedCardio, SavedMeal, NutritionTargets, Prescription, Profile, Program,
   RecoveryCheck, Session, Supplement, TimerSettings, WorkoutSet,
 } from './domain/types';
 import { loadJson, saveJson } from './storage';
@@ -51,6 +51,7 @@ interface Data {
   restDays: string[]; // dates an imported plan leaves empty on purpose: no program workout there
   offDays: string[]; // dates cleared by hand (a planned workout removed, a program day skipped): no program workout there
   mealPick: { date: string; meal: Meal } | null; // the meal chosen by hand: new foods that day go there until another is chosen
+  savedMeals: SavedMeal[]; // foods eaten together, saved under a name to log again in one go
 }
 
 const initial: Data = {
@@ -83,6 +84,7 @@ const initial: Data = {
   restDays: [],
   offDays: [],
   mealPick: null,
+  savedMeals: [],
 };
 
 interface Actions {
@@ -121,6 +123,12 @@ interface Actions {
   deleteFood(id: string): void;
   logFood(food: Food, amount: number, meal: Meal, date: string, nutrients: FoodEntry['nutrients'], time?: string): void;
   deleteEntry(id: string): void;
+  /** Sets (or with null removes) a food's own serving, kept for every later log. */
+  setServing(foodId: string, serving: { size: number; label: string | null } | null): void;
+  saveMeal(m: SavedMeal): void;
+  deleteMeal(id: string): void;
+  /** Logs a saved meal's foods (at the amounts given, the saved ones by default) into one meal of a day. */
+  logMeal(m: SavedMeal, items: MealItem[], meal: Meal, date: string, time?: string): void;
   saveSupplement(x: Supplement): void;
   deleteSupplement(id: string): void;
   /** Ticks or unticks a supplement as taken on a date. */
@@ -320,6 +328,28 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ entries: [...s.entries, entry] }));
   },
   deleteEntry(id) { set((s) => ({ entries: s.entries.filter((e) => e.id !== id) })); },
+  setServing(foodId, serving) {
+    set((s) => {
+      const f = s.foods[foodId];
+      if (!f) return {};
+      const { myServing: _old, ...rest } = f;
+      return { foods: { ...s.foods, [foodId]: serving && serving.size > 0 ? { ...rest, myServing: serving } : rest } };
+    });
+  },
+  saveMeal(m) { set((s) => ({ savedMeals: [...s.savedMeals.filter((x) => x.id !== m.id), m] })); },
+  deleteMeal(id) { set((s) => ({ savedMeals: s.savedMeals.filter((x) => x.id !== id) })); },
+  logMeal(m, items, meal, date, time = clock()) {
+    const at = new Date().toISOString();
+    const add: FoodEntry[] = items.filter((x) => x.amount > 0).map((x) => ({
+      id: uid(), date, meal, foodId: x.foodId, name: x.name, brand: x.brand, image: x.image, amount: Math.round(x.amount * 10) / 10, basis: x.basis,
+      nutrients: scale(x.per100, x.amount), loggedAt: at, time, from: m.name,
+    }));
+    set((s) => {
+      const foods = { ...s.foods };
+      for (const x of items) if (foods[x.foodId]) foods[x.foodId] = { ...foods[x.foodId], lastUsed: at };
+      return { entries: [...s.entries, ...add], foods, savedMeals: s.savedMeals.map((x) => (x.id === m.id ? { ...x, lastUsed: at } : x)) };
+    });
+  },
   saveSupplement(x) {
     // Today's and later ticks take the new dose and label values; earlier days keep what was recorded.
     const from = today();

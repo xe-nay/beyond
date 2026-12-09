@@ -253,6 +253,8 @@ export interface Food {
   lastUsed: string;
   /** Typed in by the user (Create food), listed under My foods to change or delete. */
   custom?: boolean;
+  /** A serving set by the user (for a product sold without one, or a different portion); it wins over the label's. */
+  myServing?: { size: number; label: string | null };
 }
 
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -270,6 +272,28 @@ export interface FoodEntry {
   nutrients: Nutrients; // for the eaten amount, frozen at log time
   loggedAt: string;
   time?: string; // "HH:MM" when it was eaten, or will be: a later time is a planned meal
+  /** Logged as part of a saved meal: its name. */
+  from?: string;
+}
+
+/** One food of a saved meal: the amount it was saved with and its values per 100 g/ml (kept, so the meal outlives the food). */
+export interface MealItem {
+  foodId: string;
+  name: string;
+  brand: string | null;
+  image: string | null;
+  basis: 'g' | 'ml';
+  amount: number;
+  per100: Nutrients;
+}
+
+/** Foods eaten together, saved under a name to log again in one go (amounts can be changed each time). */
+export interface SavedMeal {
+  id: string;
+  name: string;
+  items: MealItem[];
+  createdAt: string;
+  lastUsed: string;
 }
 
 export interface NutritionTargets {

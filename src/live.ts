@@ -6,7 +6,7 @@ import { AppState } from 'react-native';
 import { endLive, liveAvailable, liveLog, startLive, updateLive, type LiveState } from '../modules/live-activity';
 import { exercise } from './catalog';
 import { currentExercise } from './components/WorkoutDock';
-import { straight } from './domain/calc';
+import { straight, warmupAhead } from './domain/calc';
 import { elapsed, phaseTitle, position, timeline } from './domain/intervals';
 import { formatWeight } from './domain/plates';
 import type { Session } from './domain/types';
@@ -22,7 +22,7 @@ const ACTIVITY: Record<string, string> = { Running: 'figure.run', Walking: 'figu
  * RIR 2", "Drop 1 of 2 · 32 kg · to failure". The weight and reps are those set up on the workout
  * screen for that exercise; before it was opened, the plan's range and RIR.
  */
-export function nextSetText(session: Session, unit: 'kg' | 'lb'): string {
+export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Session[] = []): string {
   const now = currentExercise(session);
   const p = now && session.plan.find((x) => x.exerciseId === now.exerciseId);
   if (!now || !p || !now.of) return '';
@@ -33,6 +33,8 @@ export function nextSetText(session: Session, unit: 'kg' | 'lb'): string {
     const n = d.count ?? p.technique?.count ?? 1;
     return d.technique === 'drop' ? `Drop ${d.step ?? 1} of ${n} · ${w(d.kg)} · close to failure` : `Rest-pause ${d.step ?? 1} of ${n} · ${w(d.kg)} · as many as clean`;
   }
+  const warm = warmupAhead(session, p.exerciseId, history);
+  if (warm) return `Warm-up ${warm.n} of ${warm.of} · ${d?.kg ? `${w(d.kg)} × ${warm.reps}` : `${warm.reps} reps, light`}`;
   if (d?.warmup) return `Warm-up · ${w(d.kg)} × ${d.reps}`;
   const done = straight(session.sets.filter((x) => x.exerciseId === p.exerciseId)).length;
   const head = `Set ${Math.min(done + 1, p.sets)} of ${p.sets}`;
@@ -64,7 +66,9 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
   if (!session) return null;
   const now = currentExercise(session);
   const name = now ? exercise(now.exerciseId)?.name ?? '' : '';
-  const next = now?.of ? ` · set ${now.set} of ${now.of}` : '';
+  const history = s.sessions.filter((x) => x.finishedAt);
+  const warm = now?.of ? warmupAhead(session, now.exerciseId, history) : null;
+  const next = warm ? ` · warm-up ${warm.n} of ${warm.of}` : now?.of ? ` · set ${now.set} of ${now.of}` : '';
   if (s.rest.endsAt || s.rest.paused !== null) {
     return {
       name: session.name,
@@ -80,7 +84,7 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
         // island turns itself to "rest over" then, still showing the session's clock.
         startedAt: session.startedAt ? Date.parse(session.startedAt) : null,
         staleAt: s.rest.endsAt,
-        detail: nextSetText(session, s.profile.unit),
+        detail: nextSetText(session, s.profile.unit, history),
       },
     };
   }
@@ -94,7 +98,7 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
       accent: '#C2F95C',
       startedAt: session.startedAt ? Date.parse(session.startedAt) : Date.now(),
       total: 0,
-      detail: nextSetText(session, s.profile.unit),
+      detail: nextSetText(session, s.profile.unit, history),
     },
   };
 }

@@ -1,6 +1,6 @@
 // Open Food Facts lookup (free, ODbL, no key), portion math and starting targets.
 import { addMicros, microsFromOff, scaleMicros } from './micros.ts';
-import type { Food, Nutrients, NutritionTargets, Profile } from './types.ts';
+import type { Food, FoodEntry, MealItem, Nutrients, NutritionTargets, Profile } from './types.ts';
 
 const UA = 'Beyond/1.0 (personal iPhone app)';
 const FIELDS = 'code,product_name,product_name_en,generic_name,brands,image_front_url,image_front_small_url,nutriments,serving_size,serving_quantity,nutriscore_grade,nova_group,product_quantity_unit,quantity';
@@ -169,3 +169,26 @@ export async function searchProducts(query: string, signal?: AbortSignal): Promi
   const body = await res.json();
   return body.hits ?? [];
 }
+
+/** The serving to offer for a food: the user's own first, then the label's; null when there is none. */
+export function servingOf(food: Pick<Food, 'servingSize' | 'servingLabel' | 'myServing'>): { size: number; label: string | null; mine: boolean } | null {
+  if (food.myServing && food.myServing.size > 0) return { size: food.myServing.size, label: food.myServing.label, mine: true };
+  if (food.servingSize && food.servingSize > 0) return { size: food.servingSize, label: food.servingLabel, mine: false };
+  return null;
+}
+
+/**
+ * A logged food as an item of a saved meal: the amount eaten, and the food's values per 100 when the
+ * food is still saved (exact), else worked back from what the entry recorded.
+ */
+export function mealItem(e: FoodEntry, food?: Food): MealItem {
+  const back = (v: number | null | undefined) => (v === null || v === undefined || e.amount <= 0 ? v ?? null : Math.round((v * 100 / e.amount) * 100) / 100);
+  const per100: Nutrients = food?.per100 ?? {
+    kcal: Math.round(e.amount > 0 ? (e.nutrients.kcal * 100) / e.amount : 0), protein: back(e.nutrients.protein) ?? 0, carbs: back(e.nutrients.carbs) ?? 0, fat: back(e.nutrients.fat) ?? 0,
+    sugar: back(e.nutrients.sugar), fiber: back(e.nutrients.fiber), salt: back(e.nutrients.salt), satFat: back(e.nutrients.satFat),
+  };
+  return { foodId: e.foodId, name: e.name, brand: e.brand, image: e.image, basis: e.basis, amount: e.amount, per100 };
+}
+
+/** What a meal's items add up to, each at its amount. */
+export const mealTotal = (items: Pick<MealItem, 'per100' | 'amount'>[]): Nutrients => sum(items.map((x) => scale(x.per100, x.amount)));

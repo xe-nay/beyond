@@ -16,3 +16,10 @@ export function dayLabel(date: string, now = new Date()) {
   if (days === 1) return 'Tomorrow';
   return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 }
+
+/** A typed amount: "45", "45,5" or "45.5"; null while it is not a number yet. */
+export const readAmount = (t: string) => {
+  const n = parseFloat(t.trim().replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+export const showAmount = (n: number) => String(Math.round(n * 10) / 10);

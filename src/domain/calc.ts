@@ -421,6 +421,26 @@ export function planSets(p: Prescription, sessions: Session[], round: (kg: numbe
 }
 
 /**
+ * Warm-ups still ahead of an exercise's first working set: the next one's number, how many there are
+ * and its reps; null once a working set is logged or there are none. Before the workout screen has
+ * set anything up for the exercise this comes from the plan, so the first set is never shown as
+ * "Set 1" while its warm-ups are still to do.
+ */
+export function warmupAhead(session: Session, exerciseId: string, history: Session[]) {
+  const p = session.plan.find((x) => x.exerciseId === exerciseId);
+  if (!p) return null;
+  const mine = session.sets.filter((x) => x.exerciseId === exerciseId);
+  if (straight(mine).length) return null;
+  const d = session.drafts?.[exerciseId];
+  const ramp = planSets(p, history, (kg) => kg).warmups;
+  const logged = mine.filter((x) => x.warmup).length;
+  // A draft says what the screen is set to: a warm-up, or (switched off there) the working set.
+  if (d ? !d.warmup : logged >= ramp.length) return null;
+  const of = Math.max(ramp.length, logged + 1);
+  return { n: logged + 1, of, reps: d?.reps ?? ramp[logged]?.reps ?? 8 };
+}
+
+/**
  * Seconds of a session still to go, from what is left of its plan: each working set about 45 s of
  * lifting plus its planned rest (as the plan cards estimate), each warm-up not yet done about 30 s plus
  * 60 s, each drop or rest-pause mini-set about 20 s plus its pause. With the time already spent this

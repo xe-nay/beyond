@@ -7,9 +7,16 @@ export const toKg = (value: number, unit: Unit) => (unit === 'kg' ? value : valu
 
 /** Rounds a display weight to the step a gym can actually load. */
 export const roundTo = (value: number, step: number) => Math.round(value / step) * step;
+/**
+ * A weight as it is kept: a load on the quarter-kilogram steps the weight field keeps shows exactly
+ * (47.25 stays 47.25, never "47.5"); anything else (an estimate, a body weight) to the tenth. Pounds
+ * to the half pound. No trailing zeros.
+ */
 export const formatWeight = (kg: number, unit: Unit) => {
   const v = toDisplay(kg, unit);
-  return `${Number.isInteger(roundTo(v, 0.5)) ? roundTo(v, 0.5) : roundTo(v, 0.5).toFixed(1)}`;
+  if (unit === 'lb') return String(roundTo(v, 0.5));
+  const q = Math.round(v * 4) / 4;
+  return String(Math.abs(v - q) < 0.005 ? q : Math.round(v * 10) / 10);
 };
 
 export interface Plate {

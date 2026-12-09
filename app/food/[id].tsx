@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Icon } from '../../src/components/Icon';
 import { MacroDonut, MacroLegend, NutriScore } from '../../src/components/Nutrition';
 import { Button, Chip, Divider, Press, Row, Segmented, Stepper, T, tap } from '../../src/components/ui';
-import { scale } from '../../src/domain/nutrition';
+import { scale, servingOf } from '../../src/domain/nutrition';
 import type { Meal } from '../../src/domain/types';
 import { dayLabel, MEALS, mealNow } from '../../src/meals';
 import { clock, isPlanned, today, useStore } from '../../src/store';
@@ -18,7 +18,10 @@ export default function FoodSheet() {
   const s = useStore();
   const food = s.foods[params.id];
   const entry = params.entry ? s.entries.find((e) => e.id === params.entry) : undefined;
-  const serving = food?.servingSize && food.servingSize > 0 ? food.servingSize : null;
+  const own = food ? servingOf(food) : null;
+  const serving = own?.size ?? null;
+  // Making (or changing) the food's own serving: size and an optional name, kept for every later log.
+  const [servingEdit, setServingEdit] = useState<{ size: string; label: string } | null>(null);
 
   const [mode, setMode] = useState<'serving' | 'amount'>(entry ? 'amount' : serving ? 'serving' : 'amount');
   const [servings, setServings] = useState(entry && serving ? entry.amount / serving : 1);
@@ -92,11 +95,11 @@ export default function FoodSheet() {
         {/* Amount */}
         <View style={styles.panel}>
           {serving && (
-            <Segmented options={[{ value: 'serving', label: food.servingLabel ? `Serving · ${food.servingLabel}` : `Serving · ${serving} ${unit}` }, { value: 'amount', label: unit === 'ml' ? 'Millilitres' : 'Grams' }]}
-              value={mode} onChange={(m) => setMode(m as 'serving' | 'amount')} />
+            <Segmented options={[{ value: 'serving', label: own?.label ? `${own.label} · ${serving} ${unit}` : `Serving · ${serving} ${unit}` }, { value: 'amount', label: unit === 'ml' ? 'Millilitres' : 'Grams' }]}
+              value={mode} onChange={(m) => { setTyped(null); setMode(m as 'serving' | 'amount'); }} />
           )}
           <Row style={{ justifyContent: 'space-between' }}>
-            <Press onPress={() => (mode === 'serving' ? setServings(Math.max(0.25, servings - 0.5)) : setGrams(Math.max(1, grams - 10)))} style={styles.step}><Icon name="minus" size={18} /></Press>
+            <Press onPress={() => { setTyped(null); mode === 'serving' ? setServings(Math.max(0.25, servings - 0.5)) : setGrams(Math.max(1, grams - 10)); }} style={styles.step}><Icon name="minus" size={18} /></Press>
             <Row gap={6} style={{ alignItems: 'baseline' }}>
               <TextInput
                 // What is being typed is kept as typed (an empty field included), the amount follows each valid number.
@@ -109,14 +112,43 @@ export default function FoodSheet() {
               />
               <T v="headline" color={colors.dim}>{mode === 'serving' ? (servings === 1 ? 'serving' : 'servings') : unit}</T>
             </Row>
-            <Press onPress={() => (mode === 'serving' ? setServings(servings + 0.5) : setGrams(grams + 10))} style={styles.step}><Icon name="plus" size={18} /></Press>
+            <Press onPress={() => { setTyped(null); mode === 'serving' ? setServings(servings + 0.5) : setGrams(grams + 10); }} style={styles.step}><Icon name="plus" size={18} /></Press>
           </Row>
           <Row gap={space.sm} style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
             {(mode === 'serving' ? [0.5, 1, 1.5, 2, 3] : [30, 50, 100, 150, 250]).map((v) => (
-              <Chip key={v} label={mode === 'serving' ? `${v}×` : `${v} ${unit}`} active={(mode === 'serving' ? servings : grams) === v} onPress={() => (mode === 'serving' ? setServings(v) : setGrams(v))} />
+              <Chip key={v} label={mode === 'serving' ? `${v}×` : `${v} ${unit}`} active={(mode === 'serving' ? servings : grams) === v} onPress={() => { setTyped(null); mode === 'serving' ? setServings(v) : setGrams(v); }} />
             ))}
           </Row>
           {mode === 'serving' && <T v="label" color={colors.faint} style={{ textAlign: 'center' }}>{Math.round(amount)} {unit}</T>}
+          {/* Your own serving: for a product without one, or a portion you always take. */}
+          {servingEdit ? (
+            <View style={{ gap: space.sm }}>
+              <Row gap={space.sm}>
+                <TextInput value={servingEdit.size} onChangeText={(t) => setServingEdit({ ...servingEdit, size: t })} autoFocus keyboardType="decimal-pad" placeholder={unit === 'ml' ? 'ml' : 'g'} placeholderTextColor={colors.faint}
+                  style={[styles.field, type.num, { width: 90, textAlign: 'center' }]} />
+                <T v="label" color={colors.dim}>{unit}</T>
+                <TextInput value={servingEdit.label} onChangeText={(t) => setServingEdit({ ...servingEdit, label: t })} placeholder="Name it (1 bar, 1 bowl), optional" placeholderTextColor={colors.faint}
+                  style={[styles.field, { flex: 1 }]} />
+              </Row>
+              <Row gap={space.sm}>
+                <Button small kind="secondary" title="Cancel" style={{ flex: 1 }} onPress={() => setServingEdit(null)} />
+                {own?.mine && <Button small kind="danger" title="Remove" style={{ flex: 1 }} onPress={() => { s.setServing(food.id, null); setServingEdit(null); setTyped(null); setMode('amount'); }} />}
+                <Button small kind="lime" title="Save serving" style={{ flex: 1.4 }} disabled={!(parseFloat(servingEdit.size.replace(',', '.')) > 0)} onPress={() => {
+                  const size = Math.round(parseFloat(servingEdit.size.replace(',', '.')) * 10) / 10;
+                  if (!(size > 0)) return;
+                  s.setServing(food.id, { size, label: servingEdit.label.trim() || null });
+                  setServingEdit(null); setTyped(null); setMode('serving'); setServings(1);
+                }} />
+              </Row>
+            </View>
+          ) : (
+            <Press haptic={false} onPress={() => setServingEdit({ size: own?.mine ? String(own.size) : mode === 'amount' ? String(Math.round(grams * 10) / 10) : '', label: own?.mine ? own.label ?? '' : '' })}>
+              <Row gap={6} style={{ justifyContent: 'center' }}>
+                <Icon name={own?.mine ? 'pencil' : 'plus'} size={12} color={colors.cyan} />
+                <T v="label" color={colors.cyan}>{own?.mine ? 'Change your serving' : serving ? 'Use your own serving' : 'Make a serving'}</T>
+              </Row>
+            </Press>
+          )}
         </View>
 
         <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
@@ -181,4 +213,5 @@ const styles = StyleSheet.create({
   fav: { position: 'absolute', top: 18, right: 18, width: 38, height: 38, borderRadius: 19, backgroundColor: alpha('#FFFFFF', 0.85), alignItems: 'center', justifyContent: 'center' },
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
   step: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
+  field: { paddingVertical: 10, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface3, color: colors.text, fontSize: 16 },
 });

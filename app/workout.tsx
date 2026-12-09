@@ -263,17 +263,18 @@ export default function Workout() {
       {/* Header */}
       <Row style={{ paddingHorizontal: space.lg, paddingVertical: space.sm, justifyContent: 'space-between' }}>
         <Press onPress={() => router.back()} style={styles.round} hitSlop={8}><Icon name="chevron.down" size={18} /></Press>
-        <View style={{ alignItems: 'center' }}>
-          <T v="headline" numberOfLines={1}>{session.name}</T>
+        {/* Takes only the room between the two buttons, so a long name is cut short and Finish stays on screen. */}
+        <View style={{ alignItems: 'center', flex: 1, minWidth: 0, paddingHorizontal: space.sm }}>
+          <T v="headline" numberOfLines={1} style={{ textAlign: 'center', alignSelf: 'stretch' }}>{session.name}</T>
           {/* The clock and the weight lifted so far, side by side. */}
-          <Row gap={6}>
+          <Row gap={6} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
             <T v="footnote" color={colors.cyan} style={[type.num, { fontWeight: "600" }]}>{formatClock(elapsed)}</T>
             <T v="footnote" color={colors.faint}>·</T>
             <SessionVolume kg={volumeLoad(session.sets)} unit={unit} />
             {toGo > 0 && <T v="footnote" color={colors.faint}>· ≈ {Math.max(1, Math.round(toGo / 60))} min left</T>}
           </Row>
         </View>
-        <Button small kind="lime" title="Finish" onPress={() => router.push('/finish')} />
+        <Button small kind="lime" title="Finish" style={{ flexShrink: 0 }} onPress={() => router.push('/finish')} />
       </Row>
 
       {/* Progress across the whole session */}
