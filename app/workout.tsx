@@ -18,6 +18,9 @@ import { defaultAttachment, takesAttachment } from '../src/domain/attachments';
 import { bodyShare } from '../src/domain/bodyweight';
 import { e1rm, e1rmWithRir, fatigueIndex, liveAim, planSets, previousSets, progression, repDrop, rirToRpe, sessionLeft, setKg, straight, volumeLoad, working } from '../src/domain/calc';
 import { formatClock } from '../src/domain/intervals';
+import { chainAt, dropWeight, plannedLoad, targetAt } from '../src/domain/planV2';
+import { metricsOf, suggest, type Suggestion } from '../src/domain/rules';
+import { confirmRemove } from '../src/confirm';
 import { eachSide, fromSides, repsText } from '../src/domain/sides';
 import { dumbbellStep, formatWeight, roundTo, toDisplay, toKg } from '../src/domain/plates';
 import type { WorkoutSet } from '../src/domain/types';
@@ -29,7 +32,7 @@ import { alpha, colors, radius, space, type } from '../src/theme';
 // (kgR set means each side has its own weight, and `side` is the one the weight control is setting).
 // A drop or rest-pause chain in progress: technique, which mini-set is next (step of count), the drop
 // in percent or the pause in seconds; workKg keeps the working weight to come back to.
-interface Draft { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: 'drop' | 'restPause'; step?: number; count?: number; pct?: number; pause?: number }
+interface Draft { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: 'drop' | 'restPause'; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number }
 
 // Rest after a warm-up set: shorter between warm-ups, a little longer before the first working set.
 // App defaults; studies on warm-ups set the loads, not these rests.
@@ -49,6 +52,10 @@ export default function Workout() {
   // Moving sets logged on the wrong exercise: the one being edited, or all of this exercise's.
   const [moving, setMoving] = useState<null | 'one' | 'all'>(null);
   const [pulse, setPulse] = useState(0);
+  // A coach rule's suggestion after a set (plan v2 rules): taken or dismissed, never applied by itself.
+  const [advice2, setAdvice2] = useState<(Suggestion & { exerciseId: string }) | null>(null);
+  // One log per tap: a second tap within a moment (or a double tap) is ignored.
+  const lastLog = useRef(0);
   const [, tick] = useState(0);
   const scroll = useRef<ScrollView>(null);
   const strip = useRef<ScrollView>(null);
@@ -87,6 +94,8 @@ export default function Workout() {
   const weightText = (x: WorkoutSet) => (x.sides && x.sides.l.kg !== x.sides.r.kg ? `${kgText(x.sides.l.kg + (x.bodyKg ?? 0))}|${kgText(x.sides.r.kg + (x.bodyKg ?? 0))}` : kgText(setKg(x)));
   const done = p ? session.sets.filter((x) => x.exerciseId === p.exerciseId) : [];
   const doneWork = straight(done);
+  // The next working set's own target (plan v2 writes each set out; otherwise the exercise's one target).
+  const tgt = p ? targetAt(p, Math.min(doneWork.length, Math.max(0, p.sets - 1))) : null;
   const prev = p ? previousSets(history, p.exerciseId, session.id) : [];
   // Last sessions' rule: only before today's first working set; after it, the live suggestion speaks.
   // The equipment's step at a weight, in kg (plates, dumbbell steps), and a weight snapped to it.
@@ -111,6 +120,9 @@ export default function Workout() {
   const prevAt = (i: number) => prev[i] ?? prev[prev.length - 1];
   const fallbackKg = () => {
     if (!p) return 0;
+    // A set planned as a share of an earlier one (back-off), or at a fixed weight: as planned.
+    const own = plannedLoad(p, Math.min(doneWork.length, p.sets - 1), doneWork, null);
+    if (own.kg !== null && (p.setPlan?.[doneWork.length]?.load.mode ?? 'auto') !== 'auto') return snap(own.kg);
     const last = doneWork[doneWork.length - 1];
     if (last) return last.loadKg;
     if (planned?.workKg) return planned.workKg;
@@ -124,9 +136,11 @@ export default function Workout() {
   const firstWarm = planned && !doneWork.length && !warmLogged ? planned.warmups[0] : undefined;
   const draft: Draft = (p && drafts[p.exerciseId]) ?? {
     kg: firstWarm ? snap(baseKg * firstWarm.share) : baseKg,
-    reps: firstWarm ? firstWarm.reps : prevAt(doneWork.length)?.reps ?? doneWork[doneWork.length - 1]?.reps ?? p?.maxReps ?? 10,
+    reps: firstWarm ? firstWarm.reps : prevAt(doneWork.length)?.reps ?? doneWork[doneWork.length - 1]?.reps ?? tgt?.maxReps ?? p?.maxReps ?? 10,
     // Warm-ups start at "5+" in reserve; rated lower, they feed the suggestion for the working sets.
-    rir: firstWarm ? 5 : p?.rir ?? 2,
+    // Effort is entered, never copied from the plan (a planned RIR logged as actual would mislead the
+    // suggestions); warm-ups start at "5+".
+    rir: firstWarm ? 5 : null,
     warmup: !!firstWarm,
     implements: doneWork[doneWork.length - 1]?.implements ?? prevAt(0)?.implements ?? defaultImplements(ex),
     ...(firstWarm ? { workKg: baseKg } : {}),
@@ -170,47 +184,98 @@ export default function Workout() {
   const toGo = sessionLeft(plan, session.sets);
   const timeShare = elapsed + toGo > 0 ? elapsed / (elapsed + toGo) : 0;
 
+  // The steps chained to a working set, and the one a chain in progress is at (a chain started by hand
+  // uses the same drop or pause on every step).
+  const stepsOf = (d: Draft) => (d.chainOf !== undefined && p ? chainAt(p, d.chainOf) : []);
+  const stepAtNow = (d: Draft) => stepsOf(d)[(d.step ?? 1) - 1];
+  // A drop's weight from the step before it; null when the equipment has nothing lighter.
+  const dropFrom = (kg: number, pct: number) => dropWeight(kg, pct, snap, stepAt(kg));
+  const chainStart = (steps: ReturnType<typeof chainAt>, from: { kg: number; reps: number }, of: number) => {
+    const first = steps[0];
+    if (first.kind === 'restPause') s.startRest(first.restBeforeSeconds, p!.exerciseId, session.id); else s.stopRest();
+    return {
+      technique: first.kind, step: 1, count: steps.length, chainOf: of, workKg: from.kg, rir: null,
+      pct: 100 - (first.loadPercent ?? 80), pause: first.restBeforeSeconds,
+      kg: first.kind === 'drop' ? dropFrom(from.kg, first.loadPercent ?? 80) ?? from.kg : from.kg,
+      reps: first.kind === 'drop' ? Math.min(first.maxReps, from.reps) : Math.min(first.maxReps, Math.max(3, Math.round(from.reps / 3))),
+    } satisfies Partial<Draft>;
+  };
+  // Ends a chain (all steps done, skipped or ended): back to the working weight, then the normal rest.
+  const endChain = (d: Draft) => {
+    const of = d.chainOf ?? doneWork.length - 1;
+    setDraft({ technique: undefined, step: undefined, count: undefined, pct: undefined, pause: undefined, chainOf: undefined, kg: d.workKg ?? baseKg, workKg: undefined, reps: prev[doneWork.length]?.reps ?? targetAt(p!, Math.min(of + 1, p!.sets - 1)).maxReps, rir: null });
+    afterSet(of);
+  };
+  // Skips the chain's current step on purpose (kept with the session), then the next step or the rest.
+  const skipStep = () => {
+    if (!p || !draft.technique) return;
+    const ext = stepAtNow(draft);
+    if (ext) s.patchSession(session.id, { skipped: [...(session.skipped ?? []), { id: ext.id, at: new Date().toISOString(), reason: 'skipped' }] });
+    nextStep(draft, draft.kg);
+  };
+  const nextStep = (d: Draft, lastKg: number) => {
+    const step = (d.step ?? 1) + 1;
+    if (step > (d.count ?? 1)) return endChain(d);
+    const ext = stepsOf(d)[step - 1];
+    const kindOf = ext?.kind ?? d.technique!;
+    const pct = ext ? 100 - (ext.loadPercent ?? 80) : d.pct ?? 20;
+    const pause = ext?.restBeforeSeconds ?? d.pause ?? 15;
+    if (kindOf === 'restPause') s.startRest(pause, p!.exerciseId, session.id); else s.stopRest();
+    setDraft({ step, technique: kindOf, pct, pause, kg: kindOf === 'drop' ? dropFrom(lastKg, 100 - pct) ?? lastKg : lastKg, rir: null, ...(ext ? { reps: Math.min(ext.maxReps, d.reps) } : {}) });
+  };
+
   const complete = () => {
     if (!p) return;
+    // A double tap logs once.
+    const now = Date.now();
+    if (now - lastLog.current < 700) return;
+    lastLog.current = now;
     if (editing) {
       s.updateSet(session.id, editing, { ...entered, ...(attach ? { attachment: attach } : {}), rir: draft.rir, warmup: draft.warmup, implements: draft.implements });
       setEditing(null);
       return;
     }
-    s.logSet(session.id, { exerciseId: p.exerciseId, ...entered, ...(attach ? { attachment: attach } : {}), rir: draft.rir, warmup: draft.warmup, implements: kind === 'dumbbell' || kind === 'kettlebell' ? draft.implements : undefined, ...(draft.technique ? { technique: draft.technique } : {}) });
+    // What the plan asked of this set, kept with it whatever the plan becomes.
+    const ext = draft.technique ? stepAtNow(draft) : undefined;
+    const target = draft.warmup ? undefined : draft.technique
+      ? { kind: 'extension' as const, minReps: 1, maxReps: ext?.maxReps ?? 30, rir: ext?.rir ?? 0, ...(ext ? { extensionId: ext.id } : {}) }
+      : tgt ? { setId: tgt.id, kind: tgt.kind, minReps: tgt.minReps, maxReps: tgt.maxReps, rir: tgt.rir, kg: plannedLoad(p, doneWork.length, doneWork, null).kg } : undefined;
+    s.logSet(session.id, { exerciseId: p.exerciseId, ...entered, ...(attach ? { attachment: attach } : {}), rir: draft.rir, warmup: draft.warmup, implements: kind === 'dumbbell' || kind === 'kettlebell' ? draft.implements : undefined, ...(draft.technique ? { technique: draft.technique } : {}), ...(target ? { target } : {}) });
     thud();
     setPulse((n) => n + 1);
-    // Inside a drop or rest-pause chain: the next mini-set straight away, or back to the plan after the last.
-    if (draft.technique) {
-      const step = (draft.step ?? 1) + 1;
-      if (step <= (draft.count ?? 1)) {
-        if (draft.technique === 'restPause') s.startRest(draft.pause ?? 15, p.exerciseId, session.id);
-        return setDraft({ step, kg: draft.technique === 'drop' ? snap(draft.kg * (1 - (draft.pct ?? 20) / 100)) : draft.kg, rir: 0 });
-      }
-      setDraft({ technique: undefined, step: undefined, count: undefined, pct: undefined, pause: undefined, kg: draft.workKg ?? baseKg, workKg: undefined, reps: prev[doneWork.length]?.reps ?? workReps, rir: p.rir });
-      return afterSet();
-    }
-    // A planned drop set or rest-pause starts right after its working set (the last one, or every one).
-    const t = p.technique;
-    if (t && !draft.warmup && (t.on === 'all' || doneWork.length + 1 >= p.sets)) {
-      if (t.kind === 'restPause') s.startRest(t.restSeconds ?? 15, p.exerciseId, session.id); else s.stopRest();
-      return setDraft({ technique: t.kind, step: 1, count: t.count, pct: t.dropPercent ?? 20, pause: t.restSeconds ?? 15, workKg: draft.kg,
-        kg: t.kind === 'drop' ? snap(draft.kg * (1 - (t.dropPercent ?? 20) / 100)) : draft.kg, reps: t.kind === 'drop' ? draft.reps : Math.max(3, Math.round(draft.reps / 3)), rir: 0 });
-    }
+    // Inside a drop or rest-pause chain: the next step straight away, or back to the plan after the last.
+    if (draft.technique) return nextStep(draft, draft.kg);
     if (draft.warmup) {
       const nextWarm = ramp[warmLogged + 1];
-      if (s.timer.autoStart) s.startRest(nextWarm ? WARM_REST : LAST_WARM_REST, p.exerciseId, session.id);
+      // Rests between warm-ups: as the plan writes them, else the app's defaults.
+      const planned = p.warmups?.[warmLogged]?.rest;
+      if (s.timer.autoStart) s.startRest(planned ?? (nextWarm ? WARM_REST : LAST_WARM_REST), p.exerciseId, session.id);
       return setDraft(nextWarm
         ? { kg: nextWarm.kg, reps: nextWarm.reps, rir: 5, repsR: undefined, kgR: undefined, side: undefined }
-        : { warmup: false, kg: draft.workKg ?? baseKg, reps: workReps, rir: p.rir, workKg: undefined, repsR: undefined, kgR: undefined, side: undefined });
+        : { warmup: false, kg: draft.workKg ?? baseKg, reps: workReps, rir: null, workKg: undefined, repsR: undefined, kgR: undefined, side: undefined });
     }
-    // Same weight for the next set; reps start from what that set did last time.
-    // One-sided: both sides start again from the left's reps; each side keeps its weight.
-    setDraft({ reps: prev[doneWork.length + 1]?.reps ?? draft.reps, repsR: undefined });
-    afterSet();
+    const index0 = doneWork.length; // this set's number, from 0
+    // Coach rules from the plan: a suggestion to take or leave, never applied by itself.
+    if (session.rules?.length && tgt) {
+      const fired = new Set((session.adjustments ?? []).map((x) => `${x.rule}:${x.exerciseId}`));
+      const due = suggest(session.rules, metricsOf({ reps: entered.reps, rir: draft.rir }, tgt), { exerciseId: p.exerciseId, occurrence: p.occurrence }, fired)[0];
+      if (due) setAdvice2({ ...due, exerciseId: p.exerciseId });
+    }
+    // Drop and rest-pause steps chained to this set start right away (optional ones skipped when a
+    // coach suggestion to skip them was taken).
+    const skipOptional = (session.skipped ?? []).some((x) => x.id === `optional-extensions:${p.exerciseId}`);
+    const steps = chainAt(p, index0).filter((x) => !(skipOptional && x.optional));
+    if (steps.length) return setDraft(chainStart(steps, { kg: draft.kg, reps: entered.reps }, index0));
+    // The next set: its planned weight when it has one (a back-off from what was just lifted), else the
+    // same weight; reps from what that set did last time, else its target.
+    const nextT = index0 + 1 < p.sets ? targetAt(p, index0 + 1) : null;
+    const nextKg = nextT && nextT.load.mode !== 'auto' ? plannedLoad(p, index0 + 1, [...doneWork, { ...doneWork[0], loadKg: entered.loadKg }], null).kg : null;
+    setDraft({ reps: prev[index0 + 1]?.reps ?? (nextT && p.setPlan ? nextT.maxReps : draft.reps), repsR: undefined, rir: null, ...(nextKg !== null ? { kg: snap(nextKg) } : {}) });
+    afterSet(index0);
   };
 
-  // A drop set started by hand after the set just logged: 20% lighter, then as the plan says next.
+  // A drop set or rest-pause started by hand after the set just logged: as the plan's technique says
+  // when there is one, else 20% lighter twice, or three mini-sets after 15 s.
   const startDrop = (kindOf: 'drop' | 'restPause') => {
     if (!p) return;
     const last = doneWork[doneWork.length - 1];
@@ -218,29 +283,53 @@ export default function Workout() {
     const t = p.technique?.kind === kindOf ? p.technique : undefined;
     s.stopRest();
     if (kindOf === 'restPause') s.startRest(t?.restSeconds ?? 15, p.exerciseId, session.id);
-    setDraft({ technique: kindOf, step: 1, count: t?.count ?? (kindOf === 'drop' ? 2 : 3), pct: t?.dropPercent ?? 20, pause: t?.restSeconds ?? 15, workKg: last.loadKg,
-      kg: kindOf === 'drop' ? snap(last.loadKg * (1 - (t?.dropPercent ?? 20) / 100)) : last.loadKg, reps: kindOf === 'drop' ? last.reps : Math.max(3, Math.round(last.reps / 3)), rir: 0, warmup: false });
+    const pct = t?.dropPercent ?? 20;
+    setDraft({ technique: kindOf, step: 1, count: t?.count ?? (kindOf === 'drop' ? 2 : 3), pct, pause: t?.restSeconds ?? 15, workKg: last.loadKg, chainOf: undefined,
+      kg: kindOf === 'drop' ? dropFrom(last.loadKg, 100 - pct) ?? last.loadKg : last.loadKg, reps: kindOf === 'drop' ? last.reps : Math.max(3, Math.round(last.reps / 3)), rir: null, warmup: false });
   };
 
-  // After a working set (or the end of its drop chain): rest, then supersets and the next exercise.
-  const afterSet = () => {
+  // After a working set (or the end of its chain): rest, then groups and the next exercise. In a group
+  // (superset, giant set, circuit) the next member follows after its short transition; the round's
+  // rest comes after the last member.
+  const afterSet = (setNo = doneWork.length) => {
     if (!p) return;
-    // Supersets: go to the next exercise in the group that still has sets; rest after a full round.
     const after = useStore.getState().sessions.find((x) => x.id === session.id)!;
     const left = (i: number) => plan[i].sets - straight(after.sets.filter((x) => x.exerciseId === plan[i].exerciseId)).length;
+    const rest = targetAt(p, Math.min(setNo, p.sets - 1)).restSeconds;
+    const group = p.superset ? after.groups?.find((g) => g.id === p.superset) : undefined;
     if (p.superset) {
-      const group = plan.map((x, i) => ({ x, i })).filter(({ x, i }) => x.superset === p.superset && left(i) > 0);
-      const nextIn = group.find(({ i }) => i > index) ?? group[0];
+      const members = plan.map((x, i) => ({ x, i })).filter(({ x, i }) => x.superset === p.superset && left(i) > 0);
+      const nextIn = members.find(({ i }) => i > index) ?? members[0];
       if (nextIn && nextIn.i !== index) {
         setIndex(nextIn.i);
-        if (nextIn.i > index) return;
+        if (nextIn.i > index) {
+          if (group?.transitionSeconds && s.timer.autoStart) s.startRest(group.transitionSeconds, plan[nextIn.i].exerciseId, session.id);
+          return;
+        }
       }
     }
-    if (s.timer.autoStart && left(index) >= 0) s.startRest(p.restSeconds, p.exerciseId, session.id);
+    if (s.timer.autoStart && left(index) >= 0) s.startRest(group ? group.roundRestSeconds || rest : rest, p.exerciseId, session.id);
     if (left(index) <= 0) {
       const nextIdx = plan.findIndex((_, i) => i > index && left(i) > 0);
       if (nextIdx >= 0) setTimeout(() => setIndex(nextIdx), 350);
     }
+  };
+
+  // Takes or leaves a coach suggestion; the answer is kept with the session either way.
+  const answer = (a: Suggestion & { exerciseId: string }, accepted: boolean) => {
+    setAdvice2(null);
+    const now = new Date().toISOString();
+    s.patchSession(session.id, {
+      adjustments: [...(session.adjustments ?? []), { at: now, rule: a.rule, exerciseId: a.exerciseId, text: a.text, accepted }],
+      ...(accepted && a.action === 'skipOptionalExtensions' ? { skipped: [...(session.skipped ?? []), { id: `optional-extensions:${a.exerciseId}`, at: now, reason: `rule ${a.rule}` }] } : {}),
+    });
+    if (!accepted) return;
+    if (a.action === 'addRestSeconds' && a.amount) {
+      const r = useStore.getState().rest;
+      const left = r.endsAt ? Math.max(0, (r.endsAt - Date.now()) / 1000) : 0;
+      s.startRest(Math.max(5, Math.round(left + a.amount)), a.exerciseId, session.id);
+    }
+    if (a.action === 'changeLoadPercent' && a.amount && p) setDraft({ kg: snap(draft.kg * (1 + a.amount / 100)) });
   };
 
   const editSet = (set: WorkoutSet) => {
@@ -276,6 +365,23 @@ export default function Workout() {
         </View>
         <Button small kind="lime" title="Finish" style={{ flexShrink: 0 }} onPress={() => router.push('/finish')} />
       </Row>
+
+      {/* Short on time: the plan's optional exercises not started yet can be left out, with the time saved. */}
+      {(() => {
+        const optional = plan.filter((x) => x.priority === 'optional' && !session.sets.some((y) => y.exerciseId === x.exerciseId));
+        if (!optional.length) return null;
+        const saves = Math.round(sessionLeft(optional, []) / 60);
+        return (
+          <Press haptic={false} onPress={() => confirmRemove(`Leave out ${optional.length} optional exercise${optional.length === 1 ? '' : 's'}?`, `${optional.map((x) => exercise(x.exerciseId)?.name ?? x.exerciseId).join(', ')}. About ${saves} min less. The plan marks them optional; they are kept in the record as skipped.`, 'Leave out', () => {
+            const at = new Date().toISOString();
+            const keep = plan.filter((x) => !optional.includes(x));
+            s.patchSession(session.id, { plan: keep, skipped: [...(session.skipped ?? []), ...optional.map((x) => ({ id: x.exerciseId, at, reason: 'short on time' }))] });
+            setIndex(0);
+          })} style={{ paddingHorizontal: space.lg, paddingBottom: space.xs }}>
+            <T v="footnote" color={colors.cyan}>Short on time? Leave out {optional.length} optional · ≈{saves} min</T>
+          </Press>
+        );
+      })()}
 
       {/* Progress across the whole session */}
       <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
@@ -327,14 +433,39 @@ export default function Workout() {
                 <View style={{ flex: 1 }}>
                   <T v="title" numberOfLines={2}>{ex.name}</T>
                   <T v="label" color={colors.dim}>
-                    {p.sets} × {p.minReps === p.maxReps ? p.minReps : `${p.minReps}–${p.maxReps}`} · RIR {p.rir} · rest {formatClock(p.restSeconds)}
+                    {planLine(p)}
                   </T>
+                  {(p.setup || p.notes) && (
+                    <T v="footnote" color={colors.faint} numberOfLines={2}>{[p.setup?.benchAngleDeg !== undefined ? `Bench ${p.setup.benchAngleDeg}°` : null, p.setup?.grip, p.setup?.equipmentProfileId, p.notes].filter(Boolean).join(' · ')}</T>
+                  )}
                 </View>
                 <Press onPress={() => router.push({ pathname: '/prescription', params: { session: session.id, index } })} style={styles.round}><Icon name="pencil" size={15} /></Press>
                 <Press onPress={() => router.push({ pathname: '/swap', params: { session: session.id, index } })} style={styles.round}><Icon name="arrow.left.arrow.right" size={15} /></Press>
                 <Press onPress={() => router.push(`/exercise/${ex.id}`)} style={styles.round}><Icon name="info.circle" size={16} /></Press>
               </Row>
             </View>
+
+            {/* Your setup for this exercise (seat, pad, pulley, angle), kept for next time. */}
+            <TextInput
+              key={`setup-${p.exerciseId}`}
+              placeholder="Your setup · seat, pad, pulley, angle"
+              placeholderTextColor={colors.faint}
+              defaultValue={s.setups[p.exerciseId] ?? ''}
+              onEndEditing={(e) => s.set({ setups: { ...s.setups, [p.exerciseId]: e.nativeEvent.text.trim() } })}
+              style={styles.setupNote}
+            />
+
+            {/* A coach rule from the plan: take it or leave it; either way it is kept with the session. */}
+            {advice2 && advice2.exerciseId === p.exerciseId && (
+              <Card style={{ gap: space.sm, borderColor: alpha(colors.cyan, 0.4) }}>
+                <Row gap={space.sm}><Icon name="lightbulb" size={15} color={colors.cyan} /><T v="headline" style={{ flex: 1 }}>{advice2.text}</T></Row>
+                <T v="footnote" color={colors.dim}>Because {advice2.why}.</T>
+                <Row gap={space.sm}>
+                  <Button small kind="secondary" title="Not now" style={{ flex: 1 }} onPress={() => { answer(advice2, false); }} />
+                  <Button small kind="primary" title="Do it" style={{ flex: 1 }} onPress={() => { answer(advice2, true); }} />
+                </Row>
+              </Card>
+            )}
 
             {/* One suggestion: live from the latest rated set when there is one, else the double-progression rule. */}
             {aim ? (() => {
@@ -403,14 +534,23 @@ export default function Workout() {
               {rows.map((set, i) => {
                 const pv = prev[i];
                 const next = !set && i === doneWork.length && !draft.warmup;
+                // Plan v2 sets each have their own target: shown above the set when they differ.
+                const t = p.setPlan?.[i];
+                const varied = !!p.setPlan && p.setPlan.some((x) => x.kind !== 'working' || x.minReps !== p.setPlan![0].minReps || x.maxReps !== p.setPlan![0].maxReps || x.rir !== p.setPlan![0].rir || x.load.mode === 'relative');
+                const rowKg = !set && !next && t && t.load.mode !== 'auto' ? plannedLoad(p, i, doneWork, null).kg : null;
                 return (
                   <Animated.View key={set?.id ?? `p${i}`} layout={reduced ? undefined : LinearTransition.duration(200)}>
+                    {varied && t && (
+                      <T v="caption" color={next ? colors.cyan : colors.faint} style={{ paddingLeft: space.md, paddingTop: 4, textTransform: 'none' }}>
+                        {t.kind === 'topSet' ? 'Top set' : t.kind === 'backOff' ? 'Back-off' : `Set ${i + 1}`} · {t.minReps === t.maxReps ? t.minReps : `${t.minReps}–${t.maxReps}`} reps · RIR {t.rir}{t.load.mode === 'relative' ? ` · ${t.load.percent}% of set ${(p.setPlan!.findIndex((x) => x.id === (t.load as { ref: string }).ref)) + 1}` : ''}{t.extensions?.length ? ` · then ${t.extensions.map((x) => (x.kind === 'drop' ? `drop ${x.loadPercent}%` : `rest-pause ${x.restBeforeSeconds}s`)).join(', ')}` : ''}
+                      </T>
+                    )}
                     <Press onPress={() => set && editSet(set)} haptic={false} disabled={!set}>
                       <Row style={[styles.setRow, next && styles.setNext, editing === set?.id && styles.setEditing]}>
                         <T v="label" color={next ? colors.cyan : colors.dim} style={{ width: 28, fontWeight: '700' }}>{i + 1}</T>
                         <T v="label" color={colors.faint} style={[type.num, { flex: 1 }]}>{pv ? `${weightText(pv)}×${repsText(pv)}` : '—'}</T>
                         <T v="headline" color={set ? colors.text : colors.faint} style={[type.num, { width: 92, textAlign: 'right' }]}>
-                          {set ? `${set.implements === 2 ? '2×' : ''}${weightText(set)} × ${repsText(set)}` : `${draft.implements === 2 && (kind === 'dumbbell' || kind === 'kettlebell') ? '2×' : ''}${kgText(workingKg + bodyNow)}${next && split ? `|${kgText(right.kg + bodyNow)}` : ''} × ${next ? (oneSide ? `${left.reps}|${right.reps}` : draft.reps) : pv ? repsText(pv) : p.maxReps}`}
+                          {set ? `${set.implements === 2 ? '2×' : ''}${weightText(set)} × ${repsText(set)}` : `${draft.implements === 2 && (kind === 'dumbbell' || kind === 'kettlebell') ? '2×' : ''}${kgText((rowKg !== null ? snap(rowKg) : workingKg) + bodyNow)}${next && split ? `|${kgText(right.kg + bodyNow)}` : ''} × ${next ? (oneSide ? `${left.reps}|${right.reps}` : draft.reps) : pv ? repsText(pv) : p.maxReps}`}
                         </T>
                         <T v="label" color={colors.dim} style={[type.num, { width: 40, textAlign: 'right' }]}>{set ? set.rir ?? '—' : ''}</T>
                         <View style={{ width: 34, alignItems: 'flex-end' }}>
@@ -439,7 +579,9 @@ export default function Workout() {
                       <Row style={[styles.setRow, styles.chainRow, styles.setNext, { paddingLeft: space.md + 10 * ((chains[set.id]?.length ?? 0) + 1) }]}>
                         <Icon name="arrow.turn.down.right" size={12} color={colors.cyan} />
                         <T v="label" color={colors.cyan} style={{ flex: 1, fontWeight: '700' }}>
-                          {draft.technique === 'drop' ? `Drop ${draft.step} of ${draft.count} · −${draft.pct}%, no rest` : `Mini-set ${draft.step} of ${draft.count} · ${draft.pause}s pause`}
+                          {draft.technique === 'drop'
+                            ? (done[done.length - 1]?.loadKg ?? Infinity) <= draft.kg ? `Drop ${draft.step} of ${draft.count} · nothing lighter here: set a weight or skip` : `Drop ${draft.step} of ${draft.count} · −${draft.pct}%, no rest`
+                            : `Mini-set ${draft.step} of ${draft.count} · ${draft.pause}s pause`}{stepAtNow(draft)?.optional ? ' · optional' : ''}
                         </T>
                         <T v="headline" color={colors.text} style={[type.num, { width: 92, textAlign: 'right' }]}>{kgText(draft.kg + bodyNow)} × {draft.reps}</T>
                         <View style={{ width: 74 }} />
@@ -463,7 +605,12 @@ export default function Workout() {
                   <Press onPress={() => startDrop('restPause')}><Row gap={4}><Icon name="pause.circle" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>Rest-pause</T></Row></Press>
                 )}
                 {draft.technique && !editing && (
-                  <Press onPress={() => setDraft({ technique: undefined, step: undefined, count: undefined, kg: draft.workKg ?? baseKg, workKg: undefined, rir: p.rir })}>
+                  <Press onPress={skipStep}>
+                    <Row gap={4}><Icon name="forward.end" size={13} color={colors.dim} /><T v="label" color={colors.dim}>Skip step</T></Row>
+                  </Press>
+                )}
+                {draft.technique && !editing && (
+                  <Press onPress={() => endChain(draft)}>
                     <Row gap={4}><Icon name="xmark" size={13} color={colors.dim} /><T v="label" color={colors.dim}>End chain</T></Row>
                   </Press>
                 )}
@@ -639,6 +786,25 @@ function EffortNumbers({ sets, draft, unit }: { sets: WorkoutSet[]; draft: Draft
   );
 }
 
+/** The plan line under an exercise: "3 × 8–12 · RIR 2 · rest 2:00", or for sets written out one by one
+ * "Top 6–8 @1 · 2 back-off 8–12 @2 · rest 3:00". */
+function planLine(p: import('../src/domain/types').Prescription) {
+  const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
+  if (!p.setPlan || p.setPlan.every((x) => x.kind === 'working' && x.minReps === p.minReps && x.maxReps === p.maxReps && x.rir === p.rir && x.load.mode !== 'relative'))
+    return `${p.sets} × ${range(p.minReps, p.maxReps)} · RIR ${p.rir} · rest ${formatClock(p.restSeconds)}`;
+  const parts: string[] = [];
+  for (const t of p.setPlan) {
+    const label = t.kind === 'topSet' ? 'top' : t.kind === 'backOff' ? 'back-off' : 'set';
+    const text = `${range(t.minReps, t.maxReps)} @${t.rir}`;
+    const last = parts[parts.length - 1];
+    const m = last?.match(/^(\d+) (.*)$/);
+    if (m && m[2] === `${label} ${text}`) parts[parts.length - 1] = `${+m[1] + 1} ${label} ${text}`;
+    else if (last === `${label} ${text}`) parts[parts.length - 1] = `2 ${label} ${text}`;
+    else parts.push(`${label} ${text}`);
+  }
+  return `${parts.join(' · ')} · rest ${formatClock(p.restSeconds)}`.replace(/^./, (c) => c.toUpperCase());
+}
+
 const styles = StyleSheet.create({
   round: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   chainRow: { paddingVertical: 8, gap: 6, backgroundColor: alpha(colors.cyan, 0.03) },
@@ -660,6 +826,7 @@ const styles = StyleSheet.create({
   side: { flex: 1, gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'transparent' },
   sideOn: { borderColor: colors.cyan, backgroundColor: alpha(colors.cyan, 0.08) },
   toggle: { paddingHorizontal: space.lg, height: 36, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.hairline, justifyContent: 'center' },
+  setupNote: { paddingVertical: 9, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 14, marginTop: -space.sm },
   notes: { minHeight: 70, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, padding: space.md, fontSize: 15 },
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm, backgroundColor: alpha('#000000', 0.88) },
 });

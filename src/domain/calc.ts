@@ -454,6 +454,12 @@ export function sessionLeft(plan: Prescription[], sets: WorkoutSet[]): number {
     const sets_ = Math.max(0, p.sets - doneStraight);
     const warmPlanned = p.warmups?.length ?? p.warmupSets ?? 0;
     const warm = doneStraight ? 0 : Math.max(0, warmPlanned - mine.filter((x) => x.warmup).length);
+    if (p.setPlan) {
+      // Plan v2: each remaining set with its own rest and its own chained steps.
+      for (const x of p.setPlan.slice(doneStraight)) t += 45 + x.restSeconds + (x.extensions ?? []).reduce((n, e) => n + 20 + (e.kind === 'restPause' ? e.restBeforeSeconds : 5), 0);
+      t += warm * 90;
+      continue;
+    }
     const tech = p.technique ? (p.technique.on === 'all' ? sets_ : sets_ ? 1 : 0) * p.technique.count : 0;
     t += sets_ * (45 + p.restSeconds) + warm * 90 + tech * (20 + (p.technique?.kind === 'restPause' ? p.technique.restSeconds ?? 15 : 5));
   }

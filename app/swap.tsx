@@ -21,7 +21,10 @@ export default function Swap() {
     : s.programs.find((x) => x.id === program)?.days.find((d) => d.id === day)?.exercises[i];
   const e = current && byId[current.exerciseId];
   if (!e || !current) return null;
-  const list = substitutes(e, exercises, s.profile.equipment, 20);
+  // The plan's own alternatives first (with the reason it gives), then matches by muscle and equipment.
+  const planned = (current.alternatives ?? []).flatMap((a) => (byId[a.exerciseId] ? [{ ...byId[a.exerciseId], why: a.reason }] : []));
+  const list = [...planned, ...substitutes(e, exercises, s.profile.equipment, 20).filter((x) => !planned.some((y) => y.id === x.id)).map((x) => ({ ...x, why: '' }))];
+  const why: Record<string, string> = { equipmentUnavailable: 'If the equipment is busy or missing', preference: 'Preference', discomfort: 'If it feels wrong today' };
 
   return (
     <FlatList
@@ -37,8 +40,19 @@ export default function Swap() {
       renderItem={({ item }) => (
         <Press
           onPress={() => {
-            const patch = { exerciseId: item.id, loadKg: null };
-            if (sessionId) s.patchPlan(sessionId, i, patch);
+            // Weights never carry over between different exercises or machines: planned fixed weights
+            // become "from this exercise's own history".
+            const setPlan = current.setPlan?.map((t) => (t.load.mode === 'fixedKg' ? { ...t, load: { mode: 'auto' as const } } : t));
+            const patch = { exerciseId: item.id, loadKg: null, attachment: undefined, ...(setPlan ? { setPlan } : {}) };
+            if (sessionId) {
+              const ses = s.sessions.find((x) => x.id === sessionId)!;
+              s.patchPlan(sessionId, i, patch);
+              // The swap is kept with the session, and a group follows the new exercise.
+              s.patchSession(sessionId, {
+                adjustments: [...(ses.adjustments ?? []), { at: new Date().toISOString(), rule: 'swap', exerciseId: e.id, text: `${e.name} → ${item.name}`, accepted: true }],
+                ...(ses.groups ? { groups: ses.groups.map((g) => ({ ...g, members: g.members.map((m) => (m === e.id ? item.id : m)) })) } : {}),
+              });
+            }
             else s.updatePrescription(program!, day!, i, patch);
             router.back();
           }}>
@@ -47,6 +61,7 @@ export default function Swap() {
             <View style={{ flex: 1, gap: 2 }}>
               <T v="headline" numberOfLines={1}>{item.name}</T>
               <T v="label" color={colors.dim} numberOfLines={1}>{EQUIPMENT_LABEL[item.equipment]} · {item.primary.map((r) => REGION_NAMES[r]).join(', ')}</T>
+              {item.why ? <T v="caption" color={colors.cyan} style={{ textTransform: 'none' }}>In your plan · {why[item.why] ?? item.why}</T> : null}
             </View>
             <Icon name="arrow.left.arrow.right" size={14} color={colors.cyan} />
           </Row>

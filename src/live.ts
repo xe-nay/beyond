@@ -7,6 +7,7 @@ import { endLive, liveAvailable, liveLog, startLive, updateLive, type LiveState 
 import { exercise } from './catalog';
 import { currentExercise } from './components/WorkoutDock';
 import { straight, warmupAhead } from './domain/calc';
+import { targetAt } from './domain/planV2';
 import { elapsed, phaseTitle, position, timeline } from './domain/intervals';
 import { formatWeight } from './domain/plates';
 import type { Session } from './domain/types';
@@ -27,7 +28,7 @@ export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Sessio
   const p = now && session.plan.find((x) => x.exerciseId === now.exerciseId);
   if (!now || !p || !now.of) return '';
   const d = session.drafts?.[p.exerciseId];
-  const range = p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`;
+
   const w = (kg: number) => `${formatWeight(kg, unit)} ${unit}${d?.implements === 2 ? ' each' : ''}`;
   if (d?.technique) {
     const n = d.count ?? p.technique?.count ?? 1;
@@ -37,8 +38,12 @@ export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Sessio
   if (warm) return `Warm-up ${warm.n} of ${warm.of} · ${d?.kg ? `${w(d.kg)} × ${warm.reps}` : `${warm.reps} reps, light`}`;
   if (d?.warmup) return `Warm-up · ${w(d.kg)} × ${d.reps}`;
   const done = straight(session.sets.filter((x) => x.exerciseId === p.exerciseId)).length;
-  const head = `Set ${Math.min(done + 1, p.sets)} of ${p.sets}`;
-  return d && d.kg > 0 ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${p.rir}` : `${head} · ${range} reps · RIR ${p.rir}`;
+  // Plan v2: the set's own target (a top set, a back-off).
+  const t = targetAt(p, Math.min(done, p.sets - 1));
+  const kindWord = t.kind === 'topSet' ? 'Top set' : t.kind === 'backOff' ? 'Back-off' : 'Set';
+  const head = `${kindWord} ${Math.min(done + 1, p.sets)} of ${p.sets}`;
+  const range = t.minReps === t.maxReps ? `${t.minReps}` : `${t.minReps}–${t.maxReps}`;
+  return d && d.kg > 0 ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${t.rir}` : `${head} · ${range} reps · RIR ${t.rir}`;
 }
 
 export function liveState(s: State): { name: string; state: LiveState } | null {
