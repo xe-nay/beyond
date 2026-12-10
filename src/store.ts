@@ -9,6 +9,7 @@ import type {
   BodyEntry, CardioSession, Food, FoodEntry, Intake, InboxItem, IntervalPlan, Meal, MealItem, SavedCardio, SavedMeal, NutritionTargets, Prescription, Profile, Program,
   RecoveryCheck, Session, Supplement, TimerSettings, WorkoutSet,
 } from './domain/types';
+import type { PlanFile } from './domain/planV2';
 import { loadJson, saveJson } from './storage';
 
 export const today = (d = new Date()) => {
@@ -54,6 +55,10 @@ interface Data {
   savedMeals: SavedMeal[]; // foods eaten together, saved under a name to log again in one go
   /** Logged workouts and cardio the last import that took any away replaced or removed, to bring back. */
   importUndo: { at: string; sessions: Session[]; cardio: CardioSession[] } | null;
+  /** Plan files imported, by file id: their revision and content hash (for later revisions and patches). */
+  planFiles: Record<string, PlanFile>;
+  /** Your setup per exercise (seat, pad, pulley, angle...), shown each time you train it. */
+  setups: Record<string, string>;
 }
 
 const initial: Data = {
@@ -88,6 +93,8 @@ const initial: Data = {
   mealPick: null,
   savedMeals: [],
   importUndo: null,
+  planFiles: {},
+  setups: {},
 };
 
 interface Actions {
@@ -142,7 +149,9 @@ interface Actions {
   deleteBody(id: string): void;
   saveCheck(c: RecoveryCheck): void;
   /** Adds imported entries next to everything else; only same ids and the ids in remove are replaced. */
-  importData(sessions: Session[], cardio: CardioSession[], remove?: string[], rest?: { from: string | null; until: string | null; days: string[] }): void;
+  importData(sessions: Session[], cardio: CardioSession[], remove?: string[], rest?: { from: string | null; until: string | null; days: string[] }, source?: Omit<PlanFile, 'at'>): void;
+  /** Puts a previewed patch in place (only plans not started) and moves the plan to its next revision. */
+  applyPatch(programId: string, to: number, sessions: Session[]): void;
   /** Plans a workout or a cardio session on its date. */
   /** Puts back the logged workouts and cardio the last import replaced or removed. */
   undoImport(): void;
@@ -395,7 +404,17 @@ export const useStore = create<State>((set, get) => ({
   },
   saveCheck(c) { set((s) => ({ checks: [...s.checks.filter((x) => x.date !== c.date), c] })); },
 
-  importData(sessions, cardio, remove = [], rest) {
+  applyPatch(programId, to, sessions) {
+    set((s) => {
+      const by = new Map(sessions.map((x) => [x.id, x]));
+      // Only what is still untouched: a workout started meanwhile keeps its own plan.
+      return {
+        sessions: s.sessions.map((x) => (by.has(x.id) && !x.startedAt && !x.sets.length ? by.get(x.id)! : x)),
+        planFiles: s.planFiles[programId] ? { ...s.planFiles, [programId]: { ...s.planFiles[programId], revision: to, at: new Date().toISOString() } } : s.planFiles,
+      };
+    });
+  },
+  importData(sessions, cardio, remove = [], rest, source) {
     const out = new Set([...remove, ...sessions.map((x) => x.id), ...cardio.map((x) => x.id)]);
     set((s) => {
       // Replacing a period also replaces its rest days.
@@ -404,6 +423,7 @@ export const useStore = create<State>((set, get) => ({
       const lost = { sessions: s.sessions.filter((x) => out.has(x.id) && (x.sets.length > 0 || !!x.finishedAt)), cardio: s.cardio.filter((x) => out.has(x.id) && x.completed) };
       return {
         ...(lost.sessions.length || lost.cardio.length ? { importUndo: { at: new Date().toISOString(), ...lost } } : {}),
+        ...(source ? { planFiles: { ...s.planFiles, [source.id]: { ...source, at: new Date().toISOString() } } } : {}),
         sessions: [...s.sessions.filter((x) => !out.has(x.id)), ...sessions],
         cardio: [...s.cardio.filter((x) => !out.has(x.id)), ...cardio],
         restDays: [...new Set([...kept, ...(rest?.days ?? [])])].sort(),

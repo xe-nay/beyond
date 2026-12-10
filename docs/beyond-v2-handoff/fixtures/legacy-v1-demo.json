@@ -1,0 +1,42 @@
+{
+  "format": "beyond-training",
+  "version": 1,
+  "id": "synthetic-v1",
+  "entries": [
+    {
+      "id": "lower-2027-01-05",
+      "date": "2027-01-05",
+      "type": "strength",
+      "exercises": [
+        {
+          "name": "Seated Leg Curl",
+          "sets": 2,
+          "minReps": 10,
+          "maxReps": 15,
+          "rir": 2,
+          "restSeconds": 120,
+          "technique": {
+            "type": "restPause",
+            "count": 1,
+            "restSeconds": 20,
+            "on": "last"
+          }
+        },
+        {
+          "name": "Leg Extension",
+          "sets": 2,
+          "minReps": 12,
+          "maxReps": 18,
+          "rir": 1,
+          "restSeconds": 120,
+          "technique": {
+            "type": "dropSet",
+            "count": 1,
+            "dropPercent": 25,
+            "on": "last"
+          }
+        }
+      ]
+    }
+  ]
+}

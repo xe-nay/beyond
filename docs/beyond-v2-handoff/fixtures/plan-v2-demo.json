@@ -1,0 +1,274 @@
+{
+  "format": "beyond-training",
+  "version": 2,
+  "id": "synthetic-demo",
+  "revision": 1,
+  "name": "NOT FOR LIVE IMPORT \u2014 contract demo",
+  "metadata": {
+    "timezone": "UTC",
+    "goal": "hypertrophy",
+    "priorityMuscles": [
+      "lateral-deltoid"
+    ]
+  },
+  "entries": [
+    {
+      "id": "upper-2027-01-04",
+      "date": "2027-01-04",
+      "type": "strength",
+      "name": "Synthetic Upper",
+      "exercises": [
+        {
+          "id": "press",
+          "name": "Incline Dumbbell Press",
+          "workingSets": [
+            {
+              "id": "press1",
+              "type": "topSet",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 6,
+              "maxReps": 8,
+              "rir": 1,
+              "restSeconds": 180
+            },
+            {
+              "id": "press2",
+              "type": "backOff",
+              "load": {
+                "mode": "relative",
+                "referenceSetId": "press1",
+                "percent": 90
+              },
+              "minReps": 8,
+              "maxReps": 12,
+              "rir": 2,
+              "restSeconds": 180
+            }
+          ],
+          "warmups": [
+            {
+              "percent": 40,
+              "reps": 8,
+              "restSeconds": 60
+            },
+            {
+              "percent": 80,
+              "reps": 3,
+              "restSeconds": 90
+            }
+          ],
+          "setup": {
+            "benchAngleDeg": 30
+          },
+          "alternatives": [
+            {
+              "name": "Smith Machine Incline Bench Press",
+              "reason": "equipmentUnavailable",
+              "loadMode": "independent"
+            }
+          ]
+        },
+        {
+          "id": "lateral",
+          "name": "Cable Lateral Raise",
+          "workingSets": [
+            {
+              "id": "lat1",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 12,
+              "maxReps": 20,
+              "rir": 2,
+              "restSeconds": 90
+            },
+            {
+              "id": "lat2",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 12,
+              "maxReps": 20,
+              "rir": 1,
+              "restSeconds": 90,
+              "extensions": [
+                {
+                  "id": "lat-drop",
+                  "type": "dropSet",
+                  "loadPercent": 75,
+                  "restBeforeSeconds": 0,
+                  "rir": 1,
+                  "maxReps": 15,
+                  "optional": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "biceps",
+          "name": "Incline Dumbbell Curl",
+          "workingSets": [
+            {
+              "id": "bi1",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 10,
+              "maxReps": 15,
+              "rir": 2,
+              "restSeconds": 120
+            },
+            {
+              "id": "bi2",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 10,
+              "maxReps": 15,
+              "rir": 2,
+              "restSeconds": 120
+            }
+          ]
+        },
+        {
+          "id": "triceps",
+          "name": "Cable Tricep Pushdown",
+          "workingSets": [
+            {
+              "id": "tri1",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 10,
+              "maxReps": 15,
+              "rir": 2,
+              "restSeconds": 120
+            },
+            {
+              "id": "tri2",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 10,
+              "maxReps": 15,
+              "rir": 2,
+              "restSeconds": 120
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "id": "arms",
+          "type": "superset",
+          "members": [
+            "biceps",
+            "triceps"
+          ],
+          "rounds": 2,
+          "transitionSeconds": 15,
+          "restBetweenRoundsSeconds": 120
+        }
+      ]
+    },
+    {
+      "id": "lower-2027-01-05",
+      "date": "2027-01-05",
+      "type": "strength",
+      "name": "Synthetic Lower",
+      "exercises": [
+        {
+          "id": "legcurl",
+          "name": "Seated Leg Curl",
+          "workingSets": [
+            {
+              "id": "curl1",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 10,
+              "maxReps": 15,
+              "rir": 2,
+              "restSeconds": 120
+            },
+            {
+              "id": "curl2",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 10,
+              "maxReps": 15,
+              "rir": 1,
+              "restSeconds": 120,
+              "extensions": [
+                {
+                  "id": "curl-rp",
+                  "type": "restPause",
+                  "restBeforeSeconds": 20,
+                  "rir": 1,
+                  "maxReps": 8,
+                  "optional": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "run-2027-01-06",
+      "date": "2027-01-06",
+      "type": "cardio",
+      "name": "Synthetic treadmill",
+      "intervals": {
+        "machine": "treadmill",
+        "activityType": "Running",
+        "rounds": 2,
+        "warmupSeconds": 300,
+        "warmupSettings": {
+          "speedKmh": 5,
+          "inclinePct": 0
+        },
+        "segments": [
+          {
+            "seconds": 120,
+            "settings": {
+              "speedKmh": 7.2,
+              "inclinePct": 0
+            },
+            "kind": "work"
+          },
+          {
+            "seconds": 60,
+            "settings": {
+              "speedKmh": 5,
+              "inclinePct": 0
+            },
+            "kind": "recovery"
+          }
+        ],
+        "cooldownSeconds": 300,
+        "cooldownSettings": {
+          "speedKmh": 4.5,
+          "inclinePct": 0
+        }
+      }
+    },
+    {
+      "id": "rest-2027-01-07",
+      "date": "2027-01-07",
+      "type": "rest"
+    }
+  ]
+}

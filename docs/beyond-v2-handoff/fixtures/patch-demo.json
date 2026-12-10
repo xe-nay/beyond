@@ -1,0 +1,31 @@
+{
+  "format": "beyond-training-patch",
+  "version": 1,
+  "programId": "synthetic-demo",
+  "baseRevision": 1,
+  "operations": [
+    {
+      "operation": "replaceExercise",
+      "entryId": "upper-2027-01-04",
+      "exerciseId": "lateral",
+      "replacement": {
+        "name": "Dumbbell Lateral Raise"
+      },
+      "preservePrescription": true
+    },
+    {
+      "operation": "addExtension",
+      "entryId": "lower-2027-01-05",
+      "exerciseId": "legcurl",
+      "setId": "curl1",
+      "extension": {
+        "id": "curl1-rp",
+        "type": "restPause",
+        "restBeforeSeconds": 20,
+        "rir": 1,
+        "maxReps": 8,
+        "optional": true
+      }
+    }
+  ]
+}

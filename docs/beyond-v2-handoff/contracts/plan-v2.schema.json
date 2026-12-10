@@ -1,0 +1,841 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "beyond-training"
+    },
+    "version": {
+      "const": 2
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "goal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "priorityMuscles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      },
+      "minItems": 1,
+      "maxItems": 366
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "id",
+    "revision",
+    "entries"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "load": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "auto"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "fixedKg"
+            },
+            "kg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2000
+            }
+          },
+          "required": [
+            "mode",
+            "kg"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "relative"
+            },
+            "referenceSetId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "percent": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          "required": [
+            "mode",
+            "referenceSetId",
+            "percent"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "extension": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "rir": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "maxReps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "type": {
+              "const": "dropSet"
+            },
+            "loadPercent": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 95
+            },
+            "restBeforeSeconds": {
+              "const": 0
+            }
+          },
+          "required": [
+            "id",
+            "rir",
+            "maxReps",
+            "optional",
+            "type",
+            "loadPercent",
+            "restBeforeSeconds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "rir": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "maxReps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "type": {
+              "const": "restPause"
+            },
+            "restBeforeSeconds": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 60
+            }
+          },
+          "required": [
+            "id",
+            "rir",
+            "maxReps",
+            "optional",
+            "type",
+            "restBeforeSeconds"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "workingSet": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "type": {
+          "enum": [
+            "working",
+            "topSet",
+            "backOff"
+          ]
+        },
+        "load": {
+          "$ref": "#/$defs/load"
+        },
+        "minReps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "maxReps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "rir": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "restSeconds": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 600
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/extension"
+          },
+          "minItems": 1,
+          "maxItems": 5
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "load",
+        "minReps",
+        "maxReps",
+        "rir",
+        "restSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "exercise": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "exerciseId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "priority": {
+          "enum": [
+            "essential",
+            "high",
+            "optional"
+          ]
+        },
+        "setup": {
+          "type": "object",
+          "properties": {
+            "benchAngleDeg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 90
+            },
+            "equipmentProfileId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "grip": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "attachment": {
+              "enum": [
+                "neutral-wide",
+                "neutral-medium",
+                "neutral-shoulder",
+                "neutral-close",
+                "v-handle",
+                "straight-bar",
+                "lat-bar"
+              ]
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "warmups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "percent": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "reps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              },
+              "restSeconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 600
+              }
+            },
+            "required": [
+              "percent",
+              "reps",
+              "restSeconds"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "workingSets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/workingSet"
+          },
+          "minItems": 1,
+          "maxItems": 10
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "loadMode": {
+                "const": "independent"
+              }
+            },
+            "required": [
+              "name",
+              "reason",
+              "loadMode"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 10
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "workingSets"
+      ],
+      "additionalProperties": false
+    },
+    "entry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "notes": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "type": {
+              "const": "strength"
+            },
+            "objective": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "durationTargetMinutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600
+            },
+            "exercises": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/exercise"
+              },
+              "minItems": 1,
+              "maxItems": 100
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+                  },
+                  "type": {
+                    "enum": [
+                      "superset",
+                      "giantSet",
+                      "circuit"
+                    ]
+                  },
+                  "members": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+                    },
+                    "minItems": 2,
+                    "maxItems": 10
+                  },
+                  "rounds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "transitionSeconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  "restBetweenRoundsSeconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "members",
+                  "rounds",
+                  "transitionSeconds",
+                  "restBetweenRoundsSeconds"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 50
+            }
+          },
+          "required": [
+            "id",
+            "date",
+            "type",
+            "exercises"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "notes": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "type": {
+              "const": "cardio"
+            },
+            "intervals": {
+              "type": "object",
+              "properties": {
+                "activityType": {
+                  "enum": [
+                    "Running",
+                    "Walking",
+                    "Cycling",
+                    "Rowing",
+                    "Swimming",
+                    "Elliptical",
+                    "Stairs",
+                    "HIIT"
+                  ]
+                },
+                "machine": {
+                  "const": "treadmill"
+                },
+                "rounds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "warmupSeconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3600
+                },
+                "workSeconds": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 14400
+                },
+                "recoverySeconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3600
+                },
+                "cooldownSeconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3600
+                },
+                "segments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "seconds": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 14400
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "speedKmh": {
+                            "type": "number",
+                            "minimum": 0.5,
+                            "maximum": 30
+                          },
+                          "inclinePct": {
+                            "type": "number",
+                            "minimum": -6,
+                            "maximum": 40
+                          }
+                        },
+                        "required": [
+                          "speedKmh",
+                          "inclinePct"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "pace": {
+                        "type": "string",
+                        "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
+                      },
+                      "cue": {
+                        "type": "string",
+                        "maxLength": 29
+                      },
+                      "kind": {
+                        "enum": [
+                          "work",
+                          "recovery"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "seconds"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 40
+                },
+                "countdownSeconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30
+                },
+                "paceUnit": {
+                  "const": "km"
+                },
+                "warmupSettings": {
+                  "type": "object",
+                  "properties": {
+                    "speedKmh": {
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 30
+                    },
+                    "inclinePct": {
+                      "type": "number",
+                      "minimum": -6,
+                      "maximum": 40
+                    }
+                  },
+                  "required": [
+                    "speedKmh",
+                    "inclinePct"
+                  ],
+                  "additionalProperties": false
+                },
+                "workSettings": {
+                  "type": "object",
+                  "properties": {
+                    "speedKmh": {
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 30
+                    },
+                    "inclinePct": {
+                      "type": "number",
+                      "minimum": -6,
+                      "maximum": 40
+                    }
+                  },
+                  "required": [
+                    "speedKmh",
+                    "inclinePct"
+                  ],
+                  "additionalProperties": false
+                },
+                "recoverySettings": {
+                  "type": "object",
+                  "properties": {
+                    "speedKmh": {
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 30
+                    },
+                    "inclinePct": {
+                      "type": "number",
+                      "minimum": -6,
+                      "maximum": 40
+                    }
+                  },
+                  "required": [
+                    "speedKmh",
+                    "inclinePct"
+                  ],
+                  "additionalProperties": false
+                },
+                "cooldownSettings": {
+                  "type": "object",
+                  "properties": {
+                    "speedKmh": {
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 30
+                    },
+                    "inclinePct": {
+                      "type": "number",
+                      "minimum": -6,
+                      "maximum": 40
+                    }
+                  },
+                  "required": [
+                    "speedKmh",
+                    "inclinePct"
+                  ],
+                  "additionalProperties": false
+                },
+                "warmupPace": {
+                  "type": "string",
+                  "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
+                },
+                "workPace": {
+                  "type": "string",
+                  "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
+                },
+                "recoveryPace": {
+                  "type": "string",
+                  "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
+                },
+                "cooldownPace": {
+                  "type": "string",
+                  "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
+                },
+                "warmupCue": {
+                  "type": "string",
+                  "maxLength": 29
+                },
+                "workCue": {
+                  "type": "string",
+                  "maxLength": 29
+                },
+                "recoveryCue": {
+                  "type": "string",
+                  "maxLength": 29
+                },
+                "cooldownCue": {
+                  "type": "string",
+                  "maxLength": 29
+                }
+              },
+              "required": [
+                "activityType",
+                "rounds"
+              ],
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "required": [
+                    "workSeconds"
+                  ],
+                  "not": {
+                    "required": [
+                      "segments"
+                    ]
+                  }
+                },
+                {
+                  "required": [
+                    "segments"
+                  ],
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "workSeconds"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "workSettings"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "workPace"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "workCue"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "date",
+            "type",
+            "intervals"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "notes": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "type": {
+              "const": "rest"
+            }
+          },
+          "required": [
+            "id",
+            "date",
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

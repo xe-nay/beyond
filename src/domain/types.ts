@@ -74,11 +74,68 @@ export interface Prescription {
   loadKg: number | null;
   warmupSets?: number;
   /** Warm-ups written out: each a share of the working weight (0.5 = 50%) and its reps. Wins over the default ramp. */
-  warmups?: { share: number; reps: number }[];
+  warmups?: { share: number; reps: number; rest?: number }[];
   superset?: string;
   attachment?: string; // cable pulldowns and rows: the bar or handle (domain/attachments.ts)
   /** A drop set or rest-pause after the last working set, or after every one. */
   technique?: Technique;
+  /**
+   * Plan v2: each working set written out (its own reps, RIR, rest, load and extensions). When there,
+   * `sets` is its length and the fields above hold the first set's values for everything that reads
+   * one target per exercise.
+   */
+  setPlan?: SetTarget[];
+  /** Plan v2: the exercise's id inside its entry (the same catalog exercise keeps one occurrence per entry). */
+  occurrence?: string;
+  /** Plan v2: how much the session needs it, for trimming a short session (never skipped by default). */
+  priority?: 'essential' | 'high' | 'optional';
+  /** Plan v2: the setup to use (bench angle, grip, machine profile), shown on the workout screen. */
+  setup?: { benchAngleDeg?: number; equipmentProfileId?: string; grip?: string };
+  notes?: string;
+  /** Plan v2: exercises to switch to, each with why; history and loads stay separate per exercise. */
+  alternatives?: { exerciseId: string; reason: string }[];
+}
+
+/** How a planned set's weight is found. */
+export type LoadPlan =
+  | { mode: 'auto' } // from comparable history (the start-weight rule), else chosen on the warm-up
+  | { mode: 'fixedKg'; kg: number }
+  | { mode: 'relative'; ref: string; percent: number }; // a share of an earlier set's actual weight
+
+/** One working set of a v2 plan. */
+export interface SetTarget {
+  id: string;
+  kind: 'working' | 'topSet' | 'backOff';
+  minReps: number;
+  maxReps: number;
+  rir: number;
+  restSeconds: number;
+  load: LoadPlan;
+  /** Mini-sets chained to this set (drops, rest-pause), in order; the normal rest comes after the last. */
+  extensions?: Extension[];
+}
+
+/** A drop or rest-pause step chained to one working set. */
+export interface Extension {
+  id: string;
+  kind: 'drop' | 'restPause';
+  /** Drop: the new weight as a share of the previous step's actual weight, below 100. */
+  loadPercent?: number;
+  /** Seconds before this step: 0 for a drop, the pause for rest-pause. */
+  restBeforeSeconds: number;
+  rir: number;
+  maxReps: number;
+  optional: boolean;
+}
+
+/** Exercises done in rounds (A1, A2...): a short transition between them, a longer rest after each round. */
+export interface ExerciseGroup {
+  id: string;
+  type: 'superset' | 'giant' | 'circuit';
+  members: string[]; // catalog exercise ids, in order
+  rounds: number;
+  transitionSeconds: number;
+  roundRestSeconds: number;
 }
 
 /**
@@ -127,6 +184,8 @@ export interface WorkoutSet {
   restSeconds: number | null; // measured rest before this set
   /** A drop or rest-pause mini-set following the working set before it (not compared for progression). */
   technique?: 'drop' | 'restPause';
+  /** What the plan asked of this set when it was logged, kept even if the plan changes later. */
+  target?: { setId?: string; kind?: SetTarget['kind'] | 'extension'; minReps: number; maxReps: number; rir: number; kg?: number | null; extensionId?: string };
 }
 
 export interface Session {
@@ -142,8 +201,19 @@ export interface Session {
   sessionRpe: number | null;
   notes: string;
   source?: 'app' | 'import';
+  /** Plan v2: supersets, giant sets and circuits with their own transition and round rest. */
+  groups?: ExerciseGroup[];
+  /** Plan v2: what the session is for, and the time it should fit in. */
+  objective?: string;
+  durationTargetMinutes?: number;
+  /** Optional steps skipped on purpose (extension ids, or "exerciseId" for a dropped exercise), with why. */
+  skipped?: { id: string; at: string; reason?: string }[];
+  /** Coach suggestions taken or dismissed during the session, for the record. */
+  adjustments?: { at: string; rule: string; exerciseId: string; text: string; accepted: boolean }[];
+  /** Plan v2: coach rules from the plan (domain/rules.ts); they only suggest. */
+  rules?: import('./rules.ts').Rule[];
   /** Values being entered per exercise, kept so a closed app resumes exactly where it was. */
-  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: 'drop' | 'restPause'; step?: number; count?: number; pct?: number; pause?: number }>;
+  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: 'drop' | 'restPause'; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number }>;
 }
 
 /** A pace window in seconds per km: `fast` is the quickest allowed, `slow` the slowest (equal for one target). */

@@ -29,6 +29,10 @@ export interface ImportResult {
   plannedInPeriod: { id: string; date: string; name: string; type: 'strength' | 'cardio' }[];
   /** Workouts and cardio already done inside the period; always kept. */
   doneInPeriod: number;
+  /** Version 2: each problem with its place in the file (the same as `errors`, structured). */
+  problems?: { path: string; expected: string; got?: unknown; fix?: string }[];
+  /** The plan file and revision, kept by the app to check later revisions and patches. */
+  source?: { id: string; revision: number; hash: string; name: string; version: 1 | 2 };
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -216,8 +220,9 @@ function warmups(v: unknown): { share: number; reps: number }[] | null {
   return out.length ? out : null;
 }
 
-export function parseTrainingFile(text: string, all: Exercise[], existing: { sessions: Session[]; cardio: CardioSession[] }): ImportResult {
+export function parseTrainingFile(text: string, all: Exercise[], existing: { sessions: Session[]; cardio: CardioSession[]; planFiles?: Record<string, { id: string; revision: number; hash: string; name: string; version: 1 | 2; at: string }> }): ImportResult {
   const out: ImportResult = { sessions: [], cardio: [], rows: [], errors: [], rest: [], period: null, plannedInPeriod: [], doneInPeriod: 0 };
+  if (text.length > 2_000_000) return { ...out, errors: ['The file is too large (over 2 MB).'] };
   let file: any;
   try {
     // Tolerates a reply pasted from a chat: code fences or a sentence around the JSON.
@@ -227,8 +232,12 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
   } catch {
     return { ...out, errors: ['The file is not valid JSON.'] };
   }
-  if (!['beyond-training', 'kinetic-training'].includes(file?.format) || file?.version !== 1)
-    return { ...out, errors: ['Unknown format. Expected "beyond-training", version 1.'] };
+  if (file?.format === 'beyond-training' && file?.version === 2) return v2Reader ? v2Reader(file, all, existing) : { ...out, errors: ['Version 2 files are not supported here.'] };
+  if (file?.format === 'beyond-training-patch') return { ...out, errors: ['This is a patch (changes to a plan already imported): it is read by the patch preview, not as a plan.'] };
+  if (!['beyond-training', 'kinetic-training'].includes(file?.format) || typeof file?.version !== 'number')
+    return { ...out, errors: ['Unknown format. Expected "beyond-training", version 1 or 2.'] };
+  if (file.version > 2) return { ...out, errors: [`This file is version ${file.version}; this app reads versions 1 and 2. Update the app, or ask for a version 2 file.`] };
+  if (file.version !== 1) return { ...out, errors: ['Unknown format. Expected "beyond-training", version 1 or 2.'] };
   if (!Array.isArray(file.entries) || !file.entries.length) return { ...out, errors: ['The file has no entries.'] };
 
   const find = resolver(all);
@@ -333,6 +342,33 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
     out.rows.push({ id, date: session.date, name: session.name, type: 'strength', kind: done ? 'history' : 'plan', status: !prev ? 'new' : JSON.stringify(prev) === JSON.stringify(session) ? 'same' : 'changed', clashes });
   });
 
+  if (!out.errors.length) out.source = { id: fileId, revision: 1, hash: textHash(JSON.stringify(file)), name: String(file.name ?? fileId), version: 1 };
+  return finishImport(out, existing);
+}
+
+/** A stable short hash of a text (FNV-1a). */
+export function textHash(text: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+
+/** Version 2 files are read by planV2.ts, which registers itself here (keeps the two files from importing each other). */
+let v2Reader: ((file: any, all: Exercise[], existing: Parameters<typeof parseTrainingFile>[2]) => ImportResult) | null = null;
+export const registerV2 = (fn: typeof v2Reader) => { v2Reader = fn; };
+
+/** Exact lookup only (catalog id, documented alias or exact name): version 2 never guesses an exercise. */
+export function exactResolver(all: Exercise[]) {
+  const byId = new Map(all.map((e) => [e.id, e]));
+  const byName = new Map(all.map((e) => [slug(e.name), e]));
+  return (ref: string) => {
+    const key = ALIASES[slug(ref)] ?? ref;
+    return byId.get(key) ?? byId.get(slug(key)) ?? byId.get(`f-${slug(key)}`) ?? byName.get(slug(key)) ?? null;
+  };
+}
+
+/** Sorts the rows and works out the period, what it plans already and what is done there (both versions). */
+export function finishImport(out: ImportResult, existing: { sessions: Session[]; cardio: CardioSession[] }): ImportResult {
   out.rows.sort((a, b) => a.date.localeCompare(b.date));
   // A workout this same file brings is not something its rest days replace.
   const brought = new Set(out.rows.filter((r) => r.type !== 'rest').map((r) => r.id));

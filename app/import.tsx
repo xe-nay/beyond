@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { exercises } from '../src/catalog';
@@ -11,6 +11,7 @@ import { Icon } from '../src/components/Icon';
 import { Button, Card, Press, Row, Segmented, T, Toggle } from '../src/components/ui';
 import { applyChoices, keepLogs, logsAtRisk, needsChoice, parseTrainingFile, type Choice, type ImportResult, type ImportRow } from '../src/domain/importer';
 import { askKeepLogs, confirmRemove } from '../src/confirm';
+import { readPatch, type PatchPreview } from '../src/domain/planV2';
 import { IMPORT_GUIDE } from '../src/importGuide';
 import { readUri } from '../src/storage';
 import { useStore } from '../src/store';
@@ -25,7 +26,7 @@ export default function Import() {
   const s = useStore();
   // A plan shared as a link (beyond://import?text=…) opens here ready to review.
   const { text: linked } = useLocalSearchParams<{ text?: string }>();
-  const [result, setResult] = useState<ImportResult | null>(() => (linked ? parseTrainingFile(linked, exercises, { sessions: s.sessions, cardio: s.cardio }) : null));
+  const [result, setResult] = useState<ImportResult | null>(() => (linked ? parseTrainingFile(linked, exercises, { sessions: s.sessions, cardio: s.cardio, planFiles: s.planFiles }) : null));
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [mode, setMode] = useState<'keep' | 'replace'>('keep');
   // Clashes: settled all at once, or day by day (with a jump to each one).
@@ -39,12 +40,20 @@ export default function Import() {
   const [at, setAt] = useState(-1);
   const [copied, setCopied] = useState<'guide' | 'names' | number | null>(null);
 
+  // A patch (changes to a plan already imported): previewed here, applied only on approval.
+  const [patch, setPatch] = useState<PatchPreview | null>(null);
   const read = (text: string) => {
+    setPatch(null);
+    if (/"format"\s*:\s*"beyond-training-patch"/.test(text)) {
+      setResult(null);
+      setPatch(readPatch(text, exercises, { sessions: s.sessions, planFiles: s.planFiles }));
+      return;
+    }
     setChoices({});
     setHow('all');
     setOnlyClashes(false);
     setAt(-1);
-    const r = parseTrainingFile(text, exercises, { sessions: s.sessions, cardio: s.cardio });
+    const r = parseTrainingFile(text, exercises, { sessions: s.sessions, cardio: s.cardio, planFiles: s.planFiles });
     // A new version of a file imported before (its entries are already in the app) replaces its period;
     // anything else keeps what is there unless chosen otherwise.
     setMode(!r.errors.length && r.rows.some((x) => x.status !== 'new') ? 'replace' : 'keep');
@@ -73,7 +82,7 @@ export default function Import() {
     const keep = atRisk.length ? await askKeepLogs(atRisk) : [];
     if (keep === null) return;
     const go = keepLogs(plan, keep, { sessions: s.sessions, cardio: s.cardio });
-    s.importData(go.sessions, go.cardio, go.remove, go.rest);
+    s.importData(go.sessions, go.cardio, go.remove, go.rest, result?.source);
     router.back();
   };
   const count = plan ? plan.sessions.length + plan.cardio.length : 0;
@@ -114,6 +123,36 @@ export default function Import() {
         <Button icon="doc.badge.plus" title="File" kind="secondary" onPress={pick} style={{ flex: 1 }} />
       </Row>
 
+      {patch && (
+        <Animated.View entering={FadeIn.duration(200)} style={{ gap: space.md }}>
+          {patch.errors.length ? (
+            <Card style={{ borderColor: colors.amber }}>
+              <Row><Icon name="exclamationmark.triangle.fill" color={colors.amber} size={18} /><T v="headline">Patch not applied</T></Row>
+              {patch.errors.slice(0, 8).map((e, i) => <T key={i} v="label" color={colors.dim}>{e}</T>)}
+              <T v="footnote" color={colors.faint}>Nothing changed. Paste these lines back to the AI to get a corrected patch.</T>
+            </Card>
+          ) : (
+            <>
+              <Card style={{ gap: space.sm }}>
+                <T v="caption" color={colors.faint}>Patch · {s.planFiles[patch.programId]?.name ?? patch.programId}</T>
+                <T v="title3">Revision {patch.from} → {patch.to}</T>
+                <T v="footnote" color={colors.dim}>Only workouts not started change. Logged history and weights per exercise stay as they are.</T>
+              </Card>
+              <Card style={{ padding: 0, gap: 0 }}>
+                {patch.changes.map((c, i) => (
+                  <View key={i} style={{ padding: space.md, gap: 2, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: colors.hairline }}>
+                    <T v="caption" color={colors.faint}>{nice(c.date)}</T>
+                    <T v="headline">{c.title}</T>
+                    <T v="footnote" color={colors.dim}>{c.detail}</T>
+                  </View>
+                ))}
+              </Card>
+              <Button kind="lime" icon="checkmark" title={`Apply ${plural(patch.changes.length, 'change')}`} onPress={() => { s.applyPatch(patch.programId, patch.to, patch.sessions); router.back(); }} />
+            </>
+          )}
+        </Animated.View>
+      )}
+
       {result && (
         <Animated.View entering={FadeIn.duration(200)} style={{ gap: space.md }} onLayout={(e) => { blockY.current = e.nativeEvent.layout.y; }}>
           {result.errors.length > 0 ? (
@@ -126,7 +165,7 @@ export default function Import() {
               {period && (
                 <Card style={{ gap: space.md }}>
                   <View style={{ gap: 2 }}>
-                    <T v="caption" color={colors.faint}>This file covers</T>
+                    <T v="caption" color={colors.faint}>This file covers{result.source?.version === 2 ? ` · plan v2 · revision ${result.source.revision}${s.planFiles[result.source.id] ? ` (you have ${s.planFiles[result.source.id].revision})` : ''}` : ''}</T>
                     <T v="title3">{nice(period.from)} – {nice(period.until)} <T v="footnote" color={colors.dim}>· {plural(days, 'day')}</T></T>
                   </View>
                   <Segmented<'keep' | 'replace'>
