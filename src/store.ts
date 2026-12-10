@@ -488,3 +488,9 @@ export const eatenOn = (s: Data, date: string) =>
   ]);
 export const finished = (s: State) => s.sessions.filter((x) => x.finishedAt);
 export const latestWeight = (s: State) => [...s.body].reverse().find((b) => b.weightKg)?.weightKg ?? null;
+
+/** Seconds left on the rest timer now (0 when none is running). */
+export function restLeft() {
+  const r = useStore.getState().rest;
+  return r.endsAt ? Math.max(0, (r.endsAt - Date.now()) / 1000) : 0;
+}

@@ -5,6 +5,11 @@ export const IMPORT_GUIDE = `# Beyond training import: the complete format
 
 This guide explains every part of the file Beyond imports. It is written so you can paste it into an AI chat (ChatGPT, Gemini or any other) and then describe your training in your own words: the chat writes the file, you copy its reply and tap Paste in Beyond (Train > Import).
 
+There are two versions of the file:
+- Version 2 (the default for plans): every working set written out, so a plan can have top sets and back-off sets, weights relative to an earlier set, drop sets and rest-pause steps chained to the exact set they follow, supersets and giant sets with their own transition and round rest, setups, alternatives, priorities and coach rules. Version 2 is strict: an unknown field, a range out of bounds or a name that is not an exact catalog name stops the import with a message saying where and what to change.
+- Version 1: past workouts with their results ("performed", section 5) and older plan files. Still read exactly as before.
+A file is one version or the other. For a plan, write version 2 (section 4). For history, write version 1 (sections 4b and 5).
+
 ## Instructions for the AI writing the file
 
 - Reply with ONE JSON object and nothing else. No comments, no trailing commas, no text before or after (a code block around it is fine).
@@ -12,7 +17,10 @@ This guide explains every part of the file Beyond imports. It is written so you 
 - Weights in kilograms. Convert pounds: kg = lb x 0.4536, rounded to 0.5.
 - RIR means "reps in reserve" (how many more reps were possible). If I give RPE instead: RIR = 10 - RPE.
 - Give every entry a date in YYYY-MM-DD. If I say "last Monday" or "three weeks ago", work out the real date; if you do not know today's date, ask me before writing the file.
-- Use exercise names as I say them, with the equipment when it matters ("Dumbbell Bench Press", "Cable Lateral Raise"). If I gave you Beyond's exercise list, copy names exactly from it.
+- Use exercise names as I say them, with the equipment when it matters ("Dumbbell Bench Press", "Cable Lateral Raise"). If I gave you Beyond's exercise list, copy names exactly from it. In a version 2 file names must be exact catalog names (or catalog ids in "exerciseId"): if you do not have the list, ask me for it (Import > Copy exercise names) before writing the file.
+- For a plan, write version 2 (section 4) with a "revision" number; for results, version 1 with "performed" (section 5). Never mix them in one file.
+- When the plan needs top and back-off sets, relative loads, drops or rest-pause on a particular set, or supersets with timed transitions, write them with the version 2 fields in section 4, not in notes.
+- Use only the fields and values this guide lists. If something I ask for has no field here (tempo, clusters, myo-reps, timed holds, uneven superset rounds), say so in one sentence before the JSON and leave it out of the file, instead of inventing a field.
 - Make a new file "id" for every file, unless I ask you to correct a file you already gave me: then keep the same file id and entry ids.
 - For a plan, give every date of its period an entry: a workout, a cardio session or a rest day ("type": "rest").
 - For cardio, put every pace in the pace fields (workPace, recoveryPace, warmupPace, cooldownPace) as minutes:seconds per km, a window "7:15-8:15" or one value "7:30". Follow the checklist at the end of section 8.
@@ -40,6 +48,25 @@ This guide explains every part of the file Beyond imports. It is written so you 
 
 
 ## 2. The file
+
+A version 2 plan:
+
+    {
+      "format": "beyond-training",
+      "version": 2,
+      "id": "plan-2026-12",
+      "revision": 1,
+      "name": "December block",
+      "metadata": { "goal": "hypertrophy", "priorityMuscles": ["side delts", "upper chest"] },
+      "entries": [ ... ],
+      "rules": [ ... ]
+    }
+
+- revision (version 2, required): 1 for a new plan; when you change a plan already imported, keep its id and raise the revision by one. The app refuses an older revision, and the same revision with different content.
+- metadata (optional): timezone, goal, priorityMuscles (text), for you and the coach export.
+- rules (optional): coach suggestions, section 4 "Coach rules".
+
+A version 1 file (history, older plans):
 
     {
       "format": "beyond-training",
@@ -81,9 +108,91 @@ A strength entry needs "exercises" (the plan), "performed" with "sets" (the resu
 Write a rest entry for every rest day of a plan, so the plan covers each date of its period (a strength, cardio or rest entry on every day). In "Replace this period" days without an entry become rest days anyway; in "Keep what is there" only rest entries mark them.
 
 
-## 4. Strength plan: "exercises"
+## 4. Strength plan, version 2: "exercises" with "workingSets"
 
-The planned exercises, in the order they are done:
+Each exercise lists its working sets one by one, in order. Every object must have exactly the fields shown (optional ones may be left out); ids are letters, digits, "_", ".", ":" or "-", unique inside the entry.
+
+    {
+      "id": "upper-2026-12-07", "date": "2026-12-07", "type": "strength", "name": "Upper A",
+      "objective": "Upper chest and side delts", "durationTargetMinutes": 70,
+      "exercises": [
+        {
+          "id": "press", "name": "Incline Dumbbell Press", "priority": "essential",
+          "setup": { "benchAngleDeg": 30 },
+          "warmups": [ { "percent": 40, "reps": 8, "restSeconds": 60 }, { "percent": 80, "reps": 3, "restSeconds": 90 } ],
+          "workingSets": [
+            { "id": "press-top", "type": "topSet", "load": { "mode": "auto" }, "minReps": 6, "maxReps": 8, "rir": 1, "restSeconds": 180 },
+            { "id": "press-b1", "type": "backOff", "load": { "mode": "relative", "referenceSetId": "press-top", "percent": 90 }, "minReps": 8, "maxReps": 12, "rir": 2, "restSeconds": 150 }
+          ],
+          "alternatives": [ { "name": "Smith Machine Incline Bench Press", "reason": "equipmentUnavailable", "loadMode": "independent" } ]
+        },
+        {
+          "id": "lateral", "name": "Cable Lateral Raise", "priority": "high",
+          "workingSets": [
+            { "id": "lat1", "type": "working", "load": { "mode": "auto" }, "minReps": 12, "maxReps": 20, "rir": 2, "restSeconds": 90 },
+            { "id": "lat2", "type": "working", "load": { "mode": "auto" }, "minReps": 12, "maxReps": 20, "rir": 1, "restSeconds": 90,
+              "extensions": [ { "id": "lat2-drop", "type": "dropSet", "loadPercent": 75, "restBeforeSeconds": 0, "rir": 1, "maxReps": 15, "optional": true } ] }
+          ]
+        }
+      ],
+      "groups": [ ]
+    }
+
+Exercise fields:
+- id (required): the exercise's id inside this entry. Groups and patches point to it.
+- name (required) and exerciseId (optional): the exact catalog name, and optionally its catalog id; they must agree. No close matches: a name that is not exact is an error that names the closest catalog exercise.
+- One catalog exercise once per entry (for more sets, add sets).
+- priority (optional): "essential", "high" or "optional". "Optional" exercises can be left out in one tap when short on time; nothing is skipped by default.
+- setup (optional): benchAngleDeg (0 to 90), grip (text), equipmentProfileId (an id you choose for a machine or gym), attachment (lat pulldowns and seated cable rows, the values in section 4b).
+- notes (optional): shown under the exercise.
+- warmups (optional, up to 6): percent of the first working set's weight (1 to 100), reps (1 to 50), restSeconds (0 to 600) after it. Leave out for no warm-up.
+- workingSets (required, 1 to 10): the sets below.
+- alternatives (optional, up to 10): exact names to switch to, each with a reason ("equipmentUnavailable", "preference", "discomfort" or your own words) and "loadMode": "independent" (weights never carry over between exercises). They are offered first on the workout's Swap screen.
+
+Working set fields (all required except extensions):
+- id: unique in the entry.
+- type: "working", "topSet" (the heaviest, usually first) or "backOff" (lighter sets after it).
+- load: how the weight is chosen:
+  - { "mode": "auto" }: from this exercise's history (the start-weight rule below); with no history, chosen on the warm-up.
+  - { "mode": "fixedKg", "kg": 40 }: a set weight (0 to 2000; per dumbbell for dumbbells, see section 6).
+  - { "mode": "relative", "referenceSetId": "press-top", "percent": 90 }: a share (1 to 200%) of the weight actually lifted on an EARLIER set of the SAME exercise. Until that set is done it shows the planned weight, marked provisional. It cannot point to itself, a later set, a step or another exercise.
+- minReps, maxReps: 1 to 50, minReps not above maxReps.
+- rir: target reps in reserve, 0 to 5.
+- restSeconds: rest after the set, 15 to 600. With steps chained to the set, the rest starts after the last step.
+- extensions (optional, 1 to 5): steps right after this set, in order:
+  - Drop: { "id": "lat2-drop", "type": "dropSet", "loadPercent": 75, "restBeforeSeconds": 0, "rir": 1, "maxReps": 15, "optional": true }. loadPercent (5 to 95) of the previous step's actual weight, rounded to the equipment; restBeforeSeconds must be 0. When rounding leaves nothing lighter, the app says so and lets you pick a weight or skip.
+  - Rest-pause: { "id": "curl-rp", "type": "restPause", "restBeforeSeconds": 20, "rir": 1, "maxReps": 8, "optional": true }. Same weight after restBeforeSeconds (5 to 60); no loadPercent.
+  - rir (0 to 5) and maxReps (1 to 50) are the stopping cue and the safety cap. optional (true or false): an optional step can be skipped in one tap, and is the first thing a coach rule may skip.
+  - Steps are logged apart from working sets: they count as drops/mini-sets, never in the weight progression.
+
+Groups (supersets, giant sets, circuits), in "groups" of the entry:
+
+    "groups": [
+      { "id": "arms", "type": "superset", "members": ["curl", "pushdown"], "rounds": 3, "transitionSeconds": 15, "restBetweenRoundsSeconds": 120 }
+    ]
+
+- type: "superset", "giantSet" or "circuit"; members: 2 to 10 exercise ids of this entry, listed next to each other and in the same order in "exercises"; an exercise is in one group at most.
+- rounds (1 to 10): every member must have exactly that many working sets (uneven rounds are refused, not cut).
+- transitionSeconds (0 to 600): the timer from one member to the next; restBetweenRoundsSeconds (0 to 600): the rest after the last member of a round. Warm-ups come before the first round.
+
+Coach rules ("rules" at the file's top level, up to 20): suggestions the workout screen shows after a set; nothing changes unless the lifter taps "Do it", and every answer is kept.
+
+    "rules": [
+      { "id": "harder-than-planned", "when": { "metric": "rirBelowTarget", "op": ">=", "value": 2 }, "then": { "action": "addRestSeconds", "amount": 30 } },
+      { "id": "short-on-reps", "when": { "metric": "repsBelowMin", "op": ">=", "value": 2 }, "then": { "action": "changeLoadPercent", "amount": -5 }, "exercises": ["press"] }
+    ]
+
+- metric: "actualRir" (the RIR logged), "rirBelowTarget" (planned RIR minus logged RIR), "repsBelowMin" (lowest target minus reps done), "repsAboveMax" (reps done minus highest target). A set with no RIR logged never triggers an RIR rule.
+- op: "<", "<=", ">", ">=", "=="; value: -50 to 50.
+- action: "addRestSeconds" (amount 5 to 180, or negative to shorten), "changeLoadPercent" (amount -20 to 10, not 0), "skipOptionalExtensions" (no amount).
+- exercises (optional): exercise ids or catalog ids it applies to; all when left out. Each rule fires once per exercise per workout. Nothing else is allowed: no scripts, links or other fields.
+
+What version 2 does not have yet (say so instead of inventing a field): tempo, clusters, myo-reps, timed holds, partials, uneven superset rounds, the same exercise twice in one workout, results ("performed").
+
+
+## 4b. Strength plan, version 1: "exercises"
+
+The planned exercises, in the order they are done (version 1 files):
 
     "exercises": [
       { "name": "Bench Press", "sets": 4, "minReps": 6, "maxReps": 8, "rir": 2, "restSeconds": 180, "loadKg": 80, "warmupSets": 2 },
@@ -452,6 +561,25 @@ Calories for cardio are estimated from the activity (MET values) and your body w
 
 ## 9. Correcting and re-importing
 
+Version 2 plans:
+- To change a plan: keep the file "id" and entry ids, raise "revision" by one, import. Replace this period then puts the new revision in place of what was only planned; workouts already logged are never replaced without asking (each one is named, with "Keep my logs" or "Replace anyway").
+- To change a few things only, send a patch: a small file that names the plan, its current revision and typed changes. The app shows each change before applying it, applies all or nothing, and only to workouts not started.
+
+    {
+      "format": "beyond-training-patch", "version": 1, "programId": "plan-2026-12", "baseRevision": 1,
+      "operations": [
+        { "operation": "replaceExercise", "entryId": "upper-2026-12-07", "exerciseId": "lateral", "replacement": { "name": "Dumbbell Lateral Raise" }, "preservePrescription": true },
+        { "operation": "replaceSet", "entryId": "upper-2026-12-07", "exerciseId": "press", "setId": "press-b1", "replacement": { "id": "press-b1", "type": "backOff", "load": { "mode": "relative", "referenceSetId": "press-top", "percent": 85 }, "minReps": 10, "maxReps": 12, "rir": 2, "restSeconds": 150 } },
+        { "operation": "addExtension", "entryId": "upper-2026-12-07", "exerciseId": "press", "setId": "press-b1", "extension": { "id": "press-b1-rp", "type": "restPause", "restBeforeSeconds": 20, "rir": 1, "maxReps": 6, "optional": true } },
+        { "operation": "removeExtension", "entryId": "upper-2026-12-07", "exerciseId": "lateral", "setId": "lat2", "extensionId": "lat2-drop" }
+      ]
+    }
+
+- baseRevision must be the plan's current revision (a stale patch is refused whole); after it applies, the plan is at baseRevision + 1.
+- replaceExercise keeps the sets and targets (preservePrescription must be true); fixed weights become "from this exercise's history", as weights never carry over between exercises.
+- replaceSet: the new set keeps the same id. addExtension / removeExtension: one step, by id.
+
+Version 1 files:
 - To fix a file: change it, keep the same file "id" and entry "id"s, import again, and choose "Use import" for the entries you changed.
 - To add more history later: write a NEW file with a new id. Earlier imports stay as they are.
 - A rest entry replaces what is only planned on that day (a workout or a run imported before, or planned in the app), never what was done. To move a workout to another day, give its old day a rest entry and put the workout on its new day. When the file is a new version of one imported before, Beyond offers "Replace this period": the whole period then follows the file.
@@ -461,7 +589,16 @@ Calories for cardio are estimated from the activity (MET values) and your body w
 
 ## 10. Error messages
 
-If any entry has a problem, nothing is imported and the first errors are shown:
+Version 2: each error names the place in the file, what was expected, what came and what to change, such as:
+
+    $.entries[0].exercises[1].workingSets[0].rir: expected a whole number 0–5, got 7.
+    $.entries[0].exercises[2].name: expected an exact catalog exercise name, got "Lateral Raises". Use "Dumbbell Lateral Raise" if that is the exercise (exact names only).
+    $.entries[0].exercises[0].tempo: expected one of the known fields (id, name, exerciseId, ...), got "tempo". Remove it, or use a supported field.
+    $.revision: expected a new revision number for changed content (revision 1 was imported with other content), got 1. Set "revision" to 2.
+
+Paste them back to the AI that wrote the file: they say exactly what to fix. Nothing is imported until there are none.
+
+Version 1: if any entry has a problem, nothing is imported and the first errors are shown:
 
 - "The file is not valid JSON." The reply has comments, trailing commas or missing quotes.
 - "Unknown format. Expected "beyond-training", version 1." Check "format" and "version".
@@ -481,7 +618,87 @@ If any entry has a problem, nothing is imported and the first errors are shown:
 - "Entry N: already in progress in the app." Finish or discard that workout first.
 
 
-## 11. Complete example
+## 11. Complete example, version 2 plan
+
+A week's plan with a top set and back-offs, a drop on a chosen set, a superset with a timed transition, a treadmill session with two hills, rest days and one coach rule:
+
+    {
+      "format": "beyond-training",
+      "version": 2,
+      "id": "example-plan-2026-12",
+      "revision": 1,
+      "name": "Example week",
+      "entries": [
+        {
+          "id": "upper-2026-12-07", "date": "2026-12-07", "type": "strength", "name": "Upper A", "durationTargetMinutes": 70,
+          "exercises": [
+            { "id": "press", "name": "Incline Dumbbell Press", "priority": "essential", "setup": { "benchAngleDeg": 30 },
+              "warmups": [ { "percent": 40, "reps": 8, "restSeconds": 60 }, { "percent": 80, "reps": 3, "restSeconds": 90 } ],
+              "workingSets": [
+                { "id": "press-top", "type": "topSet", "load": { "mode": "auto" }, "minReps": 6, "maxReps": 8, "rir": 1, "restSeconds": 180 },
+                { "id": "press-b1", "type": "backOff", "load": { "mode": "relative", "referenceSetId": "press-top", "percent": 90 }, "minReps": 8, "maxReps": 12, "rir": 2, "restSeconds": 150 },
+                { "id": "press-b2", "type": "backOff", "load": { "mode": "relative", "referenceSetId": "press-top", "percent": 90 }, "minReps": 8, "maxReps": 12, "rir": 2, "restSeconds": 150 }
+              ],
+              "alternatives": [ { "name": "Smith Machine Incline Bench Press", "reason": "equipmentUnavailable", "loadMode": "independent" } ] },
+            { "id": "row", "name": "Seated Cable Row", "setup": { "attachment": "neutral-medium" },
+              "workingSets": [
+                { "id": "row1", "type": "working", "load": { "mode": "auto" }, "minReps": 8, "maxReps": 12, "rir": 2, "restSeconds": 120 },
+                { "id": "row2", "type": "working", "load": { "mode": "auto" }, "minReps": 8, "maxReps": 12, "rir": 1, "restSeconds": 120 }
+              ] },
+            { "id": "lateral", "name": "Cable Lateral Raise", "priority": "high",
+              "workingSets": [
+                { "id": "lat1", "type": "working", "load": { "mode": "auto" }, "minReps": 12, "maxReps": 20, "rir": 2, "restSeconds": 90 },
+                { "id": "lat2", "type": "working", "load": { "mode": "auto" }, "minReps": 12, "maxReps": 20, "rir": 1, "restSeconds": 90,
+                  "extensions": [ { "id": "lat2-drop", "type": "dropSet", "loadPercent": 75, "restBeforeSeconds": 0, "rir": 1, "maxReps": 15, "optional": true } ] }
+              ] },
+            { "id": "curl", "name": "Incline Dumbbell Curl", "priority": "optional",
+              "workingSets": [
+                { "id": "curl1", "type": "working", "load": { "mode": "auto" }, "minReps": 10, "maxReps": 15, "rir": 2, "restSeconds": 120 },
+                { "id": "curl2", "type": "working", "load": { "mode": "auto" }, "minReps": 10, "maxReps": 15, "rir": 1, "restSeconds": 120 }
+              ] },
+            { "id": "pushdown", "name": "Cable Tricep Pushdown", "priority": "optional",
+              "workingSets": [
+                { "id": "push1", "type": "working", "load": { "mode": "auto" }, "minReps": 10, "maxReps": 15, "rir": 2, "restSeconds": 120 },
+                { "id": "push2", "type": "working", "load": { "mode": "auto" }, "minReps": 10, "maxReps": 15, "rir": 1, "restSeconds": 120 }
+              ] }
+          ],
+          "groups": [ { "id": "arms", "type": "superset", "members": ["curl", "pushdown"], "rounds": 2, "transitionSeconds": 15, "restBetweenRoundsSeconds": 120 } ]
+        },
+        { "id": "rest-2026-12-08", "date": "2026-12-08", "type": "rest" },
+        {
+          "id": "hills-2026-12-09", "date": "2026-12-09", "type": "cardio", "name": "Treadmill two hills",
+          "intervals": {
+            "machine": "treadmill", "activityType": "Walking", "warmupMinutes": 5, "warmupSettings": { "speedKmh": 5, "inclinePct": 1 },
+            "segments": [
+              { "minutes": 10, "settings": { "speedKmh": 5.5, "inclinePct": 6 }, "cue": "Hill" },
+              { "minutes": 10, "settings": { "speedKmh": 5.5, "inclinePct": 10 }, "cue": "Steeper" }
+            ],
+            "cooldownMinutes": 5, "cooldownSettings": { "speedKmh": 4.5, "inclinePct": 0 }
+          }
+        },
+        {
+          "id": "lower-2026-12-10", "date": "2026-12-10", "type": "strength", "name": "Lower A",
+          "exercises": [
+            { "id": "squat", "name": "Hack Squat", "warmups": [ { "percent": 50, "reps": 6, "restSeconds": 90 } ],
+              "workingSets": [
+                { "id": "sq1", "type": "working", "load": { "mode": "auto" }, "minReps": 8, "maxReps": 10, "rir": 2, "restSeconds": 180 },
+                { "id": "sq2", "type": "working", "load": { "mode": "auto" }, "minReps": 8, "maxReps": 10, "rir": 2, "restSeconds": 180 }
+              ] },
+            { "id": "legcurl", "name": "Seated Leg Curl",
+              "workingSets": [
+                { "id": "lc1", "type": "working", "load": { "mode": "auto" }, "minReps": 10, "maxReps": 15, "rir": 1, "restSeconds": 120,
+                  "extensions": [ { "id": "lc1-rp", "type": "restPause", "restBeforeSeconds": 20, "rir": 1, "maxReps": 8, "optional": true } ] }
+              ] }
+          ]
+        }
+      ],
+      "rules": [
+        { "id": "harder-than-planned", "when": { "metric": "rirBelowTarget", "op": ">=", "value": 2 }, "then": { "action": "addRestSeconds", "amount": 30 } }
+      ]
+    }
+
+
+## 12. Complete example, version 1 (history and older plans)
 
 One file with two past workouts, one past run, one planned workout, a planned rower session, a planned interval run and a planned treadmill walk with two hills:
 

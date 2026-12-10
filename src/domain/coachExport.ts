@@ -1,4 +1,4 @@
-// The export for an AI coach (ChatGPT, Claude...): one JSON file with what was planned and what was
+// The export for an AI coach (any AI chat): one JSON file with what was planned and what was
 // done, set by set, so the next plan can be written from facts. Format "beyond-coach-export" version 1
 // (docs/beyond-v2/schemas/coach-export-v1.schema.json).
 //

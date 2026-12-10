@@ -25,7 +25,7 @@ import { eachSide, fromSides, repsText } from '../src/domain/sides';
 import { dumbbellStep, formatWeight, roundTo, toDisplay, toKg } from '../src/domain/plates';
 import type { WorkoutSet } from '../src/domain/types';
 import { prepareAudio } from '../src/sound';
-import { latestWeight, useStore } from '../src/store';
+import { latestWeight, restLeft, useStore } from '../src/store';
 import { alpha, colors, radius, space, type } from '../src/theme';
 
 // One-sided exercises: kg and reps are the left side's; repsR / kgR the right side's when they differ
@@ -227,9 +227,9 @@ export default function Workout() {
   const complete = () => {
     if (!p) return;
     // A double tap logs once.
-    const now = Date.now();
-    if (now - lastLog.current < 700) return;
-    lastLog.current = now;
+    if (lastLog.current) return;
+    lastLog.current = 1;
+    setTimeout(() => { lastLog.current = 0; }, 700);
     if (editing) {
       s.updateSet(session.id, editing, { ...entered, ...(attach ? { attachment: attach } : {}), rir: draft.rir, warmup: draft.warmup, implements: draft.implements });
       setEditing(null);
@@ -325,9 +325,7 @@ export default function Workout() {
     });
     if (!accepted) return;
     if (a.action === 'addRestSeconds' && a.amount) {
-      const r = useStore.getState().rest;
-      const left = r.endsAt ? Math.max(0, (r.endsAt - Date.now()) / 1000) : 0;
-      s.startRest(Math.max(5, Math.round(left + a.amount)), a.exerciseId, session.id);
+      s.startRest(Math.max(5, Math.round(restLeft() + a.amount)), a.exerciseId, session.id);
     }
     if (a.action === 'changeLoadPercent' && a.amount && p) setDraft({ kg: snap(draft.kg * (1 + a.amount / 100)) });
   };

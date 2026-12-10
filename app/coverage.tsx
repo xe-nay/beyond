@@ -142,7 +142,7 @@ export default function Coverage() {
       {c.unknown.sets > 0 && (
         <T v="footnote" color={colors.amber}>{c.unknown.sets} set{c.unknown.sets === 1 ? '' : 's'} not counted to any muscle: {c.unknown.exercises.map((id) => byId[id]?.name ?? id).join(', ')} (no muscle mapping).</T>
       )}
-      <T v="footnote" color={colors.faint}>Direct: the exercise's main muscles. Helper: muscles it works less. A group (chest) counts once per set even when the set works two of its regions. Warm-ups never count; drops and mini-sets are shown apart. Mapping {c.version}.</T>
+      <T v="footnote" color={colors.faint}>Direct: the main muscles of the exercise. Helper: muscles it works less. A group (chest) counts once per set even when the set works two of its regions. Warm-ups never count; drops and mini-sets are shown apart. Mapping {c.version}.</T>
     </ScrollView>
   );
 }

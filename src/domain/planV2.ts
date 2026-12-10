@@ -7,7 +7,7 @@
 // later, an exercise name that is not an exact catalog name or id: nothing is imported and each error
 // says where, what was expected and what to change. Nothing in a file is ever run as code.
 import { ATTACHMENTS } from './attachments.ts';
-import { exactResolver, finishImport, readIntervals, registerV2, textHash, type ImportResult } from './importer.ts';
+import { exactResolver, finishImport, readIntervals, registerV2, resolver, textHash, type ImportResult } from './importer.ts';
 import { readRules, type Rule } from './rules.ts';
 import type { CardioSession, Exercise, ExerciseGroup, Extension, LoadPlan, Prescription, Session, SetTarget, WorkoutSet } from './types.ts';
 
@@ -138,6 +138,12 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
   const out: ImportResult = { sessions: [], cardio: [], rows: [], errors: [], rest: [], period: null, plannedInPeriod: [], doneInPeriod: 0 };
   const c = new Check();
   const find = exactResolver(all);
+  // A close catalog name, offered in the error only (never used without the file saying it).
+  const near = resolver(all);
+  const nameFix = (v: unknown, base: string) => {
+    const hit = typeof v === 'string' ? near(v) : null;
+    return hit ? `Use "${hit.name}" if that is the exercise (exact names only).` : base;
+  };
   c.keys(file, '$', ['format', 'version', 'id', 'revision', 'name', 'metadata', 'entries', 'rules'], ['format', 'version', 'id', 'revision', 'entries']);
   const fileId = c.id(file.id, '$.id') ?? 'import';
   const revision = c.int(file.revision, '$.revision', 1, 1_000_000) ?? 1;
@@ -213,7 +219,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
       const byName = typeof x.name === 'string' ? find(x.name) : null;
       const byId = x.exerciseId !== undefined ? (typeof x.exerciseId === 'string' ? find(x.exerciseId) : null) : null;
       if (x.exerciseId !== undefined && !byId) c.add(`${ep}.exerciseId`, 'a catalog exercise id', x.exerciseId, 'Copy the id from the exercise list, or leave it out and give the exact name.');
-      if (x.exerciseId === undefined && !byName) c.add(`${ep}.name`, 'an exact catalog exercise name', x.name, 'Copy the name from the exercise list; version 2 does not guess close names.');
+      if (x.exerciseId === undefined && !byName) c.add(`${ep}.name`, 'an exact catalog exercise name', x.name, nameFix(x.name, 'Copy the name from the exercise list; version 2 does not guess close names.'));
       if (byId && byName && byId.id !== byName.id) c.add(`${ep}.exerciseId`, `the same exercise as the name ("${byName.name}")`, x.exerciseId, 'Make the name and the id agree.');
       const e = byId ?? byName;
       if (e && catalogUsed.has(e.id)) c.add(`${ep}.name`, 'each catalog exercise once per entry (this app keeps one occurrence per exercise in a session for now)', x.name, 'Merge the two into one exercise with more sets.');
@@ -248,7 +254,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
           const ap = `${ep}.alternatives[${k}]`;
           if (!c.keys(a, ap, ['name', 'reason', 'loadMode'], ['name', 'reason', 'loadMode'])) return;
           const alt = typeof a.name === 'string' ? find(a.name) : null;
-          if (!alt) c.add(`${ap}.name`, 'an exact catalog exercise name', a.name);
+          if (!alt) c.add(`${ap}.name`, 'an exact catalog exercise name', a.name, nameFix(a.name, 'Copy the name from the exercise list.'));
           const reason = c.str(a.reason, `${ap}.reason`, 200, false);
           c.oneOf(a.loadMode, `${ap}.loadMode`, ['independent'] as const);
           if (alt && reason) alternatives.push({ exerciseId: alt.id, reason });

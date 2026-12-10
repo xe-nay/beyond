@@ -37,7 +37,7 @@ export default function CoachExport() {
     <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 80 }}>
       <View style={{ gap: 2 }}>
         <T v="title">Export for an AI coach</T>
-        <T v="footnote" color={colors.dim}>One JSON file with your plan and every set you did, next to its target. Give it to ChatGPT or Claude with the import guide and ask for your next plan.</T>
+        <T v="footnote" color={colors.dim}>One JSON file with your plan and every set you did, next to its target. Give it to an AI chat with the import guide and ask for your next plan.</T>
       </View>
       <View style={{ gap: space.sm }}>
         <T v="caption" color={colors.faint}>History</T>
