@@ -152,6 +152,12 @@ export function fatigueReport(sessions: Session[], checks: RecoveryCheck[], now 
   if (drops.length >= 3 && meanDrop !== null && meanDrop <= -25)
     signals.push({ label: 'Reps falling across sets', basis: `Average ${Math.round(meanDrop)}% from first to last set`, level: 'watch' });
 
+  // Performance dipping: the first working set of an exercise estimated weaker three sessions running
+  // (same attachment, reps + RIR when rated). Two lower readings in a row is past a bad day; the review
+  // it prompts starts with the least costly change (see `review`).
+  const dipping = performanceDips(sessions.filter((s) => s.finishedAt && within(s, now - 42 * DAY, now + 1)));
+  if (dipping.length) signals.push({ label: 'Performance dipping', basis: `${dipping.length} exercise${dipping.length === 1 ? '' : 's'} weaker three sessions running`, level: 'watch' });
+
   const check = [...checks].sort((a, b) => b.date.localeCompare(a.date))[0];
   const fresh = check && now - Date.parse(`${check.date}T00:00:00`) < 2 * DAY ? check : null;
   if (fresh?.energy !== undefined && fresh.energy <= 2) signals.push({ label: 'Low energy', basis: `${fresh.energy}/5 on ${fresh.date}`, level: 'watch' });
@@ -170,7 +176,31 @@ export function fatigueReport(sessions: Session[], checks: RecoveryCheck[], now 
     weeklyLoad: loads.reduce((a, b) => a + b, 0),
     score,
     status: !recent.length && !fresh ? 'Not enough data' : signals.length >= 2 ? 'Ease off' : signals.length ? 'Watch' : 'Ready',
+    dipping,
+    // What to consider, least costly first; a suggestion only, the plan never changes by itself.
+    review: dipping.length || signals.length >= 2 ? ['Skip the drops and rest-pause steps for a session or two', 'Do one working set less on the exercises that dipped', 'Swap an exercise that keeps going down', 'Take a lighter week if it continues'] : [],
   };
+}
+
+/** Exercises whose first working set was estimated weaker in each of their last three sessions. */
+export function performanceDips(sessions: Session[]): { exerciseId: string; values: number[] }[] {
+  const by = new Map<string, { date: string; v: number }[]>();
+  for (const s of [...sessions].sort((a, b) => a.date.localeCompare(b.date))) {
+    const seen = new Set<string>();
+    for (const x of straight(s.sets)) {
+      const k = `${x.exerciseId}|${x.attachment ?? ''}`;
+      if (seen.has(k) || x.loadKg <= 0) continue;
+      seen.add(k);
+      const v = x.rir !== null ? e1rmWithRir(x.loadKg, x.reps, x.rir) : e1rm(x.loadKg, x.reps);
+      if (v) (by.get(k) ?? by.set(k, []).get(k)!).push({ date: s.date, v });
+    }
+  }
+  const out: { exerciseId: string; values: number[] }[] = [];
+  for (const [k, list] of by) {
+    const last = list.slice(-3).map((x) => x.v);
+    if (last.length === 3 && last[1] < last[0] * 0.98 && last[2] < last[1] * 0.98) out.push({ exerciseId: k.split('|')[0], values: last.map((v) => Math.round(v * 10) / 10) });
+  }
+  return out;
 }
 
 export function groupByExercise(sets: WorkoutSet[]) {

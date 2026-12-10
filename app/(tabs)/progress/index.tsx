@@ -177,6 +177,16 @@ export default function Progress() {
                 </View>
               </Row>
             ))}
+            {fatigue.dipping.length > 0 && (
+              <T v="footnote" color={colors.dim}>Weaker three sessions running: {fatigue.dipping.map((d) => exercise(d.exerciseId)?.name ?? d.exerciseId).join(', ')}.</T>
+            )}
+            {fatigue.review.length > 0 && (
+              <View style={{ gap: 2 }}>
+                <T v="caption" color={colors.faint}>Worth considering, lightest first</T>
+                {fatigue.review.map((r, i) => <T key={i} v="footnote" color={colors.dim}>{i + 1}. {r}</T>)}
+                <T v="footnote" color={colors.faint}>Suggestions only: your plan does not change unless you change it.</T>
+              </View>
+            )}
             <Row style={{ justifyContent: 'space-between' }}>
               <Stat small label="Avg RIR" value={fatigue.effort.averageRir === null ? '—' : fatigue.effort.averageRir.toFixed(1)} unit={fatigue.effort.averageRir !== null ? `RPE ${rirToRpe(Math.round(fatigue.effort.averageRir)) ?? '≤5'}` : undefined} />
               <Stat small label="0–1 RIR" value={fatigue.effort.nearFailure} unit="sets" />

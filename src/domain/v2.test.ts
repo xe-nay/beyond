@@ -253,3 +253,12 @@ test('A34: the coach export has stable ids, targets next to actuals, provenance,
   const validate = ajv.compile(JSON.parse(readFileSync(new URL('../../docs/beyond-v2/schemas/coach-export-v1.schema.json', import.meta.url), 'utf8')));
   assert.ok(validate(x), JSON.stringify(validate.errors?.slice(0, 3)));
 });
+
+test('deload review: three weaker sessions running prompt a review, lightest change first; one bad day does not', async () => {
+  const { performanceDips, fatigueReport } = await import('./calc.ts');
+  const day = (date: string, kg: number) => ({ id: date, programId: null, dayId: null, name: 'S', date, plan: [], sets: [set(8, kg, { rir: 2 })], startedAt: `${date}T10:00:00Z`, finishedAt: `${date}T11:00:00Z`, sessionRpe: null, notes: '' }) as Session;
+  assert.equal(performanceDips([day('2030-01-01', 100), day('2030-01-04', 95), day('2030-01-08', 90)]).length, 1);
+  assert.equal(performanceDips([day('2030-01-01', 100), day('2030-01-04', 95), day('2030-01-08', 100)]).length, 0);
+  const r = fatigueReport([day('2030-01-01', 100), day('2030-01-04', 95), day('2030-01-08', 90)], [], Date.parse('2030-01-09T12:00:00Z'));
+  assert.equal(r.review[0], 'Skip the drops and rest-pause steps for a session or two');
+});
