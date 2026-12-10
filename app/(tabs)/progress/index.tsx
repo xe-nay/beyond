@@ -112,6 +112,14 @@ export default function Progress() {
         <MuscleViews done={done} inRange={inRange} sets={sets} width={inner} unit={unit} />
       </Section>
 
+      {/* The week in finer muscle regions, done or planned, and day by day. */}
+      <Press onPress={() => router.push('/coverage')} haptic={false} label="Muscle coverage this week">
+        <Row gap={6} style={{ justifyContent: 'center' }}>
+          <Icon name="square.grid.3x3.fill" size={13} color={colors.cyan} />
+          <T v="label" color={colors.cyan}>Muscle coverage · week by week</T>
+        </Row>
+      </Press>
+
       <Section title="Sets per muscle" action={<Segmented style={{ width: 170 }} options={[{ value: 'basic', label: 'Basic' }, { value: 'detailed', label: 'Detailed' }]} value={detail} onChange={(v) => setDetail(v as any)} />}>
         <Card style={{ alignItems: 'center' }}>
           <Radar axes={axes} target={target} max={radarMax} size={Math.min(inner + space.lg, 380)} selected={region} onSelect={(k) => REGIONS.includes(k as Region) && setRegion(k as Region)} />

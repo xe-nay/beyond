@@ -85,6 +85,21 @@
           },
           "minItems": 0,
           "maxItems": 500
+        },
+        "experience": {
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "kg",
+            "lb"
+          ]
+        },
+        "trainingDaysPerWeek": {
+          "type": "integer"
+        },
+        "minutesPerSession": {
+          "type": "integer"
         }
       },
       "required": [
@@ -95,7 +110,6 @@
     "planSnapshots": {
       "type": "array",
       "items": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "format": {
@@ -152,6 +166,87 @@
             },
             "minItems": 1,
             "maxItems": 366
+          },
+          "rules": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Coach rules: they only suggest, on the workout screen. See docs/beyond-v2/IMPORT-V2.md.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "when",
+                "then"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+                },
+                "when": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "metric",
+                    "op",
+                    "value"
+                  ],
+                  "properties": {
+                    "metric": {
+                      "enum": [
+                        "actualRir",
+                        "rirBelowTarget",
+                        "repsBelowMin",
+                        "repsAboveMax"
+                      ]
+                    },
+                    "op": {
+                      "enum": [
+                        "<",
+                        "<=",
+                        ">",
+                        ">=",
+                        "=="
+                      ]
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": -50,
+                      "maximum": 50
+                    }
+                  }
+                },
+                "then": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "action"
+                  ],
+                  "properties": {
+                    "action": {
+                      "enum": [
+                        "addRestSeconds",
+                        "changeLoadPercent",
+                        "skipOptionalExtensions"
+                      ]
+                    },
+                    "amount": {
+                      "type": "number",
+                      "minimum": -20,
+                      "maximum": 180
+                    }
+                  }
+                },
+                "exercises": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         },
         "required": [
@@ -629,266 +724,9 @@
                   },
                   "intervals": {
                     "type": "object",
-                    "properties": {
-                      "activityType": {
-                        "enum": [
-                          "Running",
-                          "Walking",
-                          "Cycling",
-                          "Rowing",
-                          "Swimming",
-                          "Elliptical",
-                          "Stairs",
-                          "HIIT"
-                        ]
-                      },
-                      "machine": {
-                        "const": "treadmill"
-                      },
-                      "rounds": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 50
-                      },
-                      "warmupSeconds": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 3600
-                      },
-                      "workSeconds": {
-                        "type": "integer",
-                        "minimum": 5,
-                        "maximum": 14400
-                      },
-                      "recoverySeconds": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 3600
-                      },
-                      "cooldownSeconds": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 3600
-                      },
-                      "segments": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "seconds": {
-                              "type": "integer",
-                              "minimum": 5,
-                              "maximum": 14400
-                            },
-                            "settings": {
-                              "type": "object",
-                              "properties": {
-                                "speedKmh": {
-                                  "type": "number",
-                                  "minimum": 0.5,
-                                  "maximum": 30
-                                },
-                                "inclinePct": {
-                                  "type": "number",
-                                  "minimum": -6,
-                                  "maximum": 40
-                                }
-                              },
-                              "required": [
-                                "speedKmh",
-                                "inclinePct"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "pace": {
-                              "type": "string",
-                              "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
-                            },
-                            "cue": {
-                              "type": "string",
-                              "maxLength": 29
-                            },
-                            "kind": {
-                              "enum": [
-                                "work",
-                                "recovery"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "seconds"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "minItems": 1,
-                        "maxItems": 40
-                      },
-                      "countdownSeconds": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 30
-                      },
-                      "paceUnit": {
-                        "const": "km"
-                      },
-                      "warmupSettings": {
-                        "type": "object",
-                        "properties": {
-                          "speedKmh": {
-                            "type": "number",
-                            "minimum": 0.5,
-                            "maximum": 30
-                          },
-                          "inclinePct": {
-                            "type": "number",
-                            "minimum": -6,
-                            "maximum": 40
-                          }
-                        },
-                        "required": [
-                          "speedKmh",
-                          "inclinePct"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "workSettings": {
-                        "type": "object",
-                        "properties": {
-                          "speedKmh": {
-                            "type": "number",
-                            "minimum": 0.5,
-                            "maximum": 30
-                          },
-                          "inclinePct": {
-                            "type": "number",
-                            "minimum": -6,
-                            "maximum": 40
-                          }
-                        },
-                        "required": [
-                          "speedKmh",
-                          "inclinePct"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "recoverySettings": {
-                        "type": "object",
-                        "properties": {
-                          "speedKmh": {
-                            "type": "number",
-                            "minimum": 0.5,
-                            "maximum": 30
-                          },
-                          "inclinePct": {
-                            "type": "number",
-                            "minimum": -6,
-                            "maximum": 40
-                          }
-                        },
-                        "required": [
-                          "speedKmh",
-                          "inclinePct"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "cooldownSettings": {
-                        "type": "object",
-                        "properties": {
-                          "speedKmh": {
-                            "type": "number",
-                            "minimum": 0.5,
-                            "maximum": 30
-                          },
-                          "inclinePct": {
-                            "type": "number",
-                            "minimum": -6,
-                            "maximum": 40
-                          }
-                        },
-                        "required": [
-                          "speedKmh",
-                          "inclinePct"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "warmupPace": {
-                        "type": "string",
-                        "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
-                      },
-                      "workPace": {
-                        "type": "string",
-                        "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
-                      },
-                      "recoveryPace": {
-                        "type": "string",
-                        "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
-                      },
-                      "cooldownPace": {
-                        "type": "string",
-                        "pattern": "^\\d{1,2}:[0-5]\\d(-\\d{1,2}:[0-5]\\d)?$"
-                      },
-                      "warmupCue": {
-                        "type": "string",
-                        "maxLength": 29
-                      },
-                      "workCue": {
-                        "type": "string",
-                        "maxLength": 29
-                      },
-                      "recoveryCue": {
-                        "type": "string",
-                        "maxLength": 29
-                      },
-                      "cooldownCue": {
-                        "type": "string",
-                        "maxLength": 29
-                      }
-                    },
+                    "description": "Cardio settings, read by the same decoder as version 1 (all machines, ranges, segments, paces and cues); see the import guide.",
                     "required": [
-                      "activityType",
-                      "rounds"
-                    ],
-                    "additionalProperties": false,
-                    "oneOf": [
-                      {
-                        "required": [
-                          "workSeconds"
-                        ],
-                        "not": {
-                          "required": [
-                            "segments"
-                          ]
-                        }
-                      },
-                      {
-                        "required": [
-                          "segments"
-                        ],
-                        "not": {
-                          "anyOf": [
-                            {
-                              "required": [
-                                "workSeconds"
-                              ]
-                            },
-                            {
-                              "required": [
-                                "workSettings"
-                              ]
-                            },
-                            {
-                              "required": [
-                                "workPace"
-                              ]
-                            },
-                            {
-                              "required": [
-                                "workCue"
-                              ]
-                            }
-                          ]
-                        }
-                      }
+                      "activityType"
                     ]
                   }
                 },
@@ -1075,6 +913,9 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 5
+                    },
+                    "kg": {
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -1090,6 +931,25 @@
                     "deviceMeasured",
                     "imported"
                   ]
+                },
+                "exerciseName": {
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "working",
+                    "topSet",
+                    "backOff"
+                  ]
+                },
+                "sides": {
+                  "type": "object"
+                },
+                "bodyKg": {
+                  "type": "number"
+                },
+                "attachment": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -1106,6 +966,33 @@
             },
             "minItems": 0,
             "maxItems": 1000
+          },
+          "date": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sessionRpe": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timesEstimated": {
+            "type": "boolean"
+          },
+          "skipped": {
+            "type": "array"
+          },
+          "adjustments": {
+            "type": "array"
           }
         },
         "required": [
@@ -1121,6 +1008,42 @@
       },
       "minItems": 0,
       "maxItems": 5000
+    },
+    "range": {
+      "type": "object",
+      "description": "Dates, modules and muscle taxonomy of this export."
+    },
+    "cardio": {
+      "type": "array",
+      "description": "Cardio sessions in the range.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "bodyMeasurements": {
+      "type": "array",
+      "description": "Weigh-ins and girths (no photos).",
+      "items": {
+        "type": "object"
+      }
+    },
+    "readiness": {
+      "type": "array",
+      "description": "Check-ins: sleep, energy, soreness, stress.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "nutrition": {
+      "type": "array",
+      "description": "Daily totals.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "muscleCoverage": {
+      "type": "object",
+      "description": "Weekly set counts per muscle (derived)."
     }
   },
   "required": [
@@ -1904,5 +1827,6 @@
         }
       ]
     }
-  }
+  },
+  "title": "Beyond coach export v1 (as implemented by the app)"
 }

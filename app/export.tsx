@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -16,6 +17,7 @@ const RANGES = [{ days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { 
 
 /** Export everything logged as a PDF: preview the pages, then save, share or copy. */
 export default function Export() {
+  const router = useRouter();
   const s = useStore();
   const { width } = useWindowDimensions();
   const [days, setDays] = useState(30);
@@ -104,6 +106,7 @@ export default function Export() {
       <View style={{ paddingHorizontal: space.xl, gap: space.sm, marginTop: 'auto', paddingBottom: space.xxl }}>
         {!!done && <T v="footnote" color={colors.lime} style={{ textAlign: 'center' }}>{done}</T>}
         <Button kind="lime" icon="square.and.arrow.up" title={busy ? 'Preparing…' : 'Export PDF'} disabled={busy} onPress={choose} />
+        <Button kind="ghost" icon="curlybraces" title="Export for an AI coach (JSON)" onPress={() => router.push('/coach-export')} />
       </View>
     </View>
   );

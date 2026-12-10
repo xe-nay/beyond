@@ -189,3 +189,67 @@ test('the published schemas accept the fixtures and the app’s own v2 example (
   const patch = ajv.compile(schema('patch-v1.schema.json'));
   assert.ok(patch(JSON.parse(fixture('patch-demo.json'))), JSON.stringify(patch.errors));
 });
+
+test('A28–A32: muscle counts: working sets once, direct and secondary apart, parents once per set, unknowns kept', async () => {
+  const { coverage, fractional, muscleMap } = await import('./taxonomy.ts');
+  const byId = Object.fromEntries(all.map((e) => [e.id, e]));
+  const press = all.find((e) => e.name === 'Barbell Bench Press') ?? all.find((e) => e.id === 'bench-press')!;
+  const day = (sets: WorkoutSet[]) => ({ id: 'd', programId: null, dayId: null, name: 'D', date: '2030-01-07', plan: [], sets, startedAt: '2030-01-07T10:00:00Z', finishedAt: '2030-01-07T11:00:00Z', sessionRpe: null, notes: '' }) as Session;
+  // A28: 3 working, 1 warm-up, 1 drop.
+  const sets = [set(8, 60, { exerciseId: press.id, warmup: true }), set(8, 80, { exerciseId: press.id }), set(8, 80, { exerciseId: press.id }), set(7, 80, { exerciseId: press.id }), set(6, 60, { exerciseId: press.id, technique: 'drop' })];
+  const c = coverage([day(sets)], [], '2030-01-06', '2030-01-12', byId);
+  assert.equal(c.workingSets, 3);
+  assert.equal(c.extensionSets, 1);
+  assert.equal(c.byRegion.chest!.direct, 3);
+  assert.equal(c.byRegion.chest!.extensions, 1);
+  assert.equal(c.byRegion.triceps!.secondary, 3);
+  assert.equal(fractional(c.byRegion.triceps, 0.5), 1.5);
+  // A29: an incline press works two chest regions; the chest still counts once per set.
+  const incline = byId['incline-db-press'];
+  const m = muscleMap(incline)!;
+  assert.ok(m.roles.some((r) => r.muscle === 'chest-clavicular' && r.role === 'primary'));
+  const c2 = coverage([day([set(10, 24, { exerciseId: incline.id })])], [], '2030-01-06', '2030-01-12', byId);
+  assert.equal(c2.byRegion.chest!.direct, 1);
+  assert.equal(c2.days.chest![0], 2);
+  // Overhead triceps work counts for the long head directly; pushdowns for the lateral and medial heads.
+  const overhead = all.find((e) => /overhead/i.test(e.name) && e.primary.includes('triceps'))!;
+  assert.equal(muscleMap(overhead)!.roles.find((r) => r.muscle === 'triceps-long')!.role, 'primary');
+  assert.equal(muscleMap(byId['tricep-pushdown'])!.roles.find((r) => r.muscle === 'triceps-lateral-medial')!.role, 'primary');
+  // A30: an exercise with nothing mapped is counted as unknown; missing RIR is "unrated", not easy.
+  const c3 = coverage([day([set(10, 20, { exerciseId: 'not-in-catalog', rir: null })])], [], '2030-01-06', '2030-01-12', byId);
+  assert.deepEqual(c3.unknown, { sets: 1, exercises: ['not-in-catalog'] });
+  assert.equal(c3.unrated, 1);
+  // A32: a one-sided set with left and right counts once.
+  const c4 = coverage([day([set(10, 12, { exerciseId: incline.id, sides: { l: { kg: 12, reps: 10 }, r: { kg: 12, reps: 9 } } })])], [], '2030-01-06', '2030-01-12', byId);
+  assert.equal(c4.workingSets, 1);
+});
+
+test('A34: the coach export has stable ids, targets next to actuals, provenance, no photo or name, and passes its schema', async () => {
+  const { buildCoachExport } = await import('./coachExport.ts');
+  const r = parseTrainingFile(v2(), all, empty);
+  const planFiles = { p: { ...r.source!, at: '' } };
+  const done: Session = { ...r.sessions[0], id: r.sessions[0].id, date: '2030-01-07', startedAt: '2030-01-07T10:00:00Z', finishedAt: '2030-01-07T11:00:00Z', sets: [
+    set(7, 22, { target: { setId: 't', kind: 'topSet', minReps: 6, maxReps: 8, rir: 1, kg: null } }),
+    set(10, 20, { rir: null, target: { setId: 'b', kind: 'backOff', minReps: 8, maxReps: 12, rir: 2, kg: 19.8 } }),
+  ] };
+  const plan2 = { ...r.sessions[0], id: 'imp-p-later', date: '2030-01-09' };
+  const profile = { name: 'Someone', unit: 'kg', goal: 'hypertrophy', experience: 'intermediate', days: 4, minutes: 60, equipment: ['dumbbell'], sex: null, birthYear: null, heightCm: null, onboarded: true } as any;
+  const x = buildCoachExport({ profile, sessions: [done, plan2], cardio: [], body: [{ id: 'b', date: '2030-01-08', weightKg: 80, waistCm: null, chestCm: null, armCm: null, thighCm: null, photo: 'file:///private.jpg' }], checks: [], entries: [], planFiles, exercises: all },
+    '2030-01-06', '2030-01-12', ['plans', 'workouts', 'body', 'coverage'], new Date('2030-01-12T20:00:00Z')) as any;
+  assert.equal(x.sessions[0].entryId, 'mon');
+  assert.equal(x.sessions[0].programId, 'p');
+  assert.equal(x.sessions[0].sets[1].rir, null);
+  assert.deepEqual(x.sessions[0].sets[1].target, { minReps: 8, maxReps: 12, rir: 2, kg: 19.8 });
+  assert.equal(x.sessions[0].sets[0].role, 'topSet');
+  assert.equal(x.planSnapshots[0].entries.length, 1);
+  assert.equal(x.planSnapshots[0].entries[0].exercises[0].workingSets[1].load.referenceSetId, 't');
+  const text = JSON.stringify(x);
+  assert.ok(!text.includes('private.jpg') && !text.includes('Someone'));
+  // The plan snapshot reads back as a valid version 2 plan.
+  assert.deepEqual(parseTrainingFile(JSON.stringify(x.planSnapshots[0]), all, empty).errors, []);
+  const require = createRequire(import.meta.url);
+  const Ajv2020 = require('ajv/dist/2020').default;
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  const validate = ajv.compile(JSON.parse(readFileSync(new URL('../../docs/beyond-v2/schemas/coach-export-v1.schema.json', import.meta.url), 'utf8')));
+  assert.ok(validate(x), JSON.stringify(validate.errors?.slice(0, 3)));
+});

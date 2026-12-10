@@ -9,6 +9,8 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { exercises } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
 import { Button, Card, Press, Row, Segmented, T, Toggle } from '../src/components/ui';
+import { sessionLeft } from '../src/domain/calc';
+import type { Session } from '../src/domain/types';
 import { applyChoices, keepLogs, logsAtRisk, needsChoice, parseTrainingFile, type Choice, type ImportResult, type ImportRow } from '../src/domain/importer';
 import { askKeepLogs, confirmRemove } from '../src/confirm';
 import { readPatch, type PatchPreview } from '../src/domain/planV2';
@@ -229,7 +231,7 @@ export default function Import() {
               <Card style={{ padding: 0, gap: 0 }}>
                 {result.rows.filter((r) => !(onlyClashes && how === 'each') || needsChoice(r)).map((r, i) => (
                   <View key={r.id} onLayout={(e) => { rowY.current[r.id] = e.nativeEvent.layout.y; }}>
-                    <Entry row={r} first={i === 0} ask={mode === 'keep' && how === 'each'} clash={mode === 'keep' && needsChoice(r)} current={at >= 0 && conflicts[at]?.id === r.id}
+                    <Entry row={r} plan={result.sessions.find((x) => x.id === r.id)} first={i === 0} ask={mode === 'keep' && how === 'each'} clash={mode === 'keep' && needsChoice(r)} current={at >= 0 && conflicts[at]?.id === r.id}
                       choice={choices[r.id] ?? 'mine'} onChoose={(c) => setChoices({ ...choices, [r.id]: c })} />
                   </View>
                 ))}
@@ -249,6 +251,7 @@ export default function Import() {
         <Row><Icon name="wand.and.stars" size={18} color={colors.cyan} /><T v="headline">Write it with an AI chat</T></Row>
         <T v="label" color={colors.dim}>Copy the guide into any AI chat, then describe your plan or past workouts with their dates. Copy the reply and tap Paste.</T>
         <Button icon={copied === 'guide' ? 'checkmark' : 'square.on.square'} kind="secondary" title={copied === 'guide' ? 'Guide copied' : 'Copy the guide'} onPress={() => copy('guide')} />
+        <Button icon="curlybraces" kind="ghost" title="Send your training to the AI" onPress={() => router.push('/coach-export')} />
         <Button icon={copied === 'names' ? 'checkmark' : 'list.bullet'} kind="ghost" title={copied === 'names' ? `${exercises.length} names copied` : 'Copy exercise names'} onPress={() => copy('names')} />
         <View style={{ gap: space.sm }}>
           <T v="caption" color={colors.faint}>Or start from an example · copies the guide with it</T>
@@ -279,8 +282,16 @@ const ASKS = [
 const DECISION: Record<Choice, string> = { mine: 'Keeping yours', import: 'Using the import', both: 'Keeping both' };
 const REST_DECISION: Record<Choice, string> = { mine: 'Keeping the workout', import: 'Rest day', both: 'Keeping the workout' };
 
-function Entry({ row: r, first, choice, onChoose, ask: asking, clash, current }: { row: ImportRow; first: boolean; choice: Choice; onChoose: (c: Choice) => void; ask: boolean; clash?: boolean; current?: boolean }) {
+function Entry({ row: r, plan, first, choice, onChoose, ask: asking, clash, current }: { row: ImportRow; plan?: Session; first: boolean; choice: Choice; onChoose: (c: Choice) => void; ask: boolean; clash?: boolean; current?: boolean }) {
   const ask = asking && needsChoice(r);
+  // A planned workout's size and time: working sets, chained steps apart, and a time range (each set
+  // about 45 s plus its rest, warm-ups 90 s; ±15% for setup and moving between stations).
+  const size = plan && !plan.finishedAt && plan.plan.length ? (() => {
+    const sets = plan.plan.reduce((n, p) => n + p.sets, 0);
+    const ext = plan.plan.reduce((n, p) => n + (p.setPlan ? p.setPlan.reduce((m, t) => m + (t.extensions?.length ?? 0), 0) : p.technique ? p.technique.count * (p.technique.on === 'all' ? p.sets : 1) : 0), 0);
+    const min = sessionLeft(plan.plan, []) / 60;
+    return `${plan.plan.length} exercises · ${sets} sets${ext ? ` + ${ext} drops/mini-sets` : ''} · ≈${Math.round(min * 0.85)}–${Math.round(min * 1.15)} min`;
+  })() : null;
   return (
     <View style={{
       padding: space.md, gap: space.sm, borderTopWidth: first ? 0 : 0.5, borderTopColor: colors.hairline,
@@ -291,6 +302,7 @@ function Entry({ row: r, first, choice, onChoose, ask: asking, clash, current }:
         <View style={{ flex: 1 }}>
           <T v="headline" numberOfLines={1}>{r.name}</T>
           <T v="footnote" color={colors.dim}>{r.date} · {r.type === 'rest' ? 'Rest day' : r.kind === 'history' ? 'History' : 'Planned'}</T>
+          {size && <T v="footnote" color={colors.faint}>{size}</T>}
         </View>
         {r.status === 'same' && <T v="footnote" color={colors.faint}>Already in</T>}
         {clash && !ask && <T v="footnote" color={colors.amber}>{(r.type === 'rest' ? REST_DECISION : DECISION)[choice]}</T>}
