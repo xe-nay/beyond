@@ -262,3 +262,19 @@ test('deload review: three weaker sessions running prompt a review, lightest cha
   const r = fatigueReport([day('2030-01-01', 100), day('2030-01-04', 95), day('2030-01-08', 90)], [], Date.parse('2030-01-09T12:00:00Z'));
   assert.equal(r.review[0], 'Skip the drops and rest-pause steps for a session or two');
 });
+
+test('A40/A41: corrected girth for matching sites only, medians of repeat readings, error only from enough pairs', async () => {
+  const { correctedGirth, corrected, repeatability, readReadings, median } = await import('./body.ts');
+  assert.equal(Math.round(correctedGirth(34, 10) * 10000) / 10000, 30.8584);
+  assert.deepEqual(readReadings('34,2 34.0 / 34.1 999', 5, 200), [34.2, 34, 34.1]);
+  assert.equal(median([34.2, 34, 34.1]), 34.1);
+  const e = (date: string, a: number[], f: number[]) => ({ id: date, date, weightKg: null, waistCm: null, chestCm: null, armCm: null, thighCm: null, photo: null,
+    sites: [{ site: 'arm' as const, side: 'left' as const, values: a }, { site: 'sf-triceps' as const, side: 'left' as const, values: f }, { site: 'sf-biceps' as const, side: 'right' as const, values: [5] }] });
+  assert.deepEqual(corrected(e('2030-01-01', [34, 34.2], [10])), [{ site: 'arm', side: 'left', cm: 30.96 }]);
+  assert.equal(repeatability([e('a', [34, 34.2], [10])], 'arm').tem, null);
+  const many = [0.2, -0.1, 0.1, 0.0, -0.2].map((d, i) => e(`d${i}`, [34, 34 - d], [10]));
+  const r = repeatability(many, 'arm');
+  assert.equal(r.pairs, 5);
+  assert.equal(r.tem, 0.1); // √(0.10 / 10)
+  assert.equal(r.change, 0.28); // 1.96 × √2 × 0.1
+});

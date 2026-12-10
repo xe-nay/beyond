@@ -382,13 +382,28 @@ export interface BodyEntry {
   armCm: number | null;
   thighCm: number | null;
   photo: string | null; // local file URI, never uploaded
+  /** Left/right girths and skinfolds, each with every reading taken (see domain/body.ts). */
+  sites?: SiteReading[];
+  /** How it was measured: time, before or after training, anything that may change it. */
+  conditions?: string;
 }
+
+export type BodySite =
+  | 'arm' | 'arm-flexed' | 'forearm' | 'thigh' | 'calf' | 'neck' | 'shoulders' | 'chest' | 'waist' | 'hips'
+  | 'sf-triceps' | 'sf-biceps' | 'sf-thigh' | 'sf-calf' | 'sf-abdominal' | 'sf-subscapular';
+/** One site on one side: girths in cm, skinfolds in mm, as many readings as were taken. */
+export interface SiteReading { site: BodySite; side: 'left' | 'right' | 'center'; values: number[] }
 
 export interface RecoveryCheck {
   date: string;
   energy: number; // 1-5
   soreness: number; // 1-5
   sleepHours: number;
+  stress?: number; // 1-5
+  /** Where it is sore, by muscle group. */
+  sore?: Region[];
+  /** Pain or discomfort, in your words (not a diagnosis). */
+  pain?: string;
 }
 
 export type DoseUnit = 'g' | 'mg' | 'ml' | 'capsule' | 'tablet' | 'scoop' | 'drop';
