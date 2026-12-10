@@ -100,7 +100,8 @@ export function muscleMap(e: Exercise | undefined, attachment?: string): MuscleM
     if (part === 'triceps') {
       // The long head crosses the shoulder: stretched overhead, it works (and grew) more there (Maeo et al.
       // 2023); pressing and pushdowns lean on the lateral and medial heads.
-      if (has(/overhead|french|behind[- ]the[- ]head|over[- ]head|skull|lying.*extension/)) {
+      // Extensions only: an overhead press straightens the elbow too, but is a press (below).
+      if (has(/french|skull/) || (has(/extension|triceps?\b/) && has(/overhead|over[- ]head|behind[- ]the[- ]head|lying/) && !has(/press/))) {
         put('triceps-long', role, 'study', 'Overhead and lying extensions stretch the long head (Maeo et al. 2023).');
         put('triceps-lateral-medial', 'secondary', 'anatomy', 'The other heads extend the elbow too.');
       } else if (has(/pushdown|push[- ]down|press[- ]?down|kickback|press|dip|push[- ]?up/)) {

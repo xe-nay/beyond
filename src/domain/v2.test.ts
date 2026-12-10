@@ -212,8 +212,10 @@ test('A28–A32: muscle counts: working sets once, direct and secondary apart, p
   assert.equal(c2.byRegion.chest!.direct, 1);
   assert.equal(c2.days.chest![0], 2);
   // Overhead triceps work counts for the long head directly; pushdowns for the lateral and medial heads.
-  const overhead = all.find((e) => /overhead/i.test(e.name) && e.primary.includes('triceps'))!;
-  assert.equal(muscleMap(overhead)!.roles.find((r) => r.muscle === 'triceps-long')!.role, 'primary');
+  assert.equal(muscleMap(byId['cable-overhead-tricep-extension'])!.roles.find((r) => r.muscle === 'triceps-long')!.role, 'primary');
+  // An overhead press is a press: its triceps work is the lateral and medial heads'.
+  const press2 = muscleMap(byId['bodyweight-overhead-press'])!.roles.find((r) => r.muscle.startsWith('triceps'));
+  if (press2) assert.notEqual(press2.muscle === 'triceps-long' && press2.role === 'primary', true);
   assert.equal(muscleMap(byId['tricep-pushdown'])!.roles.find((r) => r.muscle === 'triceps-lateral-medial')!.role, 'primary');
   // A30: an exercise with nothing mapped is counted as unknown; missing RIR is "unrated", not easy.
   const c3 = coverage([day([set(10, 20, { exerciseId: 'not-in-catalog', rir: null })])], [], '2030-01-06', '2030-01-12', byId);
