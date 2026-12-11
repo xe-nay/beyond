@@ -9,7 +9,8 @@ import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedVal
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { byId, exercise } from '../catalog';
-import { groupByExercise, REGION_NAMES, volumeLoad, working, type PR, type PRKind } from '../domain/calc';
+import { groupByExercise, REGION_NAMES, volumeLoad, working, type PR, type PRKind , straight} from '../domain/calc';
+import { regionsOf } from '../domain/taxonomy';
 import { formatClock } from '../domain/intervals';
 import { formatWeight, toDisplay } from '../domain/plates';
 import type { Region, Session, Unit } from '../domain/types';
@@ -71,8 +72,7 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
   const total = toDisplay(volumeLoad(session.sets), unit);
   const minutes = session.startedAt ? (Date.parse(session.finishedAt ?? new Date().toISOString()) - Date.parse(session.startedAt)) / 1000 : 0;
   const prIds = new Set(prs.map((p) => p.exerciseId));
-  const primary = [...new Set(groups.flatMap((g) => byId[g.exerciseId]?.primary ?? []))] as Region[];
-  const secondary = [...new Set(groups.flatMap((g) => byId[g.exerciseId]?.secondary ?? []))].filter((r) => !primary.includes(r)) as Region[];
+  const { primary, secondary } = regionsOf(straight(session.sets), byId); // the one mapping
 
   const face = (children: ReactNode) => (
     <LinearGradient colors={['#12223D', '#070D1A', '#03060D']} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.face, { width, height }]}>
@@ -99,7 +99,7 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
                   <Row key={g.exerciseId} gap={space.sm}>
                     <T v="body" numberOfLines={1} style={{ flex: 1 }} color={colors.text}>{exercise(g.exerciseId)?.name ?? g.exerciseId}</T>
                     {prIds.has(g.exerciseId) && <View style={styles.pr}><T style={{ fontSize: 10, fontWeight: '800' }} color={colors.black}>PR</T></View>}
-                    <T v="label" color={colors.dim} style={[type.num, { width: 52, textAlign: 'right' }]}>{g.sets.length} {g.sets.length === 1 ? 'set' : 'sets'}</T>
+                    <T v="label" color={colors.dim} style={[type.num, { width: 52, textAlign: 'right' }]}>{straight(g.sets).length} {straight(g.sets).length === 1 ? 'set' : 'sets'}</T>
                   </Row>
                 ))}
                 {groups.length > 9 && <T v="label" color={colors.faint}>+{groups.length - 9} more</T>}
@@ -114,7 +114,7 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
                   </Row>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                  <T v="label" color={colors.dim} style={type.num}>{plural(working(session.sets).length, 'set')} · {formatClock(minutes)}</T>
+                  <T v="label" color={colors.dim} style={type.num}>{plural(straight(session.sets).length, 'set')} · {formatClock(minutes)}</T>
                   <Row gap={4}><Icon name="trophy.fill" size={13} color={prs.length ? colors.lime : colors.faint} /><T v="headline" color={prs.length ? colors.lime : colors.faint}>{prs.length} PR{prs.length === 1 ? '' : 's'}</T></Row>
                 </View>
               </Row>

@@ -2,7 +2,8 @@
 // PDF (as HTML for expo-print) and a plain-text copy, so the preview shows exactly what is exported.
 import { byId, exercise } from './catalog';
 import { repsText } from './domain/sides';
-import { effortSummary, fatigueReport, groupByExercise, personalRecords, REGION_NAMES, regionSets, restBefore, sessionMinutes, setKg, strengthTrend, volumeLoad, weekStart, working } from './domain/calc';
+import { regionSets } from './domain/taxonomy';
+import { straight, effortSummary, fatigueReport, groupByExercise, personalRecords, REGION_NAMES, restBefore, sessionMinutes, setKg, strengthTrend, totalReps, volumeLoad, weekStart } from './domain/calc';
 import { fitness, guidelineMinutes } from './domain/cardioStats';
 import { formatClock, pace } from './domain/intervals';
 import { MICROS } from './domain/micros';
@@ -50,7 +51,7 @@ export function buildReport(s: State, from: string, to: string): Page[] {
   add([
     { t: 'title', text: 'Beyond · training and nutrition', sub: `${fmtDate(from)} to ${fmtDate(to)} · exported ${fmtDate(new Date().toISOString().slice(0, 10))}` },
     { t: 'h', text: 'Summary' },
-    { t: 'cells', cells: ['Workouts', String(sessions.length), 'Working sets', String(sessions.reduce((n, x) => n + working(x.sets).length, 0))] },
+    { t: 'cells', cells: ['Workouts', String(sessions.length), 'Working sets', String(sessions.reduce((n, x) => n + straight(x.sets).length, 0))] },
     { t: 'cells', cells: ['Volume lifted', `${n0(toDisplay(volume, unit))} ${unit}`, 'Training time', `${Math.round(minutes / 60 * 10) / 10} h`] },
     { t: 'cells', cells: ['Cardio sessions', String(cardio.length), 'Cardio', `${cardio.reduce((n, c) => n + c.minutes, 0)} min · ${(cardio.reduce((n, c) => n + (c.distanceKm ?? 0), 0)).toFixed(1)} km`] },
     { t: 'cells', cells: ['Food days', String(foodDays.length), 'Average intake', kcalDays.length ? `${n0(kcalDays.reduce((n, k) => n + k.kcal, 0) / kcalDays.length)} kcal · ${n0(kcalDays.reduce((n, k) => n + k.protein, 0) / kcalDays.length)} g protein` : '—'] },
@@ -68,7 +69,7 @@ export function buildReport(s: State, from: string, to: string): Page[] {
   const pct = (a: number, b: number) => (a > 0 ? `${signed(b - a, String(Math.round(((b - a) / a) * 100)))}%` : '—');
   if (sessions.length || cardio.length || body.length) heading = [{ t: 'gap' }, { t: 'title', text: 'Progress' }];
 
-  const lifts = groupByExercise(sessions.flatMap((x) => working(x.sets))).sort((a, b) => b.sets.length - a.sets.length).slice(0, 10);
+  const lifts = groupByExercise(sessions.flatMap((x) => straight(x.sets))).sort((a, b) => b.sets.length - a.sets.length).slice(0, 10);
   const trends = lifts.map((g) => ({ id: g.exerciseId, sets: g.sets.length, t: strengthTrend(sessions, g.exerciseId) })).filter((x) => x.t.length);
   if (trends.length) {
     add([
@@ -96,7 +97,7 @@ export function buildReport(s: State, from: string, to: string): Page[] {
     const weekRows: Line[] = [];
     for (let at = weekStart(new Date(start)).getTime(); at <= end; at += 7 * DAY) {
       const ws = sessions.filter((x) => { const d = Date.parse(`${x.date}T12:00:00`); return d >= at && d < at + 7 * DAY; });
-      weekRows.push({ t: 'cells', cells: [fmtDate(new Date(at + DAY / 2).toISOString().slice(0, 10)), String(ws.length), String(ws.reduce((n, x) => n + working(x.sets).length, 0)), `${n0(toDisplay(ws.reduce((n, x) => n + volumeLoad(x.sets), 0), unit))} ${unit}`] });
+      weekRows.push({ t: 'cells', cells: [fmtDate(new Date(at + DAY / 2).toISOString().slice(0, 10)), String(ws.length), String(ws.reduce((n, x) => n + straight(x.sets).length, 0)), `${n0(toDisplay(ws.reduce((n, x) => n + volumeLoad(x.sets), 0), unit))} ${unit}`] });
     }
     add([
       { t: 'h', text: 'Weekly volume', right: 'weight × reps of working sets' },
@@ -106,13 +107,13 @@ export function buildReport(s: State, from: string, to: string): Page[] {
 
     const all = sessions.flatMap((x) => x.sets);
     const effort = effortSummary(all);
-    const rests = working(all).filter((x) => x.restSeconds !== null);
+    const rests = straight(all).filter((x) => x.restSeconds !== null);
     const fatigue = fatigueReport(s.sessions.filter((x) => x.finishedAt), s.checks);
     add([
       { t: 'h', text: 'Effort and recovery' },
       { t: 'cells', cells: ['Average RIR', effort.averageRir === null ? '—' : effort.averageRir.toFixed(1), 'Sets at 0–1 RIR', String(effort.nearFailure)] },
       { t: 'cells', cells: ['Sets rated', `${effort.rated} of ${effort.sets}`, 'Average rest', rests.length ? formatClock(rests.reduce((n, x) => n + x.restSeconds!, 0) / rests.length) : '—'] },
-      { t: 'cells', cells: ['Fatigue now', fatigue.status, 'Total reps', n0(effort.reps)] },
+      { t: 'cells', cells: ['Fatigue now', fatigue.status, 'Total reps', n0(totalReps(all))] },
     ], [22, 24, 26, 28]);
   }
 

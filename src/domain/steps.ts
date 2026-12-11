@@ -59,8 +59,14 @@ export function newKey(plan: Prescription[], exerciseId: string) {
 // ---------------------------------------------------------------------------------------------------
 // Steps
 
-export const STEP_NAMES: Record<StepKind, string> = {
-  drop: 'Drop', restPause: 'Mini-set', myoRep: 'Myo-rep', cluster: 'Cluster', mechanicalDrop: 'Easier variation', partials: 'Partials',
+/** How each step is named everywhere: its short label (D1, RP1), its name, and the word for one of it ("Log mini-set"). */
+export const STEP_LABEL: Record<StepKind, { short: string; name: string; one: string }> = {
+  drop: { short: 'D', name: 'Drop set', one: 'drop' },
+  restPause: { short: 'RP', name: 'Rest-pause', one: 'mini-set' },
+  myoRep: { short: 'M', name: 'Myo-reps', one: 'myo-rep' },
+  cluster: { short: 'C', name: 'Cluster', one: 'cluster' },
+  mechanicalDrop: { short: 'V', name: 'Easier variation', one: 'easier variation' },
+  partials: { short: 'P', name: 'Partials', one: 'partials' },
 };
 
 /** Steps that keep the weight unless the plan says otherwise. */
@@ -81,44 +87,10 @@ export function stepWeight(prevKg: number, e: Pick<Extension, 'kind' | 'loadPerc
 /** Whether a series stops after a mini-set: myo-reps end when reps fall under the plan's floor. */
 export const stopsAfter = (e: Extension | undefined, reps: number) => !!e && e.kind === 'myoRep' && e.stopBelowReps !== undefined && reps < e.stopBelowReps;
 
-/** The steps of a chain, in words, a written series once: "drop −25% (75% of the step before), myo-reps 4 × ≤5 after 5 s". */
-export function chainText(steps: Extension[]) {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const e of steps) {
-    if (e.series) {
-      if (seen.has(e.series.id)) continue;
-      seen.add(e.series.id);
-    }
-    const n = e.series?.of ?? 1;
-    switch (e.kind) {
-      case 'drop': out.push(`drop −${100 - (e.loadPercent ?? 80)}% (${e.loadPercent ?? 80}% of the step before)`); break;
-      case 'restPause': out.push(`rest-pause ${e.restBeforeSeconds}s`); break;
-      case 'myoRep': out.push(`myo-reps ${n} × ≤${e.maxReps} after ${e.restBeforeSeconds}s${e.stopBelowReps ? `, stop under ${e.stopBelowReps}` : ''}`); break;
-      case 'cluster': out.push(`${n} more cluster${n === 1 ? '' : 's'} of ${e.maxReps} after ${e.restBeforeSeconds}s`); break;
-      case 'mechanicalDrop': out.push(`then ${e.variant ?? 'an easier variation'}${e.loadPercent && e.loadPercent < 100 ? ` at ${e.loadPercent}%` : ''}`); break;
-      case 'partials': out.push(`lengthened partials to ≤${e.maxReps}`); break;
-    }
-  }
-  return out.join(', ');
-}
+/** A logged step's row label under its working set: "D1 · Drop set". */
+export const stepRowName = (kind: StepKind | undefined, k: number) => `${STEP_LABEL[kind ?? 'drop'].short}${k} · ${STEP_LABEL[kind ?? 'drop'].name}`;
 
-/** One step as the workout screen names it: "Myo-rep 2 of 4 · 5s pause". */
-export function stepTitle(e: Extension | undefined, kind: StepKind, step: number, count: number, pct?: number, pause?: number) {
-  const name = STEP_NAMES[kind];
-  const n = e?.series ? `${e.series.n} of ${e.series.of}` : `${step} of ${count}`;
-  switch (kind) {
-    case 'drop': return `${name} ${n} · −${pct ?? 20}%, no rest`;
-    case 'mechanicalDrop': return `${e?.variant ? `${e.variant[0].toUpperCase()}${e.variant.slice(1)}` : name} · no rest`;
-    case 'partials': return `${name} · stretched half, no rest`;
-    default: return `${name} ${n} · ${pause ?? e?.restBeforeSeconds ?? 15}s pause`;
-  }
-}
-
-/** A logged step's row label under its working set. */
-export const stepRowName = (kind: StepKind | undefined, k: number) => (kind === 'restPause' ? `Mini-set ${k}` : kind === 'mechanicalDrop' ? 'Variation' : `${STEP_NAMES[kind ?? 'drop']} ${k}`);
-
-/** One planned step in words, for a plan preview: "Drop −25% (75% of the weight before) · no rest · up to 15 reps · RIR 1". A written series once. */
+/** One planned step in words, for a plan preview: "Drop set −25% (75% of the weight before) · no rest · up to 15 reps · RIR 1". A written series once. */
 export function stepLines(steps: Extension[]): { id: string; kind: StepKind; text: string; optional: boolean }[] {
   const out: { id: string; kind: StepKind; text: string; optional: boolean }[] = [];
   const seen = new Set<string>();
@@ -129,12 +101,12 @@ export function stepLines(steps: Extension[]): { id: string; kind: StepKind; tex
     }
     const n = e.series?.of ?? 1;
     const cap = `up to ${e.maxReps} reps · RIR ${e.rir}`;
-    const text = e.kind === 'drop' ? `Drop −${100 - (e.loadPercent ?? 80)}% (${e.loadPercent ?? 80}% of the weight before) · no rest · ${cap}`
-      : e.kind === 'restPause' ? `Rest-pause · ${e.restBeforeSeconds} s pause · same weight · ${cap}`
-      : e.kind === 'myoRep' ? `Myo-reps × ${n} · ${e.restBeforeSeconds} s between · same weight · up to ${e.maxReps} each${e.stopBelowReps ? `, stop under ${e.stopBelowReps}` : ''} · RIR ${e.rir}`
+    const text = e.kind === 'drop' ? `${STEP_LABEL.drop.name} −${100 - (e.loadPercent ?? 80)}% (${e.loadPercent ?? 80}% of the weight before) · no rest · ${cap}`
+      : e.kind === 'restPause' ? `${STEP_LABEL.restPause.name} · ${e.restBeforeSeconds} s pause · same weight · ${cap}`
+      : e.kind === 'myoRep' ? `${STEP_LABEL.myoRep.name} × ${n} · ${e.restBeforeSeconds} s between · same weight · up to ${e.maxReps} each${e.stopBelowReps ? `, stop under ${e.stopBelowReps}` : ''} · RIR ${e.rir}`
       : e.kind === 'cluster' ? `${n} more bout${n === 1 ? '' : 's'} of ${e.maxReps} · ${e.restBeforeSeconds} s between · same weight (one set)`
       : e.kind === 'mechanicalDrop' ? `Then ${e.variant ?? 'an easier variation'} · ${e.loadPercent && e.loadPercent < 100 ? `${e.loadPercent}%` : 'same weight'} · ${e.restBeforeSeconds ? `${e.restBeforeSeconds} s` : 'no rest'} · ${cap}`
-      : `Lengthened partials · no rest · same weight · ${cap}`;
+      : `Lengthened ${STEP_LABEL.partials.name.toLowerCase()} · no rest · same weight · ${cap}`;
     out.push({ id: e.series?.id ?? e.id, kind: e.kind, text, optional: e.optional });
   }
   return out;

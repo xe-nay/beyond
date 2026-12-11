@@ -5,7 +5,7 @@ import { exercises } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
 import { Card, Chip, Press, Row, Segmented, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
-import { coverage, EVIDENCE, fractional, MUSCLES, muscleMap, weekOf, type Muscle } from '../src/domain/taxonomy';
+import { coverage, EVIDENCE, feedersOf, fractional, MUSCLES, muscleMap, weekOf, type Muscle } from '../src/domain/taxonomy';
 import type { Region } from '../src/domain/types';
 import { today, useStore } from '../src/store';
 import { alpha, colors, radius, space, type } from '../src/theme';
@@ -35,17 +35,8 @@ export default function Coverage() {
   const regions = (Object.keys(c.byRegion) as Region[]).sort((a, b) => fractional(c.byRegion[b], w) - fractional(c.byRegion[a], w));
   const max = Math.max(1, ...regions.map((r) => c.byRegion[r]!.direct + c.byRegion[r]!.secondary));
   const label = shift === 0 ? 'This week' : shift === -1 ? 'Last week' : shift === 1 ? 'Next week' : `Week of ${new Date(`${week.from}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
-  // Which exercises fed a group this week, for the opened row.
-  const feeders = (r: Region) => {
-    const n = new Map<string, number>();
-    for (const x of s.sessions) {
-      if (x.date < week.from || x.date > week.to) continue;
-      const items = mode === 'actual' ? x.sets.filter((y) => !y.warmup && !y.technique).map((y) => y.exerciseId)
-        : mode === 'remaining' && (x.finishedAt || x.startedAt || x.sets.length) ? [] : (x.base ?? x.plan).flatMap((p) => Array(p.sets).fill(p.exerciseId));
-      for (const id of items) if (muscleMap(byId[id])?.roles.some((q) => q.role !== 'stabilizer' && MUSCLES[q.muscle].parent === r)) n.set(id, (n.get(id) ?? 0) + 1);
-    }
-    return [...n].sort((a, b) => b[1] - a[1]);
-  };
+  // Which exercises fed a group this week, for the opened row: the same walk as the counts (taxonomy.feedersOf).
+  const feeders = (r: Region) => feedersOf(s.sessions, week.from, week.to, byId, mode, r);
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 80 }}>
@@ -66,7 +57,7 @@ export default function Coverage() {
 
       <Row gap={space.xl} style={styles.panel}>
         <Stat n={c.workingSets} label="working sets" />
-        <Stat n={c.extensionSets} label="drops · mini-sets" />
+        <Stat n={c.extensionSets} label="chained steps" />
         {mode === 'actual' && <Stat n={c.unrated} label="without RIR" />}
       </Row>
 

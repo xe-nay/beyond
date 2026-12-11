@@ -15,16 +15,16 @@ import { SessionVolume } from '../src/components/SessionVolume';
 import { RestBar } from '../src/components/RestBar';
 import { Button, Card, Divider, Press, Row, Segmented, Stepper, T, thud } from '../src/components/ui';
 import { defaultAttachment, takesAttachment } from '../src/domain/attachments';
-import { bodyShare } from '../src/domain/bodyweight';
-import { e1rm, e1rmWithRir, fatigueIndex, liveAim, planSets, previousInstanceSets, progression, repDrop, rirToRpe, sessionLeft, setKg, straight, volumeLoad, working } from '../src/domain/calc';
-import { above, comparable, snapTo, stepFrom } from '../src/domain/equipment';
-import { keyOf, ordinal, sameInstance, setsOf, STEP_NAMES, stepRowName, stepTitle, stepWeight, stopsAfter } from '../src/domain/steps';
+import { bodyKg, bodyShare } from '../src/domain/bodyweight';
+import { e1rmWithRir, estimateOf, fatigueIndex, liveAim, previousInstanceSets, repDrop, rirToRpe, sessionLeft, setKg, startFor, straight, totalLoad, volumeLoad } from '../src/domain/calc';
+import { comparable, profileOf } from '../src/domain/equipment';
+import { keyOf, ordinal, setsOf, STEP_LABEL, stepRowName, stepWeight, stopsAfter } from '../src/domain/steps';
 import { formatClock } from '../src/domain/intervals';
 import { chainAt, plannedLoad, targetAt } from '../src/domain/planV2';
-import { metricsOf, suggest, type Suggestion } from '../src/domain/rules';
+import { appSuggestion, metricsOf, suggest, type Suggestion } from '../src/domain/rules';
 import { confirmRemove } from '../src/confirm';
 import { eachSide, fromSides, repsText } from '../src/domain/sides';
-import { dumbbellStep, formatWeight, roundTo, toDisplay, toKg } from '../src/domain/plates';
+import { formatWeight, toDisplay } from '../src/domain/plates';
 import type { StepKind, WorkoutSet } from '../src/domain/types';
 import { prepareAudio } from '../src/sound';
 import { latestWeight, nowMs, restLeft, secondsSince, useStore } from '../src/store';
@@ -106,30 +106,19 @@ export default function Workout() {
   // The next working set's own target (plan v2 writes each set out; otherwise the exercise's one target).
   const tgt = p ? targetAt(p, Math.min(doneWork.length, Math.max(0, p.sets - 1))) : null;
   // The machine or equipment profile this exercise uses: its weights, and only sets on it are compared.
-  const use = p ? s.profileUse[p.exerciseId] : undefined;
-  const profile = use ? s.equipmentProfiles.find((x) => x.id === use.profileId) : undefined;
+  const { use, profile } = p ? profileOf(p.exerciseId, s.profileUse, s.equipmentProfiles) : { use: undefined, profile: undefined };
   const onSame = (x: WorkoutSet) => comparable(x, profile ? use : undefined);
   const prev = p ? previousInstanceSets(history, p, place, session.id, onSame) : [];
   // Last sessions' rule: only before today's first working set; after it, the live suggestion speaks.
   // The equipment's step at a weight, in kg (the profile's weights, else plates and dumbbell steps), and a weight snapped to it.
-  const stepAt = (kg: number) => {
-    if (profile) { const st = stepFrom(profile, kg); if (st > 0) return st; }
-    const v = toDisplay(kg, unit);
-    return toKg(kind === 'dumbbell' || kind === 'kettlebell' ? dumbbellStep(unit, v) : unit === 'kg' ? 2.5 : 5, unit);
-  };
-  const snap = (kg: number) => {
-    if (profile) return snapTo(profile, kg);
-    const v = toDisplay(kg, unit);
-    const step = kind === 'dumbbell' || kind === 'kettlebell' ? dumbbellStep(unit, v) : unit === 'kg' ? 2.5 : 5;
-    return toKg(roundTo(v, step), unit);
-  };
-  const lastLoad = prev.find((x) => x.loadKg > 0)?.loadKg ?? p?.loadKg ?? 20;
-  // Start weights from this instance's own history on the same equipment, stepping as it allows.
-  const opts = p ? { pick: (x: typeof session) => sameInstance(x, p, place).filter(onSame), up: profile ? (kg: number) => above(profile, kg) : undefined } : undefined;
-  // Before today's first working set: the start weight and its reason, one rule (calc startWeight).
-  const advice = p && !doneWork.length ? progression(history, p, stepAt(lastLoad), kind === 'bodyweight', snap, opts) : null;
-  // This exercise's plan with weights: the warm-up ramp and the working weight (see planSets).
-  const planned = p ? planSets(p, history, snap, stepAt(lastLoad), opts) : null;
+
+  // Start weight, its reason and the warm-up ramp: the one path (calc.startFor) with this instance's own
+  // history on the same equipment, stepping and snapping as the equipment allows.
+  const start = p ? startFor(history, p, { kind, unit, use, profile, place }) : null;
+  const stepAt = start?.step ?? (() => 0);
+  const snap = start?.snap ?? ((kg: number) => kg);
+  const advice = start && !doneWork.length ? start.advice : null;
+  const planned = start?.planned ?? null;
   const warmLogged = done.filter((x) => x.warmup).length;
 
   // Where the numbers start: this session's last set (the weight carries forward), else the same
@@ -314,14 +303,10 @@ export default function Workout() {
     // A skip with nothing optional left to skip is not worth asking about.
     const optionalLeft = Array.from({ length: Math.max(0, p.sets - index0) }, (_, k) => chainAt(p, index0 + k)).flat().filter((x) => x.optional);
     if (due && !(due.action === 'skipOptionalExtensions' && !optionalLeft.length)) setAdvice2({ ...due, exerciseId: p.exerciseId, source: 'plan' });
-    else if (tgt && draft.rir !== null && tgt.rir - draft.rir >= 2 && !fired.has(`app:repeated-effort:${p.exerciseId}`)) {
-      // The app's own suggestion, only when it is not a one-off: the set before was also 2+ reps harder than planned.
-      const before = doneWork[doneWork.length - 1];
-      const beforeTarget = before?.target;
-      if (before && before.rir !== null && beforeTarget && beforeTarget.rir - before.rir >= 2) {
-        setAdvice2({ rule: 'app:repeated-effort', action: 'changeLoadPercent', amount: -5, exerciseId: p.exerciseId, source: 'app',
-          text: 'Take about 5% off the next set', why: `two sets in a row were 2 or more reps harder than planned (RIR ${before.rir} and ${draft.rir}, planned ${beforeTarget.rir} and ${tgt.rir}); one hard set alone is not a reason to change anything` });
-      }
+    else {
+      // The app's own suggestion, only for a repeated deviation (rules.appSuggestion).
+      const own = appSuggestion(doneWork[doneWork.length - 1], { rir: draft.rir }, tgt, p.exerciseId, fired);
+      if (own) setAdvice2(own);
     }
     // Drop and rest-pause steps chained to this set start right away (optional ones skipped when a
     // coach suggestion to skip them was taken).
@@ -557,7 +542,7 @@ export default function Workout() {
                 {/* Exactly what changes if you take it. */}
                 <T v="footnote" color={colors.text}>
                   {advice2.action === 'skipOptionalExtensions'
-                    ? `Skips on ${ex.name}: ${Array.from({ length: Math.max(0, p.sets - doneWork.length) }, (_, k) => chainAt(p, doneWork.length + k).filter((x) => x.optional).map((x) => `${STEP_NAMES[x.kind].toLowerCase()} on set ${doneWork.length + k + 1}`)).flat().filter((x, i, a) => a.indexOf(x) === i).join(', ') || 'nothing optional is left'}. Required steps stay; other exercises are not touched.`
+                    ? `Skips on ${ex.name}: ${Array.from({ length: Math.max(0, p.sets - doneWork.length) }, (_, k) => chainAt(p, doneWork.length + k).filter((x) => x.optional).map((x) => `${STEP_LABEL[x.kind].one} on set ${doneWork.length + k + 1}`)).flat().filter((x, i, a) => a.indexOf(x) === i).join(', ') || 'nothing optional is left'}. Required steps stay; other exercises are not touched.`
                     : advice2.action === 'addRestSeconds'
                       ? `Adds ${advice2.amount} s to ${draft.technique ? 'the normal rest after this chain (never to its pause)' : 'this rest only'}.`
                       : `Next set: ${formatWeight(draft.kg, unit)} → ${formatWeight(snap(draft.kg * (1 + (advice2.amount ?? 0) / 100)), unit)} ${unit}, this exercise only.`}
@@ -705,8 +690,6 @@ export default function Workout() {
                       });
                       // A written series (myo-reps, cluster bouts) shows as one card with its count.
                       const shown = cards.filter((c, k) => !c.e.series || k === 0 || cards[k - 1].e.series?.id !== c.e.series.id);
-                      const ABBR: Record<string, string> = { drop: 'D', restPause: 'RP', myoRep: 'M', cluster: 'C', mechanicalDrop: 'V', partials: 'P' };
-                      const NAME: Record<string, string> = { drop: 'Drop set', restPause: 'Rest-pause', myoRep: 'Myo-reps', cluster: 'Cluster', mechanicalDrop: 'Easier variation', partials: 'Partials' };
                       return (
                         <View style={{ paddingLeft: space.lg, paddingRight: space.md, paddingBottom: space.sm, gap: 6 }}>
                           {shown.map((c) => {
@@ -716,13 +699,13 @@ export default function Workout() {
                             const nothingLighter = c.state === 'live' && e.kind === 'drop' && lastDone <= draft.kg;
                             const share = e.loadPercent !== undefined && e.loadPercent < 100 ? `−${100 - e.loadPercent}%` : 'same weight';
                             return (
-                              <View key={e.id} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'stretch' }} accessible accessibilityLabel={`${NAME[e.kind]}${count > 1 ? ` times ${count}` : ''}: ${formatWeight(c.kg, unit)} ${unit}, up to ${e.maxReps} reps, RIR ${e.rir}, ${e.restBeforeSeconds ? `${e.restBeforeSeconds} seconds pause before` : 'no rest before'}${c.state === 'locked' ? ', after the set' : c.state === 'live' ? ', now' : ''}`}>
+                              <View key={e.id} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'stretch' }} accessible accessibilityLabel={`${STEP_LABEL[e.kind].name}${count > 1 ? ` times ${count}` : ''}: ${formatWeight(c.kg, unit)} ${unit}, up to ${e.maxReps} reps, RIR ${e.rir}, ${e.restBeforeSeconds ? `${e.restBeforeSeconds} seconds pause before` : 'no rest before'}${c.state === 'locked' ? ', after the set' : c.state === 'live' ? ', now' : ''}`}>
                                 <View style={[styles.connector, { borderColor: alpha(tint, 0.7) }]} />
                                 <View style={[styles.stepCard, { borderColor: alpha(tint, c.state === 'locked' ? 0.45 : 0.9), backgroundColor: alpha(tint, c.state === 'live' ? 0.1 : 0.05) }]}>
                                   <Row style={{ justifyContent: 'space-between' }}>
                                     <Row gap={6}>
                                       <Icon name="arrow.turn.down.right" size={12} color={tint} />
-                                      <T v="caption" color={tint} style={{ fontWeight: '700' }}>{ABBR[e.kind]}{e.series ? `${c.n}${count > 1 ? `–${c.n + count - 1}` : ''}` : c.n} · {NAME[e.kind]}{count > 1 ? ` × ${count}` : ''}</T>
+                                      <T v="caption" color={tint} style={{ fontWeight: '700' }}>{STEP_LABEL[e.kind].short}{e.series ? `${c.n}${count > 1 ? `–${c.n + count - 1}` : ''}` : c.n} · {STEP_LABEL[e.kind].name}{count > 1 ? ` × ${count}` : ''}</T>
                                     </Row>
                                     {c.state === 'locked' ? <Icon name="lock" size={13} color={colors.faint} /> : c.state === 'live' ? <T v="caption" color={colors.cyan}>Now</T> : null}
                                   </Row>
@@ -753,10 +736,10 @@ export default function Workout() {
                   <Press onPress={() => { s.deleteSet(session.id, editing); setEditing(null); }}><Row gap={4}><Icon name="trash" size={13} color={colors.red} /><T v="label" color={colors.red}>Delete</T></Row></Press>
                 )}
                 {lastStraight && !draft.technique && !editing && kind !== 'bodyweight' && (
-                  <Press onPress={() => startDrop('drop')} hitSlop={12}><Row gap={4}><Icon name="arrow.down.right" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>Drop set</T></Row></Press>
+                  <Press onPress={() => startDrop('drop')} hitSlop={12}><Row gap={4}><Icon name="arrow.down.right" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>{STEP_LABEL.drop.name}</T></Row></Press>
                 )}
                 {lastStraight && !draft.technique && !editing && (
-                  <Press onPress={() => startDrop('restPause')} hitSlop={12}><Row gap={4}><Icon name="pause.circle" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>Rest-pause</T></Row></Press>
+                  <Press onPress={() => startDrop('restPause')} hitSlop={12}><Row gap={4}><Icon name="pause.circle" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>{STEP_LABEL.restPause.name}</T></Row></Press>
                 )}
                 {draft.technique && !editing && (
                   <Press onPress={skipStep} hitSlop={12}>
@@ -804,7 +787,7 @@ export default function Workout() {
               {attach && <AttachmentPicker value={attach} onChange={(id) => setDraft({ attachment: id })} />}
               <WeightControl kg={settingRight ? right.kg : draft.kg} onChange={(kg) => setDraft(settingRight ? { kgR: kg } : { kg })} unit={unit} onUnit={(u) => s.setProfile({ unit: u })} kind={kind} pulse={pulse}
                 body={kind === 'bodyweight' ? { share: share?.share ?? null, weightKg: weighed, band: ex.equipment === 'band' } : undefined}
-                count={draft.implements} onCount={(n) => setDraft({ implements: n })} motion={motionFor(ex.name, ex.group)} />
+                count={draft.implements} onCount={(n) => setDraft({ implements: n })} motion={motionFor(ex.name, ex.group)} profile={profile} />
               <Divider />
               {holding ? (
                 // A timed hold: start and stop the timer, or set the seconds by hand.
@@ -881,7 +864,7 @@ export default function Workout() {
               </Row>
             </Card>
 
-            <EffortNumbers sets={doneWork} draft={draft} unit={unit} />
+            <EffortNumbers sets={doneWork} draft={draft} unit={unit} body={bodyKg(ex, weighed)} bodyweight={!!bodyShare(ex)} holding={holding} />
 
             <TextInput
               placeholder="Notes"
@@ -900,7 +883,7 @@ export default function Workout() {
         <View style={[styles.dock, { paddingBottom: insets.bottom + space.sm }]}>
           <RestBar />
           <Button
-            title={editing ? 'Save changes' : draft.technique ? `Log ${draft.technique === 'restPause' ? 'mini-set' : STEP_NAMES[draft.technique].toLowerCase()} ${draft.step ?? 1} of ${draft.count ?? 1}` : draft.warmup ? 'Log warm-up' : `${holding ? 'Complete hold' : 'Complete set'} ${Math.min(doneWork.length + 1, Math.max(p.sets, doneWork.length + 1))}`}
+            title={editing ? 'Save changes' : draft.technique ? `Log ${STEP_LABEL[draft.technique].one} ${draft.step ?? 1} of ${draft.count ?? 1}` : draft.warmup ? 'Log warm-up' : `${holding ? 'Complete hold' : 'Complete set'} ${Math.min(doneWork.length + 1, Math.max(p.sets, doneWork.length + 1))}`}
             icon="checkmark"
             kind={doneWork.length >= p.sets && !editing ? 'secondary' : 'primary'}
             onPress={complete}
@@ -912,17 +895,21 @@ export default function Workout() {
 }
 
 /** The calculations behind the set, shown plainly. */
-function EffortNumbers({ sets, draft, unit }: { sets: WorkoutSet[]; draft: Draft; unit: 'kg' | 'lb' }) {
+function EffortNumbers({ sets, draft, unit, body, bodyweight, holding }: { sets: WorkoutSet[]; draft: Draft; unit: 'kg' | 'lb'; body: number | null; bodyweight: boolean; holding: boolean }) {
   const [open, setOpen] = useState(false);
-  const load = draft.kg * draft.implements;
-  const est = e1rm(load, draft.reps);
-  const estRir = e1rmWithRir(load, draft.reps, draft.rir);
+  // The set as it would be logged (both dumbbells, the body weight a bodyweight exercise moves), so the
+  // estimate here is the one every other screen shows (calc.estimateOf).
+  // A warm-up, a step or a hold gets no estimate, as when logged.
+  const set: WorkoutSet = { id: 'draft', exerciseId: '', reps: draft.reps, loadKg: draft.kg, implements: draft.implements, ...(body !== null ? { bodyKg: body } : {}), rir: draft.rir, warmup: draft.warmup, ...(draft.technique ? { technique: draft.technique } : {}), ...(holding ? { seconds: draft.seconds ?? 0 } : {}), completedAt: '', restSeconds: null };
+  const est = estimateOf(set);
+  // The effort-adjusted figure only where the estimate itself applies (not for warm-ups, steps or holds).
+  const estRir = est === null ? null : e1rmWithRir(totalLoad(set), draft.reps, draft.rir);
   const drop = repDrop(sets);
   const fi = fatigueIndex(sets);
   const vol = volumeLoad(sets);
   const rests = sets.map((x) => x.restSeconds).filter((x): x is number => x !== null);
   const items: [string, string, string?][] = [
-    ['e1RM', est ? `${formatWeight(est, unit)} ${unit}` : '—', draft.implements === 2 ? 'Epley on the total of both dumbbells' : 'Epley: load × (1 + reps/30), up to 10 reps'],
+    ['e1RM', est ? `${formatWeight(est, unit)} ${unit}` : '—', draft.warmup || draft.technique || holding ? 'No estimate for warm-ups, steps or holds' : body !== null ? 'Epley on the body weight moved plus any added load, up to 10 reps' : bodyweight ? 'No body weight logged: the added load only' : draft.implements === 2 ? 'Epley on the total of both dumbbells' : 'Epley: load × (1 + reps/30), up to 10 reps'],
     ['e1RM with RIR', estRir ? `${formatWeight(estRir, unit)} ${unit}` : '—', 'Uses reps + reps in reserve'],
     ['RPE', draft.rir === null ? '—' : String(rirToRpe(draft.rir) ?? '≤5'), 'RPE = 10 − RIR'],
     ['Volume', `${Math.round(toDisplay(vol, unit)).toLocaleString()} ${unit}`, 'Working sets: total load × reps (both dumbbells counted)'],

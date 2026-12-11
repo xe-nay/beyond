@@ -8,7 +8,7 @@ import { exercise } from './catalog';
 import { currentExercise } from './components/WorkoutDock';
 import { straight, warmupAhead } from './domain/calc';
 import { targetAt } from './domain/planV2';
-import { keyOf, setsOf, STEP_NAMES } from './domain/steps';
+import { keyOf, setsOf, STEP_LABEL } from './domain/steps';
 import { elapsed, phaseTitle, position, timeline } from './domain/intervals';
 import { formatWeight } from './domain/plates';
 import type { Session } from './domain/types';
@@ -21,7 +21,7 @@ const ACTIVITY: Record<string, string> = { Running: 'figure.run', Walking: 'figu
 
 /**
  * The next set as the Lock Screen shows it: "Warm-up · 20 kg × 8", "Set 2 of 3 · 40 kg × 12 (8–12) ·
- * RIR 2", "Drop 1 of 2 · 32 kg · to failure". The weight and reps are those set up on the workout
+ * RIR 2", "Drop set 1 of 2 · 32 kg · close to failure". The weight and reps are those set up on the workout
  * screen for that exercise; before it was opened, the plan's range and RIR.
  */
 export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Session[] = []): string {
@@ -33,8 +33,8 @@ export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Sessio
   const w = (kg: number) => `${formatWeight(kg, unit)} ${unit}${d?.implements === 2 ? ' each' : ''}`;
   if (d?.technique) {
     const n = d.count ?? p.technique?.count ?? 1;
-    const name = d.technique === 'restPause' ? 'Rest-pause' : STEP_NAMES[d.technique];
-    return d.technique === 'drop' ? `Drop ${d.step ?? 1} of ${n} · ${w(d.kg)} · close to failure` : `${name} ${d.step ?? 1} of ${n} · ${w(d.kg)} · as many as clean`;
+    const name = STEP_LABEL[d.technique].name;
+    return d.technique === 'drop' ? `${name} ${d.step ?? 1} of ${n} · ${w(d.kg)} · close to failure` : `${name} ${d.step ?? 1} of ${n} · ${w(d.kg)} · as many as clean`;
   }
   const warm = warmupAhead(session, now.index, history);
   if (warm) return `Warm-up ${warm.n} of ${warm.of} · ${d?.kg ? `${w(d.kg)} × ${warm.reps}` : `${warm.reps} reps, light`}`;

@@ -1,0 +1,39 @@
+name: Checks
+
+# Types, tests and the architecture check (ARCHITECTURE.md, section 6: no cycles, a pure domain, one owner
+# per business rule, no new dead code or duplicated blocks beyond the baseline, published schemas equal to
+# the app's reader). On pull requests, and called by build.yml before the iOS build: a push to main builds
+# only once these pass.
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Exercise catalog (downloaded at build time, never committed)
+        run: node scripts/build-exercises.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Calculation tests
+        run: npm test
+      - name: App tests
+        run: npx jest --ci
+      - name: Architecture check
+        run: npm run arch

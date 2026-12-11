@@ -602,7 +602,7 @@ Version 1 files:
 Version 2: each error names the place in the file, what was expected, what came and what to change, such as:
 
     $.entries[0].exercises[1].workingSets[0].rir: expected a whole number 0–5, got 7.
-    $.entries[0].exercises[2].name: expected an exact catalog exercise name, got "Lateral Raises". Use "Dumbbell Lateral Raise" if that is the exercise (exact names only).
+    $.entries[0].exercises[2].name: expected an exact catalog exercise name, got "Side Raises". Use "Side Lateral Raise" if that is the exercise (exact names only).
     $.entries[0].exercises[0].cadence: expected one of the known fields (id, name, exerciseId, ...), got "cadence". Remove it, or use a supported field.
     $.entries[0].exercises[3].workingSets[0].minReps: expected nothing with "hold" (a hold is timed, not counted), got 10. Remove it, or remove "hold".
     $.revision: expected a new revision number for changed content (revision 1 was imported with other content), got 1. Set "revision" to 2.

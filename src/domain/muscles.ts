@@ -5,7 +5,8 @@
 // trained) and a recovery estimate from it. Strength and power usually come back within 24-72 h after
 // training; sets taken to failure slow recovery noticeably over the first 24-48 h compared with stopping
 // short (Morán-Navarro et al. 2017, Eur J Appl Physiol), and more volume takes longer (eccentric volume
-// studies). So: a muscle is "fresh" 24 h after light work, 48 h after 6+ hard sets or any set at 0-1 RIR,
+// studies). So: a muscle is "fresh" 24 h after light work, 48 h after 6+ hard sets or any set at 0-1 RIR
+// that works it directly (a helping set near failure does not extend it),
 // 72 h after 10+ hard sets. Supporting muscles count half, as in the sets-per-muscle view. An estimate.
 //
 // Performance index (shown as "Strength"): for every exercise working a muscle directly, the best
@@ -14,6 +15,7 @@
 // by their working sets in the last 4 weeks. Only lifts done in both periods count. It says how the
 // exercises moved, not how much the muscle grew or how strong it is.
 import { estimateOf, REGIONS, straight, working } from './calc.ts';
+import { regionRoles } from './taxonomy.ts';
 import type { Exercise, Region, Session, WorkoutSet } from './types.ts';
 
 const HOUR = 3600000;
@@ -35,7 +37,7 @@ export function muscleFatigue(sessions: Session[], byId: Record<string, Exercise
   const out = Object.fromEntries(REGIONS.map((r) => [r, { hardSets: 0, nearFailure: 0, lastAt: null, freshAt: null, status: 'fresh', load: 0 }])) as Record<Region, MuscleFatigue>;
   const recent = new Map<Region, { t: number; w: number; failure: boolean }[]>();
   for (const session of sessions) {
-    for (const s of working(session.sets)) {
+    for (const s of straight(session.sets)) { // working sets; steps are not hard sets
       const e = byId[s.exerciseId];
       if (!e) continue;
       const t = at(s, session);
@@ -49,8 +51,8 @@ export function muscleFatigue(sessions: Session[], byId: Record<string, Exercise
         }
         recent.set(r, [...(recent.get(r) ?? []), { t, w, failure: s.rir !== null && s.rir <= 1 }]);
       };
-      e.primary.forEach((r) => add(r, 1));
-      e.secondary.filter((r) => !e.primary.includes(r)).forEach((r) => add(r, 0.5));
+      // Direct counts 1, helping ½, from the one exercise → region mapping (taxonomy.regionRoles).
+      for (const [r, role] of regionRoles(e, s.attachment)) add(r, role === 'primary' ? 1 : 0.5);
     }
   }
   for (const r of REGIONS) {
@@ -78,15 +80,15 @@ export interface MuscleStrength { change: number | null; lifts: LiftChange[] }
 /** Best estimated 1RM per exercise in the last 4 weeks against the 4 before, gathered by muscle. */
 export function muscleStrength(sessions: Session[], byId: Record<string, Exercise>, now = Date.now()): Record<Region, MuscleStrength> {
   const best = (from: number, until: number) => {
-    const m = new Map<string, { e1: number; sets: number }>();
+    const m = new Map<string, { e1: number; sets: number; attachments: Set<string | undefined> }>();
     for (const session of sessions) {
       if (!session.finishedAt) continue;
       for (const s of straight(session.sets)) {
         const t = at(s, session);
         if (t < from || t >= until) continue;
         const e1 = estimateOf(s) ?? 0;
-        const cur = m.get(s.exerciseId) ?? { e1: 0, sets: 0 };
-        m.set(s.exerciseId, { e1: Math.max(cur.e1, e1), sets: cur.sets + 1 });
+        const cur = m.get(s.exerciseId) ?? { e1: 0, sets: 0, attachments: new Set<string | undefined>() };
+        m.set(s.exerciseId, { e1: Math.max(cur.e1, e1), sets: cur.sets + 1, attachments: cur.attachments.add(s.attachment) });
       }
     }
     return m;
@@ -100,7 +102,9 @@ export function muscleStrength(sessions: Session[], byId: Record<string, Exercis
     const e = byId[id];
     if (!e || !b || !(b.e1 > 0) || !(a.e1 > 0)) continue;
     const lift: LiftChange = { exerciseId: id, before: b.e1, after: a.e1, change: (a.e1 - b.e1) / b.e1, sets: a.sets };
-    for (const r of e.primary) out[r].lifts.push(lift);
+    // Each region the lift works directly with any attachment used in the last 4 weeks, once.
+    const direct = new Set([...a.attachments].flatMap((x) => [...regionRoles(e, x)].filter(([, role]) => role === 'primary').map(([r]) => r)));
+    for (const r of direct) out[r].lifts.push(lift);
   }
   for (const r of REGIONS) {
     const lifts = out[r].lifts.sort((x, y) => y.sets - x.sets);

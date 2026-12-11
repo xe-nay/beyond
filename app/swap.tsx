@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FlatList, View } from 'react-native';
 
 import { byId, EQUIPMENT_LABEL, exercises } from '../src/catalog';
+import { regionsOf } from '../src/domain/taxonomy';
 import { ExerciseImage } from '../src/components/ExerciseImage';
 import { Icon } from '../src/components/Icon';
 import { Press, Row, T } from '../src/components/ui';
@@ -61,7 +62,7 @@ export default function Swap() {
             <ExerciseImage exercise={item} thumb style={{ width: 52, height: 52 }} />
             <View style={{ flex: 1, gap: 2 }}>
               <T v="headline" numberOfLines={1}>{item.name}</T>
-              <T v="label" color={colors.dim} numberOfLines={1}>{EQUIPMENT_LABEL[item.equipment]} · {item.primary.map((r) => REGION_NAMES[r]).join(', ')}</T>
+              <T v="label" color={colors.dim} numberOfLines={1}>{EQUIPMENT_LABEL[item.equipment]} · {regionsOf([item.id], byId).primary.map((r) => REGION_NAMES[r]).join(', ')}</T>
               {item.why ? <T v="caption" color={colors.cyan} style={{ textTransform: 'none' }}>In your plan · {why[item.why] ?? item.why}</T> : null}
             </View>
             <Icon name="arrow.left.arrow.right" size={14} color={colors.cyan} />

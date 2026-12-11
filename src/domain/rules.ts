@@ -88,3 +88,25 @@ export function suggest(rules: Rule[], m: Record<Metric, number | null>, exercis
   }
   return out;
 }
+
+/**
+ * The app's own suggestion (not a plan rule), kept apart and labelled "App suggestion": only when a
+ * deviation repeats. Two working sets of the same exercise in a row, each 2 or more reps harder than
+ * planned, suggest about 5% less on the next set. One hard set alone changes nothing; unknown RIR never
+ * counts; it fires once per exercise per workout.
+ */
+export function appSuggestion(
+  before: { rir: number | null; target?: { rir: number } } | undefined,
+  now: { rir: number | null },
+  target: { rir: number } | null,
+  exerciseId: string,
+  fired: Set<string>,
+): (Suggestion & { exerciseId: string; source: 'app' }) | null {
+  if (!target || now.rir === null || target.rir - now.rir < 2 || fired.has(`app:repeated-effort:${exerciseId}`)) return null;
+  if (!before || before.rir === null || !before.target || before.target.rir - before.rir < 2) return null;
+  return {
+    rule: 'app:repeated-effort', action: 'changeLoadPercent', amount: -5, exerciseId, source: 'app',
+    text: 'Take about 5% off the next set',
+    why: `two sets in a row were 2 or more reps harder than planned (RIR ${before.rir} and ${now.rir}, planned ${before.target.rir} and ${target.rir}); one hard set alone is not a reason to change anything`,
+  };
+}

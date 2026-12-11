@@ -78,7 +78,7 @@ test('before starting: the planned card shows each set, its type, the 90% back-o
   const lower = on('2026-12-11')[0];
   render(<PlanCard title={lower.name} label="Planned" plan={lower.plan} unit="kg" />);
   expect(screen.getAllByText(/Rest-pause · 20 s pause · same weight · up to 6 reps · RIR 1/).length).toBe(1);
-  expect(screen.getAllByText(/Drop −25% \(75% of the weight before\) · no rest · up to 15 reps · RIR 1/).length).toBe(1);
+  expect(screen.getAllByText(/Drop set −25% \(75% of the weight before\) · no rest · up to 15 reps · RIR 1/).length).toBe(1);
   expect(screen.getAllByText(/The rest after a set starts once its steps are done/).length).toBeGreaterThan(0);
   const upper = on('2026-12-14')[0];
   render(<PlanCard title={upper.name} label="Planned" plan={upper.plan} unit="kg" />);

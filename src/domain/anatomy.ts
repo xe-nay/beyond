@@ -44,7 +44,7 @@ export const PART_NAMES: Record<Part, string> = {
   calves: 'Gastrocnemius', soleus: 'Soleus', tibialis: 'Shin', neck: 'Neck',
 };
 
-export const PART_REGION: Record<Part, Region> = {
+const PART_REGION: Record<Part, Region> = {
   upperChest: 'chest', lowerChest: 'chest', frontDelts: 'deltoids', sideDelts: 'deltoids', rearDelts: 'deltoids',
   upperTraps: 'trapezius', midTraps: 'upper-back', lowerTraps: 'upper-back', lats: 'upper-back', teres: 'upper-back', lowerBack: 'lower-back',
   biceps: 'biceps', brachialis: 'biceps', forearmFlexors: 'forearm', forearmExtensors: 'forearm', triceps: 'triceps',
@@ -80,14 +80,19 @@ function rule(e: Exercise): Rule | null {
   const chestish = e.primary.includes('chest') || has(/bench press|chest press|push[- ]?up|fly|flye|pec deck|crossover|\bdips?\b/);
 
   // Chest: inclination decides the upper against the mid and lower chest.
-  if (chestish && !e.primary.includes('triceps') && !has(/tricep|reverse fly|rear/)) {
+  // Not chest work: reverse, rear, back and Y flys and face pulls (rear delts, upper back), pike and
+  // handstand push-ups (shoulders). Push-ups, bench and chest presses and dips stay chest work even when the
+  // catalog lists the triceps first (a diamond push-up still works the chest directly).
+  const notChest = has(/tricep|reverse|rear|back fl|\by[- ]fly|face pull|pike|handstand|bench dip/);
+  const pressing = has(/push[- ]?up|bench press|chest press|\bdips?\b/);
+  if (chestish && !notChest && (!e.primary.includes('triceps') || pressing)) {
     const press = has(/press|push[- ]?up/);
     const fly = has(/fly|flye|pec deck|crossover/);
     const steep = has(/60|high incline|steep/);
     if (has(/incline/) && !has(/decline/)) {
       return steep
         ? { parts: [['frontDelts', 3], ['upperChest', 2], ['triceps', 2], ['lowerChest', 1]], note: 'Steeper than about 45°, the front delts take over from the chest.', source: 'Rodríguez-Ridao et al. 2020' }
-        : { parts: [['upperChest', 3], ['lowerChest', 2], ['frontDelts', 2], ...(press ? [['triceps', 2]] as [Part, Level][] : [])], note: 'An incline of about 30° works the upper chest most; past 45° the front delts take over.', source: 'Rodríguez-Ridao et al. 2020 (5 inclinations, 30 trained adults)' };
+        : { parts: [['upperChest', 3], ['lowerChest', 2], ['frontDelts', 2], ...(press ? [['triceps', has(/close[- ]grip|narrow/) ? 3 : 2]] as [Part, Level][] : [])], note: 'An incline of about 30° works the upper chest most; past 45° the front delts take over.', source: 'Rodríguez-Ridao et al. 2020 (5 inclinations, 30 trained adults)' };
     }
     if (has(/decline|\bdips?\b/)) {
       return { parts: [['lowerChest', 3], ['triceps', has(/dip/) ? 3 : 2], ['frontDelts', 2], ['upperChest', 1]], note: 'Decline and dips favour the lower chest.', source: 'Earlier studies reviewed by Rodríguez-Ridao et al. 2020' };
@@ -98,7 +103,8 @@ function rule(e: Exercise): Rule | null {
       return { parts: [['lowerChest', 3], ['upperChest', 2], ['frontDelts', 1]], note: 'Flys work the chest with little help from the side delts or the triceps.', source: 'Campos et al. 2020' };
     }
     if (press) {
-      return { parts: [['lowerChest', 3], ['upperChest', 2], ['frontDelts', 2], ['triceps', 2]], note: 'Flat, the middle and lower chest work most; an incline of about 30° shifts the work up.', source: 'Rodríguez-Ridao et al. 2020' };
+      // A narrow hand position (diamond, close grip) loads the triceps as much as the chest.
+      return { parts: [['lowerChest', 3], ['upperChest', 2], ['frontDelts', 2], ['triceps', has(/diamond|close[- ]grip|narrow/) ? 3 : 2]], note: 'Flat, the middle and lower chest work most; an incline of about 30° shifts the work up.', source: 'Rodríguez-Ridao et al. 2020' };
     }
   }
 
@@ -108,6 +114,10 @@ function rule(e: Exercise): Rule | null {
   if (has(/lateral raise|side raise|lateral delt|y[- ]raise/)) return { parts: [['sideDelts', 3], ['frontDelts', 1], ['rearDelts', 1], ['upperTraps', 1]], note: 'Raising to the side works the side delts most of the shoulder exercises.', source: 'Campos et al. 2020' };
   if (has(/front raise/)) return { parts: [['frontDelts', 3], ['upperChest', 1], ['sideDelts', 1]], note: 'Raising to the front: the front delts, with the upper chest.', source: 'Joint movement (anatomy)' };
   if (has(/shrug/)) return { parts: [['upperTraps', 3], ['forearmFlexors', 1]], note: 'Lifting the shoulders: the upper traps.', source: 'Joint movement (anatomy)' };
+  // Handstand and pike push-ups are a vertical push: an overhead press with the body as the weight.
+  if (has(/(handstand|pike)[- ]?push/)) {
+    return { parts: [['frontDelts', 3], ['sideDelts', 2], ['triceps', 2], ['upperTraps', 1], ['upperChest', 1]], note: 'A vertical push, like an overhead press: the front delts work most, the triceps help.', source: 'Movement pattern (overhead press; Campos et al. 2020 for presses)' };
+  }
   if (has(/(shoulder|overhead|military|arnold|push|seated|standing|dumbbell|machine|landmine|z) press/) && !has(/bench|chest|leg|incline|decline|floor/) && (e.primary.includes('deltoids') || has(/shoulder|overhead|military|arnold/))) {
     return { parts: [['frontDelts', 3], ['sideDelts', 2], ['triceps', 2], ['upperTraps', 1], ['upperChest', 1]], note: 'Pressing overhead works the front delts most, the side delts a good deal.', source: 'Campos et al. 2020' };
   }

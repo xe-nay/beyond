@@ -2,7 +2,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 
-import { EQUIPMENT_LABEL, search } from '../src/catalog';
+import { byId, EQUIPMENT_LABEL, search } from '../src/catalog';
+import { regionsOf } from '../src/domain/taxonomy';
 import { ExerciseImage } from '../src/components/ExerciseImage';
 import { Icon } from '../src/components/Icon';
 import { Chip, Press, Row, T } from '../src/components/ui';
@@ -65,7 +66,7 @@ export default function Library() {
               <ExerciseImage exercise={item} thumb style={{ width: 56, height: 56 }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T v="headline" numberOfLines={1}>{item.name}</T>
-                <T v="label" color={colors.dim} numberOfLines={1}>{EQUIPMENT_LABEL[item.equipment]} · {item.primary.map((r) => REGION_NAMES[r]).join(', ') || item.category}</T>
+                <T v="label" color={colors.dim} numberOfLines={1}>{EQUIPMENT_LABEL[item.equipment]} · {regionsOf([item.id], byId).primary.map((r) => REGION_NAMES[r]).join(', ') || item.category}</T>
               </View>
               <Icon name={pick ? 'plus' : 'chevron.right'} size={14} color={pick ? colors.cyan : colors.faint} />
             </Row>

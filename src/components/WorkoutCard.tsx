@@ -13,8 +13,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { byId, exercise } from '../catalog';
 import { repsText } from '../domain/sides';
-import { groupByExercise, personalRecords, REGION_NAMES, sessionLeft, sessionMinutes, setKg, volumeLoad, working, type PR } from '../domain/calc';
-import { stepLines } from '../domain/steps';
+import { groupByExercise, personalRecords, REGION_NAMES, sessionLeft, sessionMinutes, setKg, volumeLoad, type PR, straight } from '../domain/calc';
+import { ordinal, STEP_LABEL, stepLines } from '../domain/steps';
+import { regionsOf } from '../domain/taxonomy';
 import { formatClock } from '../domain/intervals';
 import { formatWeight, toDisplay } from '../domain/plates';
 import type { Prescription, Region, Session, SetTarget, WorkoutSet } from '../domain/types';
@@ -32,11 +33,7 @@ const KIND: Record<string, string> = { first: 'First time', weight: 'Heaviest', 
 const settle = () => Platform.OS !== 'web' && Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
 /** The muscles a list of exercises works: primary first, supporting ones not already primary. */
-function muscles(ids: string[]) {
-  const primary = [...new Set(ids.flatMap((id) => byId[id]?.primary ?? []))] as Region[];
-  const secondary = [...new Set(ids.flatMap((id) => byId[id]?.secondary ?? []))].filter((r) => !primary.includes(r as Region)) as Region[];
-  return { primary, secondary };
-}
+const muscles = (ids: string[]) => regionsOf(ids, byId); // the one mapping (taxonomy.regionRoles)
 
 /** A deep navy surface with a soft light from the top corner; lime-edged once done. */
 export function Shell({ done, fill, children }: { done?: boolean; fill?: boolean; children: ReactNode }) {
@@ -137,7 +134,7 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
           const e = exercise(x.exerciseId);
           const reps = x.minReps === x.maxReps ? `${x.minReps}` : `${x.minReps}–${x.maxReps}`;
           return (
-            <SwipeOpen key={`${x.exerciseId}-${i}`} onOpen={() => router.push({ pathname: '/exercise/[id]', params: { id: x.exerciseId, plan: JSON.stringify(x) } })}>
+            <SwipeOpen key={`${x.exerciseId}-${i}`} onOpen={() => router.push({ pathname: '/exercise/[id]', params: { id: x.exerciseId, plan: JSON.stringify(x), place: String(ordinal(plan, i)) } })}>
               <Row style={{ alignItems: 'flex-start' }}>
                 <Step n={i + 1} />
                 <View style={{ flex: 1, gap: 6 }}>
@@ -149,7 +146,7 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
                     <Pill text={`RIR ${x.rir}`} />
                     <Pill text={`Rest ${formatClock(x.restSeconds)}`} />
                     {x.loadKg ? <Pill text={`${formatWeight(x.loadKg, unit)} ${unit}`} /> : null}
-                    {x.technique ? <Pill tint={colors.amber} text={`${x.technique.kind === 'drop' ? `Drop ×${x.technique.count} −${x.technique.dropPercent ?? 20}%` : `Rest-pause ×${x.technique.count}`} · ${x.technique.on === 'all' ? 'every set' : 'last set'}`} /> : null}
+                    {x.technique ? <Pill tint={colors.amber} text={`${x.technique.kind === 'drop' ? `${STEP_LABEL.drop.name} ×${x.technique.count} −${x.technique.dropPercent ?? 20}%` : `${STEP_LABEL.restPause.name} ×${x.technique.count}`} · ${x.technique.on === 'all' ? 'every set' : 'last set'}`} /> : null}
                   </Row>
                   )}
                 </View>
@@ -282,7 +279,7 @@ export function DoneWorkoutCard({ x }: { x: Session }) {
               <Hero primary={primary} secondary={secondary} />
               <Row style={styles.stats}>
                 <Figure label="Time" value={minutes ? `${Math.round(minutes)}` : '—'} unit={minutes ? 'min' : ''} />
-                <Figure label="Sets" value={`${working(x.sets).length}`} />
+                <Figure label="Sets" value={`${straight(x.sets).length}`} />
                 <Figure label="Volume" value={Math.round(toDisplay(volumeLoad(x.sets), unit)).toLocaleString()} unit={unit} />
                 <Figure label="Records" value={`${records.length}`} tint={records.length ? colors.lime : undefined} />
               </Row>

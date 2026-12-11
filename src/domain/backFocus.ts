@@ -45,7 +45,8 @@ export function backFocus(e: Exercise | undefined, attachment?: string): BackFoc
   }
   if (/pulldown|pull-down/.test(n)) {
     if (/behind/.test(n)) {
-      return { parts: [['lats', 2], ['rearDelts', 2], ['teres', 2], ['midTraps', 1], ['biceps', 1]], note: 'Behind the neck works the lats least of the pulldowns and strains the shoulder: in front is the better choice.', source: 'Sperandei et al. 2009' };
+      // Still a lat exercise (the lats move the arm down); only less so than the front pulldown.
+      return { parts: [['lats', 3], ['rearDelts', 2], ['teres', 2], ['midTraps', 1], ['biceps', 1]], note: 'Behind the neck works the lats least of the pulldowns and strains the shoulder: in front is the better choice.', source: 'Sperandei et al. 2009' };
     }
     const grip = attachment === 'straight-bar' ? ' Overhand on the straight bar works the lats a little more than underhand.' : WIDE.has(attachment ?? '') ? ' A wide grip only lowers the weight you can pull.' : '';
     return {

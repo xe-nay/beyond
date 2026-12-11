@@ -1,0 +1,2160 @@
+{
+ "total": 1439,
+ "differing": 226,
+ "rows": [
+  {
+   "id": "f-axle-deadlift",
+   "name": "Axle Deadlift",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "balance-dome-push-up",
+   "name": "Balance Dome Push-Up",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "f-band-good-morning",
+   "name": "Band Good Morning",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-band-good-morning-pull-through",
+   "name": "Band Good Morning (Pull Through)",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "deadlift",
+   "name": "Barbell Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-barbell-full-squat",
+   "name": "Barbell Full Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "barbell-rear-delt-row",
+   "name": "Barbell Rear Delt Row",
+   "lost": [],
+   "gained": [
+    "upper-back (catalog: secondary)"
+   ],
+   "source": "Padovan et al. 2025; seated row grip study 2023; Lehman et al. 2004"
+  },
+  {
+   "id": "f-barbell-side-bend",
+   "name": "Barbell Side Bend",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "f-barbell-side-split-squat",
+   "name": "Barbell Side Split Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-barbell-squat",
+   "name": "Barbell Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-barbell-squat-to-a-bench",
+   "name": "Barbell Squat To A Bench",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-barbell-step-ups",
+   "name": "Barbell Step Ups",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-barbell-walking-lunge",
+   "name": "Barbell Walking Lunge",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "bench-hollow-hold",
+   "name": "Bench Hollow Hold",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "f-bench-press-powerlifting",
+   "name": "Bench Press - Powerlifting",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "f-bench-press-with-chains",
+   "name": "Bench Press with Chains",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "f-bent-over-one-arm-long-bar-row",
+   "name": "Bent Over One-Arm Long Bar Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "f-bent-over-two-arm-long-bar-row",
+   "name": "Bent Over Two-Arm Long Bar Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "f-bent-over-two-dumbbell-row",
+   "name": "Bent Over Two-Dumbbell Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "f-bent-over-two-dumbbell-row-with-palms-in",
+   "name": "Bent Over Two-Dumbbell Row With Palms In",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "bent-knee-copenhagen-raises",
+   "name": "Bent-Knee Copenhagen Raises",
+   "lost": [
+    "obliques → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "barbell-row",
+   "name": "Bent-Over Barbell Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "bent-over-db-row",
+   "name": "Bent-Over Dumbbell Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "bent-over-ez-bar-row",
+   "name": "Bent-Over EZ-Bar Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "bicycle-crunch",
+   "name": "Bicycle Crunch",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "bodyweight-good-morning",
+   "name": "Bodyweight Good Morning",
+   "lost": [
+    "lower-back → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "bodyweight-overhead-press",
+   "name": "Bodyweight Overhead Press",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Campos et al. 2020"
+  },
+  {
+   "id": "f-bodyweight-walking-lunge",
+   "name": "Bodyweight Walking Lunge",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-bosu-ball-cable-crunch-with-side-bends",
+   "name": "Bosu Ball Cable Crunch With Side Bends",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "f-box-squat-with-bands",
+   "name": "Box Squat with Bands",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-box-squat-with-chains",
+   "name": "Box Squat with Chains",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "cable-bent-over-row",
+   "name": "Cable Bent-Over Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "f-cable-deadlifts",
+   "name": "Cable Deadlifts",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "face-pull",
+   "name": "Cable Face Pull",
+   "lost": [
+    "upper-back → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "cable-hammer-curl",
+   "name": "Cable Hammer Curl",
+   "lost": [
+    "forearm → secondary"
+   ],
+   "gained": [],
+   "source": "2023 handgrip study in bodybuilders"
+  },
+  {
+   "id": "f-cable-hip-adduction",
+   "name": "Cable Hip Adduction",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "adductors (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "cable-pallof-press",
+   "name": "Cable Pallof Press",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "f-cable-rope-rear-delt-rows",
+   "name": "Cable Rope Rear-Delt Rows",
+   "lost": [],
+   "gained": [
+    "upper-back (catalog: secondary)"
+   ],
+   "source": "Padovan et al. 2025; seated row grip study 2023; Lehman et al. 2004"
+  },
+  {
+   "id": "f-cable-russian-twists",
+   "name": "Cable Russian Twists",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "captains-chair-knee-raise",
+   "name": "Captain's Chair Knee Raise",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "captains-chair-leg-raise",
+   "name": "Captain's Chair Leg Raise",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-car-deadlift",
+   "name": "Car Deadlift",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-chair-squat",
+   "name": "Chair Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-close-grip-barbell-bench-press",
+   "name": "Close-Grip Barbell Bench Press",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "close-grip-bench-press",
+   "name": "Close-Grip Bench Press",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "close-grip-db-bench-press",
+   "name": "Close-Grip Dumbbell Bench Press",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "close-grip-ez-bar-bench-press",
+   "name": "Close-Grip EZ-Bar Bench Press",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "close-grip-incline-bench",
+   "name": "Close-Grip Incline Bench Press",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020 (5 inclinations, 30 trained adults)"
+  },
+  {
+   "id": "close-grip-pull-ups",
+   "name": "Close-Grip Pull-Ups",
+   "lost": [
+    "biceps → secondary"
+   ],
+   "gained": [],
+   "source": "Youdas et al. 2010"
+  },
+  {
+   "id": "f-close-grip-push-up-off-of-a-dumbbell",
+   "name": "Close-Grip Push-Up off of a Dumbbell",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "commando-pull-up",
+   "name": "Commando Pull-Up",
+   "lost": [
+    "biceps → secondary"
+   ],
+   "gained": [],
+   "source": "Youdas et al. 2010"
+  },
+  {
+   "id": "copenhagen-plank",
+   "name": "Copenhagen Plank",
+   "lost": [
+    "obliques → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "copenhagen-plank-raises",
+   "name": "Copenhagen Plank Raises",
+   "lost": [
+    "obliques → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "crab-dips",
+   "name": "Crab Dips",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Earlier studies reviewed by Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "cross-body-hammer-curl",
+   "name": "Cross Body Hammer Curl",
+   "lost": [
+    "forearm → secondary"
+   ],
+   "gained": [],
+   "source": "2023 handgrip study in bodybuilders"
+  },
+  {
+   "id": "cross-body-crunch",
+   "name": "Cross-Body Crunch",
+   "lost": [
+    "obliques → secondary"
+   ],
+   "gained": [
+    "abs (catalog: secondary)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "crow-pose",
+   "name": "Crow Pose",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Maeo et al. 2023"
+  },
+  {
+   "id": "f-deadlift-with-bands",
+   "name": "Deadlift with Bands",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-deadlift-with-chains",
+   "name": "Deadlift with Chains",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-decline-oblique-crunch",
+   "name": "Decline Oblique Crunch",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "deficit-deadlift",
+   "name": "Deficit Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-dip-machine",
+   "name": "Dip Machine",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Earlier studies reviewed by Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "f-dips-chest-version",
+   "name": "Dips - Chest Version",
+   "lost": [],
+   "gained": [
+    "triceps (catalog: secondary)"
+   ],
+   "source": "Earlier studies reviewed by Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "double-db-kickstand-deadlift",
+   "name": "Double Dumbbell Kickstand Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "double-kettlebell-overhead-press",
+   "name": "Double Kettlebell Overhead Press",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Campos et al. 2020"
+  },
+  {
+   "id": "downward-dog-to-plank",
+   "name": "Downward Dog to Plank",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "dumbbell-curl-and-press",
+   "name": "Dumbbell Curl and Press",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Biceps anatomy; 2023 handgrip study"
+  },
+  {
+   "id": "dumbbell-deadlift",
+   "name": "Dumbbell Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "dumbbell-face-pull",
+   "name": "Dumbbell Face Pull",
+   "lost": [
+    "upper-back → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "db-kickstand-deadlift",
+   "name": "Dumbbell Kickstand Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-dumbbell-one-arm-upright-row",
+   "name": "Dumbbell One-Arm Upright Row",
+   "lost": [],
+   "gained": [
+    "trapezius (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "dumbbell-push-press",
+   "name": "Dumbbell Push Press",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Campos et al. 2020"
+  },
+  {
+   "id": "f-dumbbell-rear-lunge",
+   "name": "Dumbbell Rear Lunge",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "db-reverse-curl",
+   "name": "Dumbbell Reverse Curl",
+   "lost": [
+    "forearm → secondary"
+   ],
+   "gained": [],
+   "source": "Biceps anatomy; 2023 handgrip study"
+  },
+  {
+   "id": "f-dumbbell-squat-to-a-bench",
+   "name": "Dumbbell Squat To A Bench",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-dumbbell-step-ups",
+   "name": "Dumbbell Step Ups",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-elevated-back-lunge",
+   "name": "Elevated Back Lunge",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "ez-bar-reverse-grip-row",
+   "name": "EZ Bar Reverse Grip Row",
+   "lost": [
+    "biceps → secondary"
+   ],
+   "gained": [],
+   "source": "Padovan et al. 2025; seated row grip study 2023; Lehman et al. 2004"
+  },
+  {
+   "id": "ez-bar-reverse-curl",
+   "name": "EZ-Bar Reverse Curl",
+   "lost": [
+    "forearm → secondary"
+   ],
+   "gained": [],
+   "source": "Biceps anatomy; 2023 handgrip study"
+  },
+  {
+   "id": "f-freehand-jump-squat",
+   "name": "Freehand Jump Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-front-barbell-squat",
+   "name": "Front Barbell Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-front-barbell-squat-to-a-bench",
+   "name": "Front Barbell Squat To A Bench",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-front-raise-and-pullover",
+   "name": "Front Raise And Pullover",
+   "lost": [
+    "chest → secondary"
+   ],
+   "gained": [
+    "deltoids (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-front-squat-clean-grip",
+   "name": "Front Squat (Clean Grip)",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-front-squats-with-two-kettlebells",
+   "name": "Front Squats With Two Kettlebells",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "good-morning",
+   "name": "Good Morning",
+   "lost": [
+    "lower-back → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-good-morning-off-pins",
+   "name": "Good Morning off Pins",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "hack-squat",
+   "name": "Hack Squat",
+   "lost": [
+    "gluteal → secondary"
+   ],
+   "gained": [],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "handstand-hold",
+   "name": "Handstand Hold",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Maeo et al. 2023"
+  },
+  {
+   "id": "handstand-push-ups",
+   "name": "Handstand Push Ups",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Movement pattern (overhead press; Campos et al. 2020 for presses)"
+  },
+  {
+   "id": "f-hanging-bar-good-morning",
+   "name": "Hanging Bar Good Morning",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "hanging-knee-raise",
+   "name": "Hanging Knee Raise",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "hanging-leg-raise",
+   "name": "Hanging Leg Raise",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "hex-bar-deadlift",
+   "name": "Hex Bar Deadlift",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "high-foot-leg-press",
+   "name": "High-Foot Leg Press",
+   "lost": [
+    "gluteal → secondary"
+   ],
+   "gained": [
+    "quadriceps (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "horizontal-leg-press",
+   "name": "Horizontal Leg Press",
+   "lost": [
+    "gluteal → secondary"
+   ],
+   "gained": [],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-incline-push-up-close-grip",
+   "name": "Incline Push-Up Close-Grip",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020 (5 inclinations, 30 trained adults)"
+  },
+  {
+   "id": "inverted-row",
+   "name": "Inverted Row",
+   "lost": [
+    "trapezius → secondary"
+   ],
+   "gained": [],
+   "source": "Fenwick et al. 2009"
+  },
+  {
+   "id": "f-jefferson-squats",
+   "name": "Jefferson Squats",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "kettlebell-deadlift",
+   "name": "Kettlebell Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-kettlebell-halo-with-overhead-extension",
+   "name": "Kettlebell Halo with Overhead Extension",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Maeo et al. 2023"
+  },
+  {
+   "id": "kettlebell-kickstand-deadlift",
+   "name": "Kettlebell Kickstand Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "kettlebell-lunge-press",
+   "name": "Kettlebell Lunge Press",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "kettlebell-offset-reverse-lunge-and-press",
+   "name": "Kettlebell Offset Reverse Lunge and Press",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-kettlebell-one-legged-deadlift",
+   "name": "Kettlebell One-Legged Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "kettlebell-squat",
+   "name": "Kettlebell Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "kettlebell-sumo-deadlift",
+   "name": "Kettlebell Sumo Deadlift",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-kettlebell-turkish-get-up-lunge-style",
+   "name": "Kettlebell Turkish Get-Up (Lunge style)",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [
+    "quadriceps (catalog: secondary)",
+    "gluteal (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-kettlebell-turkish-get-up-squat-style",
+   "name": "Kettlebell Turkish Get-Up (Squat style)",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [
+    "quadriceps (catalog: secondary)",
+    "gluteal (catalog: none)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-kneeling-cable-crunch-with-alternating-oblique-twists",
+   "name": "Kneeling Cable Crunch With Alternating Oblique Twists",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "f-kneeling-squat",
+   "name": "Kneeling Squat",
+   "lost": [],
+   "gained": [
+    "quadriceps (catalog: none)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "landmine-press",
+   "name": "Landmine Press",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "leg-press",
+   "name": "Leg Press",
+   "lost": [
+    "gluteal → secondary"
+   ],
+   "gained": [],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-leverage-deadlift",
+   "name": "Leverage Deadlift",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "lower-back (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-london-bridges",
+   "name": "London Bridges",
+   "lost": [
+    "upper-back → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-low-pulley-row-to-neck",
+   "name": "Low Pulley Row To Neck",
+   "lost": [],
+   "gained": [
+    "upper-back (catalog: secondary)"
+   ],
+   "source": "Padovan et al. 2025; seated row grip study 2023; Lehman et al. 2004"
+  },
+  {
+   "id": "f-lunge-pass-through",
+   "name": "Lunge Pass Through",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "quadriceps (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-lunge-sprint",
+   "name": "Lunge Sprint",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-lying-cambered-barbell-row",
+   "name": "Lying Cambered Barbell Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "lying-leg-raise",
+   "name": "Lying Leg Raise",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-lying-machine-squat",
+   "name": "Lying Machine Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-lying-t-bar-row",
+   "name": "Lying T-Bar Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "f-middle-back-shrug",
+   "name": "Middle Back Shrug",
+   "lost": [
+    "upper-back → secondary"
+   ],
+   "gained": [
+    "trapezius (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "muscle-ups",
+   "name": "Muscle Ups",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Youdas et al. 2010"
+  },
+  {
+   "id": "f-narrow-stance-squats",
+   "name": "Narrow Stance Squats",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-oblique-crunches",
+   "name": "Oblique Crunches",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "f-oblique-crunches-on-the-floor",
+   "name": "Oblique Crunches - On The Floor",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "f-one-arm-chin-up",
+   "name": "One Arm Chin-Up",
+   "lost": [],
+   "gained": [
+    "biceps (catalog: secondary)"
+   ],
+   "source": "Youdas et al. 2010; Lusk et al. 2010"
+  },
+  {
+   "id": "one-arm-dumbbell-shoulder-press",
+   "name": "One Arm Dumbbell Shoulder Press",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Campos et al. 2020"
+  },
+  {
+   "id": "one-arm-kettlebell-floor-glute-bridge-press",
+   "name": "One Arm Kettlebell Floor Glute Bridge Press",
+   "lost": [
+    "gluteal → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "f-one-leg-barbell-squat",
+   "name": "One Leg Barbell Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-one-arm-high-pulley-cable-side-bends",
+   "name": "One-Arm High-Pulley Cable Side Bends",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "one-arm-landmine-press",
+   "name": "One-Arm Landmine Press",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "f-one-arm-overhead-kettlebell-squats",
+   "name": "One-Arm Overhead Kettlebell Squats",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-one-arm-side-deadlift",
+   "name": "One-Arm Side Deadlift",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-pallof-press",
+   "name": "Pallof Press",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "f-pallof-press-with-rotation",
+   "name": "Pallof Press With Rotation",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "f-parallel-bar-dip",
+   "name": "Parallel Bar Dip",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Earlier studies reviewed by Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "pause-deadlift",
+   "name": "Pause Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "paused-incline-bench-press",
+   "name": "Paused Incline Bench Press",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020 (5 inclinations, 30 trained adults)"
+  },
+  {
+   "id": "pendlay-row",
+   "name": "Pendlay Row",
+   "lost": [
+    "trapezius → secondary"
+   ],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "pilates-side-bend",
+   "name": "Pilates Side Bend",
+   "lost": [
+    "gluteal → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "plank-knee-tuck",
+   "name": "Plank Knee Tuck",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "f-plate-twist",
+   "name": "Plate Twist",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "plate-loaded-seated-dip-machine",
+   "name": "Plate-Loaded Seated Dip Machine",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Earlier studies reviewed by Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "f-plie-dumbbell-squat",
+   "name": "Plie Dumbbell Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "preacher-hammer-curl",
+   "name": "Preacher Hammer Curl",
+   "lost": [
+    "forearm → secondary"
+   ],
+   "gained": [],
+   "source": "2023 handgrip study in bodybuilders"
+  },
+  {
+   "id": "pseudo-planche-push-ups",
+   "name": "Pseudo Planche Push Ups",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "push-up",
+   "name": "Push-Up",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "rack-pull",
+   "name": "Rack Pull",
+   "lost": [
+    "hamstring → secondary",
+    "trapezius → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-rack-pull-with-bands",
+   "name": "Rack Pull with Bands",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "rear-delt-fly",
+   "name": "Rear Delt Fly",
+   "lost": [
+    "upper-back → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-reverse-band-box-squat",
+   "name": "Reverse Band Box Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-reverse-band-deadlift",
+   "name": "Reverse Band Deadlift",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-reverse-band-power-squat",
+   "name": "Reverse Band Power Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-reverse-band-sumo-deadlift",
+   "name": "Reverse Band Sumo Deadlift",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [
+    "lower-back (catalog: secondary)",
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "reverse-curl",
+   "name": "Reverse Curl",
+   "lost": [
+    "forearm → secondary"
+   ],
+   "gained": [],
+   "source": "Biceps anatomy; 2023 handgrip study"
+  },
+  {
+   "id": "reverse-grip-bent-over-row",
+   "name": "Reverse Grip Bent Over Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "reverse-nordic-curl",
+   "name": "Reverse Nordic Curl",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "hamstring (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "reverse-plank",
+   "name": "Reverse Plank",
+   "lost": [
+    "lower-back → secondary",
+    "gluteal → secondary"
+   ],
+   "gained": [
+    "abs (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "reverse-plank-dips",
+   "name": "Reverse Plank Dips",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [
+    "abs (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "revolved-crescent-lunge",
+   "name": "Revolved Crescent Lunge",
+   "lost": [
+    "obliques → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-rickshaw-deadlift",
+   "name": "Rickshaw Deadlift",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "ring-face-pull",
+   "name": "Ring Face Pull",
+   "lost": [
+    "upper-back → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "ring-muscle-up",
+   "name": "Ring Muscle-Up",
+   "lost": [
+    "chest → secondary",
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Youdas et al. 2010"
+  },
+  {
+   "id": "ring-push-up",
+   "name": "Ring Push-Up",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "ring-support-hold",
+   "name": "Ring Support Hold",
+   "lost": [
+    "chest → secondary"
+   ],
+   "gained": [],
+   "source": "Maeo et al. 2023"
+  },
+  {
+   "id": "rings-inverted-row",
+   "name": "Rings Inverted Row",
+   "lost": [
+    "trapezius → secondary"
+   ],
+   "gained": [],
+   "source": "Fenwick et al. 2009"
+  },
+  {
+   "id": "russian-twist",
+   "name": "Russian Twist",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "scapular-pull-ups",
+   "name": "Scapular Pull Ups",
+   "lost": [
+    "trapezius → secondary"
+   ],
+   "gained": [],
+   "source": "Youdas et al. 2010"
+  },
+  {
+   "id": "f-seated-barbell-twist",
+   "name": "Seated Barbell Twist",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "seated-dip-machine",
+   "name": "Seated Dip Machine",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Earlier studies reviewed by Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "f-seated-good-mornings",
+   "name": "Seated Good Mornings",
+   "lost": [
+    "lower-back → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "hamstring (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-side-bridge",
+   "name": "Side Bridge",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "side-plank",
+   "name": "Side Plank",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "side-plank-leg-lift-hold",
+   "name": "Side Plank Leg Lift Hold",
+   "lost": [
+    "gluteal → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "side-plank-leg-lift",
+   "name": "Side Plank with Leg Lift",
+   "lost": [
+    "gluteal → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "single-arm-dumbbell-bench-press",
+   "name": "Single Arm Dumbbell Bench Press",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "single-leg-press",
+   "name": "Single Leg Press",
+   "lost": [
+    "gluteal → secondary"
+   ],
+   "gained": [],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "single-arm-hammer-curl",
+   "name": "Single-Arm Hammer Curl",
+   "lost": [
+    "forearm → secondary"
+   ],
+   "gained": [],
+   "source": "2023 handgrip study in bodybuilders"
+  },
+  {
+   "id": "single-arm-plank",
+   "name": "Single-Arm Plank",
+   "lost": [
+    "obliques → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "f-single-leg-high-box-squat",
+   "name": "Single-Leg High Box Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "sit-ups",
+   "name": "Sit-Ups",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "smith-machine-bent-over-row",
+   "name": "Smith Machine Bent Over Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "f-smith-machine-close-grip-bench-press",
+   "name": "Smith Machine Close-Grip Bench Press",
+   "lost": [],
+   "gained": [
+    "chest (catalog: secondary)"
+   ],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "smith-machine-good-morning",
+   "name": "Smith Machine Good Morning",
+   "lost": [
+    "lower-back → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "smith-machine-incline-bench-press",
+   "name": "Smith Machine Incline Bench Press",
+   "lost": [
+    "deltoids → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020 (5 inclinations, 30 trained adults)"
+  },
+  {
+   "id": "f-smith-machine-one-arm-upright-row",
+   "name": "Smith Machine One-Arm Upright Row",
+   "lost": [],
+   "gained": [
+    "trapezius (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-smith-machine-pistol-squat",
+   "name": "Smith Machine Pistol Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "smith-machine-rdl",
+   "name": "Smith Machine Romanian Deadlift",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-smith-machine-stiff-legged-deadlift",
+   "name": "Smith Machine Stiff-Legged Deadlift",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-smith-single-leg-split-squat",
+   "name": "Smith Single-Leg Split Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-speed-box-squat",
+   "name": "Speed Box Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-speed-squats",
+   "name": "Speed Squats",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "spiderman-push-up",
+   "name": "Spiderman Push-Up",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "f-split-squat-with-dumbbells",
+   "name": "Split Squat with Dumbbells",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-squat-jerk",
+   "name": "Squat Jerk",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-squat-with-bands",
+   "name": "Squat with Bands",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-squat-with-chains",
+   "name": "Squat with Chains",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-squat-with-plate-movers",
+   "name": "Squat with Plate Movers",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-standing-cable-wood-chop",
+   "name": "Standing Cable Wood Chop",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "f-standing-dumbbell-upright-row",
+   "name": "Standing Dumbbell Upright Row",
+   "lost": [],
+   "gained": [
+    "deltoids (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-step-up-with-knee-raise",
+   "name": "Step-up with Knee Raise",
+   "lost": [],
+   "gained": [
+    "quadriceps (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-stiff-leg-barbell-good-morning",
+   "name": "Stiff Leg Barbell Good Morning",
+   "lost": [
+    "lower-back → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "hamstring (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-stiff-legged-barbell-deadlift",
+   "name": "Stiff-Legged Barbell Deadlift",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-stiff-legged-dumbbell-deadlift",
+   "name": "Stiff-Legged Dumbbell Deadlift",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "straight-bar-dips",
+   "name": "Straight Bar Dips",
+   "lost": [],
+   "gained": [
+    "triceps (catalog: secondary)"
+   ],
+   "source": "Earlier studies reviewed by Rodríguez-Ridao et al. 2020"
+  },
+  {
+   "id": "sumo-deadlift",
+   "name": "Sumo Deadlift",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-sumo-deadlift-with-bands",
+   "name": "Sumo Deadlift with Bands",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-sumo-deadlift-with-chains",
+   "name": "Sumo Deadlift with Chains",
+   "lost": [
+    "hamstring → secondary"
+   ],
+   "gained": [
+    "lower-back (catalog: secondary)",
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-suspended-split-squat",
+   "name": "Suspended Split Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "t-bar-row",
+   "name": "T-Bar Row",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: secondary)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "f-t-bar-row-with-handle",
+   "name": "T-Bar Row with Handle",
+   "lost": [],
+   "gained": [
+    "lower-back (catalog: none)"
+   ],
+   "source": "Padovan et al. 2025; Fenwick et al. 2009"
+  },
+  {
+   "id": "thoracic-bridge",
+   "name": "Thoracic Bridge",
+   "lost": [
+    "lower-back → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "toes-to-bar",
+   "name": "Toes to Bar",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-trap-bar-deadlift",
+   "name": "Trap Bar Deadlift",
+   "lost": [
+    "quadriceps → secondary"
+   ],
+   "gained": [
+    "gluteal (catalog: secondary)",
+    "lower-back (catalog: none)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "trx-face-pull",
+   "name": "TRX Face Pull",
+   "lost": [
+    "upper-back → secondary"
+   ],
+   "gained": [],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "trx-side-plank",
+   "name": "TRX Side Plank",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "f-underhand-cable-pulldowns",
+   "name": "Underhand Cable Pulldowns",
+   "lost": [],
+   "gained": [
+    "biceps (catalog: secondary)"
+   ],
+   "source": "Youdas et al. 2010; Lusk et al. 2010"
+  },
+  {
+   "id": "f-upright-row-with-bands",
+   "name": "Upright Row - With Bands",
+   "lost": [],
+   "gained": [
+    "deltoids (catalog: secondary)"
+   ],
+   "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "f-weighted-ball-side-bend",
+   "name": "Weighted Ball Side Bend",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [
+    "obliques (catalog: none)"
+   ],
+   "source": ""
+  },
+  {
+   "id": "f-weighted-jump-squat",
+   "name": "Weighted Jump Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "f-weighted-squat",
+   "name": "Weighted Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "wide-grip-seated-cable-row",
+   "name": "Wide Grip Seated Cable Row",
+   "lost": [],
+   "gained": [
+    "deltoids (catalog: secondary)"
+   ],
+   "source": "Padovan et al. 2025; seated row grip study 2023; Lehman et al. 2004"
+  },
+  {
+   "id": "f-wide-stance-barbell-squat",
+   "name": "Wide Stance Barbell Squat",
+   "lost": [],
+   "gained": [
+    "gluteal (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  },
+  {
+   "id": "wide-stance-leg-press",
+   "name": "Wide-Stance Leg Press",
+   "lost": [
+    "adductors → secondary"
+   ],
+   "gained": [
+    "quadriceps (catalog: secondary)"
+   ],
+   "source": "Ema et al. 2016"
+  }
+ ]
+}

@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 
+import { straight } from '../domain/calc';
 import { formatWeight } from '../domain/plates';
 import { MEALS } from '../meals';
 import { confirmRemove } from '../confirm';
@@ -59,7 +60,7 @@ export function DayDetail({ date }: { date: string }) {
     <View style={{ gap: space.lg }}>
       {open && (
         <Shell>
-          <Head label="● In progress" title={open.name} sub={`${plural(open.sets.filter((x) => !x.warmup).length, 'set')} logged so far`} tint={colors.cyan} />
+          <Head label="● In progress" title={open.name} sub={`${plural(straight(open.sets).length, 'set')} logged so far`} tint={colors.cyan} />
           <Button title="Resume" icon="play.fill" onPress={() => router.push('/workout')} />
         </Shell>
       )}

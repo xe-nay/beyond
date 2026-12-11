@@ -1,6 +1,7 @@
 // Training calculations. Each one is deterministic and states its assumptions in the UI.
+import { above, comparable, loadRounding } from './equipment.ts';
 import { belongs, sameInstance, setsOf } from './steps.ts';
-import type { Exercise, Prescription, RecoveryCheck, Region, Session, WorkoutSet } from './types.ts';
+import type { EquipmentProfile, Exercise, Prescription, ProfileUse, RecoveryCheck, Region, Session, Unit, WorkoutSet } from './types.ts';
 
 export const REGIONS: Region[] = [
   'chest', 'deltoids', 'biceps', 'triceps', 'forearm', 'abs', 'obliques', 'trapezius',
@@ -20,10 +21,18 @@ export const working = (sets: WorkoutSet[]) => sets.filter((s) => !s.warmup);
 /** Working sets without the drops and rest-pause mini-sets that follow them: what progression compares. */
 export const straight = (sets: WorkoutSet[]) => sets.filter((s) => !s.warmup && !s.technique);
 
+/**
+ * Epley's load-to-reps factor, 1 + reps / 30: the one place the formula is written. e1rm uses it for the
+ * strength estimate (10 reps or fewer); loadForRir and startWeight use it to move between two rep counts.
+ */
+const epley = (reps: number) => 1 + reps / 30;
+/** Reps possible at `kg` for a lifter whose Epley max is `max` (the inverse of epley). */
+const epleyReps = (max: number, kg: number) => 30 * (max / kg - 1);
+
 /** Epley estimate, trusted only up to 10 reps; a single is its own 1RM. */
 export function e1rm(loadKg: number, reps: number): number | null {
   if (!(loadKg > 0) || !Number.isInteger(reps) || reps < 1 || reps > 10) return null;
-  return reps === 1 ? loadKg : loadKg * (1 + reps / 30);
+  return reps === 1 ? loadKg : loadKg * epley(reps);
 }
 
 /** Effort-adjusted estimate: reps actually possible = reps + RIR. */
@@ -46,7 +55,7 @@ export function loadForRir(set: { loadKg: number; reps: number; rir: number | nu
   const want = targetReps + targetRir;
   if (done > 30 || want > 30) return null;
   if ((done > 15 || want > 15) && Math.abs(done - want) > 6) return null;
-  return (set.loadKg * (1 + done / 30)) / (1 + want / 30);
+  return (set.loadKg * epley(done)) / epley(want);
 }
 
 export interface Aim { kg: number; from: WorkoutSet; when: 'today' | 'last'; floor: boolean }
@@ -82,14 +91,15 @@ export const setVolume = (s: WorkoutSet) => (s.sides
   ? (['l', 'r'] as const).reduce((n, k) => n + (s.sides![k].kg * (s.implements ?? 1) + (s.bodyKg ?? 0)) * s.sides![k].reps, 0)
   : totalLoad(s) * s.reps);
 export const volumeLoad = (sets: WorkoutSet[]) => working(sets).reduce((n, s) => n + setVolume(s), 0);
+/** Every rep done outside warm-ups, steps included (Progress "Reps", the report). A one-sided set counts its weaker side's reps here, while volumeLoad counts each side. */
 export const totalReps = (sets: WorkoutSet[]) => working(sets).reduce((n, s) => n + s.reps, 0);
 
 export function effortSummary(sets: WorkoutSet[]) {
-  const work = working(sets);
+  const work = straight(sets); // working sets; steps (drops, rest-pause) are not sets
   const rated = work.filter((s) => s.rir !== null);
   return {
     sets: work.length,
-    reps: totalReps(sets),
+    reps: work.reduce((n, s) => n + s.reps, 0), // the reps of those sets, so the two agree
     rated: rated.length,
     averageRir: avg(rated.map((s) => s.rir!)),
     nearFailure: rated.filter((s) => s.rir! <= 1).length,
@@ -97,18 +107,18 @@ export function effortSummary(sets: WorkoutSet[]) {
   };
 }
 
-/** Rep drop from the first to the last working set at the same load: a within-session fatigue signal. */
+/** Rep drop from the first to the last working set at the same load: a within-session fatigue signal (steps left out). */
 export function repDrop(sets: WorkoutSet[]) {
-  const work = working(sets);
+  const work = straight(sets);
   if (work.length < 2 || work.some((s) => s.loadKg !== work[0].loadKg)) return null;
   const first = work[0].reps;
   const last = work[work.length - 1].reps;
   return { first, last, percent: first ? ((last - first) / first) * 100 : 0 };
 }
 
-/** Fatigue index across one exercise's sets: % loss in volume per set from best to last. */
+/** Fatigue index across one exercise's sets: % loss in volume per set from best to last (steps left out). */
 export function fatigueIndex(sets: WorkoutSet[]) {
-  const work = working(sets);
+  const work = straight(sets);
   if (work.length < 2) return null;
   const vols = work.map((s) => setVolume(s) || s.reps);
   const best = Math.max(...vols);
@@ -140,7 +150,7 @@ export function fatigueReport(sessions: Session[], checks: RecoveryCheck[], now 
   const recent = sessions.filter((s) => within(s, now - 7 * DAY, now + 1));
   const prior = sessions.filter((s) => within(s, now - 35 * DAY, now - 7 * DAY));
   const effort = effortSummary(recent.flatMap((s) => s.sets));
-  const priorWeekly = working(prior.flatMap((s) => s.sets)).length / 4;
+  const priorWeekly = straight(prior.flatMap((s) => s.sets)).length / 4;
   const signals: Signal[] = [];
 
   if (effort.rated >= 6 && effort.nearFailure / effort.rated >= 0.5)
@@ -210,19 +220,6 @@ export function groupByExercise(sets: WorkoutSet[]) {
   return [...map].map(([exerciseId, list]) => ({ exerciseId, sets: list }));
 }
 
-/** Weekly sets per region: a primary target counts 1 set, a secondary 0.5 (an approximation). Steps (drops, mini-sets) are not sets. */
-export function regionSets(sessions: Session[], byId: Record<string, Exercise>, secondary = 0.5) {
-  const out = Object.fromEntries(REGIONS.map((r) => [r, 0])) as Record<Region, number>;
-  for (const s of sessions)
-    for (const set of straight(s.sets)) {
-      const e = byId[set.exerciseId];
-      if (!e) continue;
-      e.primary.forEach((r) => (out[r] += 1));
-      e.secondary.forEach((r) => (out[r] += secondary));
-    }
-  return out;
-}
-
 export function weekStart(d = new Date()) {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -238,7 +235,7 @@ export function weeklySeries(sessions: Session[], weeks = 8, now = new Date()) {
     return {
       from,
       sessions: ss.length,
-      sets: ss.reduce((n, s) => n + working(s.sets).length, 0),
+      sets: ss.reduce((n, s) => n + straight(s.sets).length, 0), // steps are not sets
       volume: Math.round(ss.reduce((n, s) => n + volumeLoad(s.sets), 0)),
     };
   });
@@ -283,32 +280,7 @@ export function bestSet(sessions: Session[], exerciseId: string, before?: string
   return best;
 }
 
-/**
- * Working sets per muscle group (radar buckets), each set counted at most once per group: 1 when the
- * exercise works any of the group's regions directly, else `secondary` when it helps. So a leg press set
- * is one Legs set, not one for the quads plus a half for each helper region.
- */
-export function groupSets(sessions: Session[], byId: Record<string, Exercise>, groups: { key: string; regions: Region[] }[], secondary = 0.5) {
-  const out: Record<string, number> = Object.fromEntries(groups.map((g) => [g.key, 0]));
-  for (const s of sessions)
-    for (const set of straight(s.sets)) {
-      const e = byId[set.exerciseId];
-      if (!e) continue;
-      for (const g of groups) {
-        if (e.primary.some((r) => g.regions.includes(r))) out[g.key] += 1;
-        else if (e.secondary.some((r) => g.regions.includes(r))) out[g.key] += secondary;
-      }
-    }
-  return out;
-}
 
-/** Sets from the most recent finished session that included the exercise. */
-export function previousSets(sessions: Session[], exerciseId: string, excludeId?: string) {
-  const last = sessions
-    .filter((s) => s.finishedAt && s.id !== excludeId && s.sets.some((x) => x.exerciseId === exerciseId))
-    .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))[0];
-  return last ? straight(last.sets).filter((x) => x.exerciseId === exerciseId) : [];
-}
 
 /**
  * Sets of the most recent finished session that had this instance of the exercise (see steps.ts:
@@ -431,17 +403,17 @@ export function startWeight(p: Prescription, sessions: Session[], stepKg = 2.5, 
     // The step up is bigger than the cap. Predict the reps at the heavier weight from the sets done:
     // reps + RIR possible (a lower bound without RIR), Epley both ways.
     const possible = at.map((x) => x.reps + (x.rir === null ? 0 : Math.min(5, x.rir)));
-    const e1 = load * (1 + median(possible) / 30);
+    const e1 = load * epley(median(possible));
     const lowerBound = at.every((x) => x.rir === null);
-    const predicted = Math.floor(30 * (e1 / next - 1) - p.rir);
+    const predicted = Math.floor(epleyReps(e1, next) - p.rir);
     const pct = Math.round(((next - load) / load) * 100);
     const head = `Last time ${kg(load)} × ${done}: the next weight, ${kg(next)}, is ${pct}% heavier (more than the ${Math.round(cap * 100)}% a step should be)`;
     if (predicted >= p.minReps) {
       return { kg: load, kind: 'confirm', upKg: next, reps: predicted, basis: `${head}; you should get ${lowerBound ? 'at least ' : 'about '}${predicted} reps there at RIR ${p.rir}. Take it if it feels right, or stay and add reps.` };
     }
     // Reps to reach at this weight so the heavier one gives the bottom of the range at the planned RIR.
-    const need = next * (1 + (p.minReps + p.rir) / 30);
-    const target = Math.min(30, Math.max(p.maxReps + 1, Math.ceil(30 * (need / load - 1) - p.rir)));
+    const need = next * epley(p.minReps + p.rir);
+    const target = Math.min(30, Math.max(p.maxReps + 1, Math.ceil(epleyReps(need, load) - p.rir)));
     return { kg: load, kind: 'extend', reps: target, basis: `${head}; at it you would get ${lowerBound ? 'perhaps' : 'about'} ${Math.max(0, predicted)} reps at RIR ${p.rir}, under ${p.minReps}. Stay at ${kg(load)} and build to ${target} reps first${lowerBound ? ' (log RIR for a closer estimate)' : ''}.` };
   }
   return { kg: next, kind, basis: `Last time ${kg(load)} × ${done}: ${why}.` };
@@ -459,21 +431,49 @@ export function progression(sessions: Session[], p: Prescription, stepKg = 2.5, 
   return { kind: 'reps', title: `Stay at ${kg(w.kg!)}, add reps`, basis: w.basis, nextKg: w.kg };
 }
 
+/**
+ * The one way screens get an exercise's start weight, its advice and its planned warm-ups (the workout
+ * screen, Today, the exercise page): the equipment's real steps and snapping (equipment.loadRounding, a
+ * machine profile when the exercise has one), this instance's own history (`pick`, steps.sameInstance),
+ * and comparable sets only. Calling progression/planSets/startWeight directly from a screen is refused by
+ * the architecture check: their built-in 2.5 kg defaults exist only for tests.
+ */
+export function startFor(history: Session[], p: Prescription, o: {
+  kind: 'barbell' | 'dumbbell' | 'kettlebell' | 'stack' | 'bodyweight'; unit: Unit;
+  /** The machine profile in use and how earlier sets compare (equipment.profileOf). */
+  use?: ProfileUse; profile?: EquipmentProfile;
+  /** Which occurrence of the exercise in its workout (steps.ordinal): the same exercise twice keeps two histories. */
+  place?: number;
+}) {
+  const r = loadRounding(o.kind, o.unit, o.profile);
+  // This instance's own sets, on the same equipment only (a machine's weights do not compare with another's).
+  const pick = (s: Session) => sameInstance(s, p, o.place ?? 0).filter((x) => comparable(x, o.profile ? o.use : undefined));
+  const last = history
+    .filter((s) => s.finishedAt)
+    .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))
+    .map((s) => straight(pick(s)).find((x) => x.loadKg > 0))
+    .find(Boolean);
+  const step = r.step(last?.loadKg ?? p.loadKg ?? 20);
+  const opts: StartOptions = { pick, ...(o.profile ? { up: (kg: number) => above(o.profile!, kg) } : {}) };
+  return {
+    step: r.step, snap: r.snap,
+    advice: progression(history, p, step, o.kind === 'bodyweight', r.snap, opts),
+    planned: planSets(p, history, r.snap, step, opts),
+  };
+}
+
 export type PRKind = 'first' | 'weight' | 'e1rm' | 'reps' | 'volume';
 export interface PR { exerciseId: string; kind: PRKind; value: number; previous: number | null; reps: number; loadKg: number }
-
-/** Epley for comparing sets, accepted up to 15 reps (records only; e1rm() stays strict at 10). */
-export const strength = (load: number, reps: number) => (load > 0 && reps >= 1 && reps <= 15 ? (reps === 1 ? load : load * (1 + reps / 30)) : 0);
 
 /**
  * Records a session sets, against every finished session before it (earlier dates, or earlier the same
  * day). Each exercise gets at most one record, the strongest kind it earned:
  * - first: the exercise was never logged before (a baseline)
  * - weight: heavier than any earlier set
- * - e1rm: a better estimated max (Epley, up to 15 reps)
+ * - e1rm: a better estimated max (estimateOf: Epley, 10 reps or fewer)
  * - reps: more reps than ever at this weight or heavier
  * - volume: the best single set, weight x reps
- * Dumbbell weights count both bells; warm-ups are ignored.
+ * Dumbbell weights count both bells; warm-ups are ignored. Estimates as everywhere (estimateOf, 10 reps or fewer).
  */
 export function personalRecords(sessions: Session[], session: Session): PR[] {
   const end = session.finishedAt ?? '9999';

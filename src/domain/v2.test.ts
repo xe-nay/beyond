@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseTrainingFile, applyChoices, logsAtRisk } from './importer.ts';
-import { chainAt, dropWeight, plannedLoad, readPatch, targetAt } from './planV2.ts';
+import { chainAt, plannedLoad, readPatch, targetAt } from './planV2.ts';
+import { stepWeight } from './steps.ts';
+// The one drop-weight rule (steps.stepWeight).
+const dropTo = (kg: number, pct: number, snap: (kg: number) => number, step: number) => stepWeight(kg, { kind: 'drop', loadPercent: pct }, snap, step);
 import { metricsOf, suggest } from './rules.ts';
 import type { Exercise, Session, WorkoutSet } from './types.ts';
 
@@ -107,9 +110,9 @@ test('A07/A08: back-off from the top set’s actual weight; references to itself
 
 test('A14/A15: a drop rounds to the equipment, never repeats the same weight, and says when there is no lighter one', () => {
   const snap = (kg: number) => Math.round(kg / 2.5) * 2.5;
-  assert.equal(dropWeight(8, 75, (kg) => Math.round(kg), 1), 6);
-  assert.equal(dropWeight(10, 90, snap, 2.5), 7.5); // 9 rounds to 10: the next lighter step
-  assert.equal(dropWeight(2.5, 75, snap, 2.5), null); // nothing lighter: choose or skip
+  assert.equal(dropTo(8, 75, (kg) => Math.round(kg), 1), 6);
+  assert.equal(dropTo(10, 90, snap, 2.5), 7.5); // 9 rounds to 10: the next lighter step
+  assert.equal(dropTo(2.5, 75, snap, 2.5), null); // nothing lighter: choose or skip
 });
 
 test('A19: uneven groups, members in two groups and non-adjacent members are refused', () => {

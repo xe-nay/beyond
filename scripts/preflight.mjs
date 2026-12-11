@@ -8,6 +8,7 @@
 // - walkthrough steps looking for text the app no longer shows ("Test Upper", "Complete set 1"…)
 // - workflow files that do not parse
 // - published schemas, AI pack or import doc out of step with the app's reader
+// - a second implementation of a business rule, an import cycle, new dead code (architecture check)
 // - private words in what is about to be pushed (patterns from .git/preflight-private.txt, untracked)
 // Usage: node scripts/preflight.mjs [--quick]   (--quick skips the npm 10 lockfile and iOS bundle checks)
 import { spawnSync } from 'node:child_process';
@@ -122,6 +123,9 @@ check('Published schemas, AI pack and import guide match the app', () => {
   if (r.status) return tail(r);
   if (readFileSync('docs/IMPORT-FORMAT.md', 'utf8').replace(/\r\n/g, '\n') !== before) return 'docs/IMPORT-FORMAT.md was out of date and has been rewritten: commit it.';
 });
+
+// One owner per business rule, no cycles, no new dead code or duplicates (ARCHITECTURE.md, section 6).
+check('Architecture check (npm run arch)', () => { const r = run('node', ['scripts/arch-check.mjs']); return r.status ? tail(r) : null; });
 
 check('Workflow files parse', () => {
   const bad = readdirSync('.github/workflows').filter((f) => /\.ya?ml$/.test(f)).flatMap((f) => {

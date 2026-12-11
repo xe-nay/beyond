@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/*.mjs", "src/domain/*.test.ts", "__tests__/**/*.test.{ts,tsx}", "__tests__/setup.ts", "__tests__/timers.ts"],
+  "project": ["app/**/*.{ts,tsx}", "src/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}", "scripts/*.mjs"],
+  "ignoreDependencies": ["@ast-grep/cli", "dependency-cruiser", "jscpd"],
+  "ignoreBinaries": ["ast-grep", "depcruise", "jscpd"]
+}

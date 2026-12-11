@@ -9,7 +9,7 @@
 import { ATTACHMENTS } from './attachments.ts';
 import { exactResolver, finishImport, readIntervals, registerV2, resolver, textHash, type ImportResult } from './importer.ts';
 import { readRules, type Rule } from './rules.ts';
-import { chainText } from './steps.ts';
+import { STEP_LABEL, stepLines } from './steps.ts';
 import type { CardioSession, Exercise, ExerciseGroup, Extension, LoadPlan, Prescription, Session, SetTarget, WorkoutSet } from './types.ts';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
@@ -237,7 +237,7 @@ export function writeExtensions(list: Extension[]) {
       case 'restPause': out.push({ id: e.id, type: 'restPause', restBeforeSeconds: Math.min(60, Math.max(5, e.restBeforeSeconds)), ...base }); break;
       case 'myoRep': out.push({ id: e.series?.id ?? e.id, type: 'myoReps', miniSets: e.series?.of ?? 1, restBeforeSeconds: Math.min(30, Math.max(3, e.restBeforeSeconds)), ...(e.stopBelowReps ? { stopBelowReps: e.stopBelowReps } : {}), ...base }); break;
       case 'cluster': out.push({ id: e.series?.id ?? e.id, type: 'cluster', clusters: e.series?.of ?? 1, restBeforeSeconds: Math.min(60, Math.max(5, e.restBeforeSeconds)), ...base, maxReps: Math.min(10, e.maxReps), optional: false }); break;
-      case 'mechanicalDrop': out.push({ id: e.id, type: 'mechanicalDrop', variant: e.variant ?? 'easier variation', restBeforeSeconds: Math.min(30, e.restBeforeSeconds), ...(e.loadPercent !== undefined ? { loadPercent: e.loadPercent } : {}), ...base }); break;
+      case 'mechanicalDrop': out.push({ id: e.id, type: 'mechanicalDrop', variant: e.variant ?? STEP_LABEL.mechanicalDrop.one, restBeforeSeconds: Math.min(30, e.restBeforeSeconds), ...(e.loadPercent !== undefined ? { loadPercent: e.loadPercent } : {}), ...base }); break;
       case 'partials': out.push({ id: e.id, type: 'partials', restBeforeSeconds: 0, ...base }); break;
     }
   }
@@ -525,17 +525,6 @@ export function plannedLoad(p: Prescription, i: number, done: WorkoutSet[], auto
   return { kg: (base * t.load.percent) / 100, provisional: actual === undefined, note: `${t.load.percent}% of set ${j + 1}${actual === undefined ? ' (as planned; it follows what you lift)' : ''}` };
 }
 
-/**
- * A drop's weight: the share of the previous step's actual weight, rounded to the equipment. When
- * rounding lands on the same weight, the next lighter step; null when there is no lighter one (the
- * step is then chosen by hand or skipped, never repeated at the same weight).
- */
-export function dropWeight(prevKg: number, loadPercent: number, snap: (kg: number) => number, stepKg: number): number | null {
-  let kg = snap((prevKg * loadPercent) / 100);
-  if (kg >= prevKg) kg = snap(prevKg - stepKg);
-  return kg > 0 && kg < prevKg ? kg : null;
-}
-
 // ---------------------------------------------------------------------------------------------------
 // Patches: typed changes to a plan already imported, checked against its revision
 
@@ -632,7 +621,7 @@ export function readPatch(text: string, all: Exercise[], existing: { sessions: S
       if (kinds.has('cluster') && kinds.size > 1) return c.add(`${at}.extension`, 'a cluster on its own on a set', op.extension?.type);
       if (list.length + ext.length > 10) return c.add(`${at}.extension`, 'at most 10 steps on one set', list.length + ext.length);
       p.setPlan[set] = { ...p.setPlan[set], extensions: [...list, ...ext] };
-      changes.push({ entryId: op.entryId, date: s.date, title: `${name(p.exerciseId)} · set ${set + 1}`, detail: `+ ${chainText(ext)}` });
+      changes.push({ entryId: op.entryId, date: s.date, title: `${name(p.exerciseId)} · set ${set + 1}`, detail: `+ ${stepLines(ext).map((y) => y.text).join('; ')}` });
     } else {
       const list = p.setPlan[set].extensions ?? [];
       // A series (myo-reps, cluster bouts) is removed whole by its id.

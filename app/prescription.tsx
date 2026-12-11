@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { exercise } from '../src/catalog';
+import { byId, exercise } from '../src/catalog';
+import { STEP_LABEL } from '../src/domain/steps';
+import { regionsOf } from '../src/domain/taxonomy';
 import { ExerciseImage } from '../src/components/ExerciseImage';
 import { Icon } from '../src/components/Icon';
 import { Button, Chip, Press, Row, Stepper, T } from '../src/components/ui';
@@ -35,7 +37,7 @@ export default function PrescriptionSheet() {
           <ExerciseImage exercise={e} style={{ height: 220 }} />
           <View style={{ gap: 4 }}>
             <T v="title">{e.name}</T>
-            <T v="footnote" color={colors.dim}>{e.primary.map((r) => REGION_NAMES[r]).join(' · ')}</T>
+            <T v="footnote" color={colors.dim}>{regionsOf([e.id], byId).primary.map((r) => REGION_NAMES[r]).join(' · ')}</T>
           </View>
           {e.steps.length > 0 && (
             <View style={{ gap: space.sm }}>
@@ -86,13 +88,13 @@ export default function PrescriptionSheet() {
         <T v="caption" color={colors.faint}>Technique</T>
         <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
           <Chip label="None" active={!p.technique} onPress={() => patch({ technique: undefined })} />
-          <Chip label="Drop set" active={p.technique?.kind === 'drop'} onPress={() => patch({ technique: { kind: 'drop', count: 2, dropPercent: 20, on: p.technique?.on ?? 'last' } })} />
-          <Chip label="Rest-pause" active={p.technique?.kind === 'restPause'} onPress={() => patch({ technique: { kind: 'restPause', count: 3, restSeconds: 15, on: p.technique?.on ?? 'last' } })} />
+          <Chip label={STEP_LABEL.drop.name} active={p.technique?.kind === 'drop'} onPress={() => patch({ technique: { kind: 'drop', count: 2, dropPercent: 20, on: p.technique?.on ?? 'last' } })} />
+          <Chip label={STEP_LABEL.restPause.name} active={p.technique?.kind === 'restPause'} onPress={() => patch({ technique: { kind: 'restPause', count: 3, restSeconds: 15, on: p.technique?.on ?? 'last' } })} />
         </Row>
         {p.technique && (
           <>
             <Row>
-              <Stepper label={p.technique.kind === 'drop' ? 'Drops' : 'Mini-sets'} value={p.technique.count} onChange={(count) => patch({ technique: { ...p.technique!, count } })} min={1} max={5} />
+              <Stepper label={`${STEP_LABEL[p.technique.kind].one.replace(/^./, (c) => c.toUpperCase())}s`} value={p.technique.count} onChange={(count) => patch({ technique: { ...p.technique!, count } })} min={1} max={5} />
               {p.technique.kind === 'drop'
                 ? <Stepper label="Drop %" value={p.technique.dropPercent ?? 20} onChange={(dropPercent) => patch({ technique: { ...p.technique!, dropPercent } })} step={5} min={10} max={50} />
                 : <Stepper label="Pause" value={p.technique.restSeconds ?? 15} onChange={(restSeconds) => patch({ technique: { ...p.technique!, restSeconds } })} step={5} min={5} max={45} format={(v) => `${v}s`} />}
@@ -104,7 +106,7 @@ export default function PrescriptionSheet() {
             <T v="footnote" color={colors.dim}>
               {p.technique.kind === 'drop'
                 ? `After the ${p.technique.on === 'last' ? 'last set' : 'each set'}: ${p.technique.count} × drop the weight by ${p.technique.dropPercent ?? 20}% and go again close to failure, no rest.`
-                : `After the ${p.technique.on === 'last' ? 'last set' : 'each set'}: ${p.technique.count} mini-sets with the same weight, ${p.technique.restSeconds ?? 15}s apart.`}
+                : `After the ${p.technique.on === 'last' ? 'last set' : 'each set'}: ${p.technique.count} ${STEP_LABEL.restPause.one}s with the same weight, ${p.technique.restSeconds ?? 15}s apart.`}
             </T>
           </>
         )}

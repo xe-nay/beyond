@@ -93,10 +93,14 @@ name: Your plan, end to end
 - waitForAnimationToEnd
 - assertVisible: ".*Egg, whole.*"
 - takeScreenshot: 37-food-logged
-# The food shows twice now: its Quick add tile first, then the diary entry, which is the one to open.
+# The food shows twice now: its Quick add tile, and the diary entry ("time · Basic food · 50 g"), which is
+# the one to open. Tapped by the entry's own text, once the list has settled: a tap by position could land
+# on a row still being redrawn after the sheet closed.
+- extendedWaitUntil:
+    visible: ".*Basic food.*"
+    timeout: 15000
 - tapOn:
-    text: ".*Egg, whole.*"
-    index: 1
+    text: ".*Basic food.*"
     retryTapIfNoChange: true
 - scrollUntilVisible:
     element: "(.*, )?Remove from diary"

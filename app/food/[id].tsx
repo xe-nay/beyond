@@ -52,7 +52,16 @@ export default function FoodSheet() {
   const shown = String(Math.round((mode === 'serving' ? servings : grams) * 100) / 100);
   const digitSize = shown.length <= 3 ? 64 : shown.length === 4 ? 52 : 42;
   const n = useMemo(() => (food ? scale(food.per100, amount) : null), [food, amount]);
-  if (!food || !n) return null;
+  // Opened with a food this phone no longer has (removed, or a link from elsewhere): say so, never a blank sheet.
+  if (!food || !n) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, padding: space.xl, gap: space.lg, justifyContent: 'center' }}>
+        <T v="headline">This food is not on this phone</T>
+        <T v="body" color={colors.dim}>It may have been removed. Search for it again to log it.</T>
+        <Button title="Back" icon="chevron.left" onPress={() => router.back()} />
+      </View>
+    );
+  }
   const unit = food.basis;
 
   const save = () => {

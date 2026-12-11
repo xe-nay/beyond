@@ -7,7 +7,7 @@ import { exercise } from '../../src/catalog';
 import { ExerciseImage } from '../../src/components/ExerciseImage';
 import { Icon } from '../../src/components/Icon';
 import { Button, Card, Chip, Press, Row, Screen, Segmented, Stat, Stepper, T, Toggle } from '../../src/components/ui';
-import { e1rm, groupByExercise, repDrop, restBefore, sessionLoad, sessionMinutes, setKg, volumeLoad, working } from '../../src/domain/calc';
+import { estimateOf, groupByExercise, repDrop, restBefore, sessionLoad, sessionMinutes, setKg, volumeLoad, straight } from '../../src/domain/calc';
 import { formatClock } from '../../src/domain/intervals';
 import { repsText } from '../../src/domain/sides';
 import { formatWeight, toDisplay, toKg } from '../../src/domain/plates';
@@ -42,7 +42,7 @@ export default function SessionDetail() {
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <Stat small label="Minutes" value={minutes ? Math.round(minutes) : '—'} />
-          <Stat small label="Sets" value={working(x.sets).length} />
+          <Stat small label="Sets" value={straight(x.sets).length} />
           <Stat small label="Volume" value={Math.round(toDisplay(volumeLoad(x.sets), unit)).toLocaleString()} unit={unit} />
           <Stat small label="sRPE" value={load ? Math.round(load) : '—'} />
         </Row>
@@ -51,7 +51,9 @@ export default function SessionDetail() {
       {groupByExercise(x.sets).map((g) => {
         const e = exercise(g.exerciseId);
         const drop = repDrop(g.sets);
-        const best = Math.max(0, ...working(g.sets).map((y) => e1rm(setKg(y), y.reps) ?? 0));
+        // The one strength estimate (calc.estimateOf: both dumbbells, no steps or holds, 10 reps or fewer).
+        const top = g.sets.reduce<WorkoutSet | null>((a, y) => ((estimateOf(y) ?? 0) > (a ? estimateOf(a) ?? 0 : 0) ? y : a), null);
+        const best = top ? estimateOf(top) ?? 0 : 0;
         let n = 0;
         return (
           <Card key={g.exerciseId}>
@@ -59,7 +61,7 @@ export default function SessionDetail() {
               {e && <ExerciseImage exercise={e} thumb style={{ width: 44, height: 44 }} />}
               <View style={{ flex: 1 }}>
                 <T v="headline">{e?.name ?? g.exerciseId}</T>
-                <T v="label" color={colors.dim}>{best ? `e1RM ${formatWeight(best, unit)} ${unit}` : ''}{drop ? ` · rep drop ${Math.round(drop.percent)}%` : ''}</T>
+                <T v="label" color={colors.dim}>{best ? `e1RM ${formatWeight(best, unit)} ${unit}${top?.implements === 2 ? ' (both dumbbells)' : ''}` : ''}{drop ? ` · rep drop ${Math.round(drop.percent)}%` : ''}</T>
               </View>
             </Row>
             {g.sets.map((y) => {
@@ -91,7 +93,9 @@ export default function SessionDetail() {
 
 function SetEditor({ set, unit, onChange, onDelete, onCopy }: { set: WorkoutSet; unit: 'kg' | 'lb'; onChange: (p: Partial<WorkoutSet>) => void; onDelete: () => void; onCopy: () => void }) {
   const shown = toDisplay(set.loadKg, unit);
-  const step = unit === 'kg' ? (shown < 20 ? 0.5 : 2.5) : 5;
+  // Correcting a logged weight: fine steps (0.5 kg under 20 kg, else 2.5; 1 lb under 45 lb, else 5), so any
+  // weight that was really lifted can be entered. Not a suggestion rule (ARCHITECTURE.md, exceptions).
+  const step = unit === 'kg' ? (shown < 20 ? 0.5 : 2.5) : shown < 45 ? 1 : 5;
   return (
     <Animated.View entering={FadeIn.duration(160)} style={{ gap: space.md, paddingVertical: space.md }}>
       <Row>

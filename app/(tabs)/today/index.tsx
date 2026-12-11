@@ -4,7 +4,8 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { View } from 'react-native';
 
-import { exercise } from '../../../src/catalog';
+import { exercise, loadKind } from '../../../src/catalog';
+import { profileOf } from '../../../src/domain/equipment';
 import { CardioPlanCard } from '../../../src/components/CardioPlanCard';
 import { DayDetail, longDate, relative } from '../../../src/components/DayDetail';
 import { Bell } from '../../../src/components/Bell';
@@ -14,7 +15,7 @@ import { DoneWorkoutCard, Head, PlanCard, Shell } from '../../../src/components/
 import { Icon } from '../../../src/components/Icon';
 import { WeekCalendar } from '../../../src/components/WeekCalendar';
 import { Button, Card, Press, Ring, Row, Screen, Section, T } from '../../../src/components/ui';
-import { fatigueReport, progression, weekStart } from '../../../src/domain/calc';
+import { fatigueReport, startFor, weekStart, straight } from '../../../src/domain/calc';
 import { confirmRemove } from '../../../src/confirm';
 import { plannedFor } from '../../../src/schedule';
 import { eatenOn, today, useStore } from '../../../src/store';
@@ -39,7 +40,9 @@ export default function Today() {
   const monday = weekStart();
   const eaten = eatenOn(s, date);
   const fatigue = fatigueReport(done, s.checks);
-  const advice = todays?.exercises[0] ? progression(done, todays.exercises[0]) : null;
+  // The same start weight as the workout screen (calc.startFor): the equipment's steps and machine profile.
+  const first = todays?.exercises[0];
+  const advice = first ? startFor(done, first, { kind: loadKind(exercise(first.exerciseId)), unit: s.profile.unit, ...profileOf(first.exerciseId, s.profileUse, s.equipmentProfiles), place: 0 }).advice : null;
   const cardioWeek = s.cardio.filter((c) => c.completed && Date.parse(c.date) >= monday.getTime()).reduce((n, c) => n + c.minutes, 0);
   const cardioToday = plan.cardio[0];
   const doneToday = plan.done;
@@ -72,7 +75,7 @@ export default function Today() {
         {/* Today's training: under way, done (with Completed instead of Start), then still planned */}
         {open && (
           <Shell>
-            <Head label="● In progress" title={open.name} sub={`${plural(open.sets.filter((x) => !x.warmup).length, 'set')} logged so far`} tint={colors.cyan} />
+            <Head label="● In progress" title={open.name} sub={`${plural(straight(open.sets).length, 'set')} logged so far`} tint={colors.cyan} />
             <Button title="Resume" icon="play.fill" onPress={() => router.push('/workout')} />
           </Shell>
         )}

@@ -570,7 +570,7 @@ test('correcting a weigh-in moves the bodyweight sets of its days with it', asyn
 
 test('muscle fatigue and strength views from logged sets', async () => {
   const { muscleFatigue, muscleStrength } = await import('./muscles.ts');
-  const chest = { id: 'bench', name: 'Bench', equipment: 'barbell', category: 'strength', force: 'push', primary: ['chest'], secondary: ['triceps'] } as unknown as Exercise;
+  const chest = { id: 'bench', name: 'Bench', equipment: 'barbell', category: 'strength', force: 'push', primary: ['chest'], secondary: ['triceps'], muscles: [] } as unknown as Exercise;
   const byId = { bench: chest };
   const now = Date.parse('2026-11-08T18:00:00Z');
   const at = (h: number) => new Date(now - h * 3600000).toISOString();

@@ -2,7 +2,7 @@ import { ATTACHMENTS } from '../src/domain/attachments';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -67,6 +67,14 @@ export default function Import() {
     setMode(!r.errors.length && r.rows.some((x) => x.status !== 'new') ? 'replace' : 'keep');
     setResult(r);
   };
+  // A new link while this screen is already open (another plan shared to Beyond): read it too. The first
+  // link is read when the screen opens (the state above).
+  const lastLinked = useRef(linked);
+  useEffect(() => {
+    if (!linked || linked === lastLinked.current) return;
+    lastLinked.current = linked;
+    read(linked);
+  }, [linked]); // eslint-disable-line react-hooks/exhaustive-deps -- read only on a new link
   const pick = async () => {
     const r = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
     if (!r.canceled) read(await readUri(r.assets[0].uri));
@@ -296,7 +304,7 @@ function Entry({ row: r, plan, first, choice, onChoose, ask: asking, clash, curr
     const sets = plan.plan.reduce((n, p) => n + p.sets, 0);
     const ext = plan.plan.reduce((n, p) => n + (p.setPlan ? p.setPlan.reduce((m, t) => m + (t.extensions?.length ?? 0), 0) : p.technique ? p.technique.count * (p.technique.on === 'all' ? p.sets : 1) : 0), 0);
     const min = sessionLeft(plan.plan, []) / 60;
-    return `${plan.plan.length} exercises · ${sets} sets${ext ? ` + ${ext} drops/mini-sets` : ''} · ≈${Math.round(min * 0.85)}–${Math.round(min * 1.15)} min`;
+    return `${plan.plan.length} exercises · ${sets} sets${ext ? ` + ${ext} chained step${ext === 1 ? '' : 's'}` : ''} · ≈${Math.round(min * 0.85)}–${Math.round(min * 1.15)} min`;
   })() : null;
   return (
     <View style={{

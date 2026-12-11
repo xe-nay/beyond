@@ -117,7 +117,19 @@ jobs:
           # The plan the second flow imports, dated from today, as a beyond://import link (the simulator's
           # clipboard is unreliable in recent Xcode: Apple forums, "Clipboard issues with simulators").
           export PLAN_URL="beyond://import?text=$(node -e 'process.stdout.write(encodeURIComponent(require("child_process").execSync("node scripts/test-plan.mjs").toString().trim()))')"
-          attempt() { set -o pipefail; maestro --device "${3:-$DEVICE}" test -e PLAN_URL="$PLAN_URL" "$1" --test-output-dir "maestro-output${4:-}" 2>&1 | tee "maestro-output/$2.log"; }
+          # Each flow is also recorded from the simulator's screen (simctl recordVideo stops cleanly on SIGINT).
+          attempt() {
+            set -o pipefail
+            local dev="${3:-$DEVICE}" out="maestro-output${4:-}" rec rc
+            mkdir -p "$out"
+            xcrun simctl io "$dev" recordVideo --codec=h264 --force "$out/$2.mp4" > /dev/null 2>&1 &
+            rec=$!
+            maestro --device "$dev" test -e PLAN_URL="$PLAN_URL" "$1" --test-output-dir "$out" 2>&1 | tee "maestro-output/$2.log"
+            rc=$?
+            kill -INT "$rec" 2> /dev/null || true
+            wait "$rec" 2> /dev/null || true
+            return $rc
+          }
           # Maestro's driver sometimes never starts on CI runners (IOSDriverTimeoutException, maestro
           # issue 1585: no fix; a fresh simulator and a second try is what works). Only then is it retried.
           walk() {
@@ -173,9 +185,17 @@ jobs:
           name: simulator-screens
           path: |
             maestro-output/**/*.png
-            maestro-output/**/*.mp4
             maestro-output/**/commands*.json
             maestro-output/live.log
+          retention-days: 14
+
+      # The screen recordings of each flow, apart: larger, and only needed to watch a run back.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-recordings
+          path: maestro-output/**/*.mp4
+          if-no-files-found: warn
           retention-days: 14
 
       - uses: actions/upload-artifact@v4
@@ -184,6 +204,7 @@ jobs:
           name: simulator-logs
           path: |
             maestro-output
+            !maestro-output/**/*.mp4
             xcodebuild-sim.log
           retention-days: 14
 

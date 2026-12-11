@@ -5,7 +5,8 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { byId, exercise } from '../catalog';
-import { groupByExercise, REGION_NAMES, REGIONS, working } from '../domain/calc';
+import { groupByExercise, REGION_NAMES, REGIONS, straight } from '../domain/calc';
+import { regionRoles } from '../domain/taxonomy';
 import { muscleFatigue, muscleStrength, type Readiness } from '../domain/muscles';
 import { formatWeight } from '../domain/plates';
 import type { Region, Session } from '../domain/types';
@@ -105,7 +106,7 @@ function Detail({ view, region, onClose, sets, inRange, fatigue, strength, now, 
       <View style={box}>
         {head(`${sets[region].toFixed(1)} sets`, colors.cyan)}
         <T v="label" color={colors.dim}>
-          {groupByExercise(inRange.flatMap((x) => working(x.sets))).filter((g) => byId[g.exerciseId]?.primary.includes(region)).map((g) => `${exercise(g.exerciseId)?.name} ×${g.sets.length}`).join(' · ') || 'No direct work in this period'}
+          {groupByExercise(inRange.flatMap((x) => straight(x.sets)).filter((x) => regionRoles(byId[x.exerciseId], x.attachment).get(region) === 'primary')).map((g) => `${exercise(g.exerciseId)?.name} ×${g.sets.length}`).join(' · ') || 'No direct work in this period'}
         </T>
       </View>
     );

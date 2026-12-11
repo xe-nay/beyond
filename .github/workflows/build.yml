@@ -21,7 +21,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Types, tests and the architecture check first: no build when they fail.
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   build:
+    needs: checks
     runs-on: macos-latest
     timeout-minutes: 60
     steps:

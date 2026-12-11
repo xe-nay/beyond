@@ -6,7 +6,40 @@
 // and dumbbell racks); suggestions snap to it and steps are taken from it. Sets keep the profile they
 // were done on, and only sets on the same profile are compared, so a different machine never reads as
 // getting stronger or weaker.
-import type { EquipmentProfile, Exercise, ProfileUse, WorkoutSet } from './types.ts';
+import { dumbbellStep, roundTo, toDisplay, toKg } from './plates.ts';
+import type { EquipmentProfile, Exercise, ProfileUse, Unit, WorkoutSet } from './types.ts';
+
+/**
+ * The one rule for which weights an exercise can be set to, used by the workout screen, Today, the exercise
+ * page and the weight control (calc.startFor wraps it for start weights). A machine profile's own weights
+ * when the exercise has one; otherwise:
+ * - step(kg) / snap(kg), what suggestions use: plates and stacks 2.5 kg / 5 lb; dumbbells and kettlebells
+ *   the dumbbell rack (dumbbellStep: odd bells such as 14 kg stay reachable)
+ * - displayStep(kg), the weight control's + / − in the unit shown: as above, kettlebells 4 kg / 5 lb a press
+ * - unitSwitch(kg), switching kg ↔ lb: plates and dumbbells snap as above; stacks, kettlebells and bodyweight
+ *   to 0.5 kg / 1 lb so the weight barely moves
+ * - nextOnMachine(kg, ±1), the weight control's + / − on a machine: its next or previous weight, staying put at either end
+ * All weights in kg except displayStep. Behaviour is pinned by governance.test.ts.
+ */
+export function loadRounding(kind: 'barbell' | 'dumbbell' | 'kettlebell' | 'stack' | 'bodyweight', unit: Unit, profile?: Pick<EquipmentProfile, 'weights'>) {
+  const unitStep = (kg: number) => {
+    const v = toDisplay(kg, unit);
+    return kind === 'dumbbell' || kind === 'kettlebell' ? dumbbellStep(unit, v) : unit === 'kg' ? 2.5 : 5;
+  };
+  const step = (kg: number) => {
+    if (profile) { const st = stepFrom(profile, kg); if (st > 0) return st; }
+    return toKg(unitStep(kg), unit);
+  };
+  const snap = (kg: number) => (profile ? snapTo(profile, kg) : toKg(roundTo(toDisplay(kg, unit), unitStep(kg)), unit));
+  return {
+    step,
+    snap,
+    displayStep: (kg: number) => (profile ? toDisplay(step(kg), unit) : kind === 'kettlebell' ? (unit === 'kg' ? 4 : 5) : unitStep(kg)),
+    /** With a machine profile, + / − go to its next or previous weight (the same weight at either end); else null (use displayStep). */
+    nextOnMachine: (kg: number, dir: 1 | -1) => (profile ? (dir > 0 ? above(profile, kg) : below(profile, kg)) ?? kg : null),
+    unitSwitch: (kg: number) => (profile ? snapTo(profile, kg) : kind === 'barbell' || kind === 'dumbbell' ? snap(kg) : toKg(roundTo(toDisplay(kg, unit), unit === 'kg' ? 0.5 : 1), unit)),
+  };
+}
 
 /** Dumbbells/kettlebells held at once by default: one for one-arm, single-leg and goblet work, else two. */
 export function defaultImplements(e: Exercise | undefined): 1 | 2 {
@@ -66,6 +99,12 @@ export function stepFrom(p: Pick<EquipmentProfile, 'weights'>, kg: number) {
 export function comparable(x: Pick<WorkoutSet, 'profileId'>, use: ProfileUse | undefined) {
   if (!use) return !x.profileId;
   return x.profileId === use.profileId || (!x.profileId && use.includesEarlier);
+}
+
+/** The profile an exercise uses (and how its history is compared), from the saved choices. */
+export function profileOf(exerciseId: string, use: Record<string, ProfileUse>, profiles: EquipmentProfile[]) {
+  const u = use[exerciseId];
+  return { use: u, profile: u ? profiles.find((x) => x.id === u.profileId) : undefined };
 }
 
 /** The weights in words, for the profile list: "5–100 kg by 5, + 1.25 / 2.5" or "12 weights, 2–40 kg". */

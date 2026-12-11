@@ -13,8 +13,9 @@ import { BarChart, LineChart } from '../../../src/components/Charts';
 import { Icon } from '../../../src/components/Icon';
 import { Button, Card, Chip, Press, Row, Screen, Section, Segmented, Stat, T } from '../../../src/components/ui';
 import {
-  effortSummary, fatigueReport, groupByExercise, regionSets, REGION_NAMES, REGIONS, repDrop, rirToRpe, sessionMinutes, strengthTrend, groupSets, volumeLoad, weekStart, weeklySeries, working,
+  effortSummary, fatigueReport, straight, groupByExercise, REGION_NAMES, REGIONS, repDrop, rirToRpe, sessionMinutes, strengthTrend, totalReps, volumeLoad, weekStart, weeklySeries,
 } from '../../../src/domain/calc';
+import { groupSets, regionSets } from '../../../src/domain/taxonomy';
 import { formatClock } from '../../../src/domain/intervals';
 import { formatWeight, toDisplay } from '../../../src/domain/plates';
 import type { Region } from '../../../src/domain/types';
@@ -28,7 +29,7 @@ const rank = { beginner: 0, intermediate: 1, advanced: 2, expert: 3 };
 const DAY = 86400000;
 const PERIODS = [{ value: 'week', label: 'This week' }, { value: 'last', label: 'Last week' }, { value: 'month', label: '4 weeks' }, { value: 'all', label: 'All' }] as const;
 // The basic spider: muscles grouped the way most programs count them.
-// Radar groups: one set counts at most once per group (calc.groupSets), so a leg press is one Legs set.
+// Radar groups: one set counts at most once per group (taxonomy.groupSets), so a leg press is one Legs set.
 const GROUPS: { key: string; label: string; regions: Region[] }[] = [
   { key: 'chest', label: 'Chest', regions: ['chest'] },
   { key: 'back', label: 'Back', regions: ['upper-back', 'trapezius', 'lower-back'] },
@@ -71,14 +72,14 @@ export default function Progress() {
 
   const series = weeklySeries(done, 8);
   const consistency = series.filter((w) => w.sessions > 0).length;
-  const freq = groupByExercise(done.flatMap((x) => working(x.sets))).sort((a, b) => b.sets.length - a.sets.length).slice(0, 12);
+  const freq = groupByExercise(done.flatMap((x) => straight(x.sets))).sort((a, b) => b.sets.length - a.sets.length).slice(0, 12);
   const [lift, setLift] = useState<string | null>(null);
   const liftId = lift ?? freq[0]?.exerciseId;
   const trend = liftId ? strengthTrend(done, liftId) : [];
   const fatigue = fatigueReport(done, s.checks);
   const effort = effortSummary(inRange.flatMap((x) => x.sets));
   const recentSets = done.slice(-6).flatMap((x) => x.sets);
-  const rests = working(recentSets).filter((x) => x.restSeconds !== null);
+  const rests = straight(recentSets).filter((x) => x.restSeconds !== null);
   const drops = done.slice(-6).flatMap((x) => groupByExercise(x.sets).map((g) => repDrop(g.sets))).filter(Boolean) as { percent: number }[];
   const weights = s.body.filter((b) => b.weightKg);
   const latest = [...s.body].reverse();
@@ -99,7 +100,7 @@ export default function Progress() {
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <Stat small label="Workouts" value={inRange.length} />
-          <Stat small label="Sets" value={inRange.reduce((n, x) => n + working(x.sets).length, 0)} />
+          <Stat small label="Sets" value={inRange.reduce((n, x) => n + straight(x.sets).length, 0)} />
           <Stat small label="Time" value={minutes >= 120 ? (minutes / 60).toFixed(1) : Math.round(minutes)} unit={minutes >= 120 ? 'h' : 'min'} />
         </Row>
         <View style={{ gap: 2 }}>
@@ -223,7 +224,7 @@ export default function Progress() {
             <Row style={{ justifyContent: 'space-between' }}>
               <Stat small label="Avg rest" value={rests.length ? formatClock(rests.reduce((n, x) => n + x.restSeconds!, 0) / rests.length) : '—'} />
               <Stat small label="Rep drop" value={drops.length ? `${Math.round(drops.reduce((n, d) => n + d.percent, 0) / drops.length)}%` : '—'} />
-              <Stat small label="Reps" value={effort.reps} />
+              <Stat small label="Reps" value={totalReps(inRange.flatMap((x) => x.sets))} />
             </Row>
             <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>Rest is measured between logged sets in your last 6 workouts. Rep drop compares first and last set at the same load.</T>
           </Card>

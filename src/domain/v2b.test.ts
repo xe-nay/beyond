@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseTrainingFile } from './importer.ts';
 import { chainAt, readPatch, writeSet } from './planV2.ts';
-import { belongs, chainText, keyOf, newKey, ordinal, sameInstance, setsOf, stepWeight, stopsAfter } from './steps.ts';
+import { belongs, keyOf, newKey, ordinal, sameInstance, setsOf, stepLines, stepWeight, stopsAfter } from './steps.ts';
 import { above, comparable, readList, snapTo, stepFrom, weightsOf } from './equipment.ts';
 import { liveAim, previousInstanceSets, startWeight, sessionLeft, straight, warmupAhead } from './calc.ts';
 import { metricsOf, suggest } from './rules.ts';
@@ -106,7 +106,7 @@ test('patches add and remove whole series by their id', () => {
   const up = add.sessions[0];
   assert.deepEqual(up.plan.find((p) => p.occurrence === 'row')!.setPlan![0].extensions!.map((e) => e.id), ['row-myo-1', 'row-myo-2', 'row-myo-3']);
   assert.equal(up.plan.find((p) => p.occurrence === 'press-pump')!.setPlan![1].extensions, undefined);
-  assert.match(add.changes[0].detail, /myo-reps 3/);
+  assert.match(add.changes[0].detail, /Myo-reps × 3/);
 });
 
 // ---------------------------------------------------------------------------------------------------
@@ -157,7 +157,7 @@ test('steps: drops round to the equipment, other steps keep the weight, myo-reps
   const r = read(plan());
   const pump = r.sessions[0].plan.find((p) => p.occurrence === 'press-pump')!;
   assert.equal(chainAt(pump, 1).length, 4);
-  assert.equal(chainText(chainAt(pump, 1)), 'myo-reps 4 × ≤5 after 5s, stop under 3');
+  assert.equal(stepLines(chainAt(pump, 1)).map((y) => y.text).join('; '), 'Myo-reps × 4 · 5 s between · same weight · up to 5 each, stop under 3 · RIR 1');
   // A version 1 technique still runs as before.
   assert.deepEqual(chainAt({ exerciseId: 'x', sets: 3, minReps: 8, maxReps: 12, rir: 1, restSeconds: 90, loadKg: null, technique: { kind: 'drop', count: 2, dropPercent: 20, on: 'last' } }, 2).map((e) => [e.kind, e.loadPercent]), [['drop', 80], ['drop', 80]]);
 });
@@ -478,7 +478,7 @@ let muscleMapHelps = (id: string) => false;
 
 test('gate B: 4 direct + 6 helper sets read 4, 7 or 10; a leg press is one Legs set; steps are not sets', async () => {
   const { coverage, fractional, muscleMap } = await import('./taxonomy.ts');
-  const { groupSets } = await import('./calc.ts');
+  const { groupSets } = await import('./taxonomy.ts');
   muscleMapHelps = (id) => { const m = muscleMap(byId[id]); return !!m && m.roles.some((r) => r.muscle === 'hamstrings' && r.role === 'secondary') && !m.roles.some((r) => r.muscle === 'hamstrings' && r.role === 'primary'); };
   // 4 sets of a hamstring curl (hamstrings direct) and 6 of a squat (hamstrings, if helping).
   const curl = all.find((e) => e.id === 'seated-leg-curl')!;
@@ -510,4 +510,15 @@ test('gate B: coverage separates the full week plan, what remains and what was d
   assert.equal(full.workingSets, sets(upper) + sets(lower));
   assert.equal(remaining.workingSets, sets(lower));
   assert.equal(doneC.workingSets, 1);
+});
+
+test('app suggestion: one hard set changes nothing; two in a row suggest 5% less; unknown RIR never counts', async () => {
+  const { appSuggestion } = await import('./rules.ts');
+  const t = { rir: 2 };
+  assert.equal(appSuggestion(undefined, { rir: 0 }, t, 'x', new Set()), null);
+  assert.equal(appSuggestion({ rir: 2, target: t }, { rir: 0 }, t, 'x', new Set()), null);
+  assert.equal(appSuggestion({ rir: null, target: t }, { rir: 0 }, t, 'x', new Set()), null);
+  const s = appSuggestion({ rir: 0, target: t }, { rir: 0 }, t, 'x', new Set())!;
+  assert.deepEqual([s.source, s.action, s.amount], ['app', 'changeLoadPercent', -5]);
+  assert.equal(appSuggestion({ rir: 0, target: t }, { rir: 0 }, t, 'x', new Set(['app:repeated-effort:x'])), null);
 });

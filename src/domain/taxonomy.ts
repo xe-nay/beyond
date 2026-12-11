@@ -19,7 +19,8 @@
 // per set even when the set works two of its regions; warm-ups never; drop and rest-pause steps apart.
 // "Fractional" sets = direct + weight × secondary, the weight chosen (0, 0.5 or 1): a population-level
 // modelling choice (Pelland et al. 2026), not a measured individual effect.
-import { anatomy, PART_REGION, type Part } from './anatomy.ts';
+import { anatomy, type Part } from './anatomy.ts';
+import { REGIONS, straight } from './calc.ts';
 import type { CardioSession, Exercise, Region, Session, WorkoutSet } from './types.ts';
 
 export const TAXONOMY_VERSION = 'beyond-muscles-2';
@@ -200,6 +201,87 @@ export function muscleMap(e: Exercise | undefined, attachment?: string): MuscleM
 }
 
 // ---------------------------------------------------------------------------------------------------
+// The one exercise → region mapping every count uses
+
+/** A region's role from muscle roles: direct when any of its muscles is worked directly; stabilizers never. */
+function parentsOf(roles: MuscleRole[]) {
+  const out = new Map<Region, 'primary' | 'secondary'>();
+  for (const r of roles) {
+    if (r.role === 'stabilizer') continue;
+    const parent = MUSCLES[r.muscle].parent;
+    if (r.role === 'primary') out.set(parent, 'primary');
+    else if (!out.has(parent)) out.set(parent, 'secondary');
+  }
+  return out;
+}
+
+const roleCache = new WeakMap<Exercise, Map<string, Map<Region, 'primary' | 'secondary'>>>();
+/**
+ * How an exercise works each body region (direct or helping), with the cable attachment when it changes
+ * that (a wide bar on a row: rear delts direct): from the muscle map (anatomy rules over the catalog); the
+ * catalog's own lists only when the map has nothing (no exercise in today's catalog, kept for added ones).
+ * Each region once. Every count of sets per region, group or muscle reads this (ADR 0004).
+ */
+export function regionRoles(e: Exercise | undefined, attachment?: string): Map<Region, 'primary' | 'secondary'> {
+  if (!e) return new Map();
+  let byAttachment = roleCache.get(e);
+  if (!byAttachment) roleCache.set(e, (byAttachment = new Map()));
+  const key = attachment ?? '';
+  const hit = byAttachment.get(key);
+  if (hit) return hit;
+  const m = muscleMap(e, attachment);
+  let out: Map<Region, 'primary' | 'secondary'>;
+  if (m) out = parentsOf(m.roles);
+  else {
+    out = new Map(e.primary.map((r) => [r, 'primary' as const]));
+    for (const r of e.secondary) if (!out.has(r)) out.set(r, 'secondary');
+  }
+  byAttachment.set(key, out);
+  return out;
+}
+
+/**
+ * The regions a list of exercises works, for a body map or a label: direct ones, and helping ones not also
+ * direct. Give sets (or anything with exerciseId and attachment) to count the attachment used.
+ */
+export function regionsOf(items: (string | { exerciseId: string; attachment?: string })[], byId: Record<string, Exercise>) {
+  const primary = new Set<Region>();
+  const secondary = new Set<Region>();
+  for (const x of items) {
+    const [id, attachment] = typeof x === 'string' ? [x, undefined] : [x.exerciseId, x.attachment];
+    for (const [r, role] of regionRoles(byId[id], attachment)) (role === 'primary' ? primary : secondary).add(r);
+  }
+  return { primary: [...primary], secondary: [...secondary].filter((r) => !primary.has(r)) };
+}
+
+/** Working sets per region over sessions: 1 for a direct set, `secondary` for a helping one. Steps are not sets. */
+export function regionSets(sessions: Session[], byId: Record<string, Exercise>, secondary = 0.5) {
+  const out = Object.fromEntries(REGIONS.map((r) => [r, 0])) as Record<Region, number>;
+  for (const s of sessions)
+    for (const set of straight(s.sets))
+      for (const [r, role] of regionRoles(byId[set.exerciseId], set.attachment)) out[r] += role === 'primary' ? 1 : secondary;
+  return out;
+}
+
+/**
+ * Working sets per group of regions (the radar's buckets), each set at most once per group: 1 when it works
+ * any of the group's regions directly, else `secondary` when it helps. A leg press set is one Legs set.
+ */
+export function groupSets(sessions: Session[], byId: Record<string, Exercise>, groups: { key: string; regions: Region[] }[], secondary = 0.5) {
+  const out: Record<string, number> = Object.fromEntries(groups.map((g) => [g.key, 0]));
+  for (const s of sessions)
+    for (const set of straight(s.sets)) {
+      const roles = regionRoles(byId[set.exerciseId], set.attachment);
+      for (const g of groups) {
+        const hit = g.regions.map((r) => roles.get(r)).filter(Boolean);
+        if (hit.includes('primary')) out[g.key] += 1;
+        else if (hit.length) out[g.key] += secondary;
+      }
+    }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Weekly counts
 
 /** Sets where a muscle works directly, helps (secondary), holds still (stabilizer: never in totals), and chained steps apart. */
@@ -226,11 +308,45 @@ const zero = (): Count => ({ direct: 0, secondary: 0, extensions: 0, stabilizer:
 const weekday = (date: string) => (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
 
 /**
+ * What counts in a range and mode, set by set (or planned exercise by exercise): working sets `n`, steps
+ * `ext`, the weekday. Coverage and its "fed by" list both read it, so they always agree.
+ */
+function* contributions(sessions: Session[], from: string, to: string, mode: 'actual' | 'planned' | 'remaining') {
+  for (const s of sessions) {
+    if (s.date < from || s.date > to) continue;
+    const day = weekday(s.date);
+    if (mode === 'actual') {
+      if (!s.startedAt && !s.finishedAt && !s.sets.length) continue;
+      for (const x of s.sets) {
+        if (x.warmup) continue;
+        yield x.technique
+          ? { exerciseId: x.exerciseId, attachment: x.attachment, n: 0, ext: 1, day, unrated: false }
+          : { exerciseId: x.exerciseId, attachment: x.attachment, n: 1, ext: 0, day, unrated: x.rir === null };
+      }
+    } else {
+      if (mode === 'remaining' && (s.finishedAt || s.startedAt || s.sets.length)) continue;
+      // A workout added on the fly has no plan of its own: nothing planned for it.
+      if (mode === 'planned' && s.source !== 'import' && !s.programId) continue;
+      for (const p of s.base ?? s.plan) {
+        const ext = p.setPlan ? p.setPlan.reduce((n, t) => n + (t.extensions?.length ?? 0), 0) : p.technique ? p.technique.count * (p.technique.on === 'all' ? p.sets : 1) : 0;
+        yield { exerciseId: p.exerciseId, attachment: p.attachment, n: p.sets, ext, day, unrated: false };
+      }
+    }
+  }
+}
+
+/** The exercises whose working sets fed a region in a range and mode, with their set counts, most first. */
+export function feedersOf(sessions: Session[], from: string, to: string, byId: Record<string, Exercise>, mode: 'actual' | 'planned' | 'remaining', region: Region) {
+  const n = new Map<string, number>();
+  // As coverage counts them: an exercise with no muscle map is "unknown" there, so it feeds no region here.
+  for (const c of contributions(sessions, from, to, mode)) if (c.n && muscleMap(byId[c.exerciseId], c.attachment) && regionRoles(byId[c.exerciseId], c.attachment).has(region)) n.set(c.exerciseId, (n.get(c.exerciseId) ?? 0) + c.n);
+  return [...n].sort((a, b) => b[1] - a[1]);
+}
+
+/**
  * Set counts per muscle and region over the dates from `from` to `to` (both included). Actual counts
  * logged working sets of finished or in-progress sessions; planned counts the plans of sessions in the
  * range (all their sets, chained steps apart).
- */
-/**
  * mode: 'actual' = sets logged; 'planned' = the whole week's plan (workouts done counted by the plan they
  * were started from, so "planned" and "done" can be compared); 'remaining' = plans not started yet.
  */
@@ -254,14 +370,12 @@ export function coverage(sessions: Session[], cardio: CardioSession[], from: str
       if (!out.unknown.exercises.includes(exerciseId)) out.unknown.exercises.push(exerciseId);
       return;
     }
-    const regions = new Map<Region, Role>();
     for (const r of m.roles) {
       const c = (out.byMuscle[r.muscle] ??= zero());
       if (r.role === 'stabilizer') { c.stabilizer += n; continue; }
       if (r.role === 'primary') { c.direct += n; c.extensions += ext; } else c.secondary += n;
-      const parent = MUSCLES[r.muscle].parent;
-      if (r.role === 'primary' || !regions.has(parent)) regions.set(parent, regions.get(parent) === 'primary' ? 'primary' : r.role);
     }
+    const regions = parentsOf(m.roles);
     // A parent counts once per set, as direct when any of its regions is worked directly.
     for (const [parent, role] of regions) {
       const c = (out.byRegion[parent] ??= zero());
@@ -270,29 +384,10 @@ export function coverage(sessions: Session[], cardio: CardioSession[], from: str
     }
   };
 
-  for (const s of sessions) {
-    if (!inRange(s.date)) continue;
-    const day = weekday(s.date);
-    if (mode === 'actual') {
-      if (!s.startedAt && !s.finishedAt && !s.sets.length) continue;
-      for (const x of s.sets) {
-        if (x.warmup) continue;
-        if (x.technique) { out.extensionSets += 1; addSets(x.exerciseId, 0, 1, day, x.attachment); continue; }
-        out.workingSets += 1;
-        if (x.rir === null) out.unrated += 1;
-        addSets(x.exerciseId, 1, 0, day, x.attachment);
-      }
-    } else {
-      if (mode === 'remaining' && (s.finishedAt || s.startedAt || s.sets.length)) continue;
-      // A workout added on the fly has no plan of its own: nothing planned for it.
-      if (mode === 'planned' && s.source !== 'import' && !s.programId) continue;
-      for (const p of s.base ?? s.plan) {
-        const ext = p.setPlan ? p.setPlan.reduce((n, t) => n + (t.extensions?.length ?? 0), 0) : p.technique ? p.technique.count * (p.technique.on === 'all' ? p.sets : 1) : 0;
-        out.workingSets += p.sets;
-        out.extensionSets += ext;
-        addSets(p.exerciseId, p.sets, ext, day, p.attachment);
-      }
-    }
+  for (const c of contributions(sessions, from, to, mode)) {
+    if (c.n) { out.workingSets += c.n; if (c.unrated) out.unrated += 1; }
+    out.extensionSets += c.ext;
+    addSets(c.exerciseId, c.n, c.ext, c.day, c.attachment);
   }
   for (const c of cardio) if (inRange(c.date) && (mode === 'actual' ? c.completed : mode === 'planned' || !c.completed)) { const d = weekday(c.date); if (!out.cardioDays.includes(d)) out.cardioDays.push(d); }
   return out;

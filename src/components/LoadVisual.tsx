@@ -8,8 +8,9 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { LoadKind } from '../catalog';
-import { BARS, dumbbellStep, formatWeight, loadBarbell, roundTo, toDisplay, toKg, type Plate } from '../domain/plates';
-import type { Unit } from '../domain/types';
+import { loadRounding } from '../domain/equipment';
+import { BARS, formatWeight, loadBarbell, roundTo, toDisplay, toKg, type Plate } from '../domain/plates';
+import type { EquipmentProfile, Unit } from '../domain/types';
 import { alpha, colors, radius, space, type } from '../theme';
 import { Icon } from './Icon';
 import { Press, Row, Segmented, T, tap } from './ui';
@@ -391,14 +392,19 @@ export function readWeight(t: string) {
 }
 
 /** The weight picker shown in a workout: visual + number + steps + kg/lb switch (+ one/two for dumbbells). */
-export function WeightControl({ kg, onChange, unit, onUnit, kind, pulse, count = 1, onCount, motion, body }: {
+export function WeightControl({ kg, onChange, unit, onUnit, kind, pulse, count = 1, onCount, motion, body, profile }: {
   kg: number; onChange: (kg: number) => void; unit: Unit; onUnit: (u: Unit) => void; kind: LoadKind; pulse?: number;
+  /** The machine profile the exercise uses: its own weights for the buttons and the unit switch. */
+  profile?: Pick<EquipmentProfile, 'weights'>;
   count?: 1 | 2; onCount?: (n: 1 | 2) => void; motion?: Motion;
   /** Bodyweight exercises: the share of body weight moved and the lifter's weight; `kg` is then the added load. */
   body?: { share: number | null; weightKg: number | null; band: boolean };
 }) {
   const display = toDisplay(kg, unit);
-  const step = kind === 'barbell' ? (unit === 'kg' ? 2.5 : 5) : kind === 'dumbbell' ? dumbbellStep(unit, display) : kind === 'kettlebell' ? (unit === 'kg' ? 4 : 5) : unit === 'kg' ? 2.5 : 5;
+  const rounding = loadRounding(kind, unit, profile);
+  const step = rounding.displayStep(kg);
+  // On a machine, + / − move to its next or previous weight; otherwise by the step shown.
+  const bump = (dir: 1 | -1) => { const m = rounding.nextOnMachine(kg, dir); if (m !== null) onChange(m); else set(display + dir * step); };
   const [text, setText] = useState<string | null>(null);
   const set = (d: number) => onChange(Math.max(0, toKg(roundTo(d, unit === 'kg' ? 0.25 : 0.5), unit)));
   // Bodyweight exercises read "BW" (or "Band"), "BW + 10" with added load; the kilograms that adds up to
@@ -429,7 +435,7 @@ export function WeightControl({ kg, onChange, unit, onUnit, kind, pulse, count =
           // Body weight alone is the floor: nothing to take off, so no minus (the space keeps the number centred).
           <View style={{ width: 52 }} />
         ) : (
-          <Press onPress={() => set(display - step)} style={styles.bigStep} hitSlop={6} label={bw ? 'Less added load' : undefined}><Icon name="minus" size={20} /></Press>
+          <Press onPress={() => bump(-1)} style={styles.bigStep} hitSlop={6} label={bw ? 'Less added load' : undefined}><Icon name="minus" size={20} /></Press>
         )}
         <View style={{ alignItems: 'center', flex: 1 }}>
           <Row gap={6} style={{ alignItems: 'baseline', justifyContent: 'center' }}>
@@ -486,7 +492,7 @@ export function WeightControl({ kg, onChange, unit, onUnit, kind, pulse, count =
             </View>
           ) : null}
         </View>
-        <Press onPress={() => set(display + step)} style={styles.bigStep} hitSlop={6} label={bw ? 'Add load' : undefined}><Icon name="plus" size={20} /></Press>
+        <Press onPress={() => bump(1)} style={styles.bigStep} hitSlop={6} label={bw ? 'Add load' : undefined}><Icon name="plus" size={20} /></Press>
       </Row>
       {paired && onCount && (
         <Segmented
@@ -502,9 +508,7 @@ export function WeightControl({ kg, onChange, unit, onUnit, kind, pulse, count =
           tap();
           // Snap to what the new unit's plates or dumbbells can actually make.
           const to = u as Unit;
-          const v = toDisplay(kg, to);
-          const snap = kind === 'barbell' ? (to === 'kg' ? 2.5 : 5) : kind === 'dumbbell' ? dumbbellStep(to, v) : to === 'kg' ? 0.5 : 1;
-          onChange(toKg(roundTo(v, snap), to));
+          onChange(loadRounding(kind, to, profile).unitSwitch(kg));
           onUnit(to);
         }}
       />

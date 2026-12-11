@@ -2,13 +2,14 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { byId, EQUIPMENT_LABEL, exercises, loadKind } from '../../src/catalog';
+import { profileOf } from '../../src/domain/equipment';
 import { MuscleDetail } from '../../src/components/MusclePeek';
 import { ExerciseImage } from '../../src/components/ExerciseImage';
 import { Card, Chip, Press, Row, Screen, Section, Stat, T } from '../../src/components/ui';
 import { anatomy } from '../../src/domain/anatomy';
-import { bestSet, E1RM_RULE, planSets, setKg, strengthTrend } from '../../src/domain/calc';
+import { bestSet, E1RM_RULE, setKg, startFor, strengthTrend } from '../../src/domain/calc';
 import { formatClock } from '../../src/domain/intervals';
-import { dumbbellStep, formatWeight, roundTo, toDisplay, toKg } from '../../src/domain/plates';
+import { formatWeight } from '../../src/domain/plates';
 import type { Prescription } from '../../src/domain/types';
 import { substitutes } from '../../src/domain/program';
 import { useStore } from '../../src/store';
@@ -16,7 +17,7 @@ import { alpha, colors, space, type } from '../../src/theme';
 import { LineChart } from '../../src/components/Charts';
 
 export default function ExerciseDetail() {
-  const { id, plan: planned } = useLocalSearchParams<{ id: string; plan?: string }>();
+  const { id, plan: planned, place } = useLocalSearchParams<{ id: string; plan?: string; place?: string }>();
   const router = useRouter();
   const s = useStore();
   const { width } = useWindowDimensions();
@@ -32,12 +33,11 @@ export default function ExerciseDetail() {
   // Opened from a planned workout: that workout's sets for this exercise, with weights.
   const prescription = (() => { try { return planned ? (JSON.parse(planned) as Prescription) : null; } catch { return null; } })();
   const kind = loadKind(e);
-  const round = (kg: number) => {
-    const v = toDisplay(kg, unit);
-    const step = kind === 'dumbbell' || kind === 'kettlebell' ? dumbbellStep(unit, v) : unit === 'kg' ? 2.5 : 5;
-    return toKg(roundTo(v, step), unit);
-  };
-  const sets = prescription ? planSets(prescription, done, round) : null;
+  const { use, profile } = profileOf(e.id, s.profileUse, s.equipmentProfiles);
+  // The same planned weights as the workout screen (calc.startFor).
+  // This instance's own history: the prescription's occurrence id, else its place among that exercise's
+  // entries in the workout (steps.ordinal, passed by the workout card).
+  const sets = prescription ? startFor(done, prescription, { kind, unit, use, profile, place: Number(place) || 0 }).planned : null;
   const each = kind === 'dumbbell' || kind === 'kettlebell' ? ' each' : '';
   const kg = (v: number | null) => (v === null ? '—' : `${formatWeight(v, unit)} ${unit}${each}`);
 
