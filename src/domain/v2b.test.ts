@@ -447,3 +447,67 @@ test('taxonomy: roles with confidence, evidence and verification; stabilizers li
   }
   for (const v of Object.values(EVIDENCE)) assert.match(v.id, /PMID \d+|doi:|J Hum Kinet/);
 });
+
+// ---------------------------------------------------------------------------------------------------
+// Audit gate B: one strength estimate everywhere, honest set counting
+
+test('gate B: 140 × 5 and 130 × 15 give one estimate on every screen (Epley, 10 reps or fewer, no steps)', async () => {
+  const { bestSet, strengthTrend, estimateOf, personalRecords, E1RM_MAX_REPS } = await import('./calc.ts');
+  const { muscleStrength } = await import('./muscles.ts');
+  const lp = 'leg-press';
+  const p: Prescription[] = [{ exerciseId: lp, sets: 2, minReps: 5, maxReps: 15, rir: 2, restSeconds: 180, loadKg: null }];
+  const a = done('2030-01-01', p, [set(lp, 5, 140, { completedAt: '2030-01-01T10:00:00Z' }), set(lp, 15, 130, { completedAt: '2030-01-01T10:05:00Z' }), set(lp, 20, 100, { technique: 'drop', completedAt: '2030-01-01T10:06:00Z' })]);
+  assert.equal(E1RM_MAX_REPS, 10);
+  assert.equal(Math.round(estimateOf(a.sets[0])! * 10) / 10, 163.3);
+  assert.equal(estimateOf(a.sets[1]), null); // 15 reps: outside the rule (it would read 195)
+  assert.equal(estimateOf(a.sets[2]), null); // a drop is a step, not a set
+  assert.equal(Math.round(bestSet([a], lp)!.e1rm * 10) / 10, 163.3);
+  assert.equal(Math.round(strengthTrend([a], lp)[0].value * 10) / 10, 163.3);
+  assert.equal(strengthTrend([a], lp)[0].set.loadKg, 140);
+  // Records and the body's performance index use the same estimate.
+  const later = done('2030-02-05', p, [set(lp, 5, 145, { completedAt: '2030-02-05T10:00:00Z' })]);
+  assert.equal(Math.round(personalRecords([a, later], later)[0].value * 10) / 10, 145); // a heavier set: a weight record
+  const ms = muscleStrength([{ ...a, finishedAt: '2030-01-01T11:00:00Z' }, { ...later, finishedAt: '2030-02-05T11:00:00Z' }], byId, Date.parse('2030-02-10T00:00:00Z'));
+  const quad = ms.quadriceps.lifts.find((l) => l.exerciseId === lp)!;
+  assert.equal(Math.round(quad.before * 10) / 10, 163.3);
+  assert.equal(Math.round(quad.after * 10) / 10, 169.2); // 145 × (1 + 5/30)
+});
+
+// An exercise the muscle map gives the hamstrings as a helper only.
+let muscleMapHelps = (id: string) => false;
+
+test('gate B: 4 direct + 6 helper sets read 4, 7 or 10; a leg press is one Legs set; steps are not sets', async () => {
+  const { coverage, fractional, muscleMap } = await import('./taxonomy.ts');
+  const { groupSets } = await import('./calc.ts');
+  muscleMapHelps = (id) => { const m = muscleMap(byId[id]); return !!m && m.roles.some((r) => r.muscle === 'hamstrings' && r.role === 'secondary') && !m.roles.some((r) => r.muscle === 'hamstrings' && r.role === 'primary'); };
+  // 4 sets of a hamstring curl (hamstrings direct) and 6 of a squat (hamstrings, if helping).
+  const curl = all.find((e) => e.id === 'seated-leg-curl')!;
+  const day = done('2030-01-08', [], [...Array(4)].map(() => set(curl.id, 10, 40)));
+  const c = coverage([day], [], '2030-01-06', '2030-01-12', byId);
+  const h = c.byRegion.hamstring!;
+  assert.equal(h.direct, 4);
+  const helperId = all.find((e) => e.secondary.includes('hamstring') && !e.primary.includes('hamstring') && muscleMapHelps(e.id))!.id;
+  const both = done('2030-01-09', [], [...Array(6)].map(() => set(helperId, 8, 100)));
+  const c2 = coverage([day, both], [], '2030-01-06', '2030-01-12', byId);
+  const hh = c2.byRegion.hamstring!;
+  assert.deepEqual([hh.direct, hh.secondary], [4, 6]);
+  assert.deepEqual([fractional(hh, 0), fractional(hh, 0.5), fractional(hh, 1)], [4, 7, 10]);
+  // The radar's Legs group: one leg press set is one Legs set, not 1 + 0.5 per helping leg region.
+  const legs = [{ key: 'legs', regions: ['quadriceps', 'hamstring', 'adductors', 'calves', 'tibialis'] as const }];
+  const g = groupSets([done('2030-01-10', [], [set('leg-press', 10, 150), set('leg-press', 10, 150, { technique: 'drop' })])], byId, legs.map((x) => ({ ...x, regions: [...x.regions] })));
+  assert.equal(g.legs, 1);
+});
+
+test('gate B: coverage separates the full week plan, what remains and what was done', async () => {
+  const { coverage } = await import('./taxonomy.ts');
+  const r = read(plan());
+  const [upper, lower] = r.sessions;
+  const started = { ...upper, startedAt: '2030-01-07T10:00:00Z', finishedAt: '2030-01-07T11:00:00Z', sets: [set('seated-cable-row', 10, 50, { instanceId: 'row' })] };
+  const full = coverage([started, lower], [], '2030-01-06', '2030-01-12', byId, 'planned');
+  const remaining = coverage([started, lower], [], '2030-01-06', '2030-01-12', byId, 'remaining');
+  const doneC = coverage([started, lower], [], '2030-01-06', '2030-01-12', byId, 'actual');
+  const sets = (s: Session) => s.plan.reduce((n, p) => n + p.sets, 0);
+  assert.equal(full.workingSets, sets(upper) + sets(lower));
+  assert.equal(remaining.workingSets, sets(lower));
+  assert.equal(doneC.workingSets, 1);
+});

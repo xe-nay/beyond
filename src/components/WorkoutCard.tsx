@@ -13,10 +13,11 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { byId, exercise } from '../catalog';
 import { repsText } from '../domain/sides';
-import { groupByExercise, personalRecords, REGION_NAMES, sessionMinutes, setKg, volumeLoad, working, type PR } from '../domain/calc';
+import { groupByExercise, personalRecords, REGION_NAMES, sessionLeft, sessionMinutes, setKg, volumeLoad, working, type PR } from '../domain/calc';
+import { stepLines } from '../domain/steps';
 import { formatClock } from '../domain/intervals';
 import { formatWeight, toDisplay } from '../domain/plates';
-import type { Prescription, Region, Session, WorkoutSet } from '../domain/types';
+import type { Prescription, Region, Session, SetTarget, WorkoutSet } from '../domain/types';
 import { today, useStore } from '../store';
 import { innerSwipe, releaseInner } from '../swipeGuard';
 import { alpha, colors, plural, radius, space, type } from '../theme';
@@ -123,7 +124,8 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
 }) {
   const router = useRouter();
   const sets = plan.reduce((n, x) => n + x.sets, 0);
-  const minutes = Math.round(plan.reduce((n, x) => n + (x.sets + (x.warmupSets ?? 0)) * (45 + x.restSeconds), 0) / 60);
+  // Time from each set's own rest and its steps (the same estimate the workout screen counts down).
+  const minutes = Math.round(sessionLeft(plan, []) / 60);
   const { primary, secondary } = muscles(plan.map((x) => x.exerciseId));
   return (
     <Shell>
@@ -140,6 +142,7 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
                 <Step n={i + 1} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <T v="headline">{x.superset ? `${x.superset} · ` : ''}{e?.name ?? x.exerciseId}</T>
+                  {x.setPlan ? <SetList x={x} unit={unit} /> : (
                   <Row gap={6} style={{ flexWrap: 'wrap' }}>
                     {!!x.warmupSets && <Pill text={`${x.warmupSets} warm-up`} muted />}
                     <Pill text={`${x.sets} × ${reps}`} strong />
@@ -148,6 +151,7 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
                     {x.loadKg ? <Pill text={`${formatWeight(x.loadKg, unit)} ${unit}`} /> : null}
                     {x.technique ? <Pill tint={colors.amber} text={`${x.technique.kind === 'drop' ? `Drop ×${x.technique.count} −${x.technique.dropPercent ?? 20}%` : `Rest-pause ×${x.technique.count}`} · ${x.technique.on === 'all' ? 'every set' : 'last set'}`} /> : null}
                   </Row>
+                  )}
                 </View>
               </Row>
             </SwipeOpen>
@@ -158,6 +162,59 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
       {onStart && <Button title="Start workout" icon="play.fill" onPress={onStart} />}
       {onRemove && <Button kind="ghost" small icon="trash" title={removeLabel} onPress={onRemove} />}
     </Shell>
+  );
+}
+
+const KIND_NAME: Record<SetTarget['kind'], string> = { topSet: 'Top set', backOff: 'Back-off', working: 'Set' };
+
+/**
+ * A version 2 exercise set by set: its warm-ups, then each working set with its type, target reps (or
+ * hold), RIR, weight (fixed, from history, or a share of an earlier set), tempo and rest, and under it,
+ * connected, every step chained to it (drop, rest-pause, myo-reps...), each with its pause and target.
+ */
+function SetList({ x, unit }: { x: Prescription; unit: 'kg' | 'lb' }) {
+  const sets = x.setPlan!;
+  const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
+  const load = (t: SetTarget) => {
+    if (t.load.mode === 'fixedKg') return `${formatWeight(t.load.kg, unit)} ${unit}`;
+    if (t.load.mode === 'relative') {
+      const ref = t.load.ref;
+      const j = sets.findIndex((y) => y.id === ref);
+      return `${t.load.percent}% of ${j >= 0 ? (sets[j].kind === 'topSet' ? 'the top set' : `set ${j + 1}`) : 'an earlier set'}`;
+    }
+    return null;
+  };
+  return (
+    <View style={{ gap: 4 }}>
+      {(x.unilateral || x.warmups?.length || x.warmupSets) ? (
+        <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          {!!(x.warmups?.length || x.warmupSets) && <Pill text={`${x.warmups?.length ?? x.warmupSets} warm-up`} muted />}
+          {x.unilateral && <Pill text={`One side at a time · ${x.unilateral.startSide === 'weaker' ? 'weaker side first' : `${x.unilateral.startSide} first`}${x.unilateral.sideRestSeconds ? ` · ${x.unilateral.sideRestSeconds} s between` : ''}`} />}
+        </Row>
+      ) : null}
+      {sets.map((t, i) => {
+        const steps = stepLines(t.extensions ?? []);
+        const w = load(t);
+        return (
+          <View key={t.id} accessible accessibilityLabel={`${KIND_NAME[t.kind]} ${i + 1}: ${t.hold ? `hold ${range(t.hold.minSeconds, t.hold.maxSeconds)} seconds` : `${range(t.minReps, t.maxReps)} reps`}, RIR ${t.rir}${w ? `, ${w}` : ''}, rest ${formatClock(t.restSeconds)}${steps.length ? `; then ${steps.map((y) => y.text).join('; then ')}` : ''}`}>
+            <Row gap={8} style={styles.setLine}>
+              <T v="footnote" color={t.kind === 'topSet' ? colors.lime : colors.cyan} style={{ width: 62, fontWeight: '700' }} numberOfLines={1}>{KIND_NAME[t.kind]}{t.kind === 'working' ? ` ${i + 1}` : ''}</T>
+              <T v="footnote" style={[type.num, { flex: 1 }]}>
+                {t.hold ? `Hold ${range(t.hold.minSeconds, t.hold.maxSeconds)} s` : `${range(t.minReps, t.maxReps)} reps`} · RIR {t.rir}{w ? ` · ${w}` : ''}{t.tempo ? ` · tempo ${t.tempo}` : ''}{t.rom ? ' · lengthened partials' : ''}
+              </T>
+              <T v="caption" color={colors.faint} style={[type.num, { textTransform: 'none', letterSpacing: 0 }]}>{formatClock(t.restSeconds)}</T>
+            </Row>
+            {steps.map((y) => (
+              <Row key={y.id} gap={6} style={styles.stepLine}>
+                <Icon name="arrow.turn.down.right" size={11} color={colors.amber} />
+                <T v="footnote" color={colors.amber} style={{ flex: 1 }}>{y.text}{y.optional ? ' · optional' : ''}</T>
+              </Row>
+            ))}
+          </View>
+        );
+      })}
+      {sets.some((t) => t.extensions?.length) && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>The rest after a set starts once its steps are done.</T>}
+    </View>
   );
 }
 
@@ -318,5 +375,7 @@ const styles = StyleSheet.create({
   step: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: alpha(colors.cyan, 0.5), backgroundColor: alpha(colors.cyan, 0.08), alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   pill: { paddingHorizontal: 9, height: 26, borderRadius: 8, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: alpha('#FFFFFF', 0.04) },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },
+  setLine: { minHeight: 24 },
+  stepLine: { paddingLeft: 14, minHeight: 22, borderLeftWidth: 1.5, borderLeftColor: alpha(colors.amber, 0.4), marginLeft: 6 },
   stats: { paddingVertical: space.md, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.035) },
 });

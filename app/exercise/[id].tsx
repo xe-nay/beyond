@@ -6,7 +6,7 @@ import { MuscleDetail } from '../../src/components/MusclePeek';
 import { ExerciseImage } from '../../src/components/ExerciseImage';
 import { Card, Chip, Press, Row, Screen, Section, Stat, T } from '../../src/components/ui';
 import { anatomy } from '../../src/domain/anatomy';
-import { bestSet, planSets, setKg, strengthTrend } from '../../src/domain/calc';
+import { bestSet, E1RM_RULE, planSets, setKg, strengthTrend } from '../../src/domain/calc';
 import { formatClock } from '../../src/domain/intervals';
 import { dumbbellStep, formatWeight, roundTo, toDisplay, toKg } from '../../src/domain/plates';
 import type { Prescription } from '../../src/domain/types';
@@ -88,7 +88,11 @@ export default function ExerciseDetail() {
             {best && <Stat small label="Best e1RM" value={formatWeight(best.e1rm, unit)} unit={unit} color={colors.lime} />}
             {best && <Stat small label="Best set" value={`${formatWeight(setKg(best.set), unit)}×${best.set.reps}`} />}
           </Row>
+          {/* Where the estimate comes from: the set, its day, its RIR and the machine, and the rule (the same on every screen). */}
+          {best && <T v="footnote" color={colors.dim}>From {formatWeight(setKg(best.set), unit)} {unit} × {best.set.reps} on {best.date}{best.set.rir !== null ? ` at RIR ${best.set.rir}` : best.set.rirUnknown ? ' (RIR not assessed)' : ' (no RIR logged)'}{best.set.target?.kind === 'topSet' ? ' · top set' : best.set.target?.kind === 'backOff' ? ' · back-off' : ''}{best.set.profileId ? ` · ${s.equipmentProfiles.find((x) => x.id === best.set.profileId)?.name ?? 'another machine'}` : ''}</T>}
           {trend.length > 1 && <LineChart data={trend.map((t) => t.value)} height={90} />}
+          {trend.length > 1 && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{trend[0].date} → {trend[trend.length - 1].date} · best estimate per workout</T>}
+          <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{E1RM_RULE}</T>
         </Card>
       )}
 

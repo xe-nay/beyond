@@ -21,7 +21,7 @@ const byId = Object.fromEntries(exercises.map((e) => [e.id, e]));
 export default function Coverage() {
   const s = useStore();
   const [shift, setShift] = useState(0);
-  const [mode, setMode] = useState<'actual' | 'planned'>('actual');
+  const [mode, setMode] = useState<'actual' | 'planned' | 'remaining'>('actual');
   const [w, setW] = useState<0 | 0.5 | 1>(0.5);
   const [open, setOpen] = useState<Region | null>(null);
   const week = useMemo(() => {
@@ -30,6 +30,8 @@ export default function Coverage() {
     return weekOf(today(d));
   }, [shift]);
   const c = useMemo(() => coverage(s.sessions, s.cardio, week.from, week.to, byId, mode), [s.sessions, s.cardio, week, mode]);
+  // Done is read against the whole week's plan (same counting), so a region shows "done of planned".
+  const plan = useMemo(() => (mode === 'actual' ? coverage(s.sessions, s.cardio, week.from, week.to, byId, 'planned') : null), [s.sessions, s.cardio, week, mode]);
   const regions = (Object.keys(c.byRegion) as Region[]).sort((a, b) => fractional(c.byRegion[b], w) - fractional(c.byRegion[a], w));
   const max = Math.max(1, ...regions.map((r) => c.byRegion[r]!.direct + c.byRegion[r]!.secondary));
   const label = shift === 0 ? 'This week' : shift === -1 ? 'Last week' : shift === 1 ? 'Next week' : `Week of ${new Date(`${week.from}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
@@ -38,7 +40,8 @@ export default function Coverage() {
     const n = new Map<string, number>();
     for (const x of s.sessions) {
       if (x.date < week.from || x.date > week.to) continue;
-      const items = mode === 'actual' ? x.sets.filter((y) => !y.warmup && !y.technique).map((y) => y.exerciseId) : x.finishedAt ? [] : x.plan.flatMap((p) => Array(p.sets).fill(p.exerciseId));
+      const items = mode === 'actual' ? x.sets.filter((y) => !y.warmup && !y.technique).map((y) => y.exerciseId)
+        : mode === 'remaining' && (x.finishedAt || x.startedAt || x.sets.length) ? [] : (x.base ?? x.plan).flatMap((p) => Array(p.sets).fill(p.exerciseId));
       for (const id of items) if (muscleMap(byId[id])?.roles.some((q) => q.role !== 'stabilizer' && MUSCLES[q.muscle].parent === r)) n.set(id, (n.get(id) ?? 0) + 1);
     }
     return [...n].sort((a, b) => b[1] - a[1]);
@@ -56,7 +59,10 @@ export default function Coverage() {
         <T v="headline">{label}</T>
         <Press onPress={() => setShift(shift + 1)} hitSlop={10} label="Week after"><Icon name="chevron.right" size={16} color={colors.dim} /></Press>
       </Row>
-      <Segmented<'actual' | 'planned'> value={mode} onChange={setMode} options={[{ value: 'actual', label: 'Done' }, { value: 'planned', label: 'Planned' }]} />
+      <Segmented<'actual' | 'planned' | 'remaining'> value={mode} onChange={setMode} options={[{ value: 'actual', label: 'Done' }, { value: 'planned', label: 'Full plan' }, { value: 'remaining', label: 'Remaining' }]} />
+      <T v="footnote" color={colors.faint}>
+        {week.from} to {week.to} · {mode === 'actual' ? 'working sets logged (steps apart)' : mode === 'planned' ? 'every workout planned this week, done or not, as it was planned' : 'planned workouts not started yet'}
+      </T>
 
       <Row gap={space.xl} style={styles.panel}>
         <Stat n={c.workingSets} label="working sets" />
@@ -69,7 +75,7 @@ export default function Coverage() {
           <T v="caption" color={colors.faint}>Helper sets count as</T>
           <Row gap={6}>{([0, 0.5, 1] as const).map((v) => <Chip key={v} label={v === 0 ? 'None' : v === 0.5 ? 'Half' : 'Full'} active={w === v} onPress={() => setW(v)} />)}</Row>
         </Row>
-        {!regions.length && <T v="callout" color={colors.dim}>{mode === 'actual' ? 'Nothing logged this week.' : 'Nothing planned this week.'}</T>}
+        {!regions.length && <T v="callout" color={colors.dim}>{mode === 'actual' ? 'Nothing logged this week.' : mode === 'planned' ? 'Nothing planned this week.' : 'Nothing left to do this week.'}</T>}
         <Card style={{ padding: space.sm, gap: 0 }}>
           {regions.map((r) => {
             const v = c.byRegion[r]!;
@@ -85,9 +91,10 @@ export default function Coverage() {
                     </Row>
                     <View style={styles.track}>
                       <View style={{ width: `${(v.direct / max) * 100}%`, backgroundColor: colors.cyan }} />
-                      <View style={{ width: `${(v.secondary / max) * 100}%`, backgroundColor: alpha(colors.cyan, 0.3) }} />
+                      {/* Helper sets: filled as much as they count (half or full); with None, an outline only (shown, not counted). */}
+                      <View style={{ width: `${(v.secondary / max) * 100}%`, backgroundColor: w ? alpha(colors.cyan, 0.3 * (w === 1 ? 1.4 : 1)) : 'transparent', borderWidth: w ? 0 : 1, borderColor: alpha(colors.cyan, 0.35), borderStyle: 'dashed' }} />
                     </View>
-                    <T v="footnote" color={colors.dim} style={type.num}>{v.direct} direct · {v.secondary} as a helper{v.extensions ? ` · ${v.extensions} drops/mini-sets` : ''}</T>
+                    <T v="footnote" color={colors.dim} style={type.num}>{v.direct} direct · {v.secondary} as a helper{w === 0 ? ' (not counted)' : w === 0.5 ? ' (count half)' : ''}{v.extensions ? ` · ${v.extensions} steps apart` : ''}{plan ? ` · ${fractional(plan.byRegion[r], w)} planned` : ''}</T>
                   </View>
                 </Press>
                 {isOpen && (

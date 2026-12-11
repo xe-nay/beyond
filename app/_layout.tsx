@@ -72,6 +72,7 @@ export default function RootLayout() {
           <Stack.Screen name="coach-export" options={{ ...sheet, sheetAllowedDetents: [0.92] }} />
           <Stack.Screen name="equipment" options={{ ...sheet, sheetAllowedDetents: [0.92, 1] }} />
           <Stack.Screen name="blocks" options={{ ...sheet, sheetAllowedDetents: [0.92, 1] }} />
+          <Stack.Screen name="volume-targets" options={{ ...sheet, sheetAllowedDetents: [0.7, 1] }} />
           <Stack.Screen name="meal/[id]" options={{ ...sheet, sheetAllowedDetents: [0.92] }} />
           <Stack.Screen name="program" options={{ title: 'Program', headerLargeTitle: true }} />
           <Stack.Screen name="templates" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />

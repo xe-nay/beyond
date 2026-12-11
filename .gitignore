@@ -11,3 +11,6 @@ data/raw/
 maestro-output/
 src/data/exercises.json
 npm-install*.log
+
+# Real plan files used for local regression tests only: never published.
+__tests__/fixtures/BEYOND_*.json

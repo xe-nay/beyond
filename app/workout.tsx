@@ -18,7 +18,7 @@ import { defaultAttachment, takesAttachment } from '../src/domain/attachments';
 import { bodyShare } from '../src/domain/bodyweight';
 import { e1rm, e1rmWithRir, fatigueIndex, liveAim, planSets, previousInstanceSets, progression, repDrop, rirToRpe, sessionLeft, setKg, straight, volumeLoad, working } from '../src/domain/calc';
 import { above, comparable, snapTo, stepFrom } from '../src/domain/equipment';
-import { chainText, keyOf, ordinal, sameInstance, setsOf, STEP_NAMES, stepRowName, stepTitle, stepWeight, stopsAfter } from '../src/domain/steps';
+import { keyOf, ordinal, sameInstance, setsOf, STEP_NAMES, stepRowName, stepTitle, stepWeight, stopsAfter } from '../src/domain/steps';
 import { formatClock } from '../src/domain/intervals';
 import { chainAt, plannedLoad, targetAt } from '../src/domain/planV2';
 import { metricsOf, suggest, type Suggestion } from '../src/domain/rules';
@@ -36,7 +36,7 @@ import { alpha, colors, radius, space, type } from '../src/theme';
 // in percent or the pause in seconds; workKg keeps the working weight to come back to.
 // A timed hold: seconds held, and when the hold timer was started (epoch ms, kept so a closed app resumes it).
 // rirUnknown: effort deliberately left unrated ("?"), logged as unknown, never as the plan's RIR.
-interface Draft { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number }
+interface Draft { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; addRest?: number }
 
 // Rest after a warm-up set: shorter between warm-ups, a little longer before the first working set.
 // App defaults; studies on warm-ups set the loads, not these rests.
@@ -57,7 +57,7 @@ export default function Workout() {
   const [moving, setMoving] = useState<null | 'one' | 'all'>(null);
   const [pulse, setPulse] = useState(0);
   // A coach rule's suggestion after a set (plan v2 rules): taken or dismissed, never applied by itself.
-  const [advice2, setAdvice2] = useState<(Suggestion & { exerciseId: string }) | null>(null);
+  const [advice2, setAdvice2] = useState<(Suggestion & { exerciseId: string; source?: 'plan' | 'app' }) | null>(null);
   // One log per tap: a second tap within a moment (or a double tap) is ignored.
   const lastLog = useRef(0);
   const [, tick] = useState(0);
@@ -228,8 +228,13 @@ export default function Workout() {
     } satisfies Partial<Draft>;
   };
   // Ends a chain (all steps done, skipped or ended): back to the working weight, then the normal rest.
-  const endChain = (d: Draft) => {
+  const endChain = (d: Draft, ended = false) => {
     const of = d.chainOf ?? doneWork.length - 1;
+    if (ended && d.chainOf !== undefined) {
+      const rest = stepsOf(d).slice((d.step ?? 1) - 1);
+      const cur = useStore.getState().sessions.find((x) => x.id === session.id)?.skipped ?? [];
+      if (rest.length) s.patchSession(session.id, { skipped: [...cur, ...rest.map((x) => ({ id: x.id, at: new Date().toISOString(), reason: 'chain ended' }))] });
+    }
     // The next set's weight: as planned when it has one (a back-off from the set just done), else back to the working weight.
     const nextKg = of + 1 < p!.sets && targetAt(p!, of + 1).load.mode !== 'auto' ? plannedLoad(p!, of + 1, straight(setsOf(useStore.getState().sessions.find((x) => x.id === session.id)!, idx)), null).kg : null;
     setDraft({ technique: undefined, step: undefined, count: undefined, pct: undefined, pause: undefined, chainOf: undefined, kg: nextKg !== null ? snap(nextKg) : d.workKg ?? baseKg, workKg: undefined, reps: prev[of + 1]?.reps ?? targetAt(p!, Math.min(of + 1, p!.sets - 1)).maxReps, rir: null, rirUnknown: undefined });
@@ -304,10 +309,19 @@ export default function Workout() {
     }
     const index0 = doneWork.length; // this set's number, from 0
     // Coach rules from the plan: a suggestion to take or leave, never applied by itself.
-    if (session.rules?.length && tgt) {
-      const fired = new Set((session.adjustments ?? []).map((x) => `${x.rule}:${x.exerciseId}`));
-      const due = suggest(session.rules, metricsOf({ reps: entered.reps, rir: draft.rir }, tgt), { exerciseId: p.exerciseId, occurrence: p.occurrence }, fired)[0];
-      if (due) setAdvice2({ ...due, exerciseId: p.exerciseId });
+    const fired = new Set((session.adjustments ?? []).map((x) => `${x.rule}:${x.exerciseId}`));
+    const due = session.rules?.length && tgt ? suggest(session.rules, metricsOf({ reps: entered.reps, rir: draft.rir }, tgt), { exerciseId: p.exerciseId, occurrence: p.occurrence }, fired)[0] : undefined;
+    // A skip with nothing optional left to skip is not worth asking about.
+    const optionalLeft = Array.from({ length: Math.max(0, p.sets - index0) }, (_, k) => chainAt(p, index0 + k)).flat().filter((x) => x.optional);
+    if (due && !(due.action === 'skipOptionalExtensions' && !optionalLeft.length)) setAdvice2({ ...due, exerciseId: p.exerciseId, source: 'plan' });
+    else if (tgt && draft.rir !== null && tgt.rir - draft.rir >= 2 && !fired.has(`app:repeated-effort:${p.exerciseId}`)) {
+      // The app's own suggestion, only when it is not a one-off: the set before was also 2+ reps harder than planned.
+      const before = doneWork[doneWork.length - 1];
+      const beforeTarget = before?.target;
+      if (before && before.rir !== null && beforeTarget && beforeTarget.rir - before.rir >= 2) {
+        setAdvice2({ rule: 'app:repeated-effort', action: 'changeLoadPercent', amount: -5, exerciseId: p.exerciseId, source: 'app',
+          text: 'Take about 5% off the next set', why: `two sets in a row were 2 or more reps harder than planned (RIR ${before.rir} and ${draft.rir}, planned ${beforeTarget.rir} and ${tgt.rir}); one hard set alone is not a reason to change anything` });
+      }
     }
     // Drop and rest-pause steps chained to this set start right away (optional ones skipped when a
     // coach suggestion to skip them was taken).
@@ -343,7 +357,10 @@ export default function Workout() {
     if (!p) return;
     const after = useStore.getState().sessions.find((x) => x.id === session.id)!;
     const left = (i: number) => plan[i].sets - straight(setsOf(after, i)).length;
-    const rest = targetAt(p, Math.min(setNo, p.sets - 1)).restSeconds;
+    // Extra rest taken from a suggestion during a chain is added here, to the normal rest, never to a pause.
+    const extra = useStore.getState().sessions.find((x) => x.id === session.id)?.drafts?.[key]?.addRest ?? 0;
+    if (extra) setDraft({ addRest: undefined });
+    const rest = targetAt(p, Math.min(setNo, p.sets - 1)).restSeconds + extra;
     const group = p.superset ? after.groups?.find((g) => g.id === p.superset) : undefined;
     if (p.superset) {
       const members = plan.map((x, i) => ({ x, i })).filter(({ x, i }) => x.superset === p.superset && left(i) > 0);
@@ -356,7 +373,9 @@ export default function Workout() {
         }
       }
     }
-    if (s.timer.autoStart && left(index) >= 0) s.startRest(group ? group.roundRestSeconds || rest : rest, p.exerciseId, session.id);
+    // Nothing left anywhere in the workout: no rest to count down.
+    const anyLeft = plan.some((_, i) => left(i) > 0);
+    if (s.timer.autoStart && left(index) >= 0 && anyLeft) s.startRest(group ? (group.roundRestSeconds || rest) + extra : rest, p.exerciseId, session.id);
     if (left(index) <= 0) {
       const nextIdx = plan.findIndex((_, i) => i > index && left(i) > 0);
       if (nextIdx >= 0) setTimeout(() => setIndex(nextIdx), 350);
@@ -364,7 +383,7 @@ export default function Workout() {
   };
 
   // Takes or leaves a coach suggestion; the answer is kept with the session either way.
-  const answer = (a: Suggestion & { exerciseId: string }, accepted: boolean) => {
+  const answer = (a: Suggestion & { exerciseId: string; source?: 'plan' | 'app' }, accepted: boolean) => {
     setAdvice2(null);
     const now = new Date().toISOString();
     s.patchSession(session.id, {
@@ -373,7 +392,9 @@ export default function Workout() {
     });
     if (!accepted) return;
     if (a.action === 'addRestSeconds' && a.amount) {
-      s.startRest(Math.max(5, Math.round(restLeft() + a.amount)), a.exerciseId, session.id);
+      // During a drop or rest-pause chain the timer is the chain's own pause: the extra goes on the normal rest after it.
+      if (draft.technique) setDraft({ addRest: (draft.addRest ?? 0) + a.amount });
+      else s.startRest(Math.max(5, Math.round(restLeft() + a.amount)), a.exerciseId, session.id);
     }
     if (a.action === 'changeLoadPercent' && a.amount && p) setDraft({ kg: snap(draft.kg * (1 + a.amount / 100)) });
   };
@@ -480,7 +501,7 @@ export default function Workout() {
           <Button title="Browse exercises" icon="plus" onPress={() => router.push({ pathname: '/library', params: { pick: 'session' } })} />
         </View>
       ) : (
-        <ScrollView ref={scroll} contentContainerStyle={{ padding: space.lg, paddingTop: 0, gap: space.lg, paddingBottom: 160 }} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} contentContainerStyle={{ padding: space.lg, paddingTop: 0, gap: space.lg, paddingBottom: 280 + insets.bottom }} keyboardShouldPersistTaps="handled">
           <Animated.View key={key + index} entering={reduced ? undefined : FadeIn.duration(180)} style={{ gap: space.lg }}>
             {/* Exercise hero */}
             <View>
@@ -530,8 +551,17 @@ export default function Workout() {
             {/* A coach rule from the plan: take it or leave it; either way it is kept with the session. */}
             {advice2 && (advice2.exerciseId === p.exerciseId || advice2.exerciseId === key) && (
               <Card style={{ gap: space.sm, borderColor: alpha(colors.cyan, 0.4) }}>
+                <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{advice2.source === 'app' ? 'App suggestion' : `Rule from your plan · ${advice2.rule}`}</T>
                 <Row gap={space.sm}><Icon name="lightbulb" size={15} color={colors.cyan} /><T v="headline" style={{ flex: 1 }}>{advice2.text}</T></Row>
                 <T v="footnote" color={colors.dim}>Because {advice2.why}.</T>
+                {/* Exactly what changes if you take it. */}
+                <T v="footnote" color={colors.text}>
+                  {advice2.action === 'skipOptionalExtensions'
+                    ? `Skips on ${ex.name}: ${Array.from({ length: Math.max(0, p.sets - doneWork.length) }, (_, k) => chainAt(p, doneWork.length + k).filter((x) => x.optional).map((x) => `${STEP_NAMES[x.kind].toLowerCase()} on set ${doneWork.length + k + 1}`)).flat().filter((x, i, a) => a.indexOf(x) === i).join(', ') || 'nothing optional is left'}. Required steps stay; other exercises are not touched.`
+                    : advice2.action === 'addRestSeconds'
+                      ? `Adds ${advice2.amount} s to ${draft.technique ? 'the normal rest after this chain (never to its pause)' : 'this rest only'}.`
+                      : `Next set: ${formatWeight(draft.kg, unit)} → ${formatWeight(snap(draft.kg * (1 + (advice2.amount ?? 0) / 100)), unit)} ${unit}, this exercise only.`}
+                </T>
                 <Row gap={space.sm}>
                   <Button small kind="secondary" title="Not now" style={{ flex: 1 }} onPress={() => { answer(advice2, false); }} />
                   <Button small kind="primary" title="Do it" style={{ flex: 1 }} onPress={() => { answer(advice2, true); }} />
@@ -617,14 +647,15 @@ export default function Workout() {
                 return (
                   <Animated.View key={set?.id ?? `p${i}`} layout={reduced ? undefined : LinearTransition.duration(200)}>
                     {varied && t && (
-                      <T v="caption" color={next ? colors.cyan : colors.faint} style={{ paddingLeft: space.md, paddingTop: 4, textTransform: 'none' }}>
-                        {t.kind === 'topSet' ? 'Top set' : t.kind === 'backOff' ? 'Back-off' : `Set ${i + 1}`} · {t.hold ? `hold ${t.hold.minSeconds === t.hold.maxSeconds ? t.hold.minSeconds : `${t.hold.minSeconds}–${t.hold.maxSeconds}`} s` : `${t.minReps === t.maxReps ? t.minReps : `${t.minReps}–${t.maxReps}`} reps`} · RIR {t.rir}{t.tempo ? ` · tempo ${t.tempo}` : ''}{t.rom ? ' · lengthened partials' : ''}{t.load.mode === 'relative' ? ` · ${t.load.percent}% of set ${(p.setPlan!.findIndex((x) => x.id === (t.load as { ref: string }).ref)) + 1}` : ''}{t.extensions?.length ? ` · then ${chainText(t.extensions)}` : ''}
+                      <T v="caption" color={next ? colors.cyan : colors.faint} style={{ paddingLeft: space.lg, paddingTop: 6, textTransform: 'none', letterSpacing: 0 }}>
+                        {t.kind === 'topSet' ? 'Top set' : t.kind === 'backOff' ? `Back-off ${p.setPlan!.slice(0, i + 1).filter((x) => x.kind === 'backOff').length}` : `Set ${i + 1}`} · {t.hold ? `hold ${t.hold.minSeconds === t.hold.maxSeconds ? t.hold.minSeconds : `${t.hold.minSeconds}–${t.hold.maxSeconds}`} s` : `${t.minReps === t.maxReps ? t.minReps : `${t.minReps}–${t.maxReps}`} reps`} · target RIR {t.rir}{t.tempo ? ` · tempo ${t.tempo}` : ''}{t.rom ? ' · lengthened partials' : ''}{t.load.mode === 'relative' ? (() => { const j = p.setPlan!.findIndex((x) => x.id === (t.load as { ref: string }).ref); return ` · ${t.load.percent}% of ${p.setPlan![j]?.kind === 'topSet' ? 'the top set' : `set ${j + 1}`}${doneWork[j] ? '' : ' (provisional)'}`; })() : ''}
                       </T>
                     )}
                     <Press onPress={() => set && editSet(set)} haptic={false} disabled={!set}
                       label={`Set ${i + 1}${t ? `, ${t.kind === 'topSet' ? 'top set' : t.kind === 'backOff' ? 'back-off' : 'working'}` : ''}${set ? `, done: ${weightText(set)} ${unit} × ${set.seconds !== undefined ? `${set.seconds} seconds` : `${set.reps} reps`}, RIR ${set.rir ?? (set.rirUnknown ? 'not assessed' : 'not rated')}` : next ? ', next' : ', to do'}`}>
                       <Row style={[styles.setRow, next && styles.setNext, editing === set?.id && styles.setEditing]}>
-                        <T v="label" color={next ? colors.cyan : colors.dim} style={{ width: 28, fontWeight: '700' }}>{i + 1}</T>
+                        {/* TOP and BO1, BO2 for top and back-off sets; the set's number otherwise. */}
+                        <T v="label" color={t?.kind === 'topSet' ? colors.lime : next ? colors.cyan : colors.dim} style={{ width: 36, fontWeight: '700' }} numberOfLines={1}>{t?.kind === 'topSet' ? 'TOP' : t?.kind === 'backOff' ? `BO${p.setPlan!.slice(0, i + 1).filter((x) => x.kind === 'backOff').length}` : i + 1}</T>
                         <T v="label" color={colors.faint} style={[type.num, { flex: 1 }]}>{pv ? `${weightText(pv)}×${repsText(pv)}` : '—'}</T>
                         <T v="headline" color={set ? colors.text : colors.faint} style={[type.num, { width: 92, textAlign: 'right' }]}>
                           {set ? `${set.implements === 2 ? '2×' : ''}${weightText(set)} × ${set.seconds !== undefined ? `${set.seconds}s` : repsText(set)}` : `${draft.implements === 2 && (kind === 'dumbbell' || kind === 'kettlebell') ? '2×' : ''}${kgText((rowKg !== null ? snap(rowKg) : workingKg) + bodyNow)}${next && split ? `|${kgText(right.kg + bodyNow)}` : ''} × ${t?.hold ? `${next ? draft.seconds ?? t.hold.minSeconds : t.hold.minSeconds}s` : next ? (oneSide ? `${left.reps}|${right.reps}` : draft.reps) : pv ? repsText(pv) : p.maxReps}`}
@@ -651,19 +682,65 @@ export default function Workout() {
                         </Row>
                       </Press>
                     ))}
-                    {/* The next mini-set of the chain, waiting under the set it belongs to. */}
-                    {set && set.id === lastStraight?.id && draft.technique && !editing && (
-                      <Row style={[styles.setRow, styles.chainRow, styles.setNext, { paddingLeft: space.md + 10 * ((chains[set.id]?.length ?? 0) + 1) }]}>
-                        <Icon name="arrow.turn.down.right" size={12} color={colors.cyan} />
-                        <T v="label" color={colors.cyan} style={{ flex: 1, fontWeight: '700' }}>
-                          {draft.technique === 'drop' && (done[done.length - 1]?.loadKg ?? Infinity) <= draft.kg
-                            ? `Drop ${draft.step} of ${draft.count} · nothing lighter here: set a weight or skip`
-                            : stepTitle(stepAtNow(draft), draft.technique, draft.step ?? 1, draft.count ?? 1, draft.pct, draft.pause)}{stepAtNow(draft)?.optional ? ' · optional' : ''}
-                        </T>
-                        <T v="headline" color={colors.text} style={[type.num, { width: 92, textAlign: 'right' }]}>{kgText(draft.kg + bodyNow)} × {draft.reps}</T>
-                        <View style={{ width: 74 }} />
-                      </Row>
-                    )}
+                    {/* The steps still to come on this set, as connected cards: visible from the start, locked until
+                        the set is done, then the next one is live. Weights follow the set (provisional until it is done). */}
+                    {(() => {
+                      const plan = chainAt(p, i);
+                      if (!plan.length || draft.warmup && i === doneWork.length) return null;
+                      const logged = set ? chains[set.id]?.length ?? 0 : 0;
+                      const live = !!set && set.id === lastStraight?.id && !!draft.technique && !editing && (draft.chainOf ?? i) === i;
+                      const from = live ? (draft.step ?? 1) - 1 : logged;
+                      // Skipped steps of this set (a skip, a stop rule) are not shown as still to come.
+                      const skippedIds = new Set((session.skipped ?? []).map((x) => x.id));
+                      const left = plan.slice(from).filter((e, k) => !(k > 0 || !live ? skippedIds.has(e.id) : false));
+                      if (!left.length || (set && !live && set.id !== lastStraight?.id)) return null;
+                      if (set && !live && logged >= plan.length) return null;
+                      // The weight each step starts from: the set's (done, else as it stands), then step by step.
+                      let w = live ? draft.kg : set ? (chains[set.id]?.slice(-1)[0]?.loadKg ?? set.loadKg) : rowKg !== null ? snap(rowKg) : next ? draft.kg : workingKg;
+                      const lastDone = done[done.length - 1]?.loadKg ?? Infinity;
+                      const cards: { e: (typeof plan)[number]; kg: number; n: number; state: 'live' | 'locked' | 'next' }[] = [];
+                      left.forEach((e, k) => {
+                        if (!(live && k === 0)) w = stepWeight(w, e, snap, stepAt(w)) ?? w;
+                        cards.push({ e, kg: w, n: from + k + 1, state: live && k === 0 ? 'live' : set ? 'next' : 'locked' });
+                      });
+                      // A written series (myo-reps, cluster bouts) shows as one card with its count.
+                      const shown = cards.filter((c, k) => !c.e.series || k === 0 || cards[k - 1].e.series?.id !== c.e.series.id);
+                      const ABBR: Record<string, string> = { drop: 'D', restPause: 'RP', myoRep: 'M', cluster: 'C', mechanicalDrop: 'V', partials: 'P' };
+                      const NAME: Record<string, string> = { drop: 'Drop set', restPause: 'Rest-pause', myoRep: 'Myo-reps', cluster: 'Cluster', mechanicalDrop: 'Easier variation', partials: 'Partials' };
+                      return (
+                        <View style={{ paddingLeft: space.lg, paddingRight: space.md, paddingBottom: space.sm, gap: 6 }}>
+                          {shown.map((c) => {
+                            const e = c.e;
+                            const count = e.series ? cards.filter((x) => x.e.series?.id === e.series!.id).length : 1;
+                            const tint = c.state === 'live' ? colors.cyan : colors.amber;
+                            const nothingLighter = c.state === 'live' && e.kind === 'drop' && lastDone <= draft.kg;
+                            const share = e.loadPercent !== undefined && e.loadPercent < 100 ? `−${100 - e.loadPercent}%` : 'same weight';
+                            return (
+                              <View key={e.id} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'stretch' }} accessible accessibilityLabel={`${NAME[e.kind]}${count > 1 ? ` times ${count}` : ''}: ${formatWeight(c.kg, unit)} ${unit}, up to ${e.maxReps} reps, RIR ${e.rir}, ${e.restBeforeSeconds ? `${e.restBeforeSeconds} seconds pause before` : 'no rest before'}${c.state === 'locked' ? ', after the set' : c.state === 'live' ? ', now' : ''}`}>
+                                <View style={[styles.connector, { borderColor: alpha(tint, 0.7) }]} />
+                                <View style={[styles.stepCard, { borderColor: alpha(tint, c.state === 'locked' ? 0.45 : 0.9), backgroundColor: alpha(tint, c.state === 'live' ? 0.1 : 0.05) }]}>
+                                  <Row style={{ justifyContent: 'space-between' }}>
+                                    <Row gap={6}>
+                                      <Icon name="arrow.turn.down.right" size={12} color={tint} />
+                                      <T v="caption" color={tint} style={{ fontWeight: '700' }}>{ABBR[e.kind]}{e.series ? `${c.n}${count > 1 ? `–${c.n + count - 1}` : ''}` : c.n} · {NAME[e.kind]}{count > 1 ? ` × ${count}` : ''}</T>
+                                    </Row>
+                                    {c.state === 'locked' ? <Icon name="lock" size={13} color={colors.faint} /> : c.state === 'live' ? <T v="caption" color={colors.cyan}>Now</T> : null}
+                                  </Row>
+                                  <T v="title" style={type.num}>{e.kind === 'mechanicalDrop' && e.variant ? `${e.variant[0].toUpperCase()}${e.variant.slice(1)} · ` : ''}{kgText(c.kg + bodyNow)}{kind === 'bodyweight' && c.kg + bodyNow <= 0 ? '' : ` ${unit}`}</T>
+                                  <T v="footnote" color={colors.dim}>{nothingLighter ? 'Nothing lighter here: set a weight or skip' : `${c.state === 'live' || set ? 'From the step before' : 'Provisional'} · ${share}`}</T>
+                                  <T v="footnote">Up to {e.maxReps} reps{count > 1 ? ' each' : ''} · RIR {e.rir}{e.stopBelowReps ? ` · stop under ${e.stopBelowReps}` : ''}</T>
+                                  <T v="footnote" color={colors.faint}>{e.restBeforeSeconds ? `${e.restBeforeSeconds} s pause before${count > 1 ? ' each' : ''}` : 'No rest before'}{e.optional ? ' · optional' : ''}</T>
+                                </View>
+                              </View>
+                            );
+                          })}
+                          <Row gap={6} style={{ justifyContent: 'center', paddingTop: 2 }}>
+                            <Icon name="timer" size={12} color={colors.faint} />
+                            <T v="footnote" color={colors.faint}>{formatClock(targetAt(p, i).restSeconds)} rest after the whole chain</T>
+                          </Row>
+                        </View>
+                      );
+                    })()}
                   </Animated.View>
                 );
               })}
@@ -687,7 +764,7 @@ export default function Workout() {
                   </Press>
                 )}
                 {draft.technique && !editing && (
-                  <Press onPress={() => endChain(draft)} hitSlop={12}>
+                  <Press onPress={() => endChain(draft, true)} hitSlop={12}>
                     <Row gap={4}><Icon name="xmark" size={13} color={colors.dim} /><T v="label" color={colors.dim}>End chain</T></Row>
                   </Press>
                 )}
@@ -906,6 +983,8 @@ function planLine(p: import('../src/domain/types').Prescription) {
 const styles = StyleSheet.create({
   round: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   chainRow: { paddingVertical: 8, gap: 6, backgroundColor: alpha(colors.cyan, 0.03) },
+  stepCard: { flex: 1, gap: 3, padding: space.md, borderRadius: radius.md, borderWidth: 1 },
+  connector: { width: 14, marginBottom: '50%', borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderBottomLeftRadius: 8 },
   moveTo: { padding: space.sm, borderRadius: radius.sm, backgroundColor: colors.surface2 },
   progressTrack: { height: 3, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
   progressFill: { height: 3, borderRadius: 2, backgroundColor: colors.lime },

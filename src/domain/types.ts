@@ -46,6 +46,8 @@ export interface Profile {
   birthYear: number | null;
   heightCm: number | null;
   onboarded: boolean;
+  /** Your own weekly set targets per muscle group (radar key → sets a week); none are assumed. */
+  volumeTargets?: Record<string, number>;
 }
 
 export type Cue = 'beeps' | 'letsgo' | 'drill' | 'goggins' | 'ronnie' | 'sulek';
@@ -264,7 +266,7 @@ export interface Session {
   /** Plan v2: coach rules from the plan (domain/rules.ts); they only suggest. */
   rules?: import('./rules.ts').Rule[];
   /** Values being entered per exercise (by instance), kept so a closed app resumes exactly where it was. */
-  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number }>;
+  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; addRest?: number }>;
   /** The plan as imported, before a training block adjusted it (sets, RIR, deload): blocks always start from it. */
   base?: Prescription[];
   /** The training block and week that shaped this plan. */

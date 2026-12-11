@@ -61,12 +61,12 @@ export function MuscleViews({ done, inRange, sets, width, unit }: { done: Sessio
     ? 'Working sets in the period: the main muscle counts 1, a supporting one ½ (an approximation).'
     : view === 'fatigue'
       ? 'Hard sets in the last 72 h. Recovery usually takes 24–72 h, longer after sets at 0–1 RIR or high volume (Morán-Navarro 2017). An estimate.'
-      : 'Best estimated 1RM per lift, last 4 weeks against the 4 before; lifts done in both count, weighted by sets.';
+      : 'Performance index: how the exercises that work each muscle directly moved, as the best estimated 1RM (Epley, working sets of 10 reps or fewer) in the last 4 weeks against the 4 before, averaged weighted by each lift\u2019s working sets. Not a measure of the muscle\u2019s strength or growth.';
 
   return (
     <Card style={{ alignItems: 'center', gap: space.md }}>
       <Segmented<View3> style={{ alignSelf: 'stretch' }} value={view} onChange={(v) => { setView(v); }}
-        options={[{ value: 'worked', label: 'Worked' }, { value: 'fatigue', label: 'Fatigue' }, { value: 'strength', label: 'Strength' }]} />
+        options={[{ value: 'worked', label: 'Worked' }, { value: 'fatigue', label: 'Fatigue' }, { value: 'strength', label: 'Performance' }]} />
       <SwipeBody width={width} heat={heat} onSelect={setRegion} selected={region} onClear={() => setRegion(null)} />
       {region ? <Detail view={view} region={region} onClose={() => setRegion(null)} sets={sets} inRange={inRange} fatigue={fatigue} strength={strength} now={now} unit={unit} /> : (
         <T v="footnote" color={colors.faint} style={{ textAlign: 'center' }}>{caption}</T>
@@ -136,6 +136,11 @@ function Detail({ view, region, onClose, sets, inRange, fatigue, strength, now, 
           <T v="label" color={l.change >= 0 ? colors.lime : colors.amber} style={[type.num, { width: 58, textAlign: 'right' }]}>{pct(l.change)}</T>
         </Row>
       )) : <T v="label" color={colors.dim}>Needs lifts for this muscle in both the last 4 weeks and the 4 before.</T>}
+      {s.lifts.length > 0 && (
+        <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>
+          {s.change !== null ? `${pct(s.change)} = ${s.lifts.map((l) => `${pct(l.change)} × ${l.sets} set${l.sets === 1 ? '' : 's'}`).join(' + ')}, ÷ ${s.lifts.reduce((n, l) => n + l.sets, 0)} sets. ` : ''}Estimated 1RM, working sets of 10 reps or fewer.
+        </T>
+      )}
     </View>
   );
 }

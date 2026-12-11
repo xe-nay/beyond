@@ -230,7 +230,11 @@ const weekday = (date: string) => (new Date(`${date}T12:00:00`).getDay() + 6) % 
  * logged working sets of finished or in-progress sessions; planned counts the plans of sessions in the
  * range (all their sets, chained steps apart).
  */
-export function coverage(sessions: Session[], cardio: CardioSession[], from: string, to: string, byId: Record<string, Exercise>, mode: 'actual' | 'planned' = 'actual'): Coverage {
+/**
+ * mode: 'actual' = sets logged; 'planned' = the whole week's plan (workouts done counted by the plan they
+ * were started from, so "planned" and "done" can be compared); 'remaining' = plans not started yet.
+ */
+export function coverage(sessions: Session[], cardio: CardioSession[], from: string, to: string, byId: Record<string, Exercise>, mode: 'actual' | 'planned' | 'remaining' = 'actual'): Coverage {
   const out: Coverage = { version: TAXONOMY_VERSION, workingSets: 0, extensionSets: 0, unrated: 0, byMuscle: {}, byRegion: {}, unknown: { sets: 0, exercises: [] }, days: {}, cardioDays: [] };
   const inRange = (d: string) => d >= from && d <= to;
   const mapOf = new Map<string, MuscleMap | null>();
@@ -279,8 +283,10 @@ export function coverage(sessions: Session[], cardio: CardioSession[], from: str
         addSets(x.exerciseId, 1, 0, day, x.attachment);
       }
     } else {
-      if (s.finishedAt) continue;
-      for (const p of s.plan) {
+      if (mode === 'remaining' && (s.finishedAt || s.startedAt || s.sets.length)) continue;
+      // A workout added on the fly has no plan of its own: nothing planned for it.
+      if (mode === 'planned' && s.source !== 'import' && !s.programId) continue;
+      for (const p of s.base ?? s.plan) {
         const ext = p.setPlan ? p.setPlan.reduce((n, t) => n + (t.extensions?.length ?? 0), 0) : p.technique ? p.technique.count * (p.technique.on === 'all' ? p.sets : 1) : 0;
         out.workingSets += p.sets;
         out.extensionSets += ext;
@@ -288,7 +294,7 @@ export function coverage(sessions: Session[], cardio: CardioSession[], from: str
       }
     }
   }
-  for (const c of cardio) if (inRange(c.date) && (mode === 'actual' ? c.completed : !c.completed)) { const d = weekday(c.date); if (!out.cardioDays.includes(d)) out.cardioDays.push(d); }
+  for (const c of cardio) if (inRange(c.date) && (mode === 'actual' ? c.completed : mode === 'planned' || !c.completed)) { const d = weekday(c.date); if (!out.cardioDays.includes(d)) out.cardioDays.push(d); }
   return out;
 }
 

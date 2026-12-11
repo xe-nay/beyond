@@ -13,7 +13,8 @@ const FONT = Platform.OS === 'web' ? 'Inter, system-ui, sans-serif' : undefined;
 export interface Axis { key: string; label: string; value: number }
 
 export function Radar({ axes, target, max, size, onSelect, selected }: {
-  axes: Axis[]; target: number; max: number; size: number; onSelect?: (key: string) => void; selected?: string | null;
+  /** Each axis's own target (your weekly targets), or none: no target ring is drawn without one. */
+  axes: Axis[]; target: (number | null)[] | null; max: number; size: number; onSelect?: (key: string) => void; selected?: string | null;
 }) {
   const reduced = useReducedMotion();
   const grow = useSharedValue(0);
@@ -56,12 +57,12 @@ export function Radar({ axes, target, max, size, onSelect, selected }: {
           return <Line key={i} x1={c} y1={c} x2={x} y2={y} stroke={alpha('#8CAADC', 0.12)} strokeWidth={1} />;
         })}
         {/* Target ring */}
-        <Polygon points={points(axes.map(() => target))} fill="none" stroke={alpha(colors.lime, 0.55)} strokeWidth={1.2} strokeDasharray="4 4" />
+        {target?.some((t) => t) && <Polygon points={points(axes.map((_, i) => target[i] ?? 0))} fill="none" stroke={alpha(colors.lime, 0.55)} strokeWidth={1.2} strokeDasharray="4 4" />}
         {/* Work done */}
         <APolygon animatedProps={shape} fill={alpha(colors.cyan, 0.22)} stroke={colors.cyan} strokeWidth={2} strokeLinejoin="round" />
         {axes.map((a, i) => {
           const [x, y] = at(i, a.value);
-          return a.value > 0 ? <Circle key={a.key} cx={x} cy={y} r={selected === a.key ? 5 : 3} fill={a.value >= target ? colors.lime : colors.cyan} /> : null;
+          return a.value > 0 ? <Circle key={a.key} cx={x} cy={y} r={selected === a.key ? 5 : 3} fill={target?.[i] && a.value >= target[i]! ? colors.lime : colors.cyan} /> : null;
         })}
         {/* Labels outside the web, with the set count */}
         {axes.map((a, i) => {
@@ -72,7 +73,7 @@ export function Radar({ axes, target, max, size, onSelect, selected }: {
           return (
             <G key={a.key} onPress={() => onSelect?.(a.key)}>
               <SvgText x={x} y={y - 2} fontSize={11} fontWeight="600" fontFamily={FONT} fill={on ? colors.lime : a.value ? colors.text : colors.faint} textAnchor="middle">{a.label}</SvgText>
-              <SvgText x={x} y={y + 11} fontSize={10} fontFamily={FONT} fill={a.value >= target ? colors.lime : colors.dim} textAnchor="middle">{a.value % 1 ? a.value.toFixed(1) : a.value}</SvgText>
+              <SvgText x={x} y={y + 11} fontSize={10} fontFamily={FONT} fill={target?.[i] && a.value >= target[i]! ? colors.lime : colors.dim} textAnchor="middle">{a.value % 1 ? a.value.toFixed(1) : a.value}{target?.[i] ? ` / ${target[i]}` : ''}</SvgText>
             </G>
           );
         })}

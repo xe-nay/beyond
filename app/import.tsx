@@ -14,9 +14,10 @@ import type { Session } from '../src/domain/types';
 import { applyChoices, keepLogs, logsAtRisk, needsChoice, parseTrainingFile, type Choice, type ImportResult, type ImportRow } from '../src/domain/importer';
 import { askKeepLogs, confirmRemove } from '../src/confirm';
 import { readPatch, type PatchPreview } from '../src/domain/planV2';
+import { syntheticPlan } from '../src/domain/syntheticPlan';
 import { IMPORT_GUIDE } from '../src/importGuide';
 import { readUri } from '../src/storage';
-import { useStore } from '../src/store';
+import { today, useStore } from '../src/store';
 import { alpha, colors, plural, space } from '../src/theme';
 
 /** One dated file for plans and history: past entries with results become history, the rest the plan. */
@@ -27,8 +28,13 @@ export default function Import() {
   const router = useRouter();
   const s = useStore();
   // A plan shared as a link (beyond://import?text=…) opens here ready to review.
-  const { text: linked } = useLocalSearchParams<{ text?: string }>();
-  const [result, setResult] = useState<ImportResult | null>(() => (linked ? parseTrainingFile(linked, exercises, { sessions: s.sessions, cardio: s.cardio, planFiles: s.planFiles }) : null));
+  // beyond://import?example=techniques opens the built-in sample plan that uses every technique, dated
+  // from today (a whole plan is too long for a link: iOS cuts it).
+  const { text: shared, example } = useLocalSearchParams<{ text?: string; example?: string }>();
+  const linked = example === 'techniques' ? JSON.stringify(syntheticPlan(today())) : shared;
+  // A linked patch opens in the patch preview; anything else is read as a plan or history file.
+  const linkedPatch = !!linked && /"format"\s*:\s*"beyond-training-patch"/.test(linked);
+  const [result, setResult] = useState<ImportResult | null>(() => (linked && !linkedPatch ? parseTrainingFile(linked, exercises, { sessions: s.sessions, cardio: s.cardio, planFiles: s.planFiles }) : null));
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [mode, setMode] = useState<'keep' | 'replace'>('keep');
   // Clashes: settled all at once, or day by day (with a jump to each one).
@@ -43,7 +49,7 @@ export default function Import() {
   const [copied, setCopied] = useState<'guide' | 'names' | number | null>(null);
 
   // A patch (changes to a plan already imported): previewed here, applied only on approval.
-  const [patch, setPatch] = useState<PatchPreview | null>(null);
+  const [patch, setPatch] = useState<PatchPreview | null>(() => (linked && linkedPatch ? readPatch(linked, exercises, { sessions: s.sessions, planFiles: s.planFiles }) : null));
   const read = (text: string) => {
     setPatch(null);
     if (/"format"\s*:\s*"beyond-training-patch"/.test(text)) {

@@ -8,10 +8,12 @@
 // studies). So: a muscle is "fresh" 24 h after light work, 48 h after 6+ hard sets or any set at 0-1 RIR,
 // 72 h after 10+ hard sets. Supporting muscles count half, as in the sets-per-muscle view. An estimate.
 //
-// Strength: for every exercise working a muscle, the best estimated 1RM (Epley, with reps in reserve
-// counted as reps) in the last 4 weeks against the 4 weeks before; the muscle's change is the average
-// of its lifts weighted by their sets. Only lifts done in both periods count.
-import { REGIONS, strength, totalLoad, working } from './calc.ts';
+// Performance index (shown as "Strength"): for every exercise working a muscle directly, the best
+// estimated 1RM (calc.estimateOf: Epley, working sets of 10 reps or fewer, no steps) in the last 4
+// weeks against the 4 weeks before; the muscle's figure is the average change of those lifts weighted
+// by their working sets in the last 4 weeks. Only lifts done in both periods count. It says how the
+// exercises moved, not how much the muscle grew or how strong it is.
+import { estimateOf, REGIONS, straight, working } from './calc.ts';
 import type { Exercise, Region, Session, WorkoutSet } from './types.ts';
 
 const HOUR = 3600000;
@@ -79,10 +81,10 @@ export function muscleStrength(sessions: Session[], byId: Record<string, Exercis
     const m = new Map<string, { e1: number; sets: number }>();
     for (const session of sessions) {
       if (!session.finishedAt) continue;
-      for (const s of working(session.sets)) {
+      for (const s of straight(session.sets)) {
         const t = at(s, session);
         if (t < from || t >= until) continue;
-        const e1 = strength(totalLoad(s), s.reps + (s.rir ?? 0));
+        const e1 = estimateOf(s) ?? 0;
         const cur = m.get(s.exerciseId) ?? { e1: 0, sets: 0 };
         m.set(s.exerciseId, { e1: Math.max(cur.e1, e1), sets: cur.sets + 1 });
       }

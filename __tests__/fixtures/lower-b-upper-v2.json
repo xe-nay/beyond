@@ -1,0 +1,176 @@
+{
+  "format": "beyond-training",
+  "version": 2,
+  "id": "fixture-performance-v2",
+  "revision": 2,
+  "name": "Synthetic fixture: top set, back-offs, drop, rest-pause",
+  "entries": [
+    {
+      "id": "lower-b-2026-12-11",
+      "date": "2026-12-11",
+      "type": "strength",
+      "name": "Lower B",
+      "exercises": [
+        {
+          "id": "seated-leg-curl",
+          "name": "Seated Leg Curl",
+          "warmups": [
+            {
+              "percent": 60,
+              "reps": 5,
+              "restSeconds": 60
+            }
+          ],
+          "workingSets": [
+            {
+              "id": "seated-leg-curl-s1",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 10,
+              "maxReps": 15,
+              "rir": 2,
+              "restSeconds": 120
+            },
+            {
+              "id": "seated-leg-curl-s2",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 10,
+              "maxReps": 15,
+              "rir": 1,
+              "restSeconds": 120,
+              "extensions": [
+                {
+                  "id": "seated-leg-curl-s2-rp",
+                  "type": "restPause",
+                  "restBeforeSeconds": 20,
+                  "rir": 1,
+                  "maxReps": 6,
+                  "optional": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "leg-extension",
+          "name": "Leg Extension",
+          "warmups": [
+            {
+              "percent": 60,
+              "reps": 5,
+              "restSeconds": 60
+            }
+          ],
+          "workingSets": [
+            {
+              "id": "leg-extension-s1",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 12,
+              "maxReps": 18,
+              "rir": 2,
+              "restSeconds": 120
+            },
+            {
+              "id": "leg-extension-s2",
+              "type": "working",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 12,
+              "maxReps": 18,
+              "rir": 1,
+              "restSeconds": 120,
+              "extensions": [
+                {
+                  "id": "leg-extension-s2-drop",
+                  "type": "dropSet",
+                  "loadPercent": 75,
+                  "restBeforeSeconds": 0,
+                  "rir": 1,
+                  "maxReps": 15,
+                  "optional": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upper-a-2026-12-14",
+      "date": "2026-12-14",
+      "type": "strength",
+      "name": "Upper",
+      "exercises": [
+        {
+          "id": "incline-db-press",
+          "name": "Incline Dumbbell Press",
+          "warmups": [
+            {
+              "percent": 40,
+              "reps": 8,
+              "restSeconds": 60
+            },
+            {
+              "percent": 60,
+              "reps": 5,
+              "restSeconds": 60
+            },
+            {
+              "percent": 80,
+              "reps": 2,
+              "restSeconds": 90
+            }
+          ],
+          "workingSets": [
+            {
+              "id": "incline-db-press-s1",
+              "type": "topSet",
+              "load": {
+                "mode": "auto"
+              },
+              "minReps": 6,
+              "maxReps": 10,
+              "rir": 2,
+              "restSeconds": 180
+            },
+            {
+              "id": "incline-db-press-s2",
+              "type": "backOff",
+              "load": {
+                "mode": "relative",
+                "referenceSetId": "incline-db-press-s1",
+                "percent": 90
+              },
+              "minReps": 8,
+              "maxReps": 12,
+              "rir": 2,
+              "restSeconds": 180
+            },
+            {
+              "id": "incline-db-press-s3",
+              "type": "backOff",
+              "load": {
+                "mode": "relative",
+                "referenceSetId": "incline-db-press-s1",
+                "percent": 90
+              },
+              "minReps": 8,
+              "maxReps": 12,
+              "rir": 2,
+              "restSeconds": 180
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

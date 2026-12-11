@@ -6,7 +6,22 @@ appId: app.beyond.fitness
 name: Beyond 2.0 techniques
 ---
 - launchApp
-- openLink: ${V2_URL}
+# Refused files: not JSON; then a version 2 plan with a name that is not exact and an RIR of 7.
+- openLink: "beyond://import?text=%7B%22format%22"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: ".*not valid JSON.*"
+- takeScreenshot: 38a-import-invalid-json
+- openLink: "beyond://import?text=%7B%22format%22%3A%22beyond-training%22%2C%22version%22%3A2%2C%22id%22%3A%22check%22%2C%22revision%22%3A1%2C%22entries%22%3A%5B%7B%22id%22%3A%22mon%22%2C%22date%22%3A%222030-01-07%22%2C%22type%22%3A%22strength%22%2C%22exercises%22%3A%5B%7B%22id%22%3A%22raise%22%2C%22name%22%3A%22Lateral%20Raises%22%2C%22workingSets%22%3A%5B%7B%22id%22%3A%22s1%22%2C%22type%22%3A%22working%22%2C%22load%22%3A%7B%22mode%22%3A%22auto%22%7D%2C%22minReps%22%3A12%2C%22maxReps%22%3A15%2C%22rir%22%3A7%2C%22restSeconds%22%3A90%7D%5D%7D%5D%7D%5D%7D"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: ".*Dumbbell Lateral Raise.*"
+- takeScreenshot: 38b-import-name-and-range-errors
+- openLink: "beyond://import?example=techniques"
 - tapOn:
     text: "Open"
     optional: true
@@ -35,6 +50,11 @@ name: Beyond 2.0 techniques
     direction: DOWN
     timeout: 30000
 - takeScreenshot: 42-today-planned-v2
+- scrollUntilVisible:
+    element: ".*Drop −25%.*"
+    direction: UP
+    timeout: 30000
+- takeScreenshot: 42b-planned-card-steps
 - tapOn: "Start workout"
 - waitForAnimationToEnd
 
@@ -136,7 +156,7 @@ name: Beyond 2.0 techniques
     optional: true
 - waitForAnimationToEnd
 - takeScreenshot: 53-coverage-done
-- tapOn: "Planned"
+- tapOn: "Full plan"
 - takeScreenshot: 54-coverage-planned
 - scrollUntilVisible:
     element: "Day by day"
@@ -175,3 +195,100 @@ name: Beyond 2.0 techniques
     optional: true
 - waitForAnimationToEnd
 - takeScreenshot: 59-ai-export
+
+# A patch to the plan: its changes listed before anything is applied.
+- openLink: "beyond://import?text=%7B%22format%22%3A%22beyond-training-patch%22%2C%22version%22%3A1%2C%22programId%22%3A%22synthetic-all-techniques%22%2C%22baseRevision%22%3A1%2C%22operations%22%3A%5B%7B%22operation%22%3A%22addExtension%22%2C%22entryId%22%3A%22upper%22%2C%22exerciseId%22%3A%22row%22%2C%22setId%22%3A%22row-1%22%2C%22extension%22%3A%7B%22id%22%3A%22row-1-drop%22%2C%22type%22%3A%22dropSet%22%2C%22loadPercent%22%3A80%2C%22restBeforeSeconds%22%3A0%2C%22rir%22%3A1%2C%22maxReps%22%3A12%2C%22optional%22%3Atrue%7D%7D%2C%7B%22operation%22%3A%22removeExtension%22%2C%22entryId%22%3A%22upper%22%2C%22exerciseId%22%3A%22raise%22%2C%22setId%22%3A%22raise-2%22%2C%22extensionId%22%3A%22raise-part%22%7D%5D%7D"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: ".*Apply.*"
+- takeScreenshot: 60-patch-preview
+
+# Progress: radar (one set once per group, your targets), the body's three views, the strength rule.
+- openLink: "beyond://progress"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 61-progress
+- scrollUntilVisible:
+    element: "Sets per muscle"
+    direction: DOWN
+- takeScreenshot: 62-radar
+- openLink: "beyond://volume-targets"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 63-volume-targets
+
+# The anatomical mappings the audit names.
+- openLink: "beyond://exercise/incline-db-press"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Muscles worked"
+    direction: DOWN
+- takeScreenshot: 64-mapping-incline-press
+- openLink: "beyond://exercise/f-reverse-barbell-curl"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Muscles worked"
+    direction: DOWN
+- takeScreenshot: 65-mapping-reverse-barbell-curl
+- openLink: "beyond://exercise/chest-supported-dumbbell-shrug"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Muscles worked"
+    direction: DOWN
+- takeScreenshot: 66-mapping-chest-supported-shrug
+- openLink: "beyond://exercise/cable-lateral-raise"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Muscles worked"
+    direction: DOWN
+- takeScreenshot: 67-mapping-cable-lateral-raise
+- openLink: "beyond://exercise/seated-leg-curl"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Muscles worked"
+    direction: DOWN
+- takeScreenshot: 68-mapping-seated-leg-curl
+
+# Daily check-in with sore areas.
+- openLink: "beyond://check-in"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 69-check-in
+
+# Finish the workout: the summary, then the finished workout with its steps in history.
+- openLink: "beyond://workout"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- tapOn: "Finish"
+- extendedWaitUntil:
+    visible: ".*Save workout.*"
+    timeout: 10000
+- takeScreenshot: 70-finish-summary
+- tapOn: ".*Save workout.*"
+- waitForAnimationToEnd
+- takeScreenshot: 71-history-after-finish

@@ -233,7 +233,9 @@ test('records: first time, heavier, more reps above 10, nothing when matched', (
   const heavier = session('2026-10-25', [set(12, 50, 4, { exerciseId: 'leg-press' })]);
   assert.deepEqual(personalRecords([s1, heavier], heavier).map((p) => [p.kind, p.value]), [['weight', 50]]);
   const moreReps = session('2026-10-25', [set(15, 45, 3, { exerciseId: 'leg-press' })]);
-  assert.deepEqual(personalRecords([s1, moreReps], moreReps).map((p) => p.kind), ['e1rm']);
+  // 15 reps is past the 10-rep limit of the strength estimate (the same on every screen), so it is a
+  // record for reps at this weight, not an estimated-max record.
+  assert.deepEqual(personalRecords([s1, moreReps], moreReps).map((p) => p.kind), ['reps']);
   const same = session('2026-10-25', [set(12, 45, 4, { exerciseId: 'leg-press' })]);
   assert.equal(personalRecords([s1, same], same).length, 0);
 });
@@ -586,7 +588,8 @@ test('muscle fatigue and strength views from logged sets', async () => {
   const old = session('2026-10-04', [set(8, 80, 2, { exerciseId: 'bench', completedAt: at(24 * 35) })]);
   const recent = session('2026-11-01', [set(8, 85, 2, { exerciseId: 'bench', completedAt: at(24 * 7) })]);
   const s = muscleStrength([old, recent], byId as any, now);
-  assert.equal(Math.round(s.chest.change! * 1000) / 10, 6.3);
+  // The same estimate as every screen (Epley, ≤10 reps): 85/80 = +6.25%.
+  assert.ok(Math.abs(s.chest.change! - 0.0625) < 1e-9);
   assert.equal(s.chest.lifts.length, 1);
   assert.equal(s.quadriceps.change, null);
 });

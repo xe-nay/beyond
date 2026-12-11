@@ -117,9 +117,7 @@ jobs:
           # The plan the second flow imports, dated from today, as a beyond://import link (the simulator's
           # clipboard is unreliable in recent Xcode: Apple forums, "Clipboard issues with simulators").
           export PLAN_URL="beyond://import?text=$(node -e 'process.stdout.write(encodeURIComponent(require("child_process").execSync("node scripts/test-plan.mjs").toString().trim()))')"
-          # The Beyond 2.0 synthetic plan (every technique), dated from today, the same way.
-          export V2_URL="beyond://import?text=$(node -e 'process.stdout.write(encodeURIComponent(require("child_process").execSync("node scripts/synthetic-plan.mjs").toString().trim()))')"
-          attempt() { set -o pipefail; maestro --device "${3:-$DEVICE}" test -e PLAN_URL="$PLAN_URL" -e V2_URL="$V2_URL" "$1" --test-output-dir "maestro-output${4:-}" 2>&1 | tee "maestro-output/$2.log"; }
+          attempt() { set -o pipefail; maestro --device "${3:-$DEVICE}" test -e PLAN_URL="$PLAN_URL" "$1" --test-output-dir "maestro-output${4:-}" 2>&1 | tee "maestro-output/$2.log"; }
           # Maestro's driver sometimes never starts on CI runners (IOSDriverTimeoutException, maestro
           # issue 1585: no fix; a fresh simulator and a second try is what works). Only then is it retried.
           walk() {
@@ -175,6 +173,7 @@ jobs:
           name: simulator-screens
           path: |
             maestro-output/**/*.png
+            maestro-output/**/*.mp4
             maestro-output/**/commands*.json
             maestro-output/live.log
           retention-days: 14

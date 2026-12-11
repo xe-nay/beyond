@@ -95,7 +95,10 @@ test('rest-pause, cluster, myo-reps with their stop rule, mechanical drop, drops
   tap(/Complete set 2/);
   expect(draft('row')!.technique).toBe('restPause');
   expect(Math.round(restLeft())).toBe(20);
-  expect(screen.getAllByText(/Mini-set 1 of 1 · 20s pause/).length).toBeGreaterThan(0);
+  // The step as a connected card, live now: same weight, its pause, its cap, and the rest after the chain.
+  expect(screen.getAllByText(/RP1 · Rest-pause/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/20 s pause before/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/2:00 rest after the whole chain/).length).toBeGreaterThan(0);
   enter('row', { reps: 4 });
   tick();
   tap(/Log mini-set 1 of 1/);

@@ -210,11 +210,11 @@ export function groupByExercise(sets: WorkoutSet[]) {
   return [...map].map(([exerciseId, list]) => ({ exerciseId, sets: list }));
 }
 
-/** Weekly sets per region: a primary target counts 1 set, a secondary 0.5 (an approximation). */
+/** Weekly sets per region: a primary target counts 1 set, a secondary 0.5 (an approximation). Steps (drops, mini-sets) are not sets. */
 export function regionSets(sessions: Session[], byId: Record<string, Exercise>, secondary = 0.5) {
   const out = Object.fromEntries(REGIONS.map((r) => [r, 0])) as Record<Region, number>;
   for (const s of sessions)
-    for (const set of working(s.sets)) {
+    for (const set of straight(s.sets)) {
       const e = byId[set.exerciseId];
       if (!e) continue;
       e.primary.forEach((r) => (out[r] += 1));
@@ -244,28 +244,62 @@ export function weeklySeries(sessions: Session[], weeks = 8, now = new Date()) {
   });
 }
 
-/** Best estimated 1RM per finished session for one exercise. */
+/**
+ * The one strength estimate every screen uses (exercise detail, Progress, the body's performance view,
+ * records): Epley, weight × (1 + reps / 30), from conventional working sets of 1 to E1RM_MAX_REPS reps.
+ * Warm-ups, drops, rest-pause and other steps, timed holds and sets without weight are left out; RIR is
+ * not added to the reps (it is shown beside the set instead). An estimate, not a tested max.
+ */
+export const E1RM_MAX_REPS = 10;
+export const E1RM_RULE = `Epley: weight × (1 + reps ÷ 30), from working sets of ${E1RM_MAX_REPS} reps or fewer (no warm-ups, drops or other steps). An estimate, not a tested max.`;
+export const estimateOf = (x: WorkoutSet) => (x.warmup || x.technique || x.seconds !== undefined ? null : e1rm(totalLoad(x), x.reps));
+
+/** Best estimated 1RM per finished session for one exercise, with the set it came from. */
 export function strengthTrend(sessions: Session[], exerciseId: string) {
   return sessions
     .filter((s) => s.finishedAt)
     .sort((a, b) => a.finishedAt!.localeCompare(b.finishedAt!))
     .flatMap((s) => {
-      const v = working(s.sets).filter((x) => x.exerciseId === exerciseId).map((x) => strength(totalLoad(x), x.reps)).filter((x) => x > 0);
-      return v.length ? [{ date: s.date, value: Math.max(...v) }] : [];
+      let best: { value: number; set: WorkoutSet } | null = null;
+      for (const x of s.sets) {
+        if (x.exerciseId !== exerciseId) continue;
+        const v = estimateOf(x);
+        if (v && (!best || v > best.value)) best = { value: v, set: x };
+      }
+      return best ? [{ date: s.date, value: best.value, set: best.set }] : [];
     });
 }
 
 export function bestSet(sessions: Session[], exerciseId: string, before?: string) {
-  let best: { set: WorkoutSet; e1rm: number } | null = null;
+  let best: { set: WorkoutSet; e1rm: number; date: string } | null = null;
   for (const s of sessions) {
     if (before && s.date >= before) continue;
-    for (const set of working(s.sets)) {
+    for (const set of s.sets) {
       if (set.exerciseId !== exerciseId) continue;
-      const v = e1rm(totalLoad(set), set.reps);
-      if (v && (!best || v > best.e1rm)) best = { set, e1rm: v };
+      const v = estimateOf(set);
+      if (v && (!best || v > best.e1rm)) best = { set, e1rm: v, date: s.date };
     }
   }
   return best;
+}
+
+/**
+ * Working sets per muscle group (radar buckets), each set counted at most once per group: 1 when the
+ * exercise works any of the group's regions directly, else `secondary` when it helps. So a leg press set
+ * is one Legs set, not one for the quads plus a half for each helper region.
+ */
+export function groupSets(sessions: Session[], byId: Record<string, Exercise>, groups: { key: string; regions: Region[] }[], secondary = 0.5) {
+  const out: Record<string, number> = Object.fromEntries(groups.map((g) => [g.key, 0]));
+  for (const s of sessions)
+    for (const set of straight(s.sets)) {
+      const e = byId[set.exerciseId];
+      if (!e) continue;
+      for (const g of groups) {
+        if (e.primary.some((r) => g.regions.includes(r))) out[g.key] += 1;
+        else if (e.secondary.some((r) => g.regions.includes(r))) out[g.key] += secondary;
+      }
+    }
+  return out;
 }
 
 /** Sets from the most recent finished session that included the exercise. */
@@ -455,9 +489,11 @@ export function personalRecords(sessions: Session[], session: Session): PR[] {
     const heaviest = Math.max(...before.map(totalLoad));
     if (totalLoad(top) > heaviest + 0.01) return pr('weight', totalLoad(top), heaviest);
 
-    const bestE = Math.max(...before.map((x) => strength(totalLoad(x), x.reps)));
-    const e = done.reduce((a, b) => (strength(totalLoad(b), b.reps) > strength(totalLoad(a), a.reps) ? b : a));
-    if (strength(totalLoad(e), e.reps) > bestE + 0.01) return pr('e1rm', strength(totalLoad(e), e.reps), bestE || null, e);
+    // The same estimate as everywhere else (estimateOf: 10 reps or fewer).
+    const est = (x: WorkoutSet) => estimateOf(x) ?? 0;
+    const bestE = Math.max(...before.map(est));
+    const e = done.reduce((a, b) => (est(b) > est(a) ? b : a));
+    if (est(e) > bestE + 0.01) return pr('e1rm', est(e), bestE || null, e);
 
     for (const x of done) {
       const most = Math.max(0, ...before.filter((y) => totalLoad(y) >= totalLoad(x) - 0.01).map((y) => y.reps));

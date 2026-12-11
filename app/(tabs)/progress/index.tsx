@@ -13,7 +13,7 @@ import { BarChart, LineChart } from '../../../src/components/Charts';
 import { Icon } from '../../../src/components/Icon';
 import { Button, Card, Chip, Press, Row, Screen, Section, Segmented, Stat, T } from '../../../src/components/ui';
 import {
-  effortSummary, fatigueReport, groupByExercise, regionSets, REGION_NAMES, REGIONS, repDrop, rirToRpe, sessionMinutes, strengthTrend, volumeLoad, weekStart, weeklySeries, working,
+  effortSummary, fatigueReport, groupByExercise, regionSets, REGION_NAMES, REGIONS, repDrop, rirToRpe, sessionMinutes, strengthTrend, groupSets, volumeLoad, weekStart, weeklySeries, working,
 } from '../../../src/domain/calc';
 import { formatClock } from '../../../src/domain/intervals';
 import { formatWeight, toDisplay } from '../../../src/domain/plates';
@@ -28,6 +28,7 @@ const rank = { beginner: 0, intermediate: 1, advanced: 2, expert: 3 };
 const DAY = 86400000;
 const PERIODS = [{ value: 'week', label: 'This week' }, { value: 'last', label: 'Last week' }, { value: 'month', label: '4 weeks' }, { value: 'all', label: 'All' }] as const;
 // The basic spider: muscles grouped the way most programs count them.
+// Radar groups: one set counts at most once per group (calc.groupSets), so a leg press is one Legs set.
 const GROUPS: { key: string; label: string; regions: Region[] }[] = [
   { key: 'chest', label: 'Chest', regions: ['chest'] },
   { key: 'back', label: 'Back', regions: ['upper-back', 'trapezius', 'lower-back'] },
@@ -59,11 +60,14 @@ export default function Progress() {
   const weeks = period === 'month' ? 4 : period === 'all' ? Math.max(1, Math.ceil((Date.now() - first) / (7 * DAY))) : 1;
   const volume = inRange.reduce((n, x) => n + volumeLoad(x.sets), 0);
   const minutes = inRange.reduce((n, x) => n + (sessionMinutes(x) ?? 0), 0);
-  const target = 10 * weeks; // about 10 hard sets per muscle a week
+  // No universal target: only the weekly targets you set per group (times the weeks shown).
+  const own = s.profile.volumeTargets ?? {};
+  const grouped = groupSets(inRange, byId, GROUPS);
   const axes = detail === 'basic'
-    ? GROUPS.map((g) => ({ key: g.key, label: g.label, value: Math.round(g.regions.reduce((n, r) => n + sets[r], 0) * 10) / 10 }))
+    ? GROUPS.map((g) => ({ key: g.key, label: g.label, value: Math.round(grouped[g.key] * 10) / 10 }))
     : REGIONS.filter((r) => r !== 'neck').map((r) => ({ key: r, label: REGION_NAMES[r], value: Math.round(sets[r] * 10) / 10 }));
-  const radarMax = Math.max(target * 1.4, ...axes.map((a) => a.value));
+  const targets = detail === 'basic' ? axes.map((a) => (own[a.key] ? own[a.key] * weeks : null)) : null;
+  const radarMax = Math.max(1, ...(targets ?? []).map((t) => (t ?? 0) * 1.2), ...axes.map((a) => a.value));
 
   const series = weeklySeries(done, 8);
   const consistency = series.filter((w) => w.sessions > 0).length;
@@ -122,11 +126,19 @@ export default function Progress() {
 
       <Section title="Sets per muscle" action={<Segmented style={{ width: 170 }} options={[{ value: 'basic', label: 'Basic' }, { value: 'detailed', label: 'Detailed' }]} value={detail} onChange={(v) => setDetail(v as any)} />}>
         <Card style={{ alignItems: 'center' }}>
-          <Radar axes={axes} target={target} max={radarMax} size={Math.min(inner + space.lg, 380)} selected={region} onSelect={(k) => REGIONS.includes(k as Region) && setRegion(k as Region)} />
+          <Radar axes={axes} target={targets} max={radarMax} size={Math.min(inner + space.lg, 380)} selected={region} onSelect={(k) => REGIONS.includes(k as Region) && setRegion(k as Region)} />
           <Row gap={space.lg}>
             <Row gap={6}><View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: alpha(colors.cyan, 0.5), borderWidth: 1.5, borderColor: colors.cyan }} /><T v="footnote" color={colors.dim}>Sets done</T></Row>
-            <Row gap={6}><View style={{ width: 14, height: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lime }} /><T v="footnote" color={colors.dim}>{target} sets target</T></Row>
+            {targets?.some((t) => t) && <Row gap={6}><View style={{ width: 14, height: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lime }} /><T v="footnote" color={colors.dim}>Your targets</T></Row>}
           </Row>
+          <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0, textAlign: 'center' }}>
+            {detail === 'basic' ? 'Each working set counts once per group: 1 when it works the group directly, 0.5 when it helps. Drops and mini-sets are not sets.' : 'Per region: 1 for a direct set, 0.5 for a helping set. A set can count in several regions.'} Not a measure of growth.
+          </T>
+          {detail === 'basic' && (
+            <Press onPress={() => router.push('/volume-targets')} hitSlop={10} label="Set your weekly targets">
+              <T v="footnote" color={colors.cyan}>{targets?.some((t) => t) ? 'Change your weekly targets' : 'Set your own weekly targets'}</T>
+            </Press>
+          )}
         </Card>
       </Section>
 
@@ -150,7 +162,7 @@ export default function Progress() {
                     {trend.length > 1 && <Stat small label="Change" value={`${trend[trend.length - 1].value >= trend[0].value ? '+' : ''}${formatWeight(trend[trend.length - 1].value - trend[0].value, unit)}`} unit={unit} color={trend[trend.length - 1].value >= trend[0].value ? colors.lime : colors.amber} />}
                   </Row>
                   <LineChart data={trend.map((t) => toDisplay(t.value, unit))} />
-                  <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>Epley estimate from sets of 15 reps or fewer. Not a tested max.</T>
+                  <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>Epley estimate from working sets of 10 reps or fewer (no warm-ups or steps), the same on every screen. Not a tested max.</T>
                 </>
               ) : <T v="label" color={colors.faint}>Log weighted sets of 1–10 reps to see a trend.</T>}
             </>
@@ -163,8 +175,9 @@ export default function Progress() {
           <Card>
             <Row style={{ justifyContent: 'space-between' }}>
               <View>
-                <T v="caption" color={colors.faint}>Last 7 days</T>
-                <T v="title" color={tone}>{fatigue.status}</T>
+                <T v="caption" color={colors.faint}>Training signals · last 7 days</T>
+                {/* What the word means: how many signals below were found, nothing more (not a recovery measure). */}
+                <T v="title" color={tone}>{fatigue.status === 'Ready' ? 'No signals' : fatigue.status === 'Watch' ? 'One signal' : fatigue.status === 'Ease off' ? 'Several signals' : fatigue.status}</T>
               </View>
               <Icon name="gauge.with.dots.needle.67percent" size={30} color={tone} />
             </Row>
@@ -187,6 +200,9 @@ export default function Progress() {
                 <T v="footnote" color={colors.faint}>Suggestions only: your plan does not change unless you change it.</T>
               </View>
             )}
+            <T v="footnote" color={colors.faint}>
+              {fatigue.recent} workout{fatigue.recent === 1 ? '' : 's'} · {fatigue.effort.rated} of {fatigue.effort.sets} working sets with RIR · {fatigue.check ? `check-in ${fatigue.check.date}` : 'no check-in in the last 2 days'}. Performance (sets, reps, RIR) and how you said you feel are read separately.
+            </T>
             <Row style={{ justifyContent: 'space-between' }}>
               <Stat small label="Avg RIR" value={fatigue.effort.averageRir === null ? '—' : fatigue.effort.averageRir.toFixed(1)} unit={fatigue.effort.averageRir !== null ? `RPE ${rirToRpe(Math.round(fatigue.effort.averageRir)) ?? '≤5'}` : undefined} />
               <Stat small label="0–1 RIR" value={fatigue.effort.nearFailure} unit="sets" />
@@ -194,7 +210,7 @@ export default function Progress() {
             </Row>
             {level >= 2 && (
               <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>
-                Signals: ≥50% of rated sets at 0–1 RIR · sets ≥30% above your 4-week average · reps falling ≥25% across sets · energy ≤2, soreness ≥4 or sleep &lt;6 h in your check-in. Indicators, not a recovery measurement.
+                sRPE load = minutes × session RPE, summed over the last 7 days’ finished workouts (arbitrary units). Signals: ≥50% of rated sets at 0–1 RIR · sets ≥30% above your 4-week average · reps falling ≥25% across sets · energy ≤2, soreness ≥4 or sleep &lt;6 h in your check-in. Indicators, not a recovery measurement.
               </T>
             )}
           </Card>

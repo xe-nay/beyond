@@ -186,3 +186,50 @@ Taken by `.maestro/sub/v2.yaml` on the iOS simulator in the GitHub walkthrough (
 
 ## 13. Rollback (phase 2)
 All new data is optional (`instanceId`, `seconds`, `profileId`, `rirUnknown`, `variant`, `base`, `block`, `equipmentProfiles`, `profileUse`, `blocks`, `blockUndo`). An older build ignores it; sets logged with a second instance of an exercise would show under its first one there. Take a `state.json` backup before installing, as before.
+
+---
+
+# Phase 3: consolidated audit (11 December 2026)
+
+Findings from the owner's iPhone screenshots and the advanced-set specification, traced to the code. Statuses: **Implemented and verified** (automated test or simulator evidence), **Implemented but not verified** (code only), **Partially implemented**, **Failed**, **Blocked**, **Not executed**.
+
+## 14. Findings, root causes and corrections
+| # | Observed | Root cause (traced) | Correction | Evidence |
+|---|---|---|---|---|
+| F1 | Imported drop and rest-pause steps looked like plain sets with a subtitle ("then drop 75%"); the planned card before Start showed none of them | The plan's JSON was correct (imports with no errors, steps kept through saving). The **planned card** (`WorkoutCard.PlanCard`) was written for version 1: one summary line per exercise from the first set's numbers, steps never read. The **workout screen** showed steps only as a caption until the chain started | Planned card lists every set (TOP, back-off with "90% of the top set", set n) and each step as a connected line. Workout screen: each step a connected card under its set from the start (locked, provisional weight, reps cap, RIR, pause before), live after the set, then "rest after the whole chain". Set column shows TOP / BO1 / BO2 | `__tests__/imported-plan.test.tsx` (the exact plan file when present locally, a synthetic copy in CI); walkthrough 42b, 43–49 |
+| F2 | "drop 75%" read as dropping by 75% | Wording | "Drop −25% (75% of the weight before)" everywhere | same tests |
+| F3 | Leg Press 163.3 kg in its detail, 195 kg in Progress | Three rules: detail used Epley ≤10 reps; Progress ≤15 reps and counted drops and rest-pause steps; the body view added RIR to reps (≤15). 130 × 15 gives exactly 195 | One rule, `calc.estimateOf`: Epley, conventional working sets of ≤10 reps, no warm-ups, steps or holds; used by detail, Progress, records and the body view. Detail shows the source set (date, RIR, top/back-off, machine) and the rule | `v2b.test.ts` "gate B: 140 × 5 and 130 × 15" |
+| F4 | Glutes +16.6% is not the mean of the four lifts shown | Weighted by each lift's working sets in the last 4 weeks (and used the RIR-added estimate) | Same estimate as everywhere; renamed **Performance** with the formula written out per muscle ("+30% × 6 sets + … ÷ n sets") and "not a measure of the muscle's strength or growth" | code: `muscles.ts`, `MuscleViews.tsx` |
+| F5 | Radar: Legs 31.5 against a 10-set line | Legs added quads, hamstrings, adductors, calves and shins separately, so one leg press set counted 2.5. The 10-set target was fixed in code | One set counts once per group (`calc.groupSets`); no target line unless you set your own per group (Progress > Set your own weekly targets) | `v2b.test.ts` "a leg press is one Legs set" |
+| F6 | Coverage "Planned 18" next to "Done 46" | "Planned" counted only workouts not started (it was "remaining") | Done / Full plan / Remaining, with dates and what each counts; Done shows "x planned" per region | `v2b.test.ts` "coverage separates…" |
+| F7 | Helper set bar coloured with helpers at None | Bar drew raw helpers in all modes | Helpers drawn as counted (half/full) or as a dashed outline "not counted" at None | screenshot 53–55 |
+| F8 | One 0-RIR set → "skip the optional drops and rest-pause" | The plan's own rule `rirBelowTarget >= 2 → skipOptionalExtensions` did exactly that; the app followed it | Imported rules unchanged, but the card now says it is **"Rule from your plan"**, its id, and exactly which optional steps it would skip (required ones stay; nothing asked when nothing optional is left). The app's own suggestion is separate ("App suggestion") and appears only after **two** sets in a row 2+ reps harder than planned (−5% on the next set). Extra rest taken during a chain is added to the normal rest after it, never to a drop's or pause's timer | `workout.tsx` (complete, answer, afterSet) |
+| F9 | "Ready" without context | A count of signals | Shown as "No signals / One signal / Several signals", with workouts, rated sets and the last check-in; sRPE defined (minutes × session RPE, 7 days, arbitrary units) | code |
+| F10 | Timer and button covering the last rows | 160 pt of bottom room under a rest bar + button | 280 pt + safe area on the workout screen; no rest timer when nothing is left in the workout | code |
+| F11 | Walkthrough could not import the synthetic plan | The whole plan in a link was cut by iOS ("not valid JSON") | `beyond://import?example=techniques` builds it in the app, dated today; linked patches open in the patch preview | walkthrough |
+
+## 15. Status matrix (audit gates)
+| Gate / item | Status | Notes |
+|---|---|---|
+| A · T01 import & preview, all child rows visible | Implemented and verified | imported-plan test (planned card), walkthrough 42b |
+| A · T02 zero-rest drop, 75% kept, rounded lower, no silent same weight | Implemented and verified | imported-plan test (67.5 → 50 kg, no rest), v2b "steps" |
+| A · T03 rest-pause 20 s then 120 s only after the chain | Implemented and verified | imported-plan test; walkthrough recording 45 |
+| A · T04 top/back-off, independent ranges, from the actual top set | Implemented and verified | imported-plan test (20 → 18 kg), workout-engine test |
+| A · T05 group timing, no stacked timers | Implemented and verified | workout-engine "superset" |
+| A · T06 multiple drops, myo stop, cluster alone, partials, mechanical | Implemented and verified | workout-engine, v2b |
+| A · T07 skip and interruption, no duplicate sets | Implemented and verified (simulator relaunch in walkthrough 52); lock / background on a phone: Blocked here | reliability, workout-engine |
+| A · T08 persistence → history → export, unknown RIR | Implemented and verified | reliability, v2b export, imported-plan (saved and reloaded) |
+| A · T09 small iPhone, VoiceOver, large text, light theme | Partially implemented | Small iPhone in the walkthrough; labels added; VoiceOver and Dynamic Type passes need a person; Beyond has no light theme |
+| B · one strength estimate everywhere | Implemented and verified | gate B tests |
+| B · 4 + 6 → 4 / 7 / 10, no double counting | Implemented and verified | gate B tests |
+| B · two machines kept apart | Implemented and verified | equipment tests (comparability); Progress trend per machine: Partially implemented (detail names the machine of the best set) |
+| C · imported rule vs app suggestion, scope shown, one deviation does not change future work | Implemented but not verified | code; to be shown in the walkthrough when a rule fires |
+| D · tab bar / dock clearance | Implemented but not verified | code; screenshots in the run |
+| Fatigue map recovery times (24–72 h estimates) | Partially implemented | Kept as labelled estimates citing their source; no recovery percentages; a rewrite to "recent training load" only is open |
+| Per-muscle (not per-group) user targets | Partially implemented | Per radar group |
+| Lock Screen, Dynamic Island, audio with music, background on the phone | Blocked | Needs the owner's iPhone (no paid device service, no personal-device access) |
+| Progress photos with synthetic images | Not executed | No photo screen exercise in the walkthrough yet |
+| Cardio active treadmill / GPS screens | Implemented (earlier) and captured by the journey flow (15–17) | GPS on a simulator is simulated |
+
+## 16. Privacy
+The audit PDF, the owner's screenshots and the exact plan file stay on the owner's PC: `__tests__/fixtures/BEYOND_*.json` is git-ignored and the tests fall back to a synthetic copy. Nothing personal is in the repository.
