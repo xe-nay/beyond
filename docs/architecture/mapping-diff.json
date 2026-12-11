@@ -1,6 +1,6 @@
 {
- "total": 1439,
- "differing": 226,
+ "total": 1448,
+ "differing": 229,
  "rows": [
   {
    "id": "f-axle-deadlift",
@@ -37,6 +37,33 @@
     "gluteal (catalog: secondary)"
    ],
    "source": "Joint movement (anatomy)"
+  },
+  {
+   "id": "banded-overhead-press",
+   "name": "Banded Overhead Press",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Campos et al. 2020"
+  },
+  {
+   "id": "banded-pallof-press",
+   "name": "Banded Pallof Press",
+   "lost": [
+    "abs → secondary"
+   ],
+   "gained": [],
+   "source": ""
+  },
+  {
+   "id": "banded-push-up",
+   "name": "Banded Push-Up",
+   "lost": [
+    "triceps → secondary"
+   ],
+   "gained": [],
+   "source": "Rodríguez-Ridao et al. 2020"
   },
   {
    "id": "deadlift",

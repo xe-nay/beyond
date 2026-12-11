@@ -71,7 +71,9 @@ for (const [name, value] of Object.entries(out)) {
   if (check) {
     let now = '';
     try { now = readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); } catch { /* missing */ }
-    if (now !== text) { console.error(`docs/beyond-v2/ai/${name} is not what scripts/make-ai-pack.mjs writes: run it.`); stale++; }
+    // catalogVersion follows the catalog downloaded at build time (its size), like catalog.json: not checked.
+    const free = (t) => t.replace(/"catalogVersion": "[^"]*"/, '"catalogVersion": ""');
+    if (free(now) !== free(text)) { console.error(`docs/beyond-v2/ai/${name} is not what scripts/make-ai-pack.mjs writes: run it.`); stale++; }
   } else writeFileSync(file, text);
 }
 if (stale) process.exit(1);

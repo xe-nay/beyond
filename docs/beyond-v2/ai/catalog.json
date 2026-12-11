@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "beyond-catalog-1439",
-  "note": "Use \"name\" exactly (or \"id\" as exerciseId) in a version 2 plan. 738 of the app's 1439 exercises: those from free-exercise-db and written for Beyond. The rest (RepDB) may not be republished; copy the full list from the app: Import > Copy exercise names.",
+  "catalogVersion": "beyond-catalog-1448",
+  "note": "Use \"name\" exactly (or \"id\" as exerciseId) in a version 2 plan. 740 of the app's 1448 exercises: those from free-exercise-db and written for Beyond. The rest (RepDB) may not be republished; copy the full list from the app: Import > Copy exercise names.",
   "exercises": [
     {"id":"f-3-4-sit-up","name":"3/4 Sit-Up","equipment":"bodyweight","primary":["abs"],"secondary":[]},
     {"id":"f-90-90-hamstring","name":"90/90 Hamstring","equipment":"bodyweight","primary":["hamstring"],"secondary":["calves"]},
@@ -219,6 +219,7 @@
     {"id":"f-external-rotation-with-cable","name":"External Rotation with Cable","equipment":"cable","primary":["deltoids"],"secondary":[]},
     {"id":"f-ez-bar-skullcrusher","name":"EZ-Bar Skullcrusher","equipment":"ez-bar","primary":["triceps"],"secondary":["forearm"]},
     {"id":"f-face-pull","name":"Face Pull","equipment":"cable","primary":["deltoids"],"secondary":["upper-back"]},
+    {"id":"f-fan-bike","name":"Fan Bike","equipment":"machine","primary":["quadriceps"],"secondary":["hamstring","calves","deltoids","chest"]},
     {"id":"f-farmers-walk","name":"Farmer's Walk","equipment":"other","primary":["forearm"],"secondary":["abs","gluteal","hamstring","lower-back","quadriceps","trapezius"]},
     {"id":"f-fast-skipping","name":"Fast Skipping","equipment":"bodyweight","primary":["quadriceps"],"secondary":["gluteal","adductors","calves","hamstring"]},
     {"id":"f-finger-curls","name":"Finger Curls","equipment":"barbell","primary":["forearm"],"secondary":[]},
@@ -551,6 +552,7 @@
     {"id":"f-seated-triceps-press","name":"Seated Triceps Press","equipment":"dumbbell","primary":["triceps"],"secondary":[]},
     {"id":"f-seated-two-arm-palms-up-low-pulley-wrist-curl","name":"Seated Two-Arm Palms-Up Low-Pulley Wrist Curl","equipment":"cable","primary":["forearm"],"secondary":[]},
     {"id":"f-see-saw-press-alternating-side-press","name":"See-Saw Press (Alternating Side Press)","equipment":"dumbbell","primary":["deltoids"],"secondary":["abs","triceps"],"unilateral":true},
+    {"id":"f-shadow-boxing","name":"Shadow Boxing","equipment":"bodyweight","primary":["deltoids"],"secondary":["triceps","abs","calves"]},
     {"id":"f-shotgun-row","name":"Shotgun Row","equipment":"cable","primary":["upper-back"],"secondary":["biceps"]},
     {"id":"f-shoulder-circles","name":"Shoulder Circles","equipment":"other","primary":["deltoids"],"secondary":["trapezius"]},
     {"id":"f-shoulder-press-with-bands","name":"Shoulder Press - With Bands","equipment":"band","primary":["deltoids"],"secondary":["triceps"]},
