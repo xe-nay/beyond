@@ -38,7 +38,9 @@ test('A: the handoff v2 fixture imports as plans with per-set targets, chains an
   assert.equal(press.setup!.benchAngleDeg, 30);
   assert.equal(press.alternatives![0].exerciseId, 'smith-machine-incline-bench-press');
   assert.equal(upper.plan[1].setPlan![1].extensions![0].kind, 'drop');
-  assert.deepEqual(upper.groups, [{ id: 'arms', type: 'superset', members: ['incline-db-curl', 'tricep-pushdown'], rounds: 2, transitionSeconds: 15, roundRestSeconds: 120 }]);
+  // Groups keep the plan's own exercise ids (instances), not catalog ids.
+  assert.deepEqual(upper.groups, [{ id: 'arms', type: 'superset', members: upper.groups![0].members, rounds: 2, transitionSeconds: 15, roundRestSeconds: 120 }]);
+  assert.deepEqual(upper.groups![0].members, upper.plan.filter((x) => x.superset === 'arms').map((x) => x.occurrence));
   assert.equal(upper.plan[2].superset, 'arms');
   assert.equal(r.source!.version, 2);
   assert.equal(r.source!.revision, 1);

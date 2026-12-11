@@ -9,6 +9,7 @@
 import { ATTACHMENTS } from './attachments.ts';
 import { exactResolver, finishImport, readIntervals, registerV2, resolver, textHash, type ImportResult } from './importer.ts';
 import { readRules, type Rule } from './rules.ts';
+import { chainText } from './steps.ts';
 import type { CardioSession, Exercise, ExerciseGroup, Extension, LoadPlan, Prescription, Session, SetTarget, WorkoutSet } from './types.ts';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
@@ -49,9 +50,10 @@ class Check {
     if (typeof v !== 'string' || !ID.test(v)) { this.add(path, 'an id of letters, digits, "_", ".", ":" or "-" (starting with a letter or digit, up to 128)', v); return undefined; }
     return v;
   }
-  str(v: unknown, path: string, max = 500, optional = true): string | undefined {
+  /** Text of `min`–`max` characters (names and labels at least 1; notes may be empty). */
+  str(v: unknown, path: string, max = 500, optional = true, min = 0): string | undefined {
     if (v === undefined && optional) return undefined;
-    if (typeof v !== 'string' || v.length > max) { this.add(path, `text up to ${max} characters`, v); return undefined; }
+    if (typeof v !== 'string' || v.length > max || v.length < min) { this.add(path, min ? `text of ${min}–${max} characters` : `text up to ${max} characters`, v); return undefined; }
     return v;
   }
   oneOf<T extends string>(v: unknown, path: string, values: readonly T[], optional = false): T | undefined {
@@ -92,45 +94,154 @@ function readLoad(c: Check, v: any, path: string): LoadPlan | undefined {
   return undefined;
 }
 
-export function readExtension(c: Check, v: any, path: string): Extension | undefined {
-  if (!c.keys(v, path, ['id', 'type', 'rir', 'maxReps', 'optional', 'restBeforeSeconds', 'loadPercent'], ['id', 'type', 'rir', 'maxReps', 'optional', 'restBeforeSeconds'])) return undefined;
+/** The step types a plan can chain to a working set, as written in a file. */
+export const STEP_TYPES = ['dropSet', 'restPause', 'myoReps', 'cluster', 'mechanicalDrop', 'partials'] as const;
+const TEMPO = /^(?:\d{1,2}|X)-(?:\d{1,2}|X)-(?:\d{1,2}|X)-(?:\d{1,2}|X)$/;
+
+/**
+ * Reads one step chained to a working set. A myo-rep series or a cluster's bouts are written once
+ * (miniSets, clusters) and become that many steps, each with its own id (`<id>-1`, `<id>-2`...).
+ */
+export function readExtension(c: Check, v: any, path: string, find?: (name: string) => Exercise | null): Extension[] | undefined {
+  const type = v && typeof v === 'object' ? c.oneOf(v.type, `${path}.type`, STEP_TYPES) : (c.add(path, 'a step object', v), undefined);
+  if (!type) return undefined;
+  const fields: Record<typeof STEP_TYPES[number], string[]> = {
+    dropSet: ['loadPercent'],
+    restPause: [],
+    myoReps: ['miniSets', 'stopBelowReps'],
+    cluster: ['clusters'],
+    mechanicalDrop: ['variant', 'variantExerciseName', 'loadPercent'],
+    partials: [],
+  };
+  const req: Record<typeof STEP_TYPES[number], string[]> = { dropSet: ['loadPercent'], restPause: [], myoReps: ['miniSets'], cluster: ['clusters'], mechanicalDrop: ['variant'], partials: [] };
+  if (!c.keys(v, path, ['id', 'type', 'rir', 'maxReps', 'optional', 'restBeforeSeconds', ...fields[type]], ['id', 'type', 'rir', 'maxReps', 'optional', 'restBeforeSeconds', ...req[type]])) return undefined;
   const id = c.id(v.id, `${path}.id`);
-  const type = c.oneOf(v.type, `${path}.type`, ['dropSet', 'restPause'] as const);
   const rir = c.int(v.rir, `${path}.rir`, 0, 5);
-  const maxReps = c.int(v.maxReps, `${path}.maxReps`, 1, 50);
+  const maxReps = c.int(v.maxReps, `${path}.maxReps`, 1, type === 'cluster' ? 10 : 50);
   if (typeof v.optional !== 'boolean') c.add(`${path}.optional`, 'true or false', v.optional);
-  if (type === 'dropSet') {
-    if (v.restBeforeSeconds !== 0) c.add(`${path}.restBeforeSeconds`, '0 for a drop set (no rest before a drop)', v.restBeforeSeconds, 'Set it to 0.');
+  const optional = !!v.optional;
+  if (type === 'dropSet' || type === 'partials') {
+    if (v.restBeforeSeconds !== 0) c.add(`${path}.restBeforeSeconds`, `0 for ${type === 'dropSet' ? 'a drop set (no rest before a drop)' : 'partials (done straight after the full reps)'}`, v.restBeforeSeconds, 'Set it to 0.');
+    if (type === 'partials') return id && rir !== undefined && maxReps !== undefined ? [{ id, kind: 'partials', restBeforeSeconds: 0, rir, maxReps, optional }] : undefined;
     const pct = c.num(v.loadPercent, `${path}.loadPercent`, 5, 95);
     if (!id || rir === undefined || maxReps === undefined || pct === undefined) return undefined;
-    return { id, kind: 'drop', loadPercent: pct, restBeforeSeconds: 0, rir, maxReps, optional: !!v.optional };
+    return [{ id, kind: 'drop', loadPercent: pct, restBeforeSeconds: 0, rir, maxReps, optional }];
   }
   if (type === 'restPause') {
-    if (v.loadPercent !== undefined) c.add(`${path}.loadPercent`, 'nothing for rest-pause (it keeps the same weight)', v.loadPercent, 'Remove it, or use "dropSet".');
     const rest = c.int(v.restBeforeSeconds, `${path}.restBeforeSeconds`, 5, 60);
     if (!id || rir === undefined || maxReps === undefined || rest === undefined) return undefined;
-    return { id, kind: 'restPause', restBeforeSeconds: rest, rir, maxReps, optional: !!v.optional };
+    return [{ id, kind: 'restPause', restBeforeSeconds: rest, rir, maxReps, optional }];
   }
-  return undefined;
+  if (type === 'myoReps') {
+    const rest = c.int(v.restBeforeSeconds, `${path}.restBeforeSeconds`, 3, 30);
+    const n = c.int(v.miniSets, `${path}.miniSets`, 1, 8);
+    const stop = c.int(v.stopBelowReps, `${path}.stopBelowReps`, 1, 50, true);
+    if (stop !== undefined && maxReps !== undefined && stop > maxReps) c.add(`${path}.stopBelowReps`, `at most maxReps (${maxReps})`, stop);
+    if (!id || rir === undefined || maxReps === undefined || rest === undefined || n === undefined) return undefined;
+    return Array.from({ length: n }, (_, k) => ({ id: `${id}-${k + 1}`, kind: 'myoRep' as const, restBeforeSeconds: rest, rir, maxReps, optional, ...(stop !== undefined ? { stopBelowReps: stop } : {}), series: { id, n: k + 1, of: n } }));
+  }
+  if (type === 'cluster') {
+    const rest = c.int(v.restBeforeSeconds, `${path}.restBeforeSeconds`, 5, 60);
+    const n = c.int(v.clusters, `${path}.clusters`, 1, 9);
+    if (v.optional === true) c.add(`${path}.optional`, 'false (the bouts of a cluster are the set itself)', v.optional);
+    if (!id || rir === undefined || maxReps === undefined || rest === undefined || n === undefined) return undefined;
+    return Array.from({ length: n }, (_, k) => ({ id: `${id}-${k + 1}`, kind: 'cluster' as const, restBeforeSeconds: rest, rir, maxReps, optional: false, series: { id, n: k + 1, of: n } }));
+  }
+  // Mechanical drop: an easier variation straight after, same weight unless a share is given.
+  const rest = c.int(v.restBeforeSeconds, `${path}.restBeforeSeconds`, 0, 30);
+  const variant = c.str(v.variant, `${path}.variant`, 100, false, 1);
+  const pct = c.num(v.loadPercent, `${path}.loadPercent`, 5, 100, true);
+  let variantExerciseId: string | undefined;
+  if (v.variantExerciseName !== undefined) {
+    const e = typeof v.variantExerciseName === 'string' && find ? find(v.variantExerciseName) : null;
+    if (!e) c.add(`${path}.variantExerciseName`, 'an exact catalog exercise name or id', v.variantExerciseName, 'Leave it out to name the variation in words only.');
+    else variantExerciseId = e.id;
+  }
+  if (!id || rir === undefined || maxReps === undefined || rest === undefined || !variant) return undefined;
+  return [{ id, kind: 'mechanicalDrop', restBeforeSeconds: rest, rir, maxReps, optional, variant, ...(pct !== undefined ? { loadPercent: pct } : {}), ...(variantExerciseId ? { variantExerciseId } : {}) }];
 }
 
-export function readWorkingSet(c: Check, v: any, path: string): SetTarget | undefined {
-  if (!c.keys(v, path, ['id', 'type', 'load', 'minReps', 'maxReps', 'rir', 'restSeconds', 'extensions'], ['id', 'type', 'load', 'minReps', 'maxReps', 'rir', 'restSeconds'])) return undefined;
+export function readWorkingSet(c: Check, v: any, path: string, find?: (name: string) => Exercise | null): SetTarget | undefined {
+  const isHold = v && typeof v === 'object' && v.hold !== undefined;
+  if (!c.keys(v, path, ['id', 'type', 'load', 'minReps', 'maxReps', 'rir', 'restSeconds', 'extensions', 'tempo', 'hold', 'rangeOfMotion'], ['id', 'type', 'load', 'rir', 'restSeconds', ...(isHold ? [] : ['minReps', 'maxReps'])])) return undefined;
   const id = c.id(v.id, `${path}.id`);
   const kind = c.oneOf(v.type, `${path}.type`, ['working', 'topSet', 'backOff'] as const);
   const load = readLoad(c, v.load, `${path}.load`);
-  const minReps = c.int(v.minReps, `${path}.minReps`, 1, 50);
-  const maxReps = c.int(v.maxReps, `${path}.maxReps`, 1, 50);
-  if (minReps !== undefined && maxReps !== undefined && minReps > maxReps) c.add(`${path}.maxReps`, `at least minReps (${minReps})`, maxReps);
+  let minReps: number | undefined = 1;
+  let maxReps: number | undefined = 1;
+  let hold: SetTarget['hold'];
+  if (isHold) {
+    // A hold is timed: reps make no sense with it.
+    for (const k of ['minReps', 'maxReps']) if (v[k] !== undefined) c.add(`${path}.${k}`, 'nothing with "hold" (a hold is timed, not counted)', v[k], 'Remove it, or remove "hold".');
+    if (c.keys(v.hold, `${path}.hold`, ['minSeconds', 'maxSeconds'], ['minSeconds', 'maxSeconds'])) {
+      const a = c.int(v.hold.minSeconds, `${path}.hold.minSeconds`, 1, 600);
+      const b = c.int(v.hold.maxSeconds, `${path}.hold.maxSeconds`, 1, 600);
+      if (a !== undefined && b !== undefined && a > b) c.add(`${path}.hold.maxSeconds`, `at least minSeconds (${a})`, b);
+      if (a !== undefined && b !== undefined) hold = { minSeconds: a, maxSeconds: b };
+    }
+    if (v.extensions !== undefined) c.add(`${path}.extensions`, 'no steps after a hold', 'extensions', 'Remove "extensions" from the hold, or make it a set of reps.');
+    if (v.tempo !== undefined) c.add(`${path}.tempo`, 'no tempo on a hold', v.tempo, 'Remove it.');
+  } else {
+    minReps = c.int(v.minReps, `${path}.minReps`, 1, 50);
+    maxReps = c.int(v.maxReps, `${path}.maxReps`, 1, 50);
+    if (minReps !== undefined && maxReps !== undefined && minReps > maxReps) c.add(`${path}.maxReps`, `at least minReps (${minReps})`, maxReps);
+  }
   const rir = c.int(v.rir, `${path}.rir`, 0, 5);
   const restSeconds = c.int(v.restSeconds, `${path}.restSeconds`, 15, 600);
-  let extensions: Extension[] | undefined;
-  if (v.extensions !== undefined) {
-    if (!Array.isArray(v.extensions) || !v.extensions.length || v.extensions.length > 5) c.add(`${path}.extensions`, 'a list of 1–5 drop or rest-pause steps', v.extensions);
-    else extensions = v.extensions.map((x: any, i: number) => readExtension(c, x, `${path}.extensions[${i}]`)).filter(Boolean) as Extension[];
+  let tempo: string | undefined;
+  if (v.tempo !== undefined && !isHold) {
+    if (typeof v.tempo !== 'string' || !TEMPO.test(v.tempo)) c.add(`${path}.tempo`, 'seconds per phase as "eccentric-bottom-concentric-top", such as "3-1-1-0" (X = as fast as controlled)', v.tempo);
+    else tempo = v.tempo;
   }
-  if (!id || !kind || !load || minReps === undefined || maxReps === undefined || rir === undefined || restSeconds === undefined) return undefined;
-  return { id, kind, load, minReps, maxReps, rir, restSeconds, ...(extensions?.length ? { extensions } : {}) };
+  const rom = c.oneOf(v.rangeOfMotion, `${path}.rangeOfMotion`, ['full', 'lengthenedPartial'] as const, true);
+  let extensions: Extension[] | undefined;
+  if (v.extensions !== undefined && !isHold) {
+    if (!Array.isArray(v.extensions) || !v.extensions.length || v.extensions.length > 5) c.add(`${path}.extensions`, 'a list of 1–5 steps (dropSet, restPause, myoReps, cluster, mechanicalDrop, partials)', v.extensions);
+    else {
+      extensions = v.extensions.flatMap((x: any, i: number) => readExtension(c, x, `${path}.extensions[${i}]`, find) ?? []);
+      // A cluster is the set itself split into bouts: no intensity steps mixed into it.
+      const kinds = new Set(extensions!.map((e) => e.kind));
+      if (kinds.has('cluster') && kinds.size > 1) c.add(`${path}.extensions`, 'a cluster on its own (its bouts are the set; drops and the like belong on another set)', v.extensions.map((x: any) => x?.type));
+      if (extensions!.length > 10) c.add(`${path}.extensions`, 'at most 10 steps in all (myo-rep mini-sets and cluster bouts each count)', extensions!.length);
+    }
+  }
+  if (!id || !kind || !load || minReps === undefined || maxReps === undefined || rir === undefined || restSeconds === undefined || (isHold && !hold)) return undefined;
+  return { id, kind, load, minReps, maxReps, rir, restSeconds, ...(extensions?.length ? { extensions } : {}), ...(tempo ? { tempo } : {}), ...(hold ? { hold } : {}), ...(rom === 'lengthenedPartial' ? { rom } : {}) };
+}
+
+/** A set target back as a version 2 file writes it (the inverse of readWorkingSet). */
+export function writeSet(t: SetTarget) {
+  return {
+    id: t.id, type: t.kind,
+    ...(t.hold ? { hold: { minSeconds: t.hold.minSeconds, maxSeconds: t.hold.maxSeconds } } : { minReps: t.minReps, maxReps: t.maxReps }),
+    rir: t.rir, restSeconds: Math.max(15, Math.min(600, t.restSeconds)),
+    load: t.load.mode === 'relative' ? { mode: 'relative', referenceSetId: t.load.ref, percent: t.load.percent } : t.load,
+    ...(t.tempo ? { tempo: t.tempo } : {}),
+    ...(t.rom ? { rangeOfMotion: t.rom } : {}),
+    ...(t.extensions?.length ? { extensions: writeExtensions(t.extensions) } : {}),
+  };
+}
+
+/** Steps back as a file writes them: a myo-rep series or a cluster's bouts once again. */
+export function writeExtensions(list: Extension[]) {
+  const out: Record<string, unknown>[] = [];
+  const seen = new Set<string>();
+  for (const e of list) {
+    if (e.series) {
+      if (seen.has(e.series.id)) continue;
+      seen.add(e.series.id);
+    }
+    const base = { rir: e.rir, maxReps: e.maxReps, optional: e.optional };
+    switch (e.kind) {
+      case 'drop': out.push({ id: e.id, type: 'dropSet', loadPercent: Math.min(95, Math.max(5, e.loadPercent ?? 80)), restBeforeSeconds: 0, ...base }); break;
+      case 'restPause': out.push({ id: e.id, type: 'restPause', restBeforeSeconds: Math.min(60, Math.max(5, e.restBeforeSeconds)), ...base }); break;
+      case 'myoRep': out.push({ id: e.series?.id ?? e.id, type: 'myoReps', miniSets: e.series?.of ?? 1, restBeforeSeconds: Math.min(30, Math.max(3, e.restBeforeSeconds)), ...(e.stopBelowReps ? { stopBelowReps: e.stopBelowReps } : {}), ...base }); break;
+      case 'cluster': out.push({ id: e.series?.id ?? e.id, type: 'cluster', clusters: e.series?.of ?? 1, restBeforeSeconds: Math.min(60, Math.max(5, e.restBeforeSeconds)), ...base, maxReps: Math.min(10, e.maxReps), optional: false }); break;
+      case 'mechanicalDrop': out.push({ id: e.id, type: 'mechanicalDrop', variant: e.variant ?? 'easier variation', restBeforeSeconds: Math.min(30, e.restBeforeSeconds), ...(e.loadPercent !== undefined ? { loadPercent: e.loadPercent } : {}), ...base }); break;
+      case 'partials': out.push({ id: e.id, type: 'partials', restBeforeSeconds: 0, ...base }); break;
+    }
+  }
+  return out;
 }
 
 /** Reads a parsed version 2 file. Exercise names must match the catalog exactly (name or id). */
@@ -147,10 +258,10 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
   c.keys(file, '$', ['format', 'version', 'id', 'revision', 'name', 'metadata', 'entries', 'rules'], ['format', 'version', 'id', 'revision', 'entries']);
   const fileId = c.id(file.id, '$.id') ?? 'import';
   const revision = c.int(file.revision, '$.revision', 1, 1_000_000) ?? 1;
-  c.str(file.name, '$.name', 200);
+  c.str(file.name, '$.name', 200, true, 1);
   if (file.metadata !== undefined && c.keys(file.metadata, '$.metadata', ['timezone', 'goal', 'priorityMuscles'])) {
-    c.str(file.metadata.timezone, '$.metadata.timezone', 64);
-    c.str(file.metadata.goal, '$.metadata.goal', 64);
+    c.str(file.metadata.timezone, '$.metadata.timezone', 64, true, 1);
+    c.str(file.metadata.goal, '$.metadata.goal', 64, true, 1);
     if (file.metadata.priorityMuscles !== undefined && (!Array.isArray(file.metadata.priorityMuscles) || file.metadata.priorityMuscles.length > 100 || file.metadata.priorityMuscles.some((x: unknown) => typeof x !== 'string')))
       c.add('$.metadata.priorityMuscles', 'a list of up to 100 muscle names', file.metadata.priorityMuscles);
   }
@@ -173,6 +284,8 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
 
     if (type === 'rest') {
       c.keys(entry, at, ['id', 'date', 'name', 'notes', 'type'], ['id', 'date', 'type']);
+      c.str(entry.name, `${at}.name`, 200, true, 1);
+      c.str(entry.notes, `${at}.notes`, 2000);
       out.rest.push(entry.date);
       // A rest day replaces what is only planned that day (never what was done).
       const clashes = [
@@ -185,6 +298,11 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
 
     if (type === 'cardio') {
       c.keys(entry, at, ['id', 'date', 'name', 'notes', 'type', 'intervals'], ['id', 'date', 'type', 'intervals']);
+      c.str(entry.name, `${at}.name`, 200, true, 1);
+      c.str(entry.notes, `${at}.notes`, 2000);
+      // Version 2 names the activity (version 1 files may leave it to the default).
+      if (!entry.intervals || typeof entry.intervals !== 'object' || Array.isArray(entry.intervals)) return c.add(`${at}.intervals`, 'an object with the cardio settings', entry.intervals);
+      if (typeof entry.intervals.activityType !== 'string') return c.add(`${at}.intervals.activityType`, 'the activity, such as "Running" or "Cycling"', entry.intervals.activityType);
       // The machine and pace fields are read by the same decoder as version 1, so every machine,
       // range and cue it knows works here too.
       const plan = readIntervals(entry.intervals ?? {});
@@ -201,20 +319,20 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
 
     // Strength
     c.keys(entry, at, ['id', 'date', 'name', 'notes', 'type', 'objective', 'durationTargetMinutes', 'exercises', 'groups'], ['id', 'date', 'type', 'exercises']);
-    c.str(entry.name, `${at}.name`, 200);
+    c.str(entry.name, `${at}.name`, 200, true, 1);
     c.str(entry.notes, `${at}.notes`, 2000);
-    c.str(entry.objective, `${at}.objective`, 500);
+    c.str(entry.objective, `${at}.objective`, 500, true, 1);
     const duration = c.int(entry.durationTargetMinutes, `${at}.durationTargetMinutes`, 1, 600, true);
     if (!Array.isArray(entry.exercises) || !entry.exercises.length || entry.exercises.length > 100) return c.add(`${at}.exercises`, 'a list of 1–100 exercises', entry.exercises);
     const occ = new Map<string, { exerciseId: string; sets: number; index: number }>();
     const setIds = new Set<string>();
     const extIds = new Set<string>();
-    const catalogUsed = new Set<string>();
     const plan: Prescription[] = [];
     entry.exercises.forEach((x: any, j: number) => {
       const ep = `${at}.exercises[${j}]`;
-      if (!c.keys(x, ep, ['id', 'name', 'exerciseId', 'priority', 'setup', 'notes', 'warmups', 'workingSets', 'alternatives'], ['id', 'name', 'workingSets'])) return;
+      if (!c.keys(x, ep, ['id', 'name', 'exerciseId', 'priority', 'setup', 'notes', 'warmups', 'workingSets', 'alternatives', 'unilateral', 'progression'], ['id', 'name', 'workingSets'])) return;
       const oid = c.id(x.id, `${ep}.id`);
+      c.str(x.name, `${ep}.name`, 200, false, 1);
       if (oid && occ.has(oid)) c.add(`${ep}.id`, 'an exercise id not used twice in this entry', oid);
       const byName = typeof x.name === 'string' ? find(x.name) : null;
       const byId = x.exerciseId !== undefined ? (typeof x.exerciseId === 'string' ? find(x.exerciseId) : null) : null;
@@ -222,15 +340,21 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
       if (x.exerciseId === undefined && !byName) c.add(`${ep}.name`, 'an exact catalog exercise name', x.name, nameFix(x.name, 'Copy the name from the exercise list; version 2 does not guess close names.'));
       if (byId && byName && byId.id !== byName.id) c.add(`${ep}.exerciseId`, `the same exercise as the name ("${byName.name}")`, x.exerciseId, 'Make the name and the id agree.');
       const e = byId ?? byName;
-      if (e && catalogUsed.has(e.id)) c.add(`${ep}.name`, 'each catalog exercise once per entry (this app keeps one occurrence per exercise in a session for now)', x.name, 'Merge the two into one exercise with more sets.');
-      if (e) catalogUsed.add(e.id);
+      // The same exercise may come back later in the entry (each place is its own instance, with its own id).
       const priority = c.oneOf(x.priority, `${ep}.priority`, ['essential', 'high', 'optional'] as const, true);
+      const progression = c.oneOf(x.progression, `${ep}.progression`, ['rir', 'double', 'reps', 'fixed'] as const, true);
+      let unilateral: Prescription['unilateral'];
+      if (x.unilateral !== undefined && c.keys(x.unilateral, `${ep}.unilateral`, ['startSide', 'sideRestSeconds'], ['startSide', 'sideRestSeconds'])) {
+        const side = c.oneOf(x.unilateral.startSide, `${ep}.unilateral.startSide`, ['left', 'right', 'weaker'] as const);
+        const rest = c.int(x.unilateral.sideRestSeconds, `${ep}.unilateral.sideRestSeconds`, 0, 180);
+        if (side && rest !== undefined) unilateral = { startSide: side, sideRestSeconds: rest };
+      }
       let setup: Prescription['setup'];
       let attachment: string | undefined;
       if (x.setup !== undefined && c.keys(x.setup, `${ep}.setup`, ['benchAngleDeg', 'equipmentProfileId', 'grip', 'attachment'])) {
         const angle = c.num(x.setup.benchAngleDeg, `${ep}.setup.benchAngleDeg`, 0, 90, true);
         const profile = x.setup.equipmentProfileId === undefined ? undefined : c.id(x.setup.equipmentProfileId, `${ep}.setup.equipmentProfileId`);
-        const grip = c.str(x.setup.grip, `${ep}.setup.grip`, 100);
+        const grip = c.str(x.setup.grip, `${ep}.setup.grip`, 100, true, 1);
         attachment = c.oneOf(x.setup.attachment, `${ep}.setup.attachment`, ATTACHMENTS.map((a) => a.id), true);
         setup = { ...(angle !== undefined ? { benchAngleDeg: angle } : {}), ...(profile ? { equipmentProfileId: profile } : {}), ...(grip ? { grip } : {}) };
       }
@@ -255,7 +379,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
           if (!c.keys(a, ap, ['name', 'reason', 'loadMode'], ['name', 'reason', 'loadMode'])) return;
           const alt = typeof a.name === 'string' ? find(a.name) : null;
           if (!alt) c.add(`${ap}.name`, 'an exact catalog exercise name', a.name, nameFix(a.name, 'Copy the name from the exercise list.'));
-          const reason = c.str(a.reason, `${ap}.reason`, 200, false);
+          const reason = c.str(a.reason, `${ap}.reason`, 200, false, 1);
           c.oneOf(a.loadMode, `${ap}.loadMode`, ['independent'] as const);
           if (alt && reason) alternatives.push({ exerciseId: alt.id, reason });
         });
@@ -264,7 +388,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
       const sets: SetTarget[] = [];
       x.workingSets.forEach((w: any, k: number) => {
         const sp = `${ep}.workingSets[${k}]`;
-        const t = readWorkingSet(c, w, sp);
+        const t = readWorkingSet(c, w, sp, find);
         if (!t) return;
         if (setIds.has(t.id)) c.add(`${sp}.id`, 'a set id not used elsewhere in this entry', t.id);
         setIds.add(t.id);
@@ -291,6 +415,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
         setPlan: sets,
         ...(priority ? { priority } : {}), ...(setup && Object.keys(setup).length ? { setup } : {}), ...(attachment ? { attachment } : {}),
         ...(notes ? { notes } : {}), ...(alternatives.length ? { alternatives } : {}),
+        ...(unilateral ? { unilateral } : {}), ...(progression ? { progression } : {}),
       });
     });
 
@@ -323,7 +448,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
           });
           if (idx.length === g.members.length && idx.some((v, q) => q > 0 && v !== idx[q - 1] + 1)) c.add(`${gp}.members`, 'exercises listed one after another, in this order, in the exercise list', g.members, 'Move the members next to each other in "exercises".');
           if (gid && gtype && rounds !== undefined && transition !== undefined && roundRest !== undefined && idx.length === g.members.length) {
-            groups.push({ id: gid, type: gtype === 'giantSet' ? 'giant' : gtype, members: g.members.map((m: string) => occ.get(m)!.exerciseId), rounds, transitionSeconds: transition, roundRestSeconds: roundRest });
+            groups.push({ id: gid, type: gtype === 'giantSet' ? 'giant' : gtype, members: [...g.members], rounds, transitionSeconds: transition, roundRestSeconds: roundRest });
             for (const p of plan) if (g.members.includes(p.occurrence)) p.superset = gid;
           }
         });
@@ -474,19 +599,19 @@ export function readPatch(text: string, all: Exercise[], existing: { sessions: S
       if (op.preservePrescription !== true) return c.add(`${at}.preservePrescription`, 'true (sets and targets carry over; only the exercise changes)', op.preservePrescription);
       const e = typeof op.replacement.name === 'string' ? find(op.replacement.name) : null;
       if (!e) return c.add(`${at}.replacement.name`, 'an exact catalog exercise name or id', op.replacement.name);
-      if (s.plan.some((x, q) => q !== k && x.exerciseId === e.id)) return c.add(`${at}.replacement.name`, 'an exercise not already in that workout', op.replacement.name);
       const was = p.exerciseId;
       // Loads do not carry over between different machines: fixed weights become "from history".
       const setPlan = p.setPlan?.map((t) => (t.load.mode === 'fixedKg' ? { ...t, load: { mode: 'auto' as const } } : t));
       s.plan[k] = { ...p, exerciseId: e.id, loadKg: null, attachment: undefined, ...(setPlan ? { setPlan } : {}) };
-      s.groups = s.groups?.map((g) => ({ ...g, members: g.members.map((m) => (m === was ? e.id : m)) }));
+      // Groups list plan keys (occurrence ids), which stay; older ones listed the exercise id.
+      s.groups = s.groups?.map((g) => ({ ...g, members: g.members.map((m) => (m === was && !p.occurrence ? e.id : m)) }));
       changes.push({ entryId: op.entryId, date: s.date, title: `${name(was)} → ${e.name}`, detail: `${p.sets} sets kept · weights start from ${e.name}'s own history` });
       return;
     }
     const set = (p.setPlan ?? []).findIndex((t) => t.id === op.setId);
     if (!p.setPlan || set < 0) return c.add(`${at}.setId`, 'a working set id of that exercise (a version 2 set)', op.setId);
     if (kind === 'replaceSet') {
-      const t = readWorkingSet(c, op.replacement, `${at}.replacement`);
+      const t = readWorkingSet(c, op.replacement, `${at}.replacement`, find);
       if (!t) return;
       if (t.id !== op.setId) return c.add(`${at}.replacement.id`, `the same id as the set replaced ("${op.setId}")`, t.id);
       if (t.load.mode === 'relative') {
@@ -496,18 +621,23 @@ export function readPatch(text: string, all: Exercise[], existing: { sessions: S
       p.setPlan[set] = t;
       changes.push({ entryId: op.entryId, date: s.date, title: `${name(p.exerciseId)} · set ${set + 1}`, detail: `${t.minReps === t.maxReps ? t.minReps : `${t.minReps}–${t.maxReps}`} reps · RIR ${t.rir} · rest ${t.restSeconds}s` });
     } else if (kind === 'addExtension') {
-      const ext = readExtension(c, op.extension, `${at}.extension`);
-      if (!ext) return;
-      const used = new Set(s.plan.flatMap((x) => (x.setPlan ?? []).flatMap((t) => [t.id, ...(t.extensions ?? []).map((y) => y.id)])));
-      if (used.has(ext.id)) return c.add(`${at}.extension.id`, 'an id not used in that entry', ext.id);
+      const ext = readExtension(c, op.extension, `${at}.extension`, find);
+      if (!ext?.length) return;
+      if (p.setPlan[set].hold) return c.add(`${at}.setId`, 'a set of reps (a hold takes no steps)', op.setId);
+      const used = new Set(s.plan.flatMap((x) => (x.setPlan ?? []).flatMap((t) => [t.id, ...(t.extensions ?? []).flatMap((y) => [y.id, ...(y.series ? [y.series.id] : [])])])));
+      const head = ext[0].series?.id ?? ext[0].id;
+      if (used.has(head) || ext.some((y) => used.has(y.id))) return c.add(`${at}.extension.id`, 'an id not used in that entry', head);
       const list = p.setPlan[set].extensions ?? [];
-      if (list.length >= 5) return c.add(`${at}.extension`, 'at most 5 steps on one set', list.length + 1);
-      p.setPlan[set] = { ...p.setPlan[set], extensions: [...list, ext] };
-      changes.push({ entryId: op.entryId, date: s.date, title: `${name(p.exerciseId)} · set ${set + 1}`, detail: ext.kind === 'drop' ? `+ drop to ${ext.loadPercent}%` : `+ rest-pause after ${ext.restBeforeSeconds}s` });
+      const kinds = new Set([...list, ...ext].map((y) => y.kind));
+      if (kinds.has('cluster') && kinds.size > 1) return c.add(`${at}.extension`, 'a cluster on its own on a set', op.extension?.type);
+      if (list.length + ext.length > 10) return c.add(`${at}.extension`, 'at most 10 steps on one set', list.length + ext.length);
+      p.setPlan[set] = { ...p.setPlan[set], extensions: [...list, ...ext] };
+      changes.push({ entryId: op.entryId, date: s.date, title: `${name(p.exerciseId)} · set ${set + 1}`, detail: `+ ${chainText(ext)}` });
     } else {
       const list = p.setPlan[set].extensions ?? [];
-      if (!list.some((y) => y.id === op.extensionId)) return c.add(`${at}.extensionId`, 'an extension of that set', op.extensionId);
-      const rest = list.filter((y) => y.id !== op.extensionId);
+      // A series (myo-reps, cluster bouts) is removed whole by its id.
+      if (!list.some((y) => y.id === op.extensionId || y.series?.id === op.extensionId)) return c.add(`${at}.extensionId`, 'an extension of that set', op.extensionId);
+      const rest = list.filter((y) => y.id !== op.extensionId && y.series?.id !== op.extensionId);
       p.setPlan[set] = { ...p.setPlan[set], ...(rest.length ? { extensions: rest } : { extensions: undefined }) };
       changes.push({ entryId: op.entryId, date: s.date, title: `${name(p.exerciseId)} · set ${set + 1}`, detail: `− ${op.extensionId}` });
     }

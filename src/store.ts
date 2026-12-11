@@ -5,7 +5,10 @@ import { bodyKg, fillBodyKg, refillBodyKg } from './domain/bodyweight';
 import { scale, sum } from './domain/nutrition';
 import { generateProgram, TEMPLATES } from './domain/program';
 import { doseNutrients, formatDose } from './domain/supplements';
+import { applyBlock, releaseBlock } from './domain/mesocycle';
+import { newKey } from './domain/steps';
 import type {
+  EquipmentProfile, ProfileUse, TrainingBlock,
   BodyEntry, CardioSession, Food, FoodEntry, Intake, InboxItem, IntervalPlan, Meal, MealItem, SavedCardio, SavedMeal, NutritionTargets, Prescription, Profile, Program,
   RecoveryCheck, Session, Supplement, TimerSettings, WorkoutSet,
 } from './domain/types';
@@ -59,6 +62,14 @@ interface Data {
   planFiles: Record<string, PlanFile>;
   /** Your setup per exercise (seat, pad, pulley, angle...), shown each time you train it. */
   setups: Record<string, string>;
+  /** Machines and equipment with the weights they can be set to (domain/equipment.ts). */
+  equipmentProfiles: EquipmentProfile[];
+  /** Which profile each exercise uses, by exercise id. */
+  profileUse: Record<string, ProfileUse>;
+  /** Training blocks (domain/mesocycle.ts). */
+  blocks: TrainingBlock[];
+  /** The plans the last block apply replaced, to put back. */
+  blockUndo: { at: string; blockId: string; sessions: Session[] } | null;
 }
 
 const initial: Data = {
@@ -95,6 +106,10 @@ const initial: Data = {
   importUndo: null,
   planFiles: {},
   setups: {},
+  equipmentProfiles: [],
+  profileUse: {},
+  blocks: [],
+  blockUndo: null,
 };
 
 interface Actions {
@@ -110,10 +125,24 @@ interface Actions {
   updatePrescription(programId: string, dayId: string, index: number, patch: Partial<Prescription> | null): void;
   addToDay(programId: string, dayId: string, exerciseId: string): void;
   startSession(input: { dayId?: string; sessionId?: string; empty?: boolean }): string;
+  /**
+   * Logs a set. The same set twice (same exercise instance and values within 1.5 s: a double tap, a
+   * repeated Lock Screen action) is logged once: the set already there is returned, nothing is added.
+   */
   logSet(sessionId: string, set: Omit<WorkoutSet, 'id' | 'completedAt' | 'restSeconds'>): WorkoutSet;
   updateSet(sessionId: string, setId: string, patch: Partial<WorkoutSet>): void;
-  /** Moves sets logged on the wrong exercise to another one, keeping their time, rest, weight and reps. */
-  moveSets(sessionId: string, setIds: string[], exerciseId: string): void;
+  /** Moves sets logged on the wrong exercise to another one (another instance), keeping their time, rest, weight and reps. */
+  moveSets(sessionId: string, setIds: string[], exerciseId: string, instanceId?: string): void;
+  saveProfile(p: EquipmentProfile): void;
+  deleteProfile(id: string): void;
+  /** Sets (or with null clears) the profile an exercise uses. */
+  useProfile(exerciseId: string, use: ProfileUse | null): void;
+  saveBlock(b: TrainingBlock): void;
+  deleteBlock(id: string): void;
+  /** Lays a block over the workouts not started from a date on; history is never touched. */
+  applyBlock(blockId: string, fromDate: string): number;
+  /** Puts back the plans the last block apply changed (those still not started). */
+  undoBlock(): void;
   deleteSet(sessionId: string, setId: string): void;
   /** Adds a set to a workout after the fact, right after the set it copies. */
   addSet(sessionId: string, after: WorkoutSet): void;
@@ -256,6 +285,10 @@ export const useStore = create<State>((set, get) => ({
     const s = get();
     const session = s.sessions.find((x) => x.id === sessionId)!;
     const last = [...session.sets].reverse()[0];
+    // The same set again within a moment is a repeat, not a new set.
+    const same = (x: WorkoutSet) => x.exerciseId === input.exerciseId && (x.instanceId ?? '') === (input.instanceId ?? '') && x.loadKg === input.loadKg && x.reps === input.reps
+      && x.warmup === input.warmup && (x.technique ?? '') === (input.technique ?? '') && (x.seconds ?? 0) === (input.seconds ?? 0) && (x.target?.setId ?? x.target?.extensionId ?? '') === (input.target?.setId ?? input.target?.extensionId ?? '');
+    if (last && same(last) && Date.now() - Date.parse(last.completedAt) < 1500) return last;
     // Rest is the time since the previous set, whether the timer ran out, was skipped or never
     // started; over 30 minutes it was a break, not rest.
     const since = last ? Math.round((Date.now() - Date.parse(last.completedAt)) / 1000) : null;
@@ -269,9 +302,52 @@ export const useStore = create<State>((set, get) => ({
   updateSet(sessionId, setId, patch) {
     set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => ({ ...x, sets: x.sets.map((y) => (y.id === setId ? { ...y, ...patch } : y)) })) }));
   },
-  moveSets(sessionId, setIds, exerciseId) {
+  moveSets(sessionId, setIds, exerciseId, instanceId) {
     const ids = new Set(setIds);
-    set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => ({ ...x, sets: x.sets.map((y) => (ids.has(y.id) ? { ...y, exerciseId } : y)) })) }));
+    set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => ({ ...x, sets: x.sets.map((y) => {
+      if (!ids.has(y.id)) return y;
+      const { instanceId: _was, ...rest } = y;
+      return { ...rest, exerciseId, ...(instanceId ? { instanceId } : {}) };
+    }) })) }));
+  },
+  saveProfile(p) { set((s) => ({ equipmentProfiles: [...s.equipmentProfiles.filter((x) => x.id !== p.id), p] })); },
+  deleteProfile(id) {
+    // Sets keep the id they were logged with (history is not rewritten); exercises stop using it.
+    set((s) => ({ equipmentProfiles: s.equipmentProfiles.filter((x) => x.id !== id), profileUse: Object.fromEntries(Object.entries(s.profileUse).filter(([, u]) => u.profileId !== id)) }));
+  },
+  useProfile(exerciseId, use) {
+    set((s) => {
+      const next = { ...s.profileUse };
+      if (use) next[exerciseId] = use; else delete next[exerciseId];
+      return { profileUse: next };
+    });
+  },
+  saveBlock(b) { set((s) => ({ blocks: [...s.blocks.filter((x) => x.id !== b.id), b] })); },
+  deleteBlock(id) {
+    // The workouts it shaped and that are not started go back to their imported plan.
+    set((s) => ({ blocks: s.blocks.filter((x) => x.id !== id), sessions: s.sessions.map((x) => (x.block?.id === id ? releaseBlock(x) : x)) }));
+  },
+  applyBlock(blockId, fromDate) {
+    const s = get();
+    const b = s.blocks.find((x) => x.id === blockId);
+    if (!b) return 0;
+    const r = applyBlock(s.sessions, b, fromDate);
+    const by = new Map(r.sessions.map((x) => [x.id, x]));
+    set({
+      blockUndo: { at: new Date().toISOString(), blockId, sessions: s.sessions.filter((x) => by.has(x.id)) },
+      sessions: s.sessions.map((x) => by.get(x.id) ?? x),
+      blocks: s.blocks.map((x) => (x.id === blockId ? { ...x, appliedFrom: fromDate } : x)),
+    });
+    return r.sessions.length;
+  },
+  undoBlock() {
+    set((s) => {
+      const u = s.blockUndo;
+      if (!u) return {};
+      const by = new Map(u.sessions.map((x) => [x.id, x]));
+      // Only workouts still untouched go back; one started since keeps what it was run with.
+      return { sessions: s.sessions.map((x) => (by.has(x.id) && !x.startedAt && !x.finishedAt && !x.sets.length ? by.get(x.id)! : x)), blockUndo: null };
+    });
   },
   deleteSet(sessionId, setId) {
     set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== setId) })) }));
@@ -294,7 +370,11 @@ export const useStore = create<State>((set, get) => ({
     }));
   },
   addPlanExercise(sessionId, exerciseId) {
-    set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => ({ ...x, plan: [...x.plan, { exerciseId, sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: s.timer.defaultRest ?? 120, loadKg: null }] })) }));
+    // Added again: a new instance with its own key, so its sets stay apart from the first one's.
+    set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => {
+      const occurrence = newKey(x.plan, exerciseId);
+      return { ...x, plan: [...x.plan, { exerciseId, sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: s.timer.defaultRest ?? 120, loadKg: null, ...(occurrence ? { occurrence } : {}) }] };
+    }) }));
   },
   patchSession(sessionId, patch) {
     set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => ({ ...x, ...patch })) }));
@@ -494,3 +574,7 @@ export function restLeft() {
   const r = useStore.getState().rest;
   return r.endsAt ? Math.max(0, (r.endsAt - Date.now()) / 1000) : 0;
 }
+
+/** The time now in ms, and whole seconds since a time (a hold timer): kept out of screens' render code. */
+export const nowMs = () => Date.now();
+export const secondsSince = (ms: number) => Math.max(0, Math.round((Date.now() - ms) / 1000));

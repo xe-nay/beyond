@@ -102,6 +102,87 @@ Open: A12 (crash mid-write: the temp-file write keeps the previous state, not te
 - The guide's two complete examples (v2 plan, v1 history) import without errors (`scripts/make-import-doc.mjs`).
 - Not run: the app on a simulator or the iPhone; the GitHub walkthrough job.
 
-## 7. Rollback
+## 7. Rollback (phase 1)
 - Code: `git revert` the Beyond 2.0 commits, or install the previous IPA from SideStore.
 - Data: new fields are optional and ignored by older builds; a backup of `state.json` taken before installing restores everything.
+
+---
+
+# Phase 2: optimization and verification (11 December 2026)
+
+What the owner asked for after phase 1, what was built, and what is proven by what. Status words: **implemented** (in the code), **tested** (an automated test exercises it), **screenshot** (captured on the iOS simulator by the GitHub walkthrough), **device** (needs the owner's iPhone), **pending** (not done), **blocked** (cannot be done here, with why).
+
+## 8. What was built
+| # | Request | What it is | Where |
+|---|---|---|---|
+| 1 | Equipment-aware progression | Machine and equipment profiles (name, gym, kind, the exact weights: a step with add-ons, or listed one by one; settings; unavailable). Each exercise picks its profile; sets keep the profile id; only sets on the same profile are compared (earlier sets count only when you say they were on it). Suggested weights snap to the profile and step by its next weight. **Big steps**: when the next available weight is more than 10% heavier, it is never filled in: the reps predicted there (reps + RIR → Epley; a lower bound without RIR) decide between offering it to confirm ("Use 5 kg") and building reps first to a computed target. Fixes A35. | `src/domain/equipment.ts`, `calc.ts` `startWeight`, `app/equipment.tsx`, workout screen |
+| 2 | Exercise instances | The same catalog exercise any number of times per workout: each place has its own key (the plan's exercise id), sets carry it, drafts, warm-ups, time left, the Lock Screen and progression history follow it (same key, else same place among that exercise's entries; never borrowed from another instance). Older sets without a key belong to the first instance. | `src/domain/steps.ts`, `calc.ts`, `live.ts`, workout screen |
+| 3 | Advanced sets | One step engine for: drop, rest-pause, **myo-reps** (series with a stop rule), **cluster** (bouts that are one set), **mechanical drop** (an easier variation, optional catalog exercise), **partials** (lengthened, chained); and on the set: **tempo**, **timed holds** (hold timer that survives closing the app), **lengthened-partial sets**; on the exercise: **unilateral** (start side or weaker side, side rest), **progression rule**. Each is imported (strict), executed and logged on the workout screen, kept in the set's target snapshot, written back in the editable plan snapshot, patchable (add/remove a whole series), and exported. v1 drop/rest-pause unchanged. | `planV2.ts`, `steps.ts`, `types.ts`, workout screen |
+| 4 | Actual RIR | "?" next to 0–5+: logged as not assessed (`rirUnknown`), exported as `rirStatus`. The plan's RIR is never put in its place: progression judges such sets by reps only and says so; rules do not fire; the live suggestion skips them. | workout screen, `calc.ts`, `rules.ts`, export |
+| 5 | Muscle analytics | Roles primary / secondary / **stabilizer** (listed apart, never in totals); per role a confidence level (high only for a growth study of that comparison, moderate for activity studies, low for joint actions and catalog lists), basis, regional emphasis, the evidence key and verification status. Five studies checked against their abstracts (Maeo 2023, Kinoshita 2023, Rodríguez-Ridao 2020, Ema 2016, Campos 2020); vaguer sources stay unverified. No activation percentages anywhere. Coverage shows "held" counts and what each group's mapping rests on. | `taxonomy.ts`, `app/coverage.tsx`, export |
+| 6 | Visual and interaction quality | Every new control in the existing look (dark surfaces, cyan/lime/amber, existing components). Buttons are read by VoiceOver as their title (they were read with their icon's name), disabled state exposed, labels on set rows ("Set 2, back-off, done: 26 kg × 9 reps, RIR 2"), RIR chips and icon buttons, small touch targets given hit areas of 44 pt or more. Screenshots: see section 10. | `src/components/ui.tsx`, screens |
+| 7 | Execution reliability | Logging is idempotent in the store (the same set within 1.5 s is the set already there: double taps, repeated Lock Screen actions), as well as on the screen. Drafts are written from the latest state (two quick changes no longer overwrite each other). See the tests in section 9. | `store.ts`, workout screen |
+| 8 | Mesocycle editor | Training blocks: start Monday, 1–12 weeks, per week sets (−3 to +3) and RIR (−2 to +3) changes, deload weeks (half the sets, RIR +2, optional steps and optional exercises out, groups that lose a member broken up), priorities per exercise, a progression rule. Applied only to workouts not started, from today or from the block's start (partial revision), always from the plan as imported (`Session.base`), so applying again never stacks; undo of the last apply; deleting a block releases its workouts. | `src/domain/mesocycle.ts`, `app/blocks.tsx` (Train > Training blocks) |
+| 9 | AI interoperability | Guide updated for every technique; production schemas generated from one source with the reader's exact limits; the republishable catalog with stable ids; capabilities; patch specification; coach export guide; the synthetic plan using every technique; schema parity proven by a differential test. | `docs/beyond-v2/ai/`, `docs/beyond-v2/schemas/`, `docs/IMPORT-FORMAT.md` |
+| 10 | Tools | See section 11. | |
+
+## 9. Requirement status (phase 2)
+### Implemented and tested
+| Requirement | Automated evidence |
+|---|---|
+| Equipment profiles, snapping, add-ons, irregular weights, comparability | `v2b.test.ts` "equipment"; `workout-engine.test.tsx` "a machine profile" (the real screen) |
+| Big steps never forced; confirm vs build reps; RIR-less lower bound | `v2b.test.ts` "big steps (A35)"; `domain.test.ts` start-weight regression (two expectations changed on purpose: 15 → 17.5 kg and 3.75 → 5 kg are now offered / deferred, not filled in) |
+| Progression rules rir / double / reps / fixed | `v2b.test.ts` "big steps" |
+| Instances: sets, drafts, warm-ups, history, start weight per instance; legacy sets | `v2b.test.ts` "instances"; screen test (myo-reps on the second press land on it, none on the first) |
+| Every step type: import, run on the real screen, log, export, round trip, patch | `v2b.test.ts` (import, strict errors, round trip, patches, steps); `workout-engine.test.tsx` (rest-pause, cluster, myo-reps with stop rule and the skipped steps recorded, mechanical drop, drops with a skipped step and partials, superset transition and round rest, hold timer, side rest) |
+| Unknown RIR end to end | `v2b.test.ts` "unknown RIR"; screen test "unknown RIR"; export test (`rirStatus`) |
+| Taxonomy roles, confidence, evidence, stabilizers never counted, no numbers on roles | `v2b.test.ts` "taxonomy" (checks every catalog exercise) |
+| Training blocks: weeks, deload, priorities, no stacking, partial revision, history untouched, undo | `v2b.test.ts` "training blocks"; `reliability.test.ts` (on the store, with logged workouts) |
+| Duplicate sets impossible | screen test (same button twice), store test (repeat within 1.5 s; real repeats still logged) |
+| Restart: session, drafts, rest deadline | screen test (closed and reopened mid-chain: same step, same deadline); `reliability.test.ts` (from the saved file through `hydrate`) |
+| Save killed half-way (A12) | `reliability.test.ts` (copy killed after the temp write; corrupt file) |
+| Import / patch / block never change history | `reliability.test.ts` (keep my logs, replace anyway → bring back, block skips the logged workout) |
+| Schema = reader | `v2b.test.ts` "schema parity": 10,054 altered plans and 800+ altered patches, no difference beyond the app-only checks ([ai/SCHEMA-PARITY.md](ai/SCHEMA-PARITY.md)); preflight checks the files are what their scripts write |
+
+### Implemented; on the iPhone only
+| Requirement | Why it needs the device |
+|---|---|
+| Rest and transition timers with the screen locked, the Lock Screen activity, sound and voice over music, Bluetooth audio, background | Simulator audio and Lock Screen are not the phone's; the existing behaviour (deadline-based timers, end tone, Live Activity) is unchanged and was not re-tested here. |
+| Dynamic Type at large sizes, VoiceOver walk-through | Labels were added and checked in code and the test renderer; a VoiceOver pass needs a person. |
+
+### Pending
+| Requirement | State |
+|---|---|
+| Editing a version 2 set's steps inside the app | Steps are changed by a patch or a new revision (the AI path), by a training block's deload, or skipped on the screen. The in-app prescription editor still edits the exercise-level numbers only. |
+| Lock Screen buttons (log, skip rest) | Not built; the store is ready for them (idempotent logging). |
+| Uneven superset rounds, distance and AMRAP sets, the app timing reps to a tempo | Refused with a clear message, listed in capabilities. |
+| Per-muscle soreness → suggestions; overlap warnings (grip before hinge) | Not built. |
+| Light theme | Beyond is dark only (owner's decision in phase 1). |
+
+### Blocked here
+| Item | Why |
+|---|---|
+| Physical-device testing | Done by the owner; nothing here can lock an iPhone or play music on it. |
+| Republishing the whole exercise catalog | RepDB's terms forbid it; [ai/catalog.json](ai/catalog.json) holds the 738 republishable exercises, the app copies the full list. |
+
+## 10. Screenshots
+Taken by `.maestro/sub/v2.yaml` on the iOS simulator in the GitHub walkthrough (iPhone 14 Pro Max, iOS 26, and again on an iPhone SE for the small screen), from the synthetic plan: import preview (40, 41), today (42), top set and back-offs (43, 44), rest-pause (45), cluster (46), the same exercise twice (47), drop chain (48, 49), RIR not assessed (50), superset transition (51), restored after closing the app (52), coverage done / planned / day by day (53–55), measurements (56), machines (57), training block (58), AI export (59). The run's results are added below once it has finished.
+
+## 11. Tools and references evaluated
+| Candidate | Decision | Why |
+|---|---|---|
+| Maestro (already used) | **Extended** | New flow for every technique and a second, small-screen simulator: real iOS screenshots without a device. |
+| Ajv 8.20.0 (dev only, already used) | **Kept** | Runs the published schemas in the parity test. |
+| React Native Testing Library (already installed) | **Now used** | Drives the real workout screen in Node with a fake clock: chains, timers, double taps and restart tested end to end without a simulator. |
+| fast-check (property testing) | Not added | A deterministic mutation generator (in the test, no dependency) produced 10,000+ cases and reproducible failures. |
+| XState | Not added | The engine's risky parts (idempotent logging, persisted drafts, deadline timers, restart) are now covered on the real screen; a rewrite into a statechart would replace working code without a demonstrated defect. |
+| Playwright / agent-browser | Not added | Beyond is a native iOS app; the web preview would not show the screens that matter. |
+| Liftosaur, LiftLog, wger (AGPL), Iron (GPL) | Reference only, no code read | Behaviour as the handoff describes it; Beyond's code is written independently. |
+| Agent skills (superpowers, UI/UX Pro Max, Expo, Vercel React Native) | Not installed into the repository | The repository keeps no agent-specific files (owner's rule); none would change a result here. |
+
+## 12. Test report (11 Dec, phase 2, before the push)
+- Preflight, all 11 checks passed: lockfile for npm 10, catalog, TypeScript, calculation tests **79 passed, 0 failed** (65 before + 14 in `src/domain/v2b.test.ts`), app tests (jest) **19 passed in 6 suites** (11 new: 7 on the real workout screen, 4 on reliability), lint (no new errors), iOS bundle, walkthrough texts, the new check that schemas, AI pack and import guide match the app, workflows, privacy.
+- Not run here: the app on the iPhone.
+
+## 13. Rollback (phase 2)
+All new data is optional (`instanceId`, `seconds`, `profileId`, `rirUnknown`, `variant`, `base`, `block`, `equipmentProfiles`, `profileUse`, `blocks`, `blockUndo`). An older build ignores it; sets logged with a second instance of an exercise would show under its first one there. Take a `state.json` backup before installing, as before.

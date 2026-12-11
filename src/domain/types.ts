@@ -94,7 +94,23 @@ export interface Prescription {
   notes?: string;
   /** Plan v2: exercises to switch to, each with why; history and loads stay separate per exercise. */
   alternatives?: { exerciseId: string; reason: string }[];
+  /**
+   * One side at a time (plan v2): which side starts and the rest between sides. The sides are logged
+   * on one set (left and right reps and weights), as for exercises the catalog marks one-sided.
+   */
+  unilateral?: { startSide: 'left' | 'right' | 'weaker'; sideRestSeconds: number };
+  /** How the start weight moves (domain/progressionRules): the app's RIR rule unless a training block says otherwise. */
+  progression?: ProgressionRule;
 }
+
+/**
+ * How an exercise progresses from session to session:
+ * - rir: the app's rule (reps + RIR give the weight, double progression on top; calc.startWeight)
+ * - double: same weight until every set reaches the top of the range, then the smallest step up
+ * - reps: the weight stays; reps go up (for a weight step too big to take)
+ * - fixed: the plan's weights and reps, nothing suggested
+ */
+export type ProgressionRule = 'rir' | 'double' | 'reps' | 'fixed';
 
 /** How a planned set's weight is found. */
 export type LoadPlan =
@@ -111,21 +127,46 @@ export interface SetTarget {
   rir: number;
   restSeconds: number;
   load: LoadPlan;
-  /** Mini-sets chained to this set (drops, rest-pause), in order; the normal rest comes after the last. */
+  /** Mini-sets chained to this set (drops, rest-pause, myo-reps, clusters...), in order; the normal rest comes after the last. */
   extensions?: Extension[];
+  /** Seconds per rep phase, "eccentric-bottom-concentric-top" (3-1-1-0; X = as fast as you can control). Shown, kept with the set; never timed or judged by the app. */
+  tempo?: string;
+  /** A timed hold instead of reps (plank, isometric): the seconds to hold, a range. minReps and maxReps are then 1. */
+  hold?: { minSeconds: number; maxSeconds: number };
+  /** Lengthened partials: the whole set in the stretched half of the movement. */
+  rom?: 'lengthenedPartial';
 }
 
-/** A drop or rest-pause step chained to one working set. */
+export type StepKind = 'drop' | 'restPause' | 'myoRep' | 'cluster' | 'mechanicalDrop' | 'partials';
+
+/**
+ * A step chained to one working set, done straight after it (or after a short pause):
+ * - drop: a lighter weight (loadPercent of the step before), no rest
+ * - restPause: the same weight after a pause
+ * - myoRep: one mini-set of a myo-rep series (same weight, a few breaths); the series stops when
+ *   reps fall under stopBelowReps
+ * - cluster: the next bout of a cluster set (same weight, a short pause); together with the working
+ *   set they are one set
+ * - mechanicalDrop: an easier variation at the same weight (or loadPercent), no rest
+ * - partials: lengthened partial reps added at the end, same weight, no rest
+ */
 export interface Extension {
   id: string;
-  kind: 'drop' | 'restPause';
-  /** Drop: the new weight as a share of the previous step's actual weight, below 100. */
+  kind: StepKind;
+  /** The weight as a share of the step before (drops; a mechanical drop may set one too). */
   loadPercent?: number;
-  /** Seconds before this step: 0 for a drop, the pause for rest-pause. */
+  /** Seconds before this step: 0 for a drop, the pause for rest-pause, myo-reps and clusters. */
   restBeforeSeconds: number;
   rir: number;
   maxReps: number;
   optional: boolean;
+  /** Mechanical drop: the easier variation, in words ("close grip"), and the catalog exercise when there is one. */
+  variant?: string;
+  variantExerciseId?: string;
+  /** Myo-reps: the series ends when a mini-set gets fewer reps than this. */
+  stopBelowReps?: number;
+  /** A series written as one in the plan (myo-reps, cluster bouts): its id and this step's place in it. */
+  series?: { id: string; n: number; of: number };
 }
 
 /** Exercises done in rounds (A1, A2...): a short transition between them, a longer rest after each round. */
@@ -182,10 +223,20 @@ export interface WorkoutSet {
   bodyKg?: number; // bodyweight exercises: the share of body weight moved, from the weight on that day (loadKg is then the added load)
   completedAt: string;
   restSeconds: number | null; // measured rest before this set
-  /** A drop or rest-pause mini-set following the working set before it (not compared for progression). */
-  technique?: 'drop' | 'restPause';
+  /** A step chained to the working set before it (drop, rest-pause, myo-rep...): not compared for progression, counted apart. */
+  technique?: StepKind;
   /** What the plan asked of this set when it was logged, kept even if the plan changes later. */
-  target?: { setId?: string; kind?: SetTarget['kind'] | 'extension'; minReps: number; maxReps: number; rir: number; kg?: number | null; extensionId?: string };
+  target?: { setId?: string; kind?: SetTarget['kind'] | 'extension'; minReps: number; maxReps: number; rir: number; kg?: number | null; extensionId?: string; tempo?: string; holdSeconds?: [number, number]; rom?: 'lengthenedPartial'; variant?: string };
+  /** The exercise's place in the workout when the same exercise is in it more than once (Prescription.occurrence). */
+  instanceId?: string;
+  /** A timed hold: the seconds held (reps is then 0). */
+  seconds?: number;
+  /** The machine or equipment profile it was done on (equipment.ts): only sets on the same one are compared. */
+  profileId?: string;
+  /** Effort deliberately left unrated ("?"): rir is null and nothing is assumed in its place. */
+  rirUnknown?: true;
+  /** Mechanical drop: the variation done. */
+  variant?: string;
 }
 
 export interface Session {
@@ -212,9 +263,53 @@ export interface Session {
   adjustments?: { at: string; rule: string; exerciseId: string; text: string; accepted: boolean }[];
   /** Plan v2: coach rules from the plan (domain/rules.ts); they only suggest. */
   rules?: import('./rules.ts').Rule[];
-  /** Values being entered per exercise, kept so a closed app resumes exactly where it was. */
-  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: 'drop' | 'restPause'; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number }>;
+  /** Values being entered per exercise (by instance), kept so a closed app resumes exactly where it was. */
+  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number }>;
+  /** The plan as imported, before a training block adjusted it (sets, RIR, deload): blocks always start from it. */
+  base?: Prescription[];
+  /** The training block and week that shaped this plan. */
+  block?: { id: string; week: number };
 }
+
+/**
+ * A machine or piece of equipment as it is in your gym: the weights it can be set to, its settings and
+ * notes. Sets logged on it keep its id, and only sets on the same profile are compared.
+ */
+export interface EquipmentProfile {
+  id: string;
+  name: string; // "Cable stack, left"
+  gym?: string;
+  kind: 'stack' | 'plates' | 'dumbbells' | 'fixed' | 'other';
+  /** The weights it can be set to, in kg: a step from a start to an end, plus add-ons, or listed one by one. */
+  weights: { from: number; to: number; step: number; addOns?: number[] } | { list: number[] };
+  /** The setting names and values: seat 4, pad 2, pulley 12. */
+  settings?: Record<string, string>;
+  notes?: string;
+  /** Out of order or taken: the app says so and offers the alternatives. */
+  unavailable?: boolean;
+  createdAt: string;
+}
+
+/** Which profile an exercise uses, and whether the sets logged before it was set were on it. */
+export interface ProfileUse { profileId: string; includesEarlier: boolean }
+
+/**
+ * A training block over some weeks: per week a change in sets and in reps in reserve, an optional
+ * deload, priorities and a progression rule. Applied only to workouts not started, always from the
+ * plan as imported (Session.base), so it can be changed and applied again without stacking.
+ */
+export interface TrainingBlock {
+  id: string;
+  name: string;
+  from: string; // first Monday, YYYY-MM-DD
+  weeks: BlockWeek[];
+  /** By exercise id: how much the block needs it; optional ones are left out in a deload week. */
+  priorities: Record<string, 'essential' | 'high' | 'optional'>;
+  progression: ProgressionRule;
+  createdAt: string;
+  appliedFrom?: string; // the date the last apply started at (earlier workouts kept as they were)
+}
+export interface BlockWeek { setsDelta: number; rirDelta: number; deload: boolean; note?: string }
 
 /** A pace window in seconds per km: `fast` is the quickest allowed, `slow` the slowest (equal for one target). */
 export interface PaceRange { fast: number; slow: number }

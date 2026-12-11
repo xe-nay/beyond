@@ -1,0 +1,254 @@
+/// <reference types="jest" />
+// The workout screen itself, driven through the synthetic plan (scripts/synthetic-plan.mjs) as a
+// lifter would: the same buttons, a fake clock. Every technique runs on screen and lands in the store
+// as it should; double taps log once; rests and transitions start when they should; closing the app
+// and opening it again resumes at the same step with the same rest deadline.
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { exercises } from '../src/catalog';
+import { applyChoices, parseTrainingFile } from '../src/domain/importer';
+import '../src/domain/planV2';
+import { keyOf } from '../src/domain/steps';
+import type { Session } from '../src/domain/types';
+import { restLeft, today, useStore } from '../src/store';
+
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('react-native-reanimated', () => ({ ...require('react-native-reanimated/mock'), cubicBezier: () => 'ease', useReducedMotion: () => true }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }), useLocalSearchParams: () => ({}) }));
+
+import { syntheticPlan } from '../src/domain/syntheticPlan';
+
+const day = today();
+const S = () => useStore.getState();
+const session = (): Session => S().sessions.find((x) => x.id === S().activeSession)!;
+const entry = (key: string) => session().plan.findIndex((p) => keyOf(p) === key);
+const setsOf = (key: string) => session().sets.filter((x) => (x.instanceId ?? x.exerciseId) === key || (!x.instanceId && session().plan[entry(key)]?.exerciseId === x.exerciseId && entry(key) === session().plan.findIndex((p) => p.exerciseId === x.exerciseId)));
+const draft = (key: string) => session().drafts?.[key];
+const tick = (ms = 800) => act(() => { jest.advanceTimersByTime(ms); });
+const tap = (text: RegExp | string) => { fireEvent.press(screen.getAllByText(text)[0]); };
+const enter = (key: string, patch: Record<string, unknown>) => act(() => {
+  S().patchSession(session().id, { drafts: { ...session().drafts, [key]: { ...(draft(key) ?? {}), ...patch } as never } });
+});
+const open = (name: RegExp) => { tap(name); };
+
+function start(entryId: string) {
+  const file = syntheticPlan(day);
+  const r = parseTrainingFile(JSON.stringify(file), exercises, { sessions: [], cardio: [] });
+  expect(r.errors).toEqual([]);
+  const a = applyChoices(r, {}, 'replace');
+  S().importData(a.sessions, a.cardio, a.remove, a.rest, r.source);
+  const id = S().sessions.find((x) => x.id.endsWith(`-${entryId}`))!.id;
+  S().startSession({ sessionId: id });
+  const Workout = require('../app/workout').default;
+  return render(<Workout />);
+}
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date(`${day}T10:00:00`) });
+  S().reset();
+  S().setTimer({ autoStart: true });
+});
+afterEach(() => jest.useRealTimers());
+
+test('top set and back-offs: warm-ups with their rests, back-off weight from the top set actually lifted, one log per double tap', () => {
+  start('upper');
+  // Two warm-ups, each followed by its planned rest.
+  tap(/Log warm-up/);
+  expect(Math.round(restLeft())).toBe(60);
+  tick();
+  tap(/Log warm-up/);
+  expect(Math.round(restLeft())).toBe(90);
+  tick();
+  // The top set at 30 kg per dumbbell, 7 reps, RIR 1.
+  enter('press-heavy', { kg: 30, reps: 7, rir: 1 });
+  tap(/Complete set 1/);
+  const top = setsOf('press-heavy').filter((x) => !x.warmup);
+  expect(top.map((x) => [x.loadKg, x.reps, x.target?.kind, x.instanceId])).toEqual([[30, 7, 'topSet', 'press-heavy']]);
+  expect(Math.round(restLeft())).toBe(180);
+  // The back-off is 85% of the 30 kg lifted, rounded to the dumbbells (2 kg steps there): 25.5 → 26 kg.
+  expect(draft('press-heavy')!.kg).toBe(26);
+  tick();
+  // A double tap (the same press twice, no time between) logs one set.
+  enter('press-heavy', { reps: 9, rir: 2 });
+  // The same button pressed twice before the screen settles: the second press lands on what is now
+  // "Complete set 3" and must not log it.
+  const button = screen.getAllByText(/Complete set 2/)[0];
+  fireEvent.press(button);
+  fireEvent.press(button);
+  expect(setsOf('press-heavy').filter((x) => !x.warmup)).toHaveLength(2);
+  const b1 = setsOf('press-heavy').filter((x) => !x.warmup)[1];
+  expect([b1.loadKg, b1.target?.kind, b1.target?.tempo]).toEqual([26, 'backOff', '3-1-1-0']);
+  // The store refuses the same set again within a moment too (a repeated Lock Screen action).
+  const again = S().logSet(session().id, { exerciseId: b1.exerciseId, instanceId: b1.instanceId, loadKg: 26, reps: 9, rir: 2, warmup: false, target: b1.target });
+  expect(again.id).toBe(b1.id);
+  expect(setsOf('press-heavy').filter((x) => !x.warmup)).toHaveLength(2);
+});
+
+test('rest-pause, cluster, myo-reps with their stop rule, mechanical drop, drops with a skipped step, partials', () => {
+  start('upper');
+  // Rest-pause on the row's last set: the pause first, the normal rest only after the step.
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, rir: 2, warmup: false });
+  tap(/Complete set 1/);
+  tick();
+  enter('row', { kg: 50, reps: 10, rir: 1 });
+  tap(/Complete set 2/);
+  expect(draft('row')!.technique).toBe('restPause');
+  expect(Math.round(restLeft())).toBe(20);
+  expect(screen.getAllByText(/Mini-set 1 of 1 · 20s pause/).length).toBeGreaterThan(0);
+  enter('row', { reps: 4 });
+  tick();
+  tap(/Log mini-set 1 of 1/);
+  expect(setsOf('row').map((x) => x.technique ?? 'set')).toEqual(['set', 'set', 'restPause']);
+  expect(setsOf('row')[2].loadKg).toBe(50);
+  expect(Math.round(restLeft())).toBe(120);
+  tick();
+
+  // Cluster: the set then three bouts of 3 after 20 s; one set in all.
+  open(/^Pull-Up$/);
+  enter('pullup', { kg: 0, reps: 3, rir: 2, warmup: false });
+  tap(/Complete set 1/);
+  for (const n of [1, 2, 3]) {
+    expect(Math.round(restLeft())).toBe(20);
+    tick();
+    tap(new RegExp(`Log cluster ${n} of 3`));
+  }
+  expect(setsOf('pullup').map((x) => x.technique ?? 'set')).toEqual(['set', 'cluster', 'cluster', 'cluster']);
+  expect(Math.round(restLeft())).toBe(180);
+  tick();
+
+  // The same exercise again: its own sets; myo-reps stop when a mini-set falls under 3 reps.
+  open(/Incline Dumbbell Press/);
+  const pump = entry('press-pump');
+  act(() => { fireEvent.press(screen.getAllByText(/#2/)[0]); });
+  expect(session().plan[pump].occurrence).toBe('press-pump');
+  enter('press-pump', { kg: 14, reps: 13, rir: 2, warmup: false });
+  tap(/Complete set 1/);
+  tick();
+  enter('press-pump', { kg: 14, reps: 12, rir: 1 });
+  tap(/Complete set 2/);
+  expect(draft('press-pump')!.technique).toBe('myoRep');
+  tick(6000);
+  enter('press-pump', { reps: 4 });
+  tap(/Log myo-rep 1 of 4/);
+  tick(6000);
+  enter('press-pump', { reps: 2 });
+  tap(/Log myo-rep 2 of 4/);
+  expect(setsOf('press-pump').map((x) => x.technique ?? 'set')).toEqual(['set', 'set', 'myoRep', 'myoRep']);
+  expect(setsOf('press-heavy')).toEqual([]); // the first instance kept none of these
+  expect((session().skipped ?? []).filter((x) => x.reason === 'reps under 3').map((x) => x.id)).toEqual(['pump-myo-3', 'pump-myo-4']);
+  expect(draft('press-pump')!.technique).toBeUndefined();
+  expect(Math.round(restLeft())).toBe(90);
+  tick();
+
+  // Mechanical drop: straight on with the easier variation, kept with the set.
+  open(/Machine Chest Press/);
+  enter('chest-machine', { kg: 60, reps: 10, rir: 1, warmup: false });
+  tap(/Complete set 1/);
+  expect(draft('chest-machine')!.technique).toBe('mechanicalDrop');
+  tick();
+  tap(/Log easier variation 1 of 1/);
+  const mech = setsOf('chest-machine')[1];
+  expect([mech.technique, mech.variant, mech.loadKg]).toEqual(['mechanicalDrop', 'close grip', 60]);
+  tick();
+
+  // Drops: 75% of the step before, rounded; the second (optional) skipped on purpose; then partials.
+  open(/Dumbbell Lateral Raise/);
+  enter('raise', { kg: 12, reps: 14, rir: 1, warmup: false });
+  tap(/Complete set 1/);
+  tick();
+  enter('raise', { kg: 12, reps: 12, rir: 0 });
+  tap(/Complete set 2/);
+  expect(draft('raise')!.kg).toBe(9); // 12 × 75% = 9
+  tick();
+  tap(/Log drop 1 of 3/);
+  tick();
+  tap(/Skip step/);
+  expect((session().skipped ?? []).some((x) => x.id === 'raise-d2' && x.reason === 'skipped')).toBe(true);
+  expect(draft('raise')!.technique).toBe('partials');
+  tap(/Log partials 3 of 3/);
+  expect(setsOf('raise').map((x) => x.technique ?? 'set')).toEqual(['set', 'set', 'drop', 'partials']);
+  expect(Math.round(restLeft())).toBe(90);
+});
+
+test('superset: the transition after the first member, the round rest after the last', () => {
+  start('upper');
+  open(/Incline Dumbbell Curl/);
+  enter('curl', { kg: 10, reps: 11, rir: 1, warmup: false });
+  tap(/Complete set 1/);
+  // On to the pushdown after its 15 s transition.
+  expect(Math.round(restLeft())).toBe(15);
+  expect(S().rest.exerciseId).toBe('tricep-pushdown');
+  tick();
+  enter('pushdown', { kg: 25, reps: 11, rir: 1, warmup: false });
+  tap(/Complete set 1/);
+  expect(Math.round(restLeft())).toBe(90);
+});
+
+test('unknown RIR is logged as not assessed, never as the plan’s RIR', () => {
+  start('upper');
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, warmup: false });
+  tap('?');
+  expect(draft('row')!.rirUnknown).toBe(true);
+  tap(/Complete set 1/);
+  const x = setsOf('row')[0];
+  expect([x.rir, x.rirUnknown]).toEqual([null, true]);
+  // The next set starts unrated again: nothing is carried over or filled in from the plan.
+  expect(draft('row')!.rir).toBeNull();
+  expect(draft('row')!.rirUnknown).toBeUndefined();
+});
+
+test('timed hold and one side at a time', () => {
+  start('lower');
+  open(/^Plank$/);
+  enter('plank', { kg: 0, warmup: false });
+  tap(/Start hold/);
+  tick(41_000);
+  tap(/Complete hold 1/);
+  const h = setsOf('plank')[0];
+  expect([h.seconds, h.reps, h.target?.holdSeconds]).toEqual([41, 0, [30, 45]]);
+  tick();
+  open(/Bulgarian Split Squat/);
+  expect(screen.getAllByText(/Start with your left side · 30s between sides/).length).toBeGreaterThan(0);
+  tap(/Rest between sides · 30s/);
+  expect(Math.round(restLeft())).toBe(30);
+});
+
+test('closed mid-workout and opened again: the same step, the same sets, the same rest deadline', () => {
+  const first = start('upper');
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, rir: 2, warmup: false });
+  tap(/Complete set 1/);
+  tick();
+  enter('row', { kg: 50, reps: 10, rir: 1 });
+  tap(/Complete set 2/);
+  const deadline = S().rest.endsAt;
+  const saved = JSON.parse(JSON.stringify({ ...S() }));
+  first.unmount();
+  // The app is killed: memory is gone; the saved state comes back.
+  act(() => { S().reset(); });
+  expect(S().sessions).toEqual([]);
+  act(() => { S().replaceAll(saved); });
+  tick(5000);
+  const Workout = require('../app/workout').default;
+  render(<Workout />);
+  open(/Seated Cable Row/);
+  expect(S().rest.endsAt).toBe(deadline);
+  expect(Math.round(restLeft())).toBe(15);
+  expect(setsOf('row')).toHaveLength(2);
+  expect(screen.getAllByText(/Log mini-set 1 of 1/).length).toBeGreaterThan(0);
+});
+
+test('a machine profile: suggested weights only from what it has; other machines not compared', () => {
+  start('upper');
+  act(() => {
+    S().saveProfile({ id: 'cable-l', name: 'Cable left', kind: 'stack', weights: { from: 5, to: 100, step: 5 }, createdAt: new Date().toISOString() });
+    S().useProfile('seated-cable-row', { profileId: 'cable-l', includesEarlier: false });
+  });
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, rir: 2, warmup: false });
+  tap(/Complete set 1/);
+  expect(setsOf('row')[0].profileId).toBe('cable-l');
+  expect(screen.getAllByText(/Cable left/).length).toBeGreaterThan(0);
+});

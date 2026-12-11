@@ -7,6 +7,13 @@
 // joint actions and published comparisons (mostly EMG and a few growth studies), not a measure of where
 // muscle grows. An exercise with nothing mapped is counted as unknown, never as zero.
 //
+// Each role says how it is known: its confidence (high only for a growth study comparing exactly that;
+// moderate for muscle-activity studies, which show where work goes, not where muscle grows; low for
+// joint-action reasoning and the catalog's own lists), the evidence behind it (EVIDENCE, each checked
+// against its published abstract, or marked unverified) and whether it was verified. Stabilizers hold
+// a joint or the trunk still while others move it: listed apart and never counted as sets. No
+// activation percentages are given anywhere: the studies do not support turning them into set counts.
+//
 // Counting follows the handoff's rules: a working set counts once in the session total; once for each
 // muscle it works directly (primary) or indirectly (secondary); a parent group (chest, triceps) once
 // per set even when the set works two of its regions; warm-ups never; drop and rest-pause steps apart.
@@ -71,9 +78,51 @@ const ONE: Partial<Record<Part, Muscle>> = {
   calves: 'gastrocnemius', soleus: 'soleus', tibialis: 'tibialis', neck: 'neck',
 };
 
-export type Role = 'primary' | 'secondary';
-export interface MuscleRole { muscle: Muscle; role: Role; confidence: 'study' | 'anatomy' | 'catalog'; why: string }
+export type Role = 'primary' | 'secondary' | 'stabilizer';
+/** How the role is known: a growth (hypertrophy) study, a muscle-activity study, joint actions, or the catalog's muscle lists. */
+export type Basis = 'hypertrophy' | 'activation' | 'anatomy' | 'catalog';
+export interface MuscleRole {
+  muscle: Muscle;
+  role: Role;
+  /** Kept for older readers: 'study' when a study is behind it. */
+  confidence: 'study' | 'anatomy' | 'catalog';
+  /** high: a growth study of this comparison; moderate: activity studies; low: reasoning or catalog lists. */
+  level: 'high' | 'moderate' | 'low';
+  basis: Basis;
+  /** The study behind it (a key of EVIDENCE), when there is one. */
+  evidence?: EvidenceKey;
+  /** verified: the study's abstract was checked for this claim; unverified: named but not checked; derived: no study, joint actions. */
+  verification: 'verified' | 'unverified' | 'derived';
+  /** Which part of the muscle or which position it favours, in words, when the evidence says so. */
+  emphasis?: string;
+  why: string;
+}
 export interface MuscleMap { version: string; roles: MuscleRole[]; source: string | null }
+
+export type EvidenceKey = 'maeo2023' | 'kinoshita2023' | 'rodriguezRidao2020' | 'ema2016' | 'campos2020';
+/**
+ * The studies the mapping leans on, each checked against its published abstract on 11 December 2026:
+ * what it measured, and so how far it can be trusted. Activity (EMG) shows where work goes during the
+ * exercise; only growth studies show where muscle was gained.
+ */
+export const EVIDENCE: Record<EvidenceKey, { cite: string; id: string; measured: 'hypertrophy' | 'activation'; finding: string; checked: string }> = {
+  maeo2023: { cite: 'Maeo S. et al. 2023, Eur J Sport Sci 23(7):1240–1250', id: 'PMID 35819335', measured: 'hypertrophy', finding: 'Overhead cable elbow extensions grew the triceps long head about 1.5 times as much as the same exercise with the arm at the side (12 weeks, MRI).', checked: '2026-12-11' },
+  kinoshita2023: { cite: 'Kinoshita M. et al. 2023, Front Physiol 14:1272106', id: 'doi:10.3389/fphys.2023.1272106', measured: 'hypertrophy', finding: 'Standing calf raises grew the gastrocnemius far more than seated ones; soleus growth was similar (12 weeks, MRI).', checked: '2026-12-11' },
+  rodriguezRidao2020: { cite: 'Rodríguez-Ridao D. et al. 2020, Int J Environ Res Public Health 17(19):7339', id: 'PMID 33049982', measured: 'activation', finding: 'Upper (clavicular) chest activity peaked at a 30° bench; the middle and lower parts at 0°; past 45° the front delts took over (EMG at 60% 1RM).', checked: '2026-12-11' },
+  ema2016: { cite: 'Ema R. et al. 2016, Eur J Appl Physiol 116:1031–1041', id: 'doi:10.1007/s00421-016-3363-5', measured: 'activation', finding: 'The rectus femoris works much more in knee extensions than in the leg press; the vasti alike in both (EMG).', checked: '2026-12-11' },
+  campos2020: { cite: 'Campos Y.A.C. et al. 2020, J Hum Kinet', id: 'J Hum Kinet 2020 (deltoid portions in resistance-trained men)', measured: 'activation', finding: 'Shoulder press: front delt most; lateral raise and shoulder press: side delt more than bench press or flys (EMG).', checked: '2026-12-11' },
+};
+
+/** The evidence a body-map rule names (anatomy.ts source text), when it is one checked here. */
+const evidenceOf = (source: string | null): EvidenceKey | undefined => {
+  if (!source) return undefined;
+  if (/Maeo/.test(source)) return 'maeo2023';
+  if (/Kinoshita/.test(source)) return 'kinoshita2023';
+  if (/Rodr[ií]guez-Ridao/.test(source) && !/Earlier studies/.test(source)) return 'rodriguezRidao2020';
+  if (/Ema et al/.test(source)) return 'ema2016';
+  if (/Campos/.test(source)) return 'campos2020';
+  return undefined;
+};
 
 /** Which regions an exercise works and how (primary or secondary), with how sure and why; null when unknown. */
 export function muscleMap(e: Exercise | undefined, attachment?: string): MuscleMap | null {
@@ -82,9 +131,20 @@ export function muscleMap(e: Exercise | undefined, attachment?: string): MuscleM
   const name = e.name.toLowerCase();
   const has = (re: RegExp) => re.test(name);
   const roles = new Map<Muscle, MuscleRole>();
-  const put = (m: Muscle, role: Role, confidence: MuscleRole['confidence'], why: string) => {
+  const ev = evidenceOf(a.source);
+  const rank: Record<Role, number> = { primary: 3, secondary: 2, stabilizer: 1 };
+  const put = (m: Muscle, role: Role, confidence: MuscleRole['confidence'], why: string, emphasis?: string) => {
     const was = roles.get(m);
-    if (!was || (was.role === 'secondary' && role === 'primary')) roles.set(m, { muscle: m, role, confidence, why });
+    if (was && rank[was.role] >= rank[role]) return;
+    // What backs it: the checked study when the rule names one, else joint actions or the catalog's list.
+    const study = confidence === 'study' ? ev : undefined;
+    const basis: Basis = study ? EVIDENCE[study].measured : confidence === 'study' ? 'activation' : confidence === 'anatomy' ? 'anatomy' : 'catalog';
+    roles.set(m, {
+      muscle: m, role, confidence, basis, why,
+      level: study && EVIDENCE[study].measured === 'hypertrophy' ? 'high' : confidence === 'study' ? 'moderate' : 'low',
+      verification: study ? 'verified' : confidence === 'study' ? 'unverified' : 'derived',
+      ...(study ? { evidence: study } : {}), ...(emphasis ? { emphasis } : {}),
+    });
   };
   const sure: MuscleRole['confidence'] = a.source ? 'study' : 'catalog';
   for (const [part, level] of a.parts) {
@@ -92,7 +152,7 @@ export function muscleMap(e: Exercise | undefined, attachment?: string): MuscleM
     if (part === 'lowerChest') {
       // The sternal head works in flat pressing and flys; decline and dips favour the costal (lowest) fibres.
       if (has(/decline|\bdips?\b|high[- ]to[- ]low/)) {
-        put('chest-costal', role, 'study', 'Decline, dips and high-to-low cable lines favour the lowest chest fibres.');
+        put('chest-costal', role, 'study', 'Decline, dips and high-to-low cable lines favour the lowest chest fibres.', 'lowest fibres');
         put('chest-sternal', 'secondary', 'anatomy', 'The mid chest still works in a decline press.');
       } else put('chest-sternal', role, sure, 'Flat pressing and flys work the mid (sternal) chest most.');
       continue;
@@ -102,7 +162,7 @@ export function muscleMap(e: Exercise | undefined, attachment?: string): MuscleM
       // 2023); pressing and pushdowns lean on the lateral and medial heads.
       // Extensions only: an overhead press straightens the elbow too, but is a press (below).
       if (has(/french|skull/) || (has(/extension|triceps?\b/) && has(/overhead|over[- ]head|behind[- ]the[- ]head|lying/) && !has(/press/))) {
-        put('triceps-long', role, 'study', 'Overhead and lying extensions stretch the long head (Maeo et al. 2023).');
+        put('triceps-long', role, 'study', 'Overhead and lying extensions stretch the long head (Maeo et al. 2023).', 'stretched (arm overhead)');
         put('triceps-lateral-medial', 'secondary', 'anatomy', 'The other heads extend the elbow too.');
       } else if (has(/pushdown|push[- ]down|press[- ]?down|kickback|press|dip|push[- ]?up/)) {
         put('triceps-lateral-medial', role, 'anatomy', 'Pressing and pushdowns lean on the lateral and medial heads.');
@@ -114,15 +174,36 @@ export function muscleMap(e: Exercise | undefined, attachment?: string): MuscleM
       continue;
     }
     const m = ONE[part];
-    if (m) put(m, role, a.source && level >= 2 ? 'study' : 'catalog', a.note && level >= 2 ? a.note : `From the exercise's ${level >= 3 ? 'main' : 'helping'} muscles.`);
+    if (m) put(m, role, a.source && level >= 2 ? 'study' : 'catalog', a.note && level >= 2 ? a.note : `From the exercise's ${level >= 3 ? 'main' : 'helping'} muscles.`, m === 'chest-clavicular' && part === 'upperChest' && level >= 3 ? 'upper fibres (incline about 30°)' : m === 'gastrocnemius' && level >= 3 ? 'knee straight' : m === 'soleus' && level >= 3 ? 'knee bent' : undefined);
   }
-  return roles.size ? { version: TAXONOMY_VERSION, roles: [...roles.values()], source: a.source } : null;
+  if (!roles.size) return null;
+  // Stabilizers: muscles that hold the trunk or a joint while the movers work. Joint-action reasoning
+  // only (low confidence); listed apart and never counted as sets.
+  const free = !['machine', 'cable', 'smith'].includes(e.equipment);
+  const stab = (m: Muscle, why: string) => put(m, 'stabilizer', 'anatomy', why);
+  const standing = !/seated|lying|bench|incline|decline|machine|supported|chest[- ]supported|prone|kneeling/.test(name);
+  if (free && has(/squat|deadlift|lunge|split squat|step[- ]up|good morning|romanian|\brdl\b|clean|snatch|thruster|carry|farmer/)) {
+    stab('erectors', 'The back muscles keep the spine still under the load.');
+    stab('rectus-abdominis', 'The abs brace the trunk under the load.');
+    stab('obliques', 'The obliques brace the trunk and stop it twisting.');
+  }
+  if (free && standing && has(/overhead press|shoulder press|military press|push press|arnold/)) {
+    stab('rectus-abdominis', 'Standing, the abs keep the ribs down while pressing overhead.');
+    stab('erectors', 'Standing, the back muscles hold the trunk upright under the bar.');
+  }
+  if (has(/bench press|chest press|push[- ]?up|dumbbell press|\bdips?\b|overhead press|shoulder press|military press/)) stab('teres-cuff', 'The rotator cuff keeps the upper arm centred in the shoulder while pressing.');
+  if (has(/push[- ]?up|plank|ab wheel|rollout/)) stab('rectus-abdominis', 'The abs hold the body in a straight line.');
+  if (free && has(/bent[- ]over|pendlay|t[- ]bar|yates|good morning|romanian|\brdl\b|deadlift/)) stab('erectors', 'Bent over, the back muscles hold the trunk still.');
+  if (has(/deadlift|row|pull[- ]?up|chin[- ]?up|pulldown|shrug|carry|farmer|hang/)) stab('brachioradialis-flexors', 'The forearm flexors hold the grip.');
+  if (has(/single[- ]leg|one[- ]leg|lunge|split squat|bulgarian|step[- ]up|pistol/)) stab('glute-med-min', 'On one leg, the side glutes keep the hips level.');
+  return { version: TAXONOMY_VERSION, roles: [...roles.values()], source: a.source };
 }
 
 // ---------------------------------------------------------------------------------------------------
 // Weekly counts
 
-export interface Count { direct: number; secondary: number; extensions: number }
+/** Sets where a muscle works directly, helps (secondary), holds still (stabilizer: never in totals), and chained steps apart. */
+export interface Count { direct: number; secondary: number; extensions: number; stabilizer: number }
 export interface Coverage {
   version: string;
   /** Working sets in the range, each once (warm-ups and chained steps left out). */
@@ -141,7 +222,7 @@ export interface Coverage {
   cardioDays: number[];
 }
 
-const zero = (): Count => ({ direct: 0, secondary: 0, extensions: 0 });
+const zero = (): Count => ({ direct: 0, secondary: 0, extensions: 0, stabilizer: 0 });
 const weekday = (date: string) => (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
 
 /**
@@ -172,6 +253,7 @@ export function coverage(sessions: Session[], cardio: CardioSession[], from: str
     const regions = new Map<Region, Role>();
     for (const r of m.roles) {
       const c = (out.byMuscle[r.muscle] ??= zero());
+      if (r.role === 'stabilizer') { c.stabilizer += n; continue; }
       if (r.role === 'primary') { c.direct += n; c.extensions += ext; } else c.secondary += n;
       const parent = MUSCLES[r.muscle].parent;
       if (r.role === 'primary' || !regions.has(parent)) regions.set(parent, regions.get(parent) === 'primary' ? 'primary' : r.role);

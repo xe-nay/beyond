@@ -8,6 +8,8 @@ import Animated, { FadeInDown, FadeOutDown, LinearTransition, useReducedMotion }
 
 import { exercise } from '../catalog';
 import { straight, warmupAhead } from '../domain/calc';
+import { setsOf } from '../domain/steps';
+import type { Session } from '../domain/types';
 import { elapsed, formatClock, phaseTitle, position, timeline } from '../domain/intervals';
 import { settingsText } from '../domain/machines';
 import { useStore } from '../store';
@@ -17,13 +19,13 @@ import { Icon } from './Icon';
 import { Press, Ring, T } from './ui';
 
 /** The exercise to do next: the first one in the plan with sets still to go. */
-export function currentExercise(session: { plan: { exerciseId: string; sets: number }[]; sets: { exerciseId: string; warmup: boolean }[] }) {
-  for (const p of session.plan) {
-    const done = straight(session.sets as any).filter((x) => x.exerciseId === p.exerciseId).length;
-    if (done < p.sets) return { exerciseId: p.exerciseId, set: done + 1, of: p.sets };
+export function currentExercise(session: Pick<Session, 'plan' | 'sets'>) {
+  for (const [i, p] of session.plan.entries()) {
+    const done = straight(setsOf(session, i)).length;
+    if (done < p.sets) return { exerciseId: p.exerciseId, index: i, set: done + 1, of: p.sets };
   }
   const last = session.sets[session.sets.length - 1];
-  return last ? { exerciseId: last.exerciseId, set: 0, of: 0 } : null;
+  return last ? { exerciseId: last.exerciseId, index: -1, set: 0, of: 0 } : null;
 }
 
 export function useLiveSession() {
@@ -67,7 +69,7 @@ export function WorkoutDock() {
     const resting = rest.endsAt !== null || rest.paused !== null;
     const now = currentExercise(session);
     const name = now ? exercise(now.exerciseId)?.name ?? '' : session.name;
-    const warm = now?.of ? warmupAhead(session, now.exerciseId, useStore.getState().sessions.filter((x) => x.finishedAt)) : null;
+    const warm = now?.of ? warmupAhead(session, now.index, useStore.getState().sessions.filter((x) => x.finishedAt)) : null;
     if (resting) {
       const remaining = rest.endsAt ? Math.max(0, (rest.endsAt - Date.now()) / 1000) : (rest.paused ?? 0) / 1000;
       body = (

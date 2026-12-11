@@ -1,0 +1,177 @@
+# Beyond 2.0 on screen: the synthetic plan (src/domain/syntheticPlan.ts, every technique) imported from
+# a beyond://import link (CI passes it in V2_URL), then each kind of set on the workout screen, the app
+# closed and opened again mid-workout, muscle coverage, measurements, machines, training blocks and the
+# AI export. Screenshots 40-59; the same flow runs on the iPhone 14 Pro Max and on a small iPhone SE.
+appId: app.beyond.fitness
+name: Beyond 2.0 techniques
+---
+- launchApp
+- openLink: ${V2_URL}
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: ".*Upper · every technique.*"
+- takeScreenshot: 40-import-preview
+- tapOn: "Replace this period"
+- scrollUntilVisible:
+    element: "(.*, )?Replace with.*"
+    direction: DOWN
+- takeScreenshot: 41-import-preview-entries
+- tapOn: "(.*, )?Replace with.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Replace anyway"
+    optional: true
+
+# Today: the workout with its sets and steps; start it.
+- tapOn: "Today"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: ".*Upper · every technique.*"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Start workout"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 42-today-planned-v2
+- tapOn: "Start workout"
+- waitForAnimationToEnd
+
+# Top set and back-offs: each set's own target, tempo, warm-ups with their rests.
+- assertVisible: ".*Log warm-up.*"
+- takeScreenshot: 43-top-set-and-back-offs
+- repeat:
+    while:
+      visible: ".*Log warm-up.*"
+    times: 3
+    commands:
+      - tapOn: ".*Log warm-up.*"
+      - tapOn:
+          text: "(.*, )?Skip rest"
+          optional: true
+- tapOn: ".*Complete set 1.*"
+- tapOn:
+    text: "(.*, )?Skip rest"
+    optional: true
+- takeScreenshot: 44-back-off-from-top-set
+
+# Rest-pause: the pause, then the mini-set, then the normal rest.
+- tapOn:
+    text: ".*Seated Cable Row.*"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: ".*Complete set 1.*"
+- tapOn:
+    text: "(.*, )?Skip rest"
+    optional: true
+- tapOn: ".*Complete set 2.*"
+- assertVisible: ".*Mini-set 1 of 1.*"
+- takeScreenshot: 45-rest-pause
+- tapOn: "Log .*mini-set 1 of 1.*"
+- tapOn:
+    text: "(.*, )?Skip rest"
+    optional: true
+
+# Cluster set: three more bouts of three after 20 s.
+- tapOn:
+    text: ".*Pull-Up.*"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: ".*Complete set 1.*"
+- assertVisible: "Log .*cluster 1 of 3.*"
+- takeScreenshot: 46-cluster
+- tapOn:
+    text: "(.*, )?Skip rest"
+    optional: true
+
+# The same exercise again, with myo-reps.
+- tapOn: ".*#2.*"
+- waitForAnimationToEnd
+- takeScreenshot: 47-same-exercise-twice
+
+# Drops then partials.
+- tapOn:
+    text: ".*Dumbbell Lateral Raise.*"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: ".*Complete set 1.*"
+- tapOn:
+    text: "(.*, )?Skip rest"
+    optional: true
+- tapOn: ".*Complete set 2.*"
+- assertVisible: "Log .*drop 1 of 3.*"
+- takeScreenshot: 48-drop-chain
+- tapOn: "Log .*drop 1 of 3.*"
+- takeScreenshot: 49-drop-chain-second-step
+
+# RIR: "?" for not assessed.
+- tapOn: "Not assessed"
+- takeScreenshot: 50-rir-not-assessed
+
+# Superset: the transition timer to the second member.
+- tapOn:
+    text: ".*Incline Dumbbell Curl.*"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: ".*Complete set 1.*"
+- takeScreenshot: 51-superset-transition
+
+# Closed and opened again mid-workout: the same step and the rest still counting.
+- stopApp
+- launchApp
+- openLink: "beyond://workout"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 52-restored-after-close
+
+# Muscle coverage, planned and done.
+- tapOn: "Close the workout"
+- waitForAnimationToEnd
+- openLink: "beyond://coverage"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 53-coverage-done
+- tapOn: "Planned"
+- takeScreenshot: 54-coverage-planned
+- scrollUntilVisible:
+    element: "Day by day"
+    direction: DOWN
+- takeScreenshot: 55-coverage-days
+
+# Measurements, machines, training blocks and the AI export.
+- openLink: "beyond://body-entry"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: ".*Left & right, skinfolds.*"
+    direction: DOWN
+- tapOn: ".*Left & right, skinfolds.*"
+- waitForAnimationToEnd
+- takeScreenshot: 56-measurements
+- openLink: "beyond://equipment"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 57-machines
+- openLink: "beyond://blocks"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- tapOn: "New block"
+- waitForAnimationToEnd
+- takeScreenshot: 58-training-block
+- openLink: "beyond://coach-export"
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 59-ai-export

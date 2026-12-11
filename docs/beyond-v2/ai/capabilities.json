@@ -1,0 +1,131 @@
+{
+  "format": "beyond-capabilities",
+  "planVersions": [
+    1,
+    2
+  ],
+  "patchVersions": [
+    1
+  ],
+  "coachExportVersions": [
+    1
+  ],
+  "catalogVersion": "beyond-catalog-1439",
+  "taxonomy": "beyond-muscles-2",
+  "features": [
+    "strength.perSetTargets",
+    "strength.topSet",
+    "strength.backOff",
+    "strength.hold",
+    "strength.tempo",
+    "strength.lengthenedPartials",
+    "load.auto",
+    "load.fixedKg",
+    "load.relative",
+    "extension.dropSet",
+    "extension.restPause",
+    "extension.myoReps",
+    "extension.cluster",
+    "extension.mechanicalDrop",
+    "extension.partials",
+    "group.superset",
+    "group.giantSet",
+    "group.circuit",
+    "exercise.repeatInEntry",
+    "exercise.unilateral",
+    "exercise.progressionRule",
+    "warmups.percent",
+    "exercise.setup",
+    "exercise.alternatives",
+    "exercise.priority",
+    "rules.suggestOnly",
+    "patch.replaceExercise",
+    "patch.replaceSet",
+    "patch.addExtension",
+    "patch.removeExtension",
+    "cardio.machines",
+    "cardio.segments",
+    "cardio.gpsPace",
+    "rest.days",
+    "history.v1Performed",
+    "unilateral.sides",
+    "log.actualRirUnknown",
+    "equipment.profiles",
+    "blocks.mesocycle"
+  ],
+  "stepTypes": [
+    "dropSet",
+    "restPause",
+    "myoReps",
+    "cluster",
+    "mechanicalDrop",
+    "partials"
+  ],
+  "setTypes": [
+    "working",
+    "topSet",
+    "backOff"
+  ],
+  "loadModes": [
+    "auto",
+    "fixedKg",
+    "relative"
+  ],
+  "progressionRules": [
+    "rir",
+    "double",
+    "reps",
+    "fixed"
+  ],
+  "limits": {
+    "fileChars": 2000000,
+    "entries": 366,
+    "exercisesPerEntry": 100,
+    "workingSetsPerExercise": 10,
+    "warmupsPerExercise": 6,
+    "stepsWrittenPerSet": 5,
+    "stepsPerSetExpanded": 10,
+    "groupsPerEntry": 50,
+    "membersPerGroup": [
+      2,
+      10
+    ],
+    "rounds": [
+      1,
+      10
+    ],
+    "reps": [
+      1,
+      50
+    ],
+    "rir": [
+      0,
+      5
+    ],
+    "restSeconds": [
+      15,
+      600
+    ],
+    "holdSeconds": [
+      1,
+      600
+    ],
+    "kg": [
+      0,
+      2000
+    ],
+    "relativePercent": [
+      1,
+      200
+    ],
+    "rules": 20,
+    "patchOperations": 100
+  },
+  "notSupported": [
+    "uneven superset rounds",
+    "distance sets",
+    "AMRAP sets",
+    "the app timing reps to a tempo",
+    "results in a version 2 plan (use version 1 \"performed\")"
+  ]
+}

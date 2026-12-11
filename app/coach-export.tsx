@@ -26,7 +26,7 @@ export default function CoachExport() {
     to.setDate(to.getDate() + 14); // two weeks of plan ahead
     return { from: today(from), to: today(to) };
   }, [weeks]);
-  const make = () => JSON.stringify(buildCoachExport({ profile: s.profile, sessions: s.sessions, cardio: s.cardio, body: s.body, checks: s.checks, entries: s.entries, planFiles: s.planFiles, exercises }, range.from, range.to, mods), null, 1);
+  const make = () => JSON.stringify(buildCoachExport({ profile: s.profile, sessions: s.sessions, cardio: s.cardio, body: s.body, checks: s.checks, entries: s.entries, planFiles: s.planFiles, exercises, equipmentProfiles: s.equipmentProfiles, profileUse: s.profileUse, blocks: s.blocks }, range.from, range.to, mods), null, 1);
   const count = useMemo(() => {
     const x = s.sessions.filter((y) => y.date >= range.from && y.date <= today() && (y.finishedAt || y.sets.length));
     return { workouts: x.length, sets: x.reduce((n, y) => n + y.sets.length, 0) };

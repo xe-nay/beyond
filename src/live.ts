@@ -8,6 +8,7 @@ import { exercise } from './catalog';
 import { currentExercise } from './components/WorkoutDock';
 import { straight, warmupAhead } from './domain/calc';
 import { targetAt } from './domain/planV2';
+import { keyOf, setsOf, STEP_NAMES } from './domain/steps';
 import { elapsed, phaseTitle, position, timeline } from './domain/intervals';
 import { formatWeight } from './domain/plates';
 import type { Session } from './domain/types';
@@ -25,25 +26,28 @@ const ACTIVITY: Record<string, string> = { Running: 'figure.run', Walking: 'figu
  */
 export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Session[] = []): string {
   const now = currentExercise(session);
-  const p = now && session.plan.find((x) => x.exerciseId === now.exerciseId);
+  const p = now && session.plan[now.index];
   if (!now || !p || !now.of) return '';
-  const d = session.drafts?.[p.exerciseId];
+  const d = session.drafts?.[keyOf(p)];
 
   const w = (kg: number) => `${formatWeight(kg, unit)} ${unit}${d?.implements === 2 ? ' each' : ''}`;
   if (d?.technique) {
     const n = d.count ?? p.technique?.count ?? 1;
-    return d.technique === 'drop' ? `Drop ${d.step ?? 1} of ${n} · ${w(d.kg)} · close to failure` : `Rest-pause ${d.step ?? 1} of ${n} · ${w(d.kg)} · as many as clean`;
+    const name = d.technique === 'restPause' ? 'Rest-pause' : STEP_NAMES[d.technique];
+    return d.technique === 'drop' ? `Drop ${d.step ?? 1} of ${n} · ${w(d.kg)} · close to failure` : `${name} ${d.step ?? 1} of ${n} · ${w(d.kg)} · as many as clean`;
   }
-  const warm = warmupAhead(session, p.exerciseId, history);
+  const warm = warmupAhead(session, now.index, history);
   if (warm) return `Warm-up ${warm.n} of ${warm.of} · ${d?.kg ? `${w(d.kg)} × ${warm.reps}` : `${warm.reps} reps, light`}`;
   if (d?.warmup) return `Warm-up · ${w(d.kg)} × ${d.reps}`;
-  const done = straight(session.sets.filter((x) => x.exerciseId === p.exerciseId)).length;
-  // Plan v2: the set's own target (a top set, a back-off).
+  const done = straight(setsOf(session, now.index)).length;
+  // Plan v2: the set's own target (a top set, a back-off, a hold).
   const t = targetAt(p, Math.min(done, p.sets - 1));
   const kindWord = t.kind === 'topSet' ? 'Top set' : t.kind === 'backOff' ? 'Back-off' : 'Set';
   const head = `${kindWord} ${Math.min(done + 1, p.sets)} of ${p.sets}`;
-  const range = t.minReps === t.maxReps ? `${t.minReps}` : `${t.minReps}–${t.maxReps}`;
-  return d && d.kg > 0 ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${t.rir}` : `${head} · ${range} reps · RIR ${t.rir}`;
+  const range = t.hold ? `${t.hold.minSeconds === t.hold.maxSeconds ? t.hold.minSeconds : `${t.hold.minSeconds}–${t.hold.maxSeconds}`} s hold` : t.minReps === t.maxReps ? `${t.minReps}` : `${t.minReps}–${t.maxReps}`;
+  const tempo = t.tempo ? ` · tempo ${t.tempo}` : '';
+  if (t.hold) return `${head} · ${d && d.kg > 0 ? `${w(d.kg)} · ` : ''}${range}${tempo}`;
+  return d && d.kg > 0 ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${t.rir}${tempo}` : `${head} · ${range} reps · RIR ${t.rir}${tempo}`;
 }
 
 export function liveState(s: State): { name: string; state: LiveState } | null {
@@ -72,7 +76,7 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
   const now = currentExercise(session);
   const name = now ? exercise(now.exerciseId)?.name ?? '' : '';
   const history = s.sessions.filter((x) => x.finishedAt);
-  const warm = now?.of ? warmupAhead(session, now.exerciseId, history) : null;
+  const warm = now?.of ? warmupAhead(session, now.index, history) : null;
   const next = warm ? ` · warm-up ${warm.n} of ${warm.of}` : now?.of ? ` · set ${now.set} of ${now.of}` : '';
   if (s.rest.endsAt || s.rest.paused !== null) {
     return {

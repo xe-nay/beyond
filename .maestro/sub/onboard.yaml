@@ -1,0 +1,20 @@
+# First run on a fresh simulator, as in journey.yaml: name, goal, week, about you, then the program.
+# Used before the Beyond 2.0 flow on the small-screen simulator.
+appId: app.beyond.fitness
+name: First run only
+---
+- launchApp:
+    clearState: true
+- tapOn: "Your name"
+- inputText: "Test"
+- repeat:
+    while:
+      notVisible: ".*Build my program.*"
+    times: 8
+    commands:
+      - tapOn: "Continue"
+      - waitForAnimationToEnd
+- tapOn: ".*Build my program.*"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 15000

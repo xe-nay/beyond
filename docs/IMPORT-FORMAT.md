@@ -16,12 +16,12 @@ A file is one version or the other. For a plan, write version 2 (section 4). For
 - Give every entry a date in YYYY-MM-DD. If I say "last Monday" or "three weeks ago", work out the real date; if you do not know today's date, ask me before writing the file.
 - Use exercise names as I say them, with the equipment when it matters ("Dumbbell Bench Press", "Cable Lateral Raise"). If I gave you Beyond's exercise list, copy names exactly from it. In a version 2 file names must be exact catalog names (or catalog ids in "exerciseId"): if you do not have the list, ask me for it (Import > Copy exercise names) before writing the file.
 - For a plan, write version 2 (section 4) with a "revision" number; for results, version 1 with "performed" (section 5). Never mix them in one file.
-- When the plan needs top and back-off sets, relative loads, drops or rest-pause on a particular set, or supersets with timed transitions, write them with the version 2 fields in section 4, not in notes.
-- Use only the fields and values this guide lists. If something I ask for has no field here (tempo, clusters, myo-reps, timed holds, uneven superset rounds), say so in one sentence before the JSON and leave it out of the file, instead of inventing a field.
+- When the plan needs top and back-off sets, relative loads, drops, rest-pause, myo-reps, cluster sets, mechanical drops, partials, tempo, timed holds, one side at a time, the same exercise twice, or supersets with timed transitions, write them with the version 2 fields in section 4, not in notes.
+- Use only the fields and values this guide lists. If something I ask for has no field here (uneven superset rounds, distance or AMRAP sets, sets timed by the app), say so in one sentence before the JSON and leave it out of the file, instead of inventing a field.
 - Make a new file "id" for every file, unless I ask you to correct a file you already gave me: then keep the same file id and entry ids.
 - For a plan, give every date of its period an entry: a workout, a cardio session or a rest day ("type": "rest").
 - For cardio, put every pace in the pace fields (workPace, recoveryPace, warmupPace, cooldownPace) as minutes:seconds per km, a window "7:15-8:15" or one value "7:30". Follow the checklist at the end of section 8.
-- For strength, use the set types in section 4 when the plan calls for them: supersets and giant sets ("superset" letters), drop sets and rest-pause ("technique"). Put them where they make sense (usually the last set of an isolation exercise), not everywhere.
+- For strength, use the set types in section 4 when the plan calls for them (groups, and steps chained to a set: drops, rest-pause, myo-reps, clusters, mechanical drops, partials). Put them where they make sense (usually the last set of an isolation exercise), not everywhere. Version 1 files use "superset" letters and "technique" instead (section 4b).
 - When a cardio session changes as it goes (a treadmill at one incline then another, an incline or level pyramid, a ride with different climbs, a run that speeds up), write it with "segments" (section 8), one segment per change, on any machine or none. Do not split it into several entries or flatten it to one setting.
 
 
@@ -138,29 +138,39 @@ Each exercise lists its working sets one by one, in order. Every object must hav
 Exercise fields:
 - id (required): the exercise's id inside this entry. Groups and patches point to it.
 - name (required) and exerciseId (optional): the exact catalog name, and optionally its catalog id; they must agree. No close matches: a name that is not exact is an error that names the closest catalog exercise.
-- One catalog exercise once per entry (for more sets, add sets).
+- The same catalog exercise may appear more than once in an entry (a heavy bench press first, a lighter one later): give each its own id. Each one keeps its own sets, targets and history; the second never borrows the first one's weights.
 - priority (optional): "essential", "high" or "optional". "Optional" exercises can be left out in one tap when short on time; nothing is skipped by default.
 - setup (optional): benchAngleDeg (0 to 90), grip (text), equipmentProfileId (an id you choose for a machine or gym), attachment (lat pulldowns and seated cable rows, the values in section 4b).
 - notes (optional): shown under the exercise.
 - warmups (optional, up to 6): percent of the first working set's weight (1 to 100), reps (1 to 50), restSeconds (0 to 600) after it. Leave out for no warm-up.
 - workingSets (required, 1 to 10): the sets below.
 - alternatives (optional, up to 10): exact names to switch to, each with a reason ("equipmentUnavailable", "preference", "discomfort" or your own words) and "loadMode": "independent" (weights never carry over between exercises). They are offered first on the workout's Swap screen.
+- unilateral (optional): one side at a time, { "startSide": "left" | "right" | "weaker", "sideRestSeconds": 0 to 180 }. "weaker" starts with the side that did fewer reps last time. Left and right are logged on the same set.
+- progression (optional): how the start weight moves next time: "rir" (the app's rule, the default: reps and RIR set the weight), "double" (same weight until every set reaches the top of the range), "reps" (the weight stays, reps go up) or "fixed" (the plan's weights, nothing suggested).
 
-Working set fields (all required except extensions):
+Working set fields (all required except extensions, tempo, hold and rangeOfMotion):
 - id: unique in the entry.
 - type: "working", "topSet" (the heaviest, usually first) or "backOff" (lighter sets after it).
 - load: how the weight is chosen:
   - { "mode": "auto" }: from this exercise's history (the start-weight rule below); with no history, chosen on the warm-up.
   - { "mode": "fixedKg", "kg": 40 }: a set weight (0 to 2000; per dumbbell for dumbbells, see section 6).
   - { "mode": "relative", "referenceSetId": "press-top", "percent": 90 }: a share (1 to 200%) of the weight actually lifted on an EARLIER set of the SAME exercise. Until that set is done it shows the planned weight, marked provisional. It cannot point to itself, a later set, a step or another exercise.
-- minReps, maxReps: 1 to 50, minReps not above maxReps.
+- minReps, maxReps: 1 to 50, minReps not above maxReps. Leave both out for a timed hold.
+- hold (optional): a timed hold instead of reps, { "minSeconds": 30, "maxSeconds": 45 } (1 to 600). A hold has no minReps, maxReps, tempo or extensions; the lifter times it on the workout screen.
+- tempo (optional): seconds per phase as "eccentric-bottom-concentric-top", such as "3-1-1-0"; X for "as fast as you can control" ("2-1-X-0"). Shown with the set and kept in the record; the app does not time reps.
+- rangeOfMotion (optional): "lengthenedPartial" for a set done entirely in the stretched half of the movement ("full" is the default).
 - rir: target reps in reserve, 0 to 5.
 - restSeconds: rest after the set, 15 to 600. With steps chained to the set, the rest starts after the last step.
 - extensions (optional, 1 to 5): steps right after this set, in order:
   - Drop: { "id": "lat2-drop", "type": "dropSet", "loadPercent": 75, "restBeforeSeconds": 0, "rir": 1, "maxReps": 15, "optional": true }. loadPercent (5 to 95) of the previous step's actual weight, rounded to the equipment; restBeforeSeconds must be 0. When rounding leaves nothing lighter, the app says so and lets you pick a weight or skip.
   - Rest-pause: { "id": "curl-rp", "type": "restPause", "restBeforeSeconds": 20, "rir": 1, "maxReps": 8, "optional": true }. Same weight after restBeforeSeconds (5 to 60); no loadPercent.
-  - rir (0 to 5) and maxReps (1 to 50) are the stopping cue and the safety cap. optional (true or false): an optional step can be skipped in one tap, and is the first thing a coach rule may skip.
-  - Steps are logged apart from working sets: they count as drops/mini-sets, never in the weight progression.
+  - Myo-reps: { "id": "raise-myo", "type": "myoReps", "miniSets": 4, "restBeforeSeconds": 5, "maxReps": 5, "stopBelowReps": 3, "rir": 1, "optional": true }. After the activation set (the working set itself), up to miniSets (1 to 8) mini-sets at the same weight, each after restBeforeSeconds (3 to 30, a few breaths); the series ends early when a mini-set gets fewer reps than stopBelowReps (optional, 1 to maxReps). Written once, it runs as miniSets steps.
+  - Cluster: { "id": "pull-bouts", "type": "cluster", "clusters": 3, "restBeforeSeconds": 20, "maxReps": 3, "rir": 2, "optional": false }. The set split into bouts: the working set is the first bout, then clusters (1 to 9) more bouts of maxReps (1 to 10) at the same weight, each after restBeforeSeconds (5 to 60). Together they are ONE set; optional must be false, and a cluster is the only step on its set (no drops or other steps with it).
+  - Mechanical drop: { "id": "press-mech", "type": "mechanicalDrop", "variant": "close grip", "restBeforeSeconds": 0, "rir": 0, "maxReps": 10, "optional": true }. Straight on with an easier variation (variant, in words, 1 to 100 characters) at the same weight, or at loadPercent (5 to 100) of it; restBeforeSeconds 0 to 30. variantExerciseName (optional) names the variation's exact catalog exercise when there is one.
+  - Partials: { "id": "raise-part", "type": "partials", "restBeforeSeconds": 0, "rir": 0, "maxReps": 8, "optional": true }. Lengthened partial reps added straight after the full reps, same weight; restBeforeSeconds must be 0.
+  - rir (0 to 5) and maxReps (1 to 50) are the stopping cue and the safety cap. optional (true or false): an optional step can be skipped in one tap, and is the first thing a coach rule may skip (and a deload week leaves out).
+  - At most 5 steps written on a set and 10 once myo-rep mini-sets and cluster bouts are counted one by one.
+  - Steps are logged apart from working sets: they count as steps, never as extra sets and never in the weight progression.
 
 Groups (supersets, giant sets, circuits), in "groups" of the entry:
 
@@ -181,10 +191,12 @@ Coach rules ("rules" at the file's top level, up to 20): suggestions the workout
 
 - metric: "actualRir" (the RIR logged), "rirBelowTarget" (planned RIR minus logged RIR), "repsBelowMin" (lowest target minus reps done), "repsAboveMax" (reps done minus highest target). A set with no RIR logged never triggers an RIR rule.
 - op: "<", "<=", ">", ">=", "=="; value: -50 to 50.
-- action: "addRestSeconds" (amount 5 to 180, or negative to shorten), "changeLoadPercent" (amount -20 to 10, not 0), "skipOptionalExtensions" (no amount).
+- action: "addRestSeconds" (amount 5 to 180), "changeLoadPercent" (amount -20 to 10, not 0), "skipOptionalExtensions" (no amount).
 - exercises (optional): exercise ids or catalog ids it applies to; all when left out. Each rule fires once per exercise per workout. Nothing else is allowed: no scripts, links or other fields.
 
-What version 2 does not have yet (say so instead of inventing a field): tempo, clusters, myo-reps, timed holds, partials, uneven superset rounds, the same exercise twice in one workout, results ("performed").
+What version 2 does not have (say so instead of inventing a field): uneven superset rounds, distance or AMRAP sets, the app timing reps to a tempo, results ("performed": use a version 1 file).
+
+The published JSON Schemas (docs/beyond-v2/schemas in the app's repository) describe exactly these fields and limits. A few things only the app can check: exact catalog names, a relative load pointing to an earlier set, ids used once, minReps not above maxReps, groups listed in order with matching rounds, a cluster alone on its set, real calendar dates and revisions.
 
 
 ## 4b. Strength plan, version 1: "exercises"
@@ -574,7 +586,8 @@ Version 2 plans:
 
 - baseRevision must be the plan's current revision (a stale patch is refused whole); after it applies, the plan is at baseRevision + 1.
 - replaceExercise keeps the sets and targets (preservePrescription must be true); fixed weights become "from this exercise's history", as weights never carry over between exercises.
-- replaceSet: the new set keeps the same id. addExtension / removeExtension: one step, by id.
+- replaceSet: the new set keeps the same id. addExtension: one step (a myo-rep series or a cluster counts as one, by its id). removeExtension: one step by its id; a myo-rep series or a cluster's bouts by the id they were written with.
+- A patch works on workouts not started. To change many weeks at once (more sets, more effort, a deload week), the app's Training blocks do it on the phone, from the plan as imported.
 
 Version 1 files:
 - To fix a file: change it, keep the same file "id" and entry "id"s, import again, and choose "Use import" for the entries you changed.
@@ -590,7 +603,8 @@ Version 2: each error names the place in the file, what was expected, what came 
 
     $.entries[0].exercises[1].workingSets[0].rir: expected a whole number 0–5, got 7.
     $.entries[0].exercises[2].name: expected an exact catalog exercise name, got "Lateral Raises". Use "Dumbbell Lateral Raise" if that is the exercise (exact names only).
-    $.entries[0].exercises[0].tempo: expected one of the known fields (id, name, exerciseId, ...), got "tempo". Remove it, or use a supported field.
+    $.entries[0].exercises[0].cadence: expected one of the known fields (id, name, exerciseId, ...), got "cadence". Remove it, or use a supported field.
+    $.entries[0].exercises[3].workingSets[0].minReps: expected nothing with "hold" (a hold is timed, not counted), got 10. Remove it, or remove "hold".
     $.revision: expected a new revision number for changed content (revision 1 was imported with other content), got 1. Set "revision" to 2.
 
 Paste them back to the AI that wrote the file: they say exactly what to fix. Nothing is imported until there are none.

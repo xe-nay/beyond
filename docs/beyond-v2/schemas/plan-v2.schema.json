@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Beyond training plan, version 2",
   "type": "object",
   "properties": {
     "format": {
@@ -28,21 +29,18 @@
         "timezone": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 64
         },
         "goal": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 64
         },
         "priorityMuscles": {
           "type": "array",
           "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "type": "string"
           },
-          "minItems": 0,
           "maxItems": 100
         }
       },
@@ -59,84 +57,11 @@
     },
     "rules": {
       "type": "array",
-      "maxItems": 20,
-      "description": "Coach rules: they only suggest, on the workout screen. See docs/beyond-v2/IMPORT-V2.md.",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "when",
-          "then"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
-          },
-          "when": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "metric",
-              "op",
-              "value"
-            ],
-            "properties": {
-              "metric": {
-                "enum": [
-                  "actualRir",
-                  "rirBelowTarget",
-                  "repsBelowMin",
-                  "repsAboveMax"
-                ]
-              },
-              "op": {
-                "enum": [
-                  "<",
-                  "<=",
-                  ">",
-                  ">=",
-                  "=="
-                ]
-              },
-              "value": {
-                "type": "number",
-                "minimum": -50,
-                "maximum": 50
-              }
-            }
-          },
-          "then": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "action"
-            ],
-            "properties": {
-              "action": {
-                "enum": [
-                  "addRestSeconds",
-                  "changeLoadPercent",
-                  "skipOptionalExtensions"
-                ]
-              },
-              "amount": {
-                "type": "number",
-                "minimum": -20,
-                "maximum": 180
-              }
-            }
-          },
-          "exercises": {
-            "type": "array",
-            "maxItems": 100,
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      }
+        "$ref": "#/$defs/rule"
+      },
+      "maxItems": 20,
+      "description": "Coach rules: they only suggest, on the workout screen."
     }
   },
   "required": [
@@ -206,6 +131,7 @@
       ]
     },
     "extension": {
+      "description": "A step chained to a working set. myoReps and cluster are written once and run as miniSets / clusters steps.",
       "oneOf": [
         {
           "type": "object",
@@ -213,6 +139,9 @@
             "id": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "type": {
+              "const": "dropSet"
             },
             "rir": {
               "type": "integer",
@@ -226,9 +155,6 @@
             },
             "optional": {
               "type": "boolean"
-            },
-            "type": {
-              "const": "dropSet"
             },
             "loadPercent": {
               "type": "number",
@@ -241,12 +167,12 @@
           },
           "required": [
             "id",
+            "type",
             "rir",
             "maxReps",
             "optional",
-            "type",
-            "loadPercent",
-            "restBeforeSeconds"
+            "restBeforeSeconds",
+            "loadPercent"
           ],
           "additionalProperties": false
         },
@@ -256,6 +182,9 @@
             "id": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "type": {
+              "const": "restPause"
             },
             "rir": {
               "type": "integer",
@@ -270,8 +199,99 @@
             "optional": {
               "type": "boolean"
             },
+            "restBeforeSeconds": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 60
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "rir",
+            "maxReps",
+            "optional",
+            "restBeforeSeconds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
             "type": {
-              "const": "restPause"
+              "const": "myoReps"
+            },
+            "rir": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "maxReps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "miniSets": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "restBeforeSeconds": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 30
+            },
+            "stopBelowReps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "rir",
+            "maxReps",
+            "optional",
+            "restBeforeSeconds",
+            "miniSets"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "type": {
+              "const": "cluster"
+            },
+            "rir": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "maxReps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "optional": {
+              "const": false
+            },
+            "clusters": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9
             },
             "restBeforeSeconds": {
               "type": "integer",
@@ -281,10 +301,101 @@
           },
           "required": [
             "id",
+            "type",
             "rir",
             "maxReps",
             "optional",
+            "restBeforeSeconds",
+            "clusters"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "type": {
+              "const": "mechanicalDrop"
+            },
+            "rir": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "maxReps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "variant": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "variantExerciseName": {
+              "type": "string"
+            },
+            "loadPercent": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 100
+            },
+            "restBeforeSeconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30
+            }
+          },
+          "required": [
+            "id",
             "type",
+            "rir",
+            "maxReps",
+            "optional",
+            "restBeforeSeconds",
+            "variant"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+            },
+            "type": {
+              "const": "partials"
+            },
+            "rir": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "maxReps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "restBeforeSeconds": {
+              "const": 0
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "rir",
+            "maxReps",
+            "optional",
             "restBeforeSeconds"
           ],
           "additionalProperties": false
@@ -335,18 +446,71 @@
           },
           "minItems": 1,
           "maxItems": 5
+        },
+        "tempo": {
+          "type": "string",
+          "pattern": "^(?:\\d{1,2}|X)-(?:\\d{1,2}|X)-(?:\\d{1,2}|X)-(?:\\d{1,2}|X)$",
+          "description": "Seconds per phase: eccentric-bottom-concentric-top (X = as fast as controlled)."
+        },
+        "hold": {
+          "type": "object",
+          "properties": {
+            "minSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600
+            },
+            "maxSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600
+            }
+          },
+          "required": [
+            "minSeconds",
+            "maxSeconds"
+          ],
+          "additionalProperties": false
+        },
+        "rangeOfMotion": {
+          "enum": [
+            "full",
+            "lengthenedPartial"
+          ]
         }
       },
       "required": [
         "id",
         "type",
         "load",
-        "minReps",
-        "maxReps",
         "rir",
         "restSeconds"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "minReps",
+            "maxReps"
+          ],
+          "not": {
+            "required": [
+              "hold"
+            ]
+          }
+        },
+        {
+          "required": [
+            "hold"
+          ],
+          "properties": {
+            "minReps": false,
+            "maxReps": false,
+            "extensions": false,
+            "tempo": false
+          }
+        }
+      ]
     },
     "exercise": {
       "type": "object",
@@ -386,7 +550,7 @@
             "grip": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 200
+              "maxLength": 100
             },
             "attachment": {
               "enum": [
@@ -405,7 +569,7 @@
         },
         "notes": {
           "type": "string",
-          "maxLength": 10000
+          "maxLength": 1000
         },
         "warmups": {
           "type": "array",
@@ -435,7 +599,6 @@
             ],
             "additionalProperties": false
           },
-          "minItems": 0,
           "maxItems": 6
         },
         "workingSets": {
@@ -452,9 +615,7 @@
             "type": "object",
             "properties": {
               "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
+                "type": "string"
               },
               "reason": {
                 "type": "string",
@@ -472,8 +633,37 @@
             ],
             "additionalProperties": false
           },
-          "minItems": 0,
           "maxItems": 10
+        },
+        "unilateral": {
+          "type": "object",
+          "properties": {
+            "startSide": {
+              "enum": [
+                "left",
+                "right",
+                "weaker"
+              ]
+            },
+            "sideRestSeconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 180
+            }
+          },
+          "required": [
+            "startSide",
+            "sideRestSeconds"
+          ],
+          "additionalProperties": false
+        },
+        "progression": {
+          "enum": [
+            "rir",
+            "double",
+            "reps",
+            "fixed"
+          ]
         }
       },
       "required": [
@@ -494,6 +684,7 @@
             },
             "date": {
               "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "format": "date"
             },
             "name": {
@@ -503,7 +694,7 @@
             },
             "notes": {
               "type": "string",
-              "maxLength": 10000
+              "maxLength": 2000
             },
             "type": {
               "const": "strength"
@@ -511,7 +702,7 @@
             "objective": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 200
+              "maxLength": 500
             },
             "durationTargetMinutes": {
               "type": "integer",
@@ -528,6 +719,7 @@
             },
             "groups": {
               "type": "array",
+              "maxItems": 50,
               "items": {
                 "type": "object",
                 "properties": {
@@ -545,8 +737,7 @@
                   "members": {
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+                      "type": "string"
                     },
                     "minItems": 2,
                     "maxItems": 10
@@ -576,9 +767,7 @@
                   "restBetweenRoundsSeconds"
                 ],
                 "additionalProperties": false
-              },
-              "minItems": 0,
-              "maxItems": 50
+              }
             }
           },
           "required": [
@@ -598,6 +787,7 @@
             },
             "date": {
               "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "format": "date"
             },
             "name": {
@@ -607,17 +797,22 @@
             },
             "notes": {
               "type": "string",
-              "maxLength": 10000
+              "maxLength": 2000
             },
             "type": {
               "const": "cardio"
             },
             "intervals": {
               "type": "object",
-              "description": "Cardio settings, read by the same decoder as version 1 (all machines, ranges, segments, paces and cues); see the import guide.",
               "required": [
                 "activityType"
-              ]
+              ],
+              "properties": {
+                "activityType": {
+                  "type": "string"
+                }
+              },
+              "description": "Cardio settings, read by the same decoder as version 1 (machines, ranges, segments, paces and cues); see the import guide, section 6."
             }
           },
           "required": [
@@ -637,6 +832,7 @@
             },
             "date": {
               "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "format": "date"
             },
             "name": {
@@ -646,7 +842,7 @@
             },
             "notes": {
               "type": "string",
-              "maxLength": 10000
+              "maxLength": 2000
             },
             "type": {
               "const": "rest"
@@ -660,7 +856,119 @@
           "additionalProperties": false
         }
       ]
+    },
+    "rule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "when": {
+          "type": "object",
+          "properties": {
+            "metric": {
+              "enum": [
+                "actualRir",
+                "rirBelowTarget",
+                "repsBelowMin",
+                "repsAboveMax"
+              ]
+            },
+            "op": {
+              "enum": [
+                "<",
+                "<=",
+                ">",
+                ">=",
+                "=="
+              ]
+            },
+            "value": {
+              "type": "number",
+              "minimum": -50,
+              "maximum": 50
+            }
+          },
+          "required": [
+            "metric",
+            "op",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "then": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "addRestSeconds"
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 5,
+                  "maximum": 180,
+                  "not": {
+                    "const": 0
+                  }
+                }
+              },
+              "required": [
+                "action",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "changeLoadPercent"
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 10,
+                  "not": {
+                    "const": 0
+                  }
+                }
+              },
+              "required": [
+                "action",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "skipOptionalExtensions"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "exercises": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "id",
+        "when",
+        "then"
+      ],
+      "additionalProperties": false
     }
-  },
-  "title": "Beyond training plan v2 (as implemented by the app)"
+  }
 }

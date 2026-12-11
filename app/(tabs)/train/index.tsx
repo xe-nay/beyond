@@ -54,6 +54,11 @@ export default function Train() {
               <T v="label" color={colors.dim}>{plural(planned.filter((x) => x.kind === 'strength').length, 'workout')} · {plural(planned.filter((x) => x.kind === 'cardio').length, 'cardio session')} to go</T>
             </View>
           </Card>
+          {/* Weeks with their own sets, effort and deload; and the machines the weights come from. */}
+          <Row gap={space.xl} style={{ justifyContent: 'center', paddingTop: space.xs }}>
+            <Press onPress={() => router.push('/blocks')} hitSlop={10} label="Training blocks"><Row gap={6}><Icon name="calendar.badge.clock" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>Training blocks</T></Row></Press>
+            <Press onPress={() => router.push('/equipment')} hitSlop={10} label="Machines and equipment"><Row gap={6}><Icon name="gearshape" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>Machines</T></Row></Press>
+          </Row>
         </Section>
       ) : (
       <Section title="Program" action={<Press onPress={() => router.push('/templates')}><T v="label" color={colors.cyan}>Change</T></Press>}>

@@ -7,6 +7,7 @@
 // - the iOS JavaScript bundle not building
 // - walkthrough steps looking for text the app no longer shows ("Test Upper", "Complete set 1"…)
 // - workflow files that do not parse
+// - published schemas, AI pack or import doc out of step with the app's reader
 // - private words in what is about to be pushed (patterns from .git/preflight-private.txt, untracked)
 // Usage: node scripts/preflight.mjs [--quick]   (--quick skips the npm 10 lockfile and iOS bundle checks)
 import { spawnSync } from 'node:child_process';
@@ -106,6 +107,20 @@ check('Walkthrough text matches the app', () => {
     }
   }
   return missing.length ? missing.join('\n') : null;
+});
+
+// The AI pack: the published schemas, the capabilities and the synthetic plan are what their scripts
+// write from the app's code (the plan must import and pass its schema), and the import guide's doc
+// matches the guide the app copies.
+check('Published schemas, AI pack and import guide match the app', () => {
+  for (const args of [['scripts/make-schemas.mjs', '--check'], ['scripts/make-ai-pack.mjs', '--check']]) {
+    const r = run('node', args);
+    if (r.status) return tail(r);
+  }
+  const before = existsSync('docs/IMPORT-FORMAT.md') ? readFileSync('docs/IMPORT-FORMAT.md', 'utf8').replace(/\r\n/g, '\n') : '';
+  const r = run('node', ['scripts/make-import-doc.mjs']);
+  if (r.status) return tail(r);
+  if (readFileSync('docs/IMPORT-FORMAT.md', 'utf8').replace(/\r\n/g, '\n') !== before) return 'docs/IMPORT-FORMAT.md was out of date and has been rewritten: commit it.';
 });
 
 check('Workflow files parse', () => {

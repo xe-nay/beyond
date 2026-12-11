@@ -50,7 +50,8 @@ export default function Swap() {
               // The swap is kept with the session, and a group follows the new exercise.
               s.patchSession(sessionId, {
                 adjustments: [...(ses.adjustments ?? []), { at: new Date().toISOString(), rule: 'swap', exerciseId: e.id, text: `${e.name} → ${item.name}`, accepted: true }],
-                ...(ses.groups ? { groups: ses.groups.map((g) => ({ ...g, members: g.members.map((m) => (m === e.id ? item.id : m)) })) } : {}),
+                // Groups list plan keys; only older plans (no key) listed the exercise itself.
+                ...(ses.groups && !current.occurrence ? { groups: ses.groups.map((g) => ({ ...g, members: g.members.map((m) => (m === e.id ? item.id : m)) })) } : {}),
               });
             }
             else s.updatePrescription(program!, day!, i, patch);

@@ -57,6 +57,7 @@ export function Press({ children, onPress, style, disabled, haptic = true, onLon
       hitSlop={hitSlop}
       accessibilityRole={label ? 'button' : undefined}
       accessibilityLabel={label}
+      accessibilityState={disabled ? { disabled: true } : undefined}
       pressRetentionOffset={12}
       onPress={() => {
         if (swipedRecently()) return;
@@ -86,7 +87,8 @@ export function Button({ title, icon, onPress, kind = 'primary', style, disabled
   const bg = { primary: colors.cyan, lime: colors.lime, secondary: colors.surface2, ghost: 'transparent', danger: alpha(colors.red, 0.14) }[kind];
   const fg = kind === 'primary' || kind === 'lime' ? colors.black : kind === 'danger' ? colors.red : colors.text;
   return (
-    <Press onPress={onPress} disabled={disabled} style={[styles.button, small && styles.small, { backgroundColor: bg }, !title && { paddingHorizontal: 0, width: small ? 40 : 52 }, style]}>
+    // Read as its title alone (VoiceOver, and the walkthrough), not the icon's name and the title together.
+    <Press onPress={onPress} disabled={disabled} label={title} style={[styles.button, small && styles.small, { backgroundColor: bg }, !title && { paddingHorizontal: 0, width: small ? 40 : 52 }, style]}>
       {icon && <Icon name={icon} color={fg} size={small ? 15 : 18} />}
       {title && <T v="headline" color={fg} style={small && { fontSize: 14 }}>{title}</T>}
     </Press>

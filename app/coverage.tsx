@@ -5,7 +5,7 @@ import { exercises } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
 import { Card, Chip, Press, Row, Segmented, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
-import { coverage, fractional, MUSCLES, muscleMap, weekOf, type Muscle } from '../src/domain/taxonomy';
+import { coverage, EVIDENCE, fractional, MUSCLES, muscleMap, weekOf, type Muscle } from '../src/domain/taxonomy';
 import type { Region } from '../src/domain/types';
 import { today, useStore } from '../src/store';
 import { alpha, colors, radius, space, type } from '../src/theme';
@@ -39,7 +39,7 @@ export default function Coverage() {
     for (const x of s.sessions) {
       if (x.date < week.from || x.date > week.to) continue;
       const items = mode === 'actual' ? x.sets.filter((y) => !y.warmup && !y.technique).map((y) => y.exerciseId) : x.finishedAt ? [] : x.plan.flatMap((p) => Array(p.sets).fill(p.exerciseId));
-      for (const id of items) if (muscleMap(byId[id])?.roles.some((q) => MUSCLES[q.muscle].parent === r)) n.set(id, (n.get(id) ?? 0) + 1);
+      for (const id of items) if (muscleMap(byId[id])?.roles.some((q) => q.role !== 'stabilizer' && MUSCLES[q.muscle].parent === r)) n.set(id, (n.get(id) ?? 0) + 1);
     }
     return [...n].sort((a, b) => b[1] - a[1]);
   };
@@ -95,12 +95,21 @@ export default function Coverage() {
                     {subs.map((m) => (
                       <Row key={m} style={{ justifyContent: 'space-between', paddingLeft: space.md }}>
                         <T v="label" color={colors.dim}>{MUSCLES[m].name}</T>
-                        <T v="label" style={type.num}>{c.byMuscle[m]!.direct} · {c.byMuscle[m]!.secondary}</T>
+                        <T v="label" style={type.num}>{c.byMuscle[m]!.direct} · {c.byMuscle[m]!.secondary}{c.byMuscle[m]!.stabilizer ? <T v="footnote" color={colors.faint}> · held {c.byMuscle[m]!.stabilizer}</T> : null}</T>
                       </Row>
                     ))}
                     {feeders(r).slice(0, 6).map(([id, n]) => (
                       <T key={id} v="footnote" color={colors.faint} style={{ paddingLeft: space.md }}>{byId[id]?.name ?? id} · {n}</T>
                     ))}
+                    {/* What the mapping of this group rests on: the checked studies, else joint actions. */}
+                    {(() => {
+                      const keys = [...new Set(feeders(r).flatMap(([id]) => muscleMap(byId[id])?.roles.filter((q) => MUSCLES[q.muscle].parent === r && q.evidence).map((q) => q.evidence!) ?? []))];
+                      return (
+                        <T v="footnote" color={colors.faint} style={{ paddingLeft: space.md, paddingTop: 4 }}>
+                          {keys.length ? `Based on ${keys.map((k) => `${EVIDENCE[k].cite.split(',')[0]} (${EVIDENCE[k].measured === 'hypertrophy' ? 'growth study' : 'muscle activity'})`).join('; ')}; the rest from joint actions.` : 'From joint actions and the exercise list: low confidence.'}
+                        </T>
+                      );
+                    })()}
                   </View>
                 )}
               </View>
@@ -135,6 +144,7 @@ export default function Coverage() {
               <Legend color={alpha(colors.cyan, 0.3)} text="Helper" />
               <Legend color={alpha(colors.lime, 0.7)} text="Cardio" />
             </Row>
+            <T v="footnote" color={colors.faint}>Direct: the muscle moves the weight. Helper: it assists. Held: it keeps a joint or the trunk still (stabilizer), shown for reference and never counted as sets. No activation percentages are given: studies of muscle activity do not translate into them.</T>
           </View>
         </View>
       )}

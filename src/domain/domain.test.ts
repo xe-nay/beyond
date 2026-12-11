@@ -793,11 +793,16 @@ test('start weight: from last session sets, reps + RIR, with progression guarant
   assert.equal(startWeight(p, at([set(2, 1.25, 3), set(10, 40, 2), set(10, 40, 2)])).kg, 40);
   // Drops after the last set are not compared.
   assert.equal(startWeight(p, at([set(10, 40, 2), set(10, 40, 2), set(8, 30, 0, { technique: 'drop' })])).kg, 40);
-  // Way over the range at the planned RIR: up by what the reps say, at most 10% (15 × 27 for 10–15 → 16.5 → one step 17.5).
+  // Way over the range at the planned RIR: the reps say 16.5, one step is 17.5, +17%: more than the 10% a
+  // step should be, so it is offered, never filled in (27 + 1 and 25 + 1 possible → about 17 reps at 17.5).
   const tri: Prescription = { ...p, minReps: 10, maxReps: 15, rir: 1 };
-  assert.equal(startWeight(tri, at([set(27, 15, 1), set(25, 15, 1)])).kg, 17.5);
-  // A cable weight on 1.25 kg plates keeps 1.25 kg steps.
-  assert.equal(startWeight({ ...p, minReps: 10, maxReps: 18, rir: 1 }, at([set(18, 3.75, 1), set(18, 3.75, 1)])).kg, 5);
+  const big = startWeight(tri, at([set(27, 15, 1), set(25, 15, 1)]));
+  assert.deepEqual([big.kind, big.kg, big.upKg, big.reps], ['confirm', 15, 17.5, 17]);
+  // A cable weight on 1.25 kg plates keeps 1.25 kg steps; 3.75 → 5 kg is +33% and 18 @1 predicts only 5
+  // reps there: stay and build to 24 reps first (A35: no impossible step).
+  const cable = startWeight({ ...p, minReps: 10, maxReps: 18, rir: 1 }, at([set(18, 3.75, 1), set(18, 3.75, 1)]));
+  assert.deepEqual([cable.kind, cable.kg, cable.reps], ['extend', 3.75, 24]);
+  assert.match(cable.basis, /33% heavier/);
   // No RIR logged: double progression alone.
   assert.equal(startWeight(p, at([set(12, 40, null), set(12, 40, null)])).kg, 42.5);
   assert.equal(startWeight(p, at([set(10, 40, null), set(9, 40, null)])).kg, 40);

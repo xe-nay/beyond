@@ -52,8 +52,18 @@ const ALIASES: Record<string, string> = {
 
 const words = (s: string) => slug(s).split('-').filter(Boolean).map((w) => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w));
 
+/** Built once per catalog (it never changes while the app runs). */
+const once = <T,>(build: (all: Exercise[]) => T) => {
+  const made = new WeakMap<Exercise[], T>();
+  return (all: Exercise[]): T => {
+    let v = made.get(all);
+    if (v === undefined) made.set(all, (v = build(all)));
+    return v;
+  };
+};
+
 /** Finds an exercise by our id, a free-exercise-db id, its name, or failing that the shortest name holding every word ("bench press" → Barbell Bench Press). */
-export function resolver(all: Exercise[]) {
+export const resolver = once(function resolver(all: Exercise[]) {
   const byId = new Map(all.map((e) => [e.id, e]));
   const byName = new Map(all.map((e) => [slug(e.name), e]));
   const indexed = all.map((e) => ({ e, w: words(e.name) }));
@@ -74,7 +84,7 @@ export function resolver(all: Exercise[]) {
     }
     return best?.e ?? null;
   };
-}
+});
 
 /** The cardio activities the app knows, and everyday words for them. */
 export const CARDIO_ACTIVITIES = ['Running', 'Walking', 'Cycling', 'Rowing', 'Swimming', 'Elliptical', 'Stairs', 'HIIT'] as const;
@@ -358,14 +368,14 @@ let v2Reader: ((file: any, all: Exercise[], existing: Parameters<typeof parseTra
 export const registerV2 = (fn: typeof v2Reader) => { v2Reader = fn; };
 
 /** Exact lookup only (catalog id, documented alias or exact name): version 2 never guesses an exercise. */
-export function exactResolver(all: Exercise[]) {
+export const exactResolver = once(function exactResolver(all: Exercise[]) {
   const byId = new Map(all.map((e) => [e.id, e]));
   const byName = new Map(all.map((e) => [slug(e.name), e]));
   return (ref: string) => {
     const key = ALIASES[slug(ref)] ?? ref;
     return byId.get(key) ?? byId.get(slug(key)) ?? byId.get(`f-${slug(key)}`) ?? byName.get(slug(key)) ?? null;
   };
-}
+});
 
 /** Sorts the rows and works out the period, what it plans already and what is done there (both versions). */
 export function finishImport(out: ImportResult, existing: { sessions: Session[]; cardio: CardioSession[] }): ImportResult {
