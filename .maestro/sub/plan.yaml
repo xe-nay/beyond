@@ -29,6 +29,7 @@ name: Your plan, end to end
 - scrollUntilVisible:
     element: "Test Upper"
     direction: DOWN
+    visibilityPercentage: 20 # the card it sits on is taller than the screen
 - takeScreenshot: 31-today-planned
 - scrollUntilVisible:
     element: "(.*, )?Start workout"
@@ -65,6 +66,7 @@ name: Your plan, end to end
 - scrollUntilVisible:
     element: "Test Upper"
     direction: DOWN
+    visibilityPercentage: 20 # the card it sits on is taller than the screen
 - scrollUntilVisible:
     element: "(.*, )?Start workout"
     direction: DOWN

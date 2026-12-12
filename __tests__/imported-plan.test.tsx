@@ -16,7 +16,7 @@ import { restLeft, useStore } from '../src/store';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('react-native-reanimated', () => ({ ...require('react-native-reanimated/mock'), cubicBezier: () => 'ease', useReducedMotion: () => true }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }), useLocalSearchParams: () => ({}) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useLocalSearchParams: () => ({}) }));
 jest.mock('react-native-gesture-handler', () => ({ ...jest.requireActual('react-native-gesture-handler'), GestureDetector: ({ children }: { children: unknown }) => children }));
 
 const EXACT = './fixtures/BEYOND_Dec11-27_V2_Performance_Based.json';
@@ -95,8 +95,9 @@ test('Lower B on the workout screen: the steps are shown before, run after their
 
   // Seated Leg Curl: the rest-pause is visible under set 2 from the start, locked until set 2 is done.
   tap(/Seated Leg Curl/);
-  expect(screen.getAllByText(/RP1 · Rest-pause/).length).toBe(1);
-  expect(screen.getAllByText(/20 s pause before/).length).toBe(1);
+  expect(screen.getAllByText(/^RP1$/).length).toBe(2); // on the chain map and on its card
+  expect(screen.getAllByText(/^Rest-pause/).length).toBe(1);
+  expect(screen.getAllByText('20s').length).toBe(1); // the pause tile
   enter('seated-leg-curl', { kg: 45, reps: 12, rir: 2, warmup: false });
   tap(/Complete set 1/);
   expect(Math.round(restLeft())).toBe(120);
@@ -119,8 +120,9 @@ test('Lower B on the workout screen: the steps are shown before, run after their
 
   // Leg Extension: the drop is visible under set 2 with its provisional weight, then live after set 2.
   tap(/Leg Extension/);
-  expect(screen.getAllByText(/D1 · Drop set/).length).toBe(1);
-  expect(screen.getAllByText(/Provisional · −25%/).length).toBe(1);
+  expect(screen.getAllByText(/^D1$/).length).toBe(2); // on the chain map and on its card
+  expect(screen.getAllByText(/^Drop set.* · provisional$/).length).toBe(1);
+  expect(screen.getAllByText('−25%').length).toBe(1);
   enter('leg-extension', { kg: 67.5, reps: 18, rir: 2, warmup: false });
   tap(/Complete set 1/);
   tick();

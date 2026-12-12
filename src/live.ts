@@ -7,7 +7,7 @@ import { endLive, liveAvailable, liveLog, startLive, updateLive, type LiveState 
 import { exercise } from './catalog';
 import { currentExercise } from './components/WorkoutDock';
 import { straight, warmupAhead } from './domain/calc';
-import { targetAt } from './domain/planV2';
+import { chainAt, targetAt } from './domain/planV2';
 import { keyOf, setsOf, STEP_LABEL } from './domain/steps';
 import { elapsed, phaseTitle, position, timeline } from './domain/intervals';
 import { formatWeight } from './domain/plates';
@@ -21,7 +21,7 @@ const ACTIVITY: Record<string, string> = { Running: 'figure.run', Walking: 'figu
 
 /**
  * The next set as the Lock Screen shows it: "Warm-up · 20 kg × 8", "Set 2 of 3 · 40 kg × 12 (8–12) ·
- * RIR 2", "Drop set 1 of 2 · 32 kg · close to failure". The weight and reps are those set up on the workout
+ * RIR 2", "D1 · Drop set 1 of 2 · 32 kg × 12 (up to 30) · RIR 0". The weight and reps are those set up on the workout
  * screen for that exercise; before it was opened, the plan's range and RIR.
  */
 export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Session[] = []): string {
@@ -32,9 +32,20 @@ export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Sessio
 
   const w = (kg: number) => `${formatWeight(kg, unit)} ${unit}${d?.implements === 2 ? ' each' : ''}`;
   if (d?.technique) {
+    // A step (drop, rest-pause mini-set, myo-rep, cluster bout, easier variation, partials): its weight, the
+    // reps set up for it with the plan's cap, and its RIR, as for a set. The step belongs to the set it
+    // was chained to (by hand: chainOf), else to the last working set done.
     const n = d.count ?? p.technique?.count ?? 1;
-    const name = STEP_LABEL[d.technique].name;
-    return d.technique === 'drop' ? `${name} ${d.step ?? 1} of ${n} · ${w(d.kg)} · close to failure` : `${name} ${d.step ?? 1} of ${n} · ${w(d.kg)} · as many as clean`;
+    const step = d.step ?? 1;
+    const at = d.chainOf ?? Math.max(0, straight(setsOf(session, now.index)).length - 1);
+    // Only the planned step of the same kind: a drop started by hand on a set with a planned rest-pause is not it.
+    const e0 = chainAt(p, at)[step - 1];
+    const e = e0?.kind === d.technique ? e0 : undefined;
+    const label = `${STEP_LABEL[d.technique].short}${step} · ${STEP_LABEL[d.technique].name} ${step} of ${n}`;
+    const reps = d.reps > 0 ? `${d.reps}${e && e.maxReps !== d.reps ? ` (up to ${e.maxReps})` : ''}` : e ? `up to ${e.maxReps}` : '';
+    const load = d.kg > 0 ? w(d.kg) : '';
+    const what = load ? [load, reps].filter(Boolean).join(' × ') : reps ? `${reps} reps` : '';
+    return [label, what || null, e ? `RIR ${e.rir}` : null].filter(Boolean).join(' · ');
   }
   const warm = warmupAhead(session, now.index, history);
   if (warm) return `Warm-up ${warm.n} of ${warm.of} · ${d?.kg ? `${w(d.kg)} × ${warm.reps}` : `${warm.reps} reps, light`}`;

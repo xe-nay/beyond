@@ -12,21 +12,27 @@ name: Beyond 2.0 techniques
     text: "Open"
     optional: true
 - waitForAnimationToEnd
-- assertVisible: ".*not valid JSON.*"
+- extendedWaitUntil: # the sheet may still be sliding up on a small iPhone
+    visible: ".*not valid JSON.*"
+    timeout: 10000
 - takeScreenshot: 38a-import-invalid-json
 - openLink: "beyond://import?text=%7B%22format%22%3A%22beyond-training%22%2C%22version%22%3A2%2C%22id%22%3A%22check%22%2C%22revision%22%3A1%2C%22entries%22%3A%5B%7B%22id%22%3A%22mon%22%2C%22date%22%3A%222030-01-07%22%2C%22type%22%3A%22strength%22%2C%22exercises%22%3A%5B%7B%22id%22%3A%22raise%22%2C%22name%22%3A%22Side%20Raises%22%2C%22workingSets%22%3A%5B%7B%22id%22%3A%22s1%22%2C%22type%22%3A%22working%22%2C%22load%22%3A%7B%22mode%22%3A%22auto%22%7D%2C%22minReps%22%3A12%2C%22maxReps%22%3A15%2C%22rir%22%3A7%2C%22restSeconds%22%3A90%7D%5D%7D%5D%7D%5D%7D"
 - tapOn:
     text: "Open"
     optional: true
 - waitForAnimationToEnd
-- assertVisible: ".*Side Lateral Raise.*"
+- extendedWaitUntil:
+    visible: ".*Side Lateral Raise.*"
+    timeout: 10000
 - takeScreenshot: 38b-import-name-and-range-errors
 - openLink: "beyond://import?example=techniques"
 - tapOn:
     text: "Open"
     optional: true
 - waitForAnimationToEnd
-- assertVisible: ".*Upper · every technique.*"
+- extendedWaitUntil:
+    visible: ".*Upper · every technique.*"
+    timeout: 10000
 - takeScreenshot: 40-import-preview
 - tapOn: "Replace this period"
 - scrollUntilVisible:

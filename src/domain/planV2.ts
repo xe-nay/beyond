@@ -488,6 +488,14 @@ registerV2(parseV2);
 // Running a planned set: its target, its weight and the steps chained to it
 
 /** The target of working set `i` (0-based): the v2 set as written, or the exercise's one target. */
+/**
+ * The rest after a round of a superset, giant set or circuit: the group's own round rest, else the rest of
+ * the member that finishes the round (its set `setIndex`). The one rule for the timer and for the screen.
+ */
+export function roundRest(g: { roundRestSeconds: number } | undefined, last: Prescription, setIndex: number) {
+  return g?.roundRestSeconds || targetAt(last, Math.min(setIndex, last.sets - 1)).restSeconds;
+}
+
 export function targetAt(p: Prescription, i: number): SetTarget {
   const t = p.setPlan?.[i];
   if (t) return t;

@@ -26,6 +26,8 @@ const ATTACHMENT_NOTE = `Lat pulldowns and seated cable rows can name the cable 
 
 export default function Import() {
   const router = useRouter();
+  // Opened from a beyond:// link there is no screen behind it: go to Today instead of staying here.
+  const leave = () => (router.canGoBack() ? router.back() : router.replace('/today'));
   const s = useStore();
   // A plan shared as a link (beyond://import?text=…) opens here ready to review.
   // beyond://import?example=techniques opens the built-in sample plan that uses every technique, dated
@@ -99,7 +101,7 @@ export default function Import() {
     if (keep === null) return;
     const go = keepLogs(plan, keep, { sessions: s.sessions, cardio: s.cardio });
     s.importData(go.sessions, go.cardio, go.remove, go.rest, result?.source);
-    router.back();
+    leave();
   };
   const count = plan ? plan.sessions.length + plan.cardio.length : 0;
   const conflicts = mode === 'keep' ? result?.rows.filter(needsChoice) ?? [] : [];
@@ -163,7 +165,7 @@ export default function Import() {
                   </View>
                 ))}
               </Card>
-              <Button kind="lime" icon="checkmark" title={`Apply ${plural(patch.changes.length, 'change')}`} onPress={() => { s.applyPatch(patch.programId, patch.to, patch.sessions); router.back(); }} />
+              <Button kind="lime" icon="checkmark" title={`Apply ${plural(patch.changes.length, 'change')}`} onPress={() => { s.applyPatch(patch.programId, patch.to, patch.sessions); leave(); }} />
             </>
           )}
         </Animated.View>

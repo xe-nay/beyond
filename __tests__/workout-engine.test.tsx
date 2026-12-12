@@ -14,7 +14,7 @@ import { restLeft, today, useStore } from '../src/store';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('react-native-reanimated', () => ({ ...require('react-native-reanimated/mock'), cubicBezier: () => 'ease', useReducedMotion: () => true }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }), useLocalSearchParams: () => ({}) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useLocalSearchParams: () => ({}) }));
 
 import { syntheticPlan } from '../src/domain/syntheticPlan';
 
@@ -95,10 +95,11 @@ test('rest-pause, cluster, myo-reps with their stop rule, mechanical drop, drops
   tap(/Complete set 2/);
   expect(draft('row')!.technique).toBe('restPause');
   expect(Math.round(restLeft())).toBe(20);
-  // The step as a connected card, live now: same weight, its pause, its cap, and the rest after the chain.
-  expect(screen.getAllByText(/RP1 · Rest-pause/).length).toBeGreaterThan(0);
-  expect(screen.getAllByText(/20 s pause before/).length).toBeGreaterThan(0);
-  expect(screen.getAllByText(/2:00 rest after the whole chain/).length).toBeGreaterThan(0);
+  // The step as a tile in the chain, live now: same weight, its pause, its cap, and the rest after the chain.
+  expect(screen.getAllByText(/^RP1$/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/^Rest-pause/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText('20s').length).toBeGreaterThan(0);
+  expect(screen.getAllByLabelText(/then Rest-pause, then 2:00 rest/).length).toBeGreaterThan(0); // the chain map
   enter('row', { reps: 4 });
   tick();
   tap(/Log mini-set 1 of 1/);
@@ -177,6 +178,9 @@ test('rest-pause, cluster, myo-reps with their stop rule, mechanical drop, drops
 test('superset: the transition after the first member, the round rest after the last', () => {
   start('upper');
   open(/Incline Dumbbell Curl/);
+  // The group shows as one strip: its members in order, the round, the transition and the round rest.
+  expect(screen.getAllByText(/^Superset \w+ · round 1 of \d+$/).length).toBe(1);
+  expect(screen.getAllByText(/15 s between · 1:30 after the round/).length).toBe(1);
   enter('curl', { kg: 10, reps: 11, rir: 1, warmup: false });
   tap(/Complete set 1/);
   // On to the pushdown after its 15 s transition.

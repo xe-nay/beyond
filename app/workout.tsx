@@ -20,7 +20,7 @@ import { e1rmWithRir, estimateOf, fatigueIndex, liveAim, previousInstanceSets, r
 import { comparable, profileOf } from '../src/domain/equipment';
 import { keyOf, ordinal, setsOf, STEP_LABEL, stepRowName, stepWeight, stopsAfter } from '../src/domain/steps';
 import { formatClock } from '../src/domain/intervals';
-import { chainAt, plannedLoad, targetAt } from '../src/domain/planV2';
+import { chainAt, plannedLoad, roundRest, targetAt } from '../src/domain/planV2';
 import { appSuggestion, metricsOf, suggest, type Suggestion } from '../src/domain/rules';
 import { confirmRemove } from '../src/confirm';
 import { eachSide, fromSides, repsText } from '../src/domain/sides';
@@ -360,7 +360,7 @@ export default function Workout() {
     }
     // Nothing left anywhere in the workout: no rest to count down.
     const anyLeft = plan.some((_, i) => left(i) > 0);
-    if (s.timer.autoStart && left(index) >= 0 && anyLeft) s.startRest(group ? (group.roundRestSeconds || rest) + extra : rest, p.exerciseId, session.id);
+    if (s.timer.autoStart && left(index) >= 0 && anyLeft) s.startRest(group ? roundRest(group, p, setNo) + extra : rest, p.exerciseId, session.id);
     if (left(index) <= 0) {
       const nextIdx = plan.findIndex((_, i) => i > index && left(i) > 0);
       if (nextIdx >= 0) setTimeout(() => setIndex(nextIdx), 350);
@@ -468,7 +468,10 @@ export default function Workout() {
               {e && <ExerciseImage exercise={e} thumb style={{ width: 28, height: 28, borderRadius: 8 }} />}
               <View>
                 <T v="label" numberOfLines={1} style={{ maxWidth: 110, fontWeight: '600' }} color={i === index ? colors.text : colors.dim}>{e?.name ?? x.exerciseId}</T>
-                <T v="caption" color={full ? colors.lime : colors.faint}>{n}/{x.sets}{nth ? ` · #${nth + 1}` : ''}{x.superset ? ` · ${x.superset}` : ''}</T>
+                <T v="caption" color={full ? colors.lime : colors.faint}>{n}/{x.sets}{nth ? ` · #${nth + 1}` : ''}{x.superset ? ` · ${x.superset}` : ''}
+                  {/* The steps this exercise chains to its sets (D drop, RP rest-pause, M myo-reps…), visible before it starts. */}
+                  {(() => { const k = [...new Set(Array.from({ length: x.sets }, (_, j) => chainAt(x, j)).flat().map((e) => e.kind))]; return k.length ? <T v="caption" color={colors.amber}> · +{k.map((kk) => STEP_LABEL[kk].short).join(' ')}</T> : null; })()}
+                </T>
               </View>
             </Press>
             </View>
@@ -488,6 +491,49 @@ export default function Workout() {
       ) : (
         <ScrollView ref={scroll} contentContainerStyle={{ padding: space.lg, paddingTop: 0, gap: space.lg, paddingBottom: 280 + insets.bottom }} keyboardShouldPersistTaps="handled">
           <Animated.View key={key + index} entering={reduced ? undefined : FadeIn.duration(180)} style={{ gap: space.lg }}>
+            {/* A superset, giant set or circuit: its members side by side in order, this round's progress, and
+                the short transition between them and the rest after the round. Tap a member to go to it. */}
+            {p.superset && (() => {
+              const g = session.groups?.find((x) => x.id === p.superset);
+              const members = plan.map((x, i) => ({ x, i })).filter(({ x }) => x.superset === p.superset);
+              if (members.length < 2) return null;
+              const doneOf = (i: number) => straight(setsOf(session, i)).length;
+              const rounds = g?.rounds ?? Math.max(...members.map(({ x }) => x.sets));
+              const round = Math.min(rounds, Math.min(...members.map(({ i }) => doneOf(i))) + 1);
+              const name = g?.type === 'giant' ? 'Giant set' : g?.type === 'circuit' ? 'Circuit' : 'Superset';
+              // The rest the timer runs after the round (planV2.roundRest, as afterSet): the member that
+              // finishes this round is the last one that still has a set in it.
+              const finisher = [...members].reverse().find(({ x }) => x.sets >= round) ?? members[members.length - 1];
+              const afterRound = roundRest(g, plan[finisher.i], round - 1);
+              return (
+                <View style={styles.group}>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <T v="caption" color={colors.lime} style={{ fontWeight: '700' }}>{name} {p.superset} · round {round} of {rounds}</T>
+                    <T v="footnote" color={colors.faint}>{g?.transitionSeconds ? `${g.transitionSeconds} s between · ` : ''}{formatClock(afterRound)} after the round</T>
+                  </Row>
+                  <Row gap={4} style={{ alignItems: 'center' }}>
+                    {members.map(({ x, i }, k) => {
+                      const doneRound = doneOf(i) >= round;
+                      const here = i === index;
+                      const tint = here ? colors.cyan : doneRound ? colors.lime : colors.faint;
+                      return (
+                        <Row key={i} gap={4} style={{ flex: 1, alignItems: 'center' }}>
+                          {k > 0 && <Icon name="chevron.right" size={10} color={colors.faint} />}
+                          <Press haptic={false} onPress={() => setIndex(i)} label={`${x.superset}${k + 1}: ${exercise(x.exerciseId)?.name ?? x.exerciseId}${doneRound ? ', done this round' : here ? ', now' : ''}`}
+                            style={[styles.member, { borderColor: alpha(tint, here ? 0.9 : 0.3), backgroundColor: alpha(tint, here ? 0.12 : 0.04) }]}>
+                            <Row gap={4} style={{ alignItems: 'center' }}>
+                              <T v="caption" color={tint} style={{ fontWeight: '700', fontSize: 11 }}>{x.superset}{k + 1}</T>
+                              {doneRound && <Icon name="checkmark" size={10} color={colors.lime} />}
+                            </Row>
+                            <T v="footnote" color={here ? colors.text : colors.dim} numberOfLines={1}>{exercise(x.exerciseId)?.name ?? x.exerciseId}</T>
+                          </Press>
+                        </Row>
+                      );
+                    })}
+                  </Row>
+                </View>
+              );
+            })()}
             {/* Exercise hero */}
             <View>
               {/* The movement, square as the pictures are, and beside it the body it works. */}
@@ -671,7 +717,7 @@ export default function Workout() {
                         the set is done, then the next one is live. Weights follow the set (provisional until it is done). */}
                     {(() => {
                       const plan = chainAt(p, i);
-                      if (!plan.length || draft.warmup && i === doneWork.length) return null;
+                      if (!plan.length) return null; // shown during warm-ups too: what the set holds is clear before it starts
                       const logged = set ? chains[set.id]?.length ?? 0 : 0;
                       const live = !!set && set.id === lastStraight?.id && !!draft.technique && !editing && (draft.chainOf ?? i) === i;
                       const from = live ? (draft.step ?? 1) - 1 : logged;
@@ -683,6 +729,7 @@ export default function Workout() {
                       // The weight each step starts from: the set's (done, else as it stands), then step by step.
                       let w = live ? draft.kg : set ? (chains[set.id]?.slice(-1)[0]?.loadKg ?? set.loadKg) : rowKg !== null ? snap(rowKg) : next ? draft.kg : workingKg;
                       const lastDone = done[done.length - 1]?.loadKg ?? Infinity;
+                      const w0 = w;
                       const cards: { e: (typeof plan)[number]; kg: number; n: number; state: 'live' | 'locked' | 'next' }[] = [];
                       left.forEach((e, k) => {
                         if (!(live && k === 0)) w = stepWeight(w, e, snap, stepAt(w)) ?? w;
@@ -690,37 +737,79 @@ export default function Workout() {
                       });
                       // A written series (myo-reps, cluster bouts) shows as one card with its count.
                       const shown = cards.filter((c, k) => !c.e.series || k === 0 || cards[k - 1].e.series?.id !== c.e.series.id);
+                      // The chain, read at a glance: a map of the whole set (the set, each step, the rest after),
+                      // then one slim card per step still to do: its badge, its weight with a bar against the
+                      // set's weight (a drop reads as a staircase), and three stat tiles: reps, RIR, pause.
+                      const setKgNow = set ? set.loadKg : w0;
+                      const nothingLighter = cards[0]?.state === 'live' && cards[0].e.kind === 'drop' && lastDone <= draft.kg;
+                      const tintOf = (state: 'live' | 'locked' | 'next') => (state === 'live' ? colors.cyan : state === 'next' ? colors.amber : colors.steel); // hex: alpha() needs it
+                      const nodes = plan.filter((e, k) => !e.series || k === 0 || plan[k - 1].series?.id !== e.series.id);
                       return (
-                        <View style={{ paddingLeft: space.lg, paddingRight: space.md, paddingBottom: space.sm, gap: 6 }}>
+                        <View style={styles.chainWrap}>
+                          <View style={styles.chainMap} accessible accessibilityLabel={`Set ${i + 1}, then ${nodes.map((e) => STEP_LABEL[e.kind].name).join(', ')}, then ${formatClock(targetAt(p, i).restSeconds)} rest`}>
+                            <View style={[styles.mapDot, { backgroundColor: set ? colors.lime : 'transparent', borderColor: set ? colors.lime : colors.hairlineStrong }]}>
+                              <T v="caption" color={set ? colors.black : colors.dim} style={styles.mapText}>{i + 1}</T>
+                            </View>
+                            {nodes.map((e) => {
+                              const k = plan.indexOf(e);
+                              // A written series (myo-reps, cluster bouts) is one dot over all its mini-sets.
+                              const end = e.series ? k + plan.filter((x) => x.series?.id === e.series!.id).length - 1 : k;
+                              const doneStep = end < from;
+                              const now = live && from >= k && from <= end;
+                              const c = now ? colors.cyan : doneStep ? colors.lime : set ? colors.amber : colors.steel;
+                              return (
+                                <Row key={e.id} style={{ alignItems: 'center', flex: 1 }}>
+                                  <View style={[styles.mapLine, { backgroundColor: doneStep || now ? c : set ? alpha(colors.amber, 0.5) : colors.hairlineStrong }]} />
+                                  <View style={[styles.mapDot, { borderColor: c, backgroundColor: doneStep ? c : now ? alpha(c, 0.25) : 'transparent' }, e.optional && !doneStep && styles.dashed]}>
+                                    <T v="caption" color={doneStep ? colors.black : c} style={styles.mapText}>{STEP_LABEL[e.kind].short}{k + 1}{end > k ? `–${end + 1}` : ''}</T>
+                                  </View>
+                                </Row>
+                              );
+                            })}
+                            <View style={[styles.mapLine, { backgroundColor: colors.hairlineStrong }]} />
+                            <Row gap={3} style={styles.mapRest}>
+                              <Icon name="timer" size={11} color={colors.dim} />
+                              <T v="caption" color={colors.dim} style={[styles.mapText, type.num]}>{formatClock(targetAt(p, i).restSeconds)}</T>
+                            </Row>
+                          </View>
                           {shown.map((c) => {
                             const e = c.e;
                             const count = e.series ? cards.filter((x) => x.e.series?.id === e.series!.id).length : 1;
-                            const tint = c.state === 'live' ? colors.cyan : colors.amber;
-                            const nothingLighter = c.state === 'live' && e.kind === 'drop' && lastDone <= draft.kg;
-                            const share = e.loadPercent !== undefined && e.loadPercent < 100 ? `−${100 - e.loadPercent}%` : 'same weight';
+                            const tint = tintOf(c.state);
+                            const pct = setKgNow > 0 ? Math.max(8, Math.min(100, Math.round((c.kg / setKgNow) * 100))) : 100;
+                            const change = e.loadPercent !== undefined && e.loadPercent < 100 ? `−${100 - e.loadPercent}%` : 'same';
                             return (
-                              <View key={e.id} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'stretch' }} accessible accessibilityLabel={`${STEP_LABEL[e.kind].name}${count > 1 ? ` times ${count}` : ''}: ${formatWeight(c.kg, unit)} ${unit}, up to ${e.maxReps} reps, RIR ${e.rir}, ${e.restBeforeSeconds ? `${e.restBeforeSeconds} seconds pause before` : 'no rest before'}${c.state === 'locked' ? ', after the set' : c.state === 'live' ? ', now' : ''}`}>
-                                <View style={[styles.connector, { borderColor: alpha(tint, 0.7) }]} />
-                                <View style={[styles.stepCard, { borderColor: alpha(tint, c.state === 'locked' ? 0.45 : 0.9), backgroundColor: alpha(tint, c.state === 'live' ? 0.1 : 0.05) }]}>
-                                  <Row style={{ justifyContent: 'space-between' }}>
-                                    <Row gap={6}>
-                                      <Icon name="arrow.turn.down.right" size={12} color={tint} />
-                                      <T v="caption" color={tint} style={{ fontWeight: '700' }}>{STEP_LABEL[e.kind].short}{e.series ? `${c.n}${count > 1 ? `–${c.n + count - 1}` : ''}` : c.n} · {STEP_LABEL[e.kind].name}{count > 1 ? ` × ${count}` : ''}</T>
+                              <View key={e.id} style={{ flexDirection: 'row', alignItems: 'stretch' }} accessible accessibilityLabel={`${STEP_LABEL[e.kind].name}${count > 1 ? ` times ${count}` : ''}: ${formatWeight(c.kg, unit)} ${unit}, up to ${e.maxReps} reps, RIR ${e.rir}, ${e.restBeforeSeconds ? `${e.restBeforeSeconds} seconds pause before` : 'no rest before'}${e.optional ? ', optional' : ''}${c.state === 'locked' ? ', after the set' : c.state === 'live' ? ', now' : ''}`}>
+                                <View style={[styles.connector, { borderColor: alpha(tint, 0.6) }]} />
+                                <View style={[styles.stepCard, { borderColor: alpha(tint, c.state === 'live' ? 0.95 : 0.35), backgroundColor: alpha(tint, c.state === 'live' ? 0.12 : 0.04) }, e.optional && c.state !== 'live' && styles.dashed]}>
+                                  <View style={[styles.badge, { backgroundColor: alpha(tint, c.state === 'live' ? 0.3 : 0.14) }]}>
+                                    <T v="caption" color={c.state === 'live' ? colors.text : tint} style={{ fontWeight: '800', fontSize: 12, letterSpacing: 0 }}>{STEP_LABEL[e.kind].short}{e.series ? `${c.n}${count > 1 ? `–${c.n + count - 1}` : ''}` : c.n}</T>
+                                  </View>
+                                  <View style={{ flex: 1, gap: 4 }}>
+                                    <Row gap={6} style={{ alignItems: 'center' }}>
+                                      <T v="headline" style={[type.num, c.state === 'locked' && { color: colors.dim }]} numberOfLines={1}>{e.kind === 'mechanicalDrop' && e.variant ? `${e.variant[0].toUpperCase()}${e.variant.slice(1)} · ` : ''}{kgText(c.kg + bodyNow)}{kind === 'bodyweight' && c.kg + bodyNow <= 0 ? '' : ` ${unit}`}</T>
+                                      <View style={[styles.delta, { backgroundColor: alpha(tint, 0.14) }]}>
+                                        {change !== 'same' && <Icon name="arrow.down.right" size={9} color={tint} />}
+                                        <T v="caption" color={tint} style={{ fontSize: 10, letterSpacing: 0 }}>{change}</T>
+                                      </View>
+                                      {c.state === 'live' ? <T v="caption" color={colors.cyan} style={{ fontSize: 10 }}>● Now</T> : c.state === 'locked' ? <Icon name="lock" size={10} color={colors.faint} /> : null}
                                     </Row>
-                                    {c.state === 'locked' ? <Icon name="lock" size={13} color={colors.faint} /> : c.state === 'live' ? <T v="caption" color={colors.cyan}>Now</T> : null}
-                                  </Row>
-                                  <T v="title" style={type.num}>{e.kind === 'mechanicalDrop' && e.variant ? `${e.variant[0].toUpperCase()}${e.variant.slice(1)} · ` : ''}{kgText(c.kg + bodyNow)}{kind === 'bodyweight' && c.kg + bodyNow <= 0 ? '' : ` ${unit}`}</T>
-                                  <T v="footnote" color={colors.dim}>{nothingLighter ? 'Nothing lighter here: set a weight or skip' : `${c.state === 'live' || set ? 'From the step before' : 'Provisional'} · ${share}`}</T>
-                                  <T v="footnote">Up to {e.maxReps} reps{count > 1 ? ' each' : ''} · RIR {e.rir}{e.stopBelowReps ? ` · stop under ${e.stopBelowReps}` : ''}</T>
-                                  <T v="footnote" color={colors.faint}>{e.restBeforeSeconds ? `${e.restBeforeSeconds} s pause before${count > 1 ? ' each' : ''}` : 'No rest before'}{e.optional ? ' · optional' : ''}</T>
+                                    <View style={styles.weightTrack}><View style={{ width: `${pct}%`, height: '100%', borderRadius: 2, backgroundColor: alpha(tint, c.state === 'locked' ? 0.4 : 0.85) }} /></View>
+                                    <T v="caption" color={colors.faint} style={{ fontSize: 10, textTransform: 'none', letterSpacing: 0 }} numberOfLines={1}>
+                                      {STEP_LABEL[e.kind].name}{count > 1 ? ` × ${count}` : ''}{e.optional ? ' · optional' : ''}{c.state === 'locked' ? ' · provisional' : ''}
+                                    </T>
+                                  </View>
+                                  {[[`≤${e.maxReps}`, count > 1 ? 'reps each' : 'reps'], [String(e.rir), 'RIR'], [e.restBeforeSeconds ? `${e.restBeforeSeconds}s` : '0s', 'pause']].map(([v, l]) => (
+                                    <View key={l} style={styles.stat}>
+                                      <T v="headline" style={[type.num, { fontSize: 15 }, c.state === 'locked' && { color: colors.dim }]}>{v}</T>
+                                      <T v="caption" color={colors.faint} style={{ fontSize: 9, letterSpacing: 0.2 }}>{l}</T>
+                                    </View>
+                                  ))}
                                 </View>
                               </View>
                             );
                           })}
-                          <Row gap={6} style={{ justifyContent: 'center', paddingTop: 2 }}>
-                            <Icon name="timer" size={12} color={colors.faint} />
-                            <T v="footnote" color={colors.faint}>{formatClock(targetAt(p, i).restSeconds)} rest after the whole chain</T>
-                          </Row>
+                          {nothingLighter && <T v="footnote" color={colors.amber} style={{ paddingLeft: 20 }}>Nothing lighter here: set a weight or skip</T>}
                         </View>
                       );
                     })()}
@@ -970,8 +1059,21 @@ function planLine(p: import('../src/domain/types').Prescription) {
 const styles = StyleSheet.create({
   round: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   chainRow: { paddingVertical: 8, gap: 6, backgroundColor: alpha(colors.cyan, 0.03) },
-  stepCard: { flex: 1, gap: 3, padding: space.md, borderRadius: radius.md, borderWidth: 1 },
-  connector: { width: 14, marginBottom: '50%', borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderBottomLeftRadius: 8 },
+  group: { gap: 6, padding: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: alpha(colors.lime, 0.3), backgroundColor: alpha(colors.lime, 0.04) },
+  member: { flex: 1, gap: 1, paddingVertical: 5, paddingHorizontal: 8, borderRadius: radius.sm, borderWidth: 1 },
+  chainWrap: { paddingLeft: space.md, paddingRight: space.md, paddingBottom: space.sm, gap: 6 },
+  chainMap: { flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingVertical: 2 },
+  mapDot: { minWidth: 26, height: 20, paddingHorizontal: 5, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  mapText: { fontSize: 10, fontWeight: '800', letterSpacing: 0, textTransform: 'none' },
+  mapLine: { flex: 1, height: 2, minWidth: 10, borderRadius: 1 },
+  mapRest: { alignItems: 'center', paddingHorizontal: 6, height: 20, borderRadius: 10, backgroundColor: colors.surface2 },
+  stepCard: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.md, borderWidth: 1 },
+  connector: { width: 12, height: 27, marginLeft: 14, alignSelf: 'flex-start', borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderBottomLeftRadius: 8 },
+  dashed: { borderStyle: 'dashed' },
+  badge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  delta: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 6 },
+  weightTrack: { height: 4, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
+  stat: { width: 40, alignItems: 'center' },
   moveTo: { padding: space.sm, borderRadius: radius.sm, backgroundColor: colors.surface2 },
   progressTrack: { height: 3, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
   progressFill: { height: 3, borderRadius: 2, backgroundColor: colors.lime },

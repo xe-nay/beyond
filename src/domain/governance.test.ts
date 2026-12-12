@@ -205,3 +205,11 @@ test('"fed by" leaves out an exercise coverage counts as unknown (no muscle map)
   assert.ok(c.unknown.exercises.includes(unmapped.id));
   for (const r of [...unmapped.primary, ...unmapped.secondary]) assert.deepEqual(feedersOf(s, '2030-01-07', '2030-01-13', byId, 'actual', r), []);
 });
+
+test('groups: the rest after a round has one rule, for the timer and the screen (C26)', async () => {
+  const { roundRest } = await import('./planV2.ts');
+  const a = rx('curl', { sets: 3, restSeconds: 15 });
+  assert.equal(roundRest({ roundRestSeconds: 120 }, a, 0), 120, 'the group\'s own round rest');
+  assert.equal(roundRest({ roundRestSeconds: 0 }, a, 1), 15, 'else the finishing member\'s rest');
+  assert.equal(roundRest(undefined, rx('pushdown', { sets: 2, restSeconds: 90 }), 5), 90, 'a version 1 superset, set index past the end');
+});

@@ -44,7 +44,6 @@
     "exports src/intakeActions.ts:skipIntake",
     "exports src/intakeLive.ts:MAX_LIVE_INTAKES",
     "exports src/live.ts:liveState",
-    "exports src/live.ts:nextSetText",
     "exports src/sound.ts:keptClips",
     "exports src/storage.ts:deletePhoto",
     "exports src/storage.ts:photosDir",

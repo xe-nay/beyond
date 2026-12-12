@@ -29,3 +29,22 @@ test('logging the last set then resting ends on the rest, even when updates are 
   expect(calls[calls.length - 1][0].staleAt).toBe(useStore.getState().rest.endsAt);
   expect(today()).toMatch(/\d{4}-\d{2}-\d{2}/);
 });
+
+test('a drop or rest-pause step on the Lock Screen shows its weight, reps and RIR', () => {
+  const { nextSetText } = require('../src/live');
+  const plan = [{ exerciseId: 'bench-press', sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: 120, loadKg: null, technique: { kind: 'drop', count: 2, on: 'all', dropPercent: 20 } }];
+  const set = { id: 'a', exerciseId: 'bench-press', loadKg: 60, reps: 10, rir: 1, warmup: false, completedAt: '2030-01-07T10:00:00Z', restSeconds: null };
+  const draft = (technique: string, kg: number, reps: number) => ({ kg, reps, rir: null, warmup: false, implements: 1, technique, step: 1, count: 2 });
+  const session = (d: object) => ({ id: 's', programId: null, dayId: null, name: 'Push', date: '2030-01-07', plan, sets: [set], drafts: { 'bench-press': d }, startedAt: '2030-01-07T09:50:00Z', finishedAt: null, sessionRpe: null, notes: '' });
+  expect(nextSetText(session(draft('drop', 48, 12)), 'kg')).toBe('D1 · Drop set 1 of 2 · 48 kg × 12 (up to 30) · RIR 0');
+  const rp = { ...plan[0], technique: { kind: 'restPause', count: 2, on: 'all', restSeconds: 15 } };
+  expect(nextSetText({ ...session(draft('restPause', 60, 15)), plan: [rp] }, 'kg')).toBe('RP1 · Rest-pause 1 of 2 · 60 kg × 15 · RIR 0');
+});
+
+test('a drop started by hand on a set planned with a rest-pause does not borrow its cap; no weight says reps', () => {
+  const { nextSetText } = require('../src/live');
+  const rp = { exerciseId: 'push-up', sets: 2, minReps: 8, maxReps: 12, rir: 2, restSeconds: 90, loadKg: null, technique: { kind: 'restPause', count: 1, on: 'all', restSeconds: 15 } };
+  const set = { id: 'a', exerciseId: 'push-up', loadKg: 0, reps: 10, rir: 1, warmup: false, completedAt: '2030-01-07T10:00:00Z', restSeconds: null };
+  const session = { id: 's', programId: null, dayId: null, name: 'Push', date: '2030-01-07', plan: [rp], sets: [set], drafts: { 'push-up': { kg: 0, reps: 8, rir: null, warmup: false, implements: 1, technique: 'drop', step: 1, count: 1 } }, startedAt: '2030-01-07T09:50:00Z', finishedAt: null, sessionRpe: null, notes: '' };
+  expect(nextSetText(session, 'kg')).toBe('D1 · Drop set 1 of 1 · 8 reps');
+});
