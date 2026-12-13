@@ -589,6 +589,22 @@ Version 2 plans:
 - replaceSet: the new set keeps the same id. addExtension: one step (a myo-rep series or a cluster counts as one, by its id). removeExtension: one step by its id; a myo-rep series or a cluster's bouts by the id they were written with.
 - A patch works on workouts not started. To change many weeks at once (more sets, more effort, a deload week), the app's Training blocks do it on the phone, from the plan as imported.
 
+Decisions after a coach export: answer with one "beyond-decision" file. Each part is optional and the person ticks the parts they accept; nothing applies without that.
+
+    {
+      "format": "beyond-decision", "version": 1, "id": "review-2026-12-14", "createdAt": "2026-12-14T09:00:00Z",
+      "basedOn": "<exportedAt of the coach export you were given, exactly>",
+      "rationale": "Why, in plain words, from the export's data.",
+      "training": { "format": "beyond-training-patch", "version": 1, "programId": "plan-2026-12", "baseRevision": 1, "operations": [ ... ] },
+      "nutrition": { "expectCurrent": { "kcal": 3000, "protein": 170, "carbs": 380, "fat": 85 }, "kcal": 3100, "protein": 170, "carbs": 405, "fat": 85, "why": "Two weeks below the chosen gain band with complete logs." },
+      "reminders": [ { "kind": "bodyCheck", "text": "Take a body check on Sunday, before training." } ]
+    }
+
+- "training" is a patch exactly as above (the same checks: current revision, workouts not started); it applies whole.
+- "nutrition": expectCurrent must be the person's four current targets as shown in the export. Only when the person's own food review would be allowed now: 14 days since the last one, at least 10 complete food days and 8 weigh-ins spread over both weeks (nutritionTargets and the complete flags in the export show this); a change of at most 150 kcal a day; protein, carbs and fat must add up to the calories within 25 kcal (4, 4 and 9 kcal per gram); protein 1.2–3 g and fat at least 0.5 g per kg of bodyweight. Applying it counts as that review.
+- "reminders": "bodyCheck" or "checkIn", up to 5, as suggestions. Never write measurements, weights or check-ins: only the person records those.
+- A decision with the same id is applied once. Unknown fields are refused with their path.
+
 Version 1 files:
 - To fix a file: change it, keep the same file "id" and entry "id"s, import again, and choose "Use import" for the entries you changed.
 - To add more history later: write a NEW file with a new id. Earlier imports stay as they are.

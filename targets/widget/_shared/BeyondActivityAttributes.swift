@@ -1,8 +1,8 @@
 import ActivityKit
 import Foundation
 
-// The live session shown on the Lock Screen and in the Dynamic Island. Kept identical to the copy in
-// modules/live-activity/ios, which the app uses to start and update it.
+// The live session shown on the Lock Screen and in the Dynamic Island. Shared by the app (RestIntent runs
+// in it) and the widget; kept identical to the copy in modules/live-activity/ios, which starts and updates it.
 @available(iOS 16.1, *)
 struct BeyondActivityAttributes: ActivityAttributes {
   public struct ContentState: Codable, Hashable {

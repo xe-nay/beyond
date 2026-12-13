@@ -13,8 +13,9 @@ import { BEEP, installSounds } from './notifySounds';
 import { answered, daysLeft, formatAmount, reminderPlan, restockAt, stockLeft, type Reminder } from './domain/supplements';
 import { intakeSlots } from '../modules/live-activity';
 import { answerSlot } from './intakeActions';
+import { nextCheck } from './domain/bodyStudio';
 import type { FoodEntry, InboxItem } from './domain/types';
-import { uid, useStore } from './store';
+import { today, uid, useStore } from './store';
 
 const CATEGORY = 'intake';
 /** Minutes after the reminder time that it comes back while unanswered. */
@@ -68,7 +69,7 @@ async function replan() {
   try {
     const now = new Date();
     const pending = await Notifications.getAllScheduledNotificationsAsync();
-    await Promise.all(pending.filter((n) => /^(intake|meal|restock)-/.test(n.identifier)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+    await Promise.all(pending.filter((n) => /^(intake|meal|restock|body)-/.test(n.identifier)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
     // Reminders already on screen for a time that is now answered go away.
     const shown = await Notifications.getPresentedNotificationsAsync().catch(() => []);
     for (const n of shown) {
@@ -86,6 +87,7 @@ async function replan() {
         return !covered.has(`${date}|${time}`);
       }),
       ...mealPlan(entries, now).slice(0, 14),
+      ...bodyPlan(now),
     ];
     if (!plan.length) return;
     await installSounds();
@@ -104,6 +106,23 @@ async function replan() {
       });
     }
   } catch {}
+}
+
+/**
+ * The next body check, on the chosen weekday every two weeks (Body Studio settings). Neutral: no count of
+ * checks missed. A day that already has a check moves the reminder to the next one.
+ */
+function bodyPlan(now: Date): Reminder[] {
+  const { bodyPrefs: p, body } = useStore.getState();
+  let due = nextCheck(p.reminder, body, today(now));
+  // Today, after the reminder time: that one went out; the next regular one is planned.
+  if (due && new Date(`${due}T${p.reminder.time}:00`) <= now) {
+    const after = new Date(`${due}T12:00:00`);
+    after.setDate(after.getDate() + 1);
+    due = nextCheck({ ...p.reminder, snoozedUntil: null }, body, today(after));
+  }
+  if (!due) return [];
+  return [{ id: `body-${due.replace(/-/g, '')}`, at: new Date(`${due}T${p.reminder.time}:00`), title: 'Body check', body: 'Photos and weight, when it suits you today.' }];
 }
 
 /** Planned meals in the next two weeks, one reminder per meal time. */
@@ -144,6 +163,7 @@ function respond(res: Notifications.NotificationResponse) {
     const id = res.notification.request.identifier;
     if (id.startsWith('meal-')) return void setTimeout(() => router.navigate('/(tabs)/food'), 300);
     if (id.startsWith('restock-')) return void setTimeout(() => router.push('/inbox'), 300);
+    if (id.startsWith('body-')) return void setTimeout(() => router.push('/body-studio'), 300);
     if (!id.startsWith('intake-')) return;
     const { date, time } = slot(id);
     if (res.actionIdentifier === 'taken') answerSlot(date, time, 'taken');
@@ -165,6 +185,6 @@ Notifications.getLastNotificationResponseAsync?.().then((r) => {
 }).catch(() => {});
 
 useStore.subscribe((s, prev) => {
-  if (s.ready && (s.supplements !== prev.supplements || s.intakes !== prev.intakes || s.skipped !== prev.skipped || s.entries !== prev.entries || s.ready !== prev.ready)) soon();
+  if (s.ready && (s.supplements !== prev.supplements || s.intakes !== prev.intakes || s.skipped !== prev.skipped || s.entries !== prev.entries || s.bodyPrefs !== prev.bodyPrefs || s.body !== prev.body || s.ready !== prev.ready)) soon();
 });
 AppState.addEventListener('change', (state) => state === 'active' && soon());

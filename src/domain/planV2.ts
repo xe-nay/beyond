@@ -536,10 +536,11 @@ export function plannedLoad(p: Prescription, i: number, done: WorkoutSet[], auto
 // ---------------------------------------------------------------------------------------------------
 // Patches: typed changes to a plan already imported, checked against its revision
 
-export interface PatchPreview { programId: string; from: number; to: number; changes: { entryId: string; date: string; title: string; detail: string }[]; sessions: Session[]; errors: string[]; problems?: Problem[] }
+/** `base`: the workouts as they were when the patch was read; applying is refused if any changed since. */
+export interface PatchPreview { programId: string; from: number; to: number; changes: { entryId: string; date: string; title: string; detail: string }[]; sessions: Session[]; base: Session[]; errors: string[]; problems?: Problem[] }
 
 export function readPatch(text: string, all: Exercise[], existing: { sessions: Session[]; planFiles: Record<string, PlanFile> }): PatchPreview {
-  const fail = (errors: string[], problems?: Problem[]): PatchPreview => ({ programId: '', from: 0, to: 0, changes: [], sessions: [], errors, problems });
+  const fail = (errors: string[], problems?: Problem[]): PatchPreview => ({ programId: '', from: 0, to: 0, changes: [], sessions: [], base: [], errors, problems });
   if (text.length > MAX_FILE_CHARS) return fail(['The file is too large.']);
   let file: any;
   try { const a = text.indexOf('{'); const b = text.lastIndexOf('}'); file = JSON.parse(a >= 0 && b > a ? text.slice(a, b + 1) : text); } catch { return fail(['The patch is not valid JSON.']); }
@@ -643,5 +644,6 @@ export function readPatch(text: string, all: Exercise[], existing: { sessions: S
     s.plan[k] = { ...p, minReps: f.minReps, maxReps: f.maxReps, rir: f.rir, restSeconds: f.restSeconds };
   });
   if (c.problems.length) return fail(c.problems.slice(0, 50).map(problemText), c.problems);
-  return { programId, from: known.revision, to: known.revision + 1, changes, sessions: [...copies.values()], errors: [] };
+  const untouched = existing.sessions.filter((x) => copies.has(x.id));
+  return { programId, from: known.revision, to: known.revision + 1, changes, sessions: [...copies.values()], base: untouched, errors: [] };
 }

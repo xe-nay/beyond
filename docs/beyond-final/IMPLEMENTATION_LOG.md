@@ -1,0 +1,196 @@
+# Final specification: implementation log
+
+Decisions, limits and verification evidence, phase by phase. "Automated" means a test in this repository
+ran and passed; "device" means it can only be shown on a physical iPhone and is listed for the owner to
+test; nothing is reported as verified on a device unless the owner reports it.
+
+## P0 — integrity and ownership
+
+| Item | What was done | Evidence |
+|---|---|---|
+| Catalog inputs pinned (ARCH-06) | `free-exercise-db` read at a fixed commit; both downloads checked against SHA-256 in `scripts/catalog-pin.json`; a changed source stops the build with instructions (`--update-pin`) | Two builds gave the same catalog hash (`83bf8be9…`); a tampered pin failed with the message and left the old catalog |
+| State migrations (ARCH-02, ARCH-03) | `src/domain/migrate.ts`, version 1 → 2; the store keeps `state.v1.backup.json` before saving the migrated state; staging folder cleared at start | `integrity.test` (same ids twice, unknowns stay unknown, half-applied state, newer file untouched); `reliability` (backup kept once, staged left-overs removed) |
+| Single photo field → photo sessions | One session per old photo: pose unknown, unstandardized, capture time unknown, path made relative to the app folder | `integrity.test` |
+| Pain notes withheld by default (AI-01) | Export lists `privacy.withheld`; pain notes only with consent for that file | `integrity.test` (schema-valid both ways) |
+| Round-trip fields (ARCH-05) | Repeated instance, one-sided sets, unknown RIR status, actual rest, skipped step kept | `integrity.test` |
+| v1/v2 imports and patches (ARCH-04) | Unchanged; existing suites still pass | `v2.test`, `v2b.test`, `domain.test` |
+| Owner guards (ARCH-01) | New rules: photo files deleted only by the store; the old photo field never written | Planted violations failed with file and rule, removed: passed |
+
+## P1 — Body Studio
+
+### Decisions
+- **Where it lives:** Progress › Body (a card) and a Today shortcut open the same route, `/body-studio`; no new tab.
+- **One check a day:** `store.bodyCheckFor(date)` finds or creates the day's body check. Photos, a weigh-in or
+  readings taken the same day join it. A weigh-in never fabricates a weight: the stepper shows the last value
+  with "?" and saves nothing until set or confirmed ("Save without weight" otherwise).
+- **Camera:** `expo-camera` gives no frames to JavaScript, so live guidance uses a local native module
+  (`modules/body-camera`, Swift, Apple frameworks only): AVFoundation preview and still capture, Vision
+  `VNDetectHumanBodyPoseRequest` five times a second, CoreMotion tilt, luminance and a relative sharpness
+  figure. It reports; `src/domain/capture.ts` decides. `expo-camera` stays for barcode scanning.
+- **Hands-free:** off by default (opt-in); 10 s countdown; the checks must pass for 1.5 s before an automatic
+  countdown; any failure stops it with a spoken reason. The manual shutter always works and its countdown is
+  only stopped by the person. One photo per pose; late or repeated captures are ignored.
+- **Front/back:** never decided from landmarks; the pose comes from the queue and is confirmed in review.
+- **Storage:** captured JPEG → staging → committed into `photos/<id>.jpg` before the session that refers to
+  it is saved; files are deleted only after the state without them is saved (an unused file can be left
+  behind by a crash, never a record pointing at nothing). A record whose file is missing is shown as such.
+- **Privacy:** Face ID or passcode gate (`expo-local-authentication`) on every screen that shows photos,
+  re-locking when the app leaves the foreground, screen covered while inactive (app switcher). Progress shows
+  counts only. A biometric prompt is a gate in the app, not encryption: photos sit in the app's private
+  Documents folder under iOS's default data protection; no extra file encryption is claimed.
+- **Comparison:** split, overlay, blink (hold), shared zoom and pan, the second photo can be moved and turned;
+  zoom between the two only with a known common scale (never, unless entered setups match). Match strip per
+  item (pose, camera, lens, orientation, protocol, framing, scale); anything not "same" means visual only.
+- **Reminder:** chosen weekday, every 1 or 2 weeks from an anchor date, a time, "tomorrow instead"; planned by
+  the existing notification scheduler; a day that already has a check moves it to the next.
+
+### Limits (not done, stated)
+- Saving copies to the photo library is not offered (no new media-library dependency); originals stay private.
+- Voice commands are not implemented (optional in the contract; would need the microphone).
+- Linked zoom is a display zoom; there is no landmark-based automatic alignment (manual move/turn only).
+- Live guidance, Face ID, interruptions, overheating and audio cues can only be verified on the iPhone.
+
+### Acceptance status
+| Id | Automated | Device (owner) |
+|---|---|---|
+| BODY-01 | routes registered, type-checked | open from Progress and Today |
+| BODY-02 | `bodyCheckFor`, weigh-in joins the day (code), weight never fabricated | photo-only check, then a weigh-in |
+| BODY-03 | permission state in the machine (`bodyStudio.test`) | deny the camera, check the Settings and import path |
+| BODY-04 | queue, right side default, one photo per pose, retake, skip (`bodyStudio.test`) | five poses solo with the phone on a stand |
+| BODY-05 | auto countdown pauses on lost tracking; manual unaffected (`bodyStudio.test`) | walk out of frame during a countdown |
+| BODY-06 | import marked unstandardized, pose labelled by the person | rotated photo from the library |
+| BODY-07 | commit order, staging cleared at start (`reliability`) | kill the app while saving |
+| BODY-08 | rigid placement, no zoom without scale (`bodyStudio.test`) | split, overlay, blink, zoom, reset |
+| BODY-09 | lens or scale differences → visual only (`bodyStudio.test`) | |
+| BODY-10 | deleting a photo keeps the check; lost baseline reported (`reliability`, `bodyStudio.test`) | |
+| BODY-11 | — | Face ID off/failed, deep link, background, app switcher |
+| MEAS-07 | fortnightly Sunday, DST, snooze (`bodyStudio.test`) | notification arrives |
+
+### Independent review 1 (P0 + P1): BLOCK → fixed
+Seven critical findings, all fixed before any commit:
+1. Photos were in Documents (shown in the Files app, backed up to iCloud). Now in `Library/Application Support/beyond/photos`, moved once at start, the folder excluded from backup and each photo given complete file protection (unreadable while the phone is locked). `state.json` stays where it was.
+2. The lock could be turned off without authenticating: the settings sheet is behind the same gate.
+3. A snoozed reminder vanished on its new day: `nextCheckDay` keeps the snooze until its day has passed; one owner `nextCheck` for reminders, Today and settings.
+4. A flagged photo was saved as standardized without a decision: `keptStandardized` (kept explicitly, or never flagged).
+5. A double tap saved twice: synchronous guards.
+6. One photo could not be deleted without the check: long press on a photo in the timeline.
+7. Rules written twice (day's check, due day, quality thresholds, waist in the PDF report): one owner each.
+Major findings also fixed: camera and lens recorded from the camera, restored files migrated, unlinked photo files offered back (never deleted silently), sessions saved at once, failed saves cleaned up, deleted baseline cleared and said, held hands-free after a stop, one beep per second, camera released off screen, pinned catalog inputs cached by hash in CI.
+
+## P2 — Anthropometry and evidence (optional until there is a tape)
+
+| Item | Decision | Evidence |
+|---|---|---|
+| Protocols | Versioned per site (`body.ts PROTOCOLS`); navel and hip-bone waist separate; flexed arm separate | `measure.test` |
+| Readings | Two, the tape put back in between; previous value hidden until both are in; third suggested above the setting (0.5 cm default); all kept | `measure.test` MEAS-02 |
+| Error | TEM per site, side, protocol, instrument and measurer; MDC95 = 1.96·√2·TEM; 5 pairs minimum; another context is never paired | MEAS-03, MEAS-04 |
+| Left–right | 1.96·√(TEM_L² + TEM_R²) | MEAS-04 |
+| Corrected girth | Only with a same-site skinfold | MEAS-05 |
+| Evidence | Four streams (size, performance, training, photos), availability dots; agree/mixed only from two measured directions; suggestion for the coach, never applied | MEAS-06 |
+| Exposure | Direct working sets per week, each set once (warm-ups and steps left out) | `measure.test` |
+| Performance | Same exercise and machine profile only, first vs last session (2% flat band, a product setting) | MEAS-06 |
+
+### Independent reviews 2–4
+Each round blocked, each finding fixed before going on. Notable: a failed camera save could delete the
+photos just taken (now rolled back to staging); same-day readings were replaced (now added); body evidence
+and dose suggestions had parallel owners (now `coach.ts`); missed program workouts were never found and a
+move could hide one (now `schedule.missedProgramDays`, `busyDates`, `programSessions`); "missed" was ignored
+by counts, calendar and export (now one owner in `coverage`, exported as `missedWorkouts`); pain level and
+flags were exported without consent (now withheld like the note); the dose advice suggested more work after
+one flat comparison (now two comparable four-week windows, no pain, no missed workouts).
+
+## P3 — Training
+
+| Item | Decision | Evidence |
+|---|---|---|
+| Missed workout | Options move / merge priority work / keep the calendar, ranked; 120 min cap (sets, rests, warm-ups, steps via `calc.sessionLeft`, plus 90 s transitions, a product default); rest days, days cleared by hand, program days and cardio respected; recovery spacing by regions worked the day before or after (sets done, else plan); a missed workout is marked, never deleted | `training.test` TRAIN-01, `reliability` |
+| Program workouts | Found when missed (`missedProgramDays`), seen by the planner as workouts of their dates (`programSessions`), written down only when a change touches them (`holdProgramDay`, deterministic id) | `reliability` |
+| Apply / undo | Atomic; refused when anything touched changed since the preview; undo only before an affected workout starts | `reliability` TRAIN-02 |
+| Preview | Per region over the weeks touched: done, planned before → after, projected; minutes per day | screen |
+| Volume | Per muscle or whole region (overall chest counts each set once); direct and helper apart, helper weight 0/½/1 display only; ranges yours, suggested from recent weeks (marked), or none; priorities chosen in the app | `training.test` TRAIN-03 |
+| Dose advice | Hold while improving (even below range); nothing when exercises disagree; more work only after two comparable flat four-week windows with no pain and no missed workouts | `training.test` TRAIN-04 |
+| Substitution | Fingerprint item by item (muscles, helpers, movement, resistance, stability, grip, sides, equipment), no similarity score; weights never carried over | `training.test` TRAIN-05 |
+| Large jumps | Reps first, the jump shown to one decimal (3.75 → 5 kg: +33.3%) | `governance.test` SET-07 |
+| Sets | SET-01 to SET-06 and SET-08 are covered by existing suites (back-off from the actual top set, drop rounding to the stack, rest-pause, supersets' round rest, myo-reps stop, coaching only after two hard sets, machine-specific history) | `v2b.test`, `governance.test`, `workout-engine`, `imported-plan` |
+
+## P4 — Recovery and nutrition
+
+| Item | Decision | Evidence |
+|---|---|---|
+| Check-in | Every answer optional and empty until given; sleep from bedtime and wake time across midnight and clock changes; offered times count only when changed or confirmed; pain apart from soreness (none/mild/sharp, new, getting worse) | `recovery.test` REC-01 |
+| Readiness | What you said, what workouts show, what is not known; the decision at the warm-up; new, sharp or worsening pain → stop what provokes it, pain-free alternative, check-up advice, no diagnosis; never a percentage | `recovery.test` REC-01, REC-02 |
+| Fatigue signals | Read only answered fields | `recovery.test` |
+
+### Nutrient references
+US values: FNB / NIH Office of Dietary Supplements fact sheets (adults 19–50). EFSA: upper levels only, from
+EFSA's "Overview on Tolerable Upper Intake Levels" version 11 (August 2025), read from EFSA's own file. EFSA's
+intake references (PRI/AI) could not be read from an EFSA source here, so none are given until verified.
+
+| Item | Decision | Evidence |
+|---|---|---|
+| Food day status | Complete only when you confirm it; partial when some meals are logged; missing otherwise. Averages use complete days only | `nutrition.test` FOOD-01 |
+| Target review | Every 14 days; needs 10 complete food days and 8 weigh-ins (3 a week) in the window; gain band 0.25–0.35 %/week to start, widened up to 0.5 % in the review (Q23, a setting); step 100 kcal, never more than 150; a proposal you accept or not | `nutrition.test` FOOD-02/03 |
+| Micronutrients | Food and supplements counted apart; unknown amounts shown as unknown, never as zero; upper levels compared only in their scope (total, supplements only, or one form) | `nutrition.test` FOOD-04 |
+| Supplement cost | Pack price and currency on the stock; cost per dose = price ÷ doses per pack | `nutrition.test` FOOD-05 |
+
+## P5 — Coach
+
+| Item | Decision | Evidence |
+|---|---|---|
+| Weekly review | Four completeness rings (training, food, body, recovery) with their denominators; suggestions from the existing owners (`doseAdvice`, `energyReview`); nothing applies by itself | screen |
+| Decision file | `beyond-decision` v1: `basedOn` must be the `exportedAt` of an export made on this iPhone (the last 20 are kept); training = a `beyond-training-patch` read by the existing patch engine; nutrition only if the current target is the one the coach saw, within 300 kcal; reminders are suggestions, never records. Unknown fields refused with their path; an id applies once; groups ticked one by one, applied at once; undo while nothing changed since | `reliability` AI-03/04, `integrity.test`, `decision-v1.schema.json` |
+| Photos for a coach | The coach export carries no photos. One photo at a time is shared from Body Studio's compare view after a confirmation, as a new copy (re-encoded, so no location or camera details; faces pixelated where Vision finds one, on by default); the copy is deleted after the share sheet closes. Face detection can miss a face: the share sheet's preview is the check | iPhone only (native) |
+
+## P6 — Device
+
+| Item | Decision | Evidence |
+|---|---|---|
+| Backup | A folder chosen in Files (On My iPhone suggested, Q32): state.json, photos only if chosen, then manifest.json last with each file's SHA-256 and size. Not encrypted, and said so | `backup.test` |
+| Restore | Manifest checked (safe paths only), every file's checksum and size checked before anything changes; a preview of what it holds; current data saved beside the app's data first; photos copied without overwriting; state replaced in one step and migrated. Photos of the replaced data stay on the phone and are offered back (keep / delete), never deleted by themselves | `backup.test`, reliability (migration) |
+| Lock Screen rest | −15 s, +15 s, Skip under a running rest (iOS 17+). The button carries the rest's end; the press is applied to the activity at once and to the app's single rest timer by `store.restPress` with the same rule; repeats and late deliveries do nothing | `reliability` (rest presses) |
+
+### Independent review 5
+Blocked on six major findings, all fixed before the commit:
+- M1: a decision could overwrite a workout edited by hand after the preview, and two patch appliers existed. Now there is one applier that refuses when any workout differs from the preview.
+- M2: a decision's food change was capped at 300 kcal, with no 4/4/9 check. Now the energy owner's 150 kcal cap applies, macros must add up within 25 kcal, all four current targets must match, and protein and fat have bounds per kg.
+- M3: the 14-day cadence was not enforced. Now it is, and an answer to "ill in these two weeks?" is required before applying.
+- M4: the old JSON backup was still live. It is retired.
+- M5: the "Rest over" alert ignored Lock Screen presses. It is now moved or cancelled by the intent.
+- M6: a refused reschedule left program workouts written down. Now nothing is stored unless the change applies, and undo removes them.
+
+Minors fixed:
+- Lock Screen presses are stored one key each, so none is lost.
+- Unticked decision parts are declined, and the button says so.
+- Undo removes the reminders it added.
+- Decision ids are kept without limit.
+- A restore re-checks every file at the moment it runs and says which photos were copied if it fails.
+- A rest or cardio run in progress when the backup was made is not brought back.
+- Sharing warns when pixelation found no face.
+
+### Independent review 6
+One blocker: R1, the Lock Screen moved the "Rest over" alert from the trigger's reported next date. Expo
+schedules even date triggers as interval triggers on iOS (checked in expo-notifications' TriggerRecords.swift),
+so that date is not the due time. Fixed by working the time out from the rest's new end minus the countdown
+lead, which sound.ts puts in the notification's data (`lead`; local notification data is the request's
+userInfo, as expo's NotificationRecords.swift shows). Minors fixed:
+- a coach's food change now goes through the energy review's own gate (complete days, weigh-ins, cadence) and asks about illness;
+- the review date is the local date;
+- the program workout copy has one builder (`program.programDaySession`);
+- a restore does not reopen a workout that was open when the backup was made.
+
+Known: opening a missed program day from Today writes it down as a workout of its past date before an option is
+chosen (same id each time, nothing else changes).
+
+Product bounds set here (not from a study):
+- protein 1.2–3 g and fat at least 0.5 g per kg in a coach's decision;
+- a 25 kcal rounding allowance;
+- the band starts at 0.25–0.35 %, as the contract asks.
+
+## Verification status
+
+Automated here (Windows): type check, lint baseline, node and jest suites, schemas and AI pack, architecture
+check, privacy grep, web export. Not run here: the Swift code (body camera, Face ID gate, rest intent) compiles
+only in the macOS CI build; the Maestro walkthrough runs there on the simulator. Physical iPhone only: camera
+guidance and capture, Vision pose and level, voice and beeps with the phone propped, Face ID and re-lock,
+interruptions (call, background), Lock Screen buttons, Files backup and restore, VoiceOver, SE and Pro Max sizes.
+

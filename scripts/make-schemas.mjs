@@ -154,7 +154,41 @@ coach.properties.blocks = { type: 'array', maxItems: 50, items: obj({
   priorities: { type: 'object', additionalProperties: { enum: ['essential', 'high', 'optional'] } },
 }, ['id', 'name', 'from', 'weeks', 'progression', 'priorities']) };
 
-const out = { 'plan-v2.schema.json': plan, 'patch-v1.schema.json': patch, 'coach-export-v1.schema.json': coach };
+coach.properties.nutrition = { type: 'array', description: 'Daily totals of what was logged (eaten so far; planned meals left out).', items: obj({
+  date: DATE, kcal: int(0, 100000), proteinG: num(0, 10000), carbsG: num(0, 10000), fatG: num(0, 10000), foodsLogged: int(0, 1000),
+  complete: { type: 'boolean', description: 'The person confirmed this day was logged completely; other days are partial, never zero.' },
+  source: { const: 'userReported' },
+}, ['date', 'kcal', 'proteinG', 'carbsG', 'fatG', 'foodsLogged', 'complete', 'source']) };
+coach.properties.nutritionTargets = obj({
+  kcal: int(0, 10000), protein: int(0, 1000), carbs: int(0, 2000), fat: int(0, 1000),
+  gainBandPctPerWeek: { type: ['array', 'null'], items: { type: 'number' }, minItems: 2, maxItems: 2 },
+  lastReviewAt: { type: ['string', 'null'] }, nextReviewOn: { type: ['string', 'null'] },
+}, ['kcal', 'protein', 'carbs', 'fat', 'gainBandPctPerWeek', 'lastReviewAt', 'nextReviewOn']);
+coach.properties.missedWorkouts = { type: 'array', description: 'Workouts whose day passed, marked missed: history, not planned.', items: obj({ id: ID, date: DATE, name: { type: 'string' }, missedAt: { type: 'string' }, plannedSets: int(0, 1000) }, ['id', 'date', 'name', 'missedAt', 'plannedSets']) };
+coach.properties.privacy = obj({
+  withheld: { type: 'array', items: { enum: ['photos', 'profileName', 'painNotes'] }, uniqueItems: true, description: 'Data left out on purpose (not missing).' },
+  note: { type: 'string' },
+}, ['withheld']);
+
+// A decision file (src/domain/decision.ts): a patch, new food targets and reminders, each optional.
+const decision = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  title: 'Beyond decision v1 (as implemented by the app)',
+  ...obj({
+    format: { const: 'beyond-decision' }, version: { const: 1 }, id: ID, createdAt: { type: 'string', format: 'date-time' },
+    basedOn: { type: 'string', minLength: 1, description: 'The exportedAt of a coach export made on this iPhone.' },
+    rationale: text(2000, 1),
+    training: { $ref: '#/$defs/patch' },
+    nutrition: obj({
+      expectCurrent: obj({ kcal: int(800, 8000), protein: int(0, 600), carbs: int(0, 1200), fat: int(0, 400) }, ['kcal', 'protein', 'carbs', 'fat']),
+      kcal: int(1200, 6000), protein: int(40, 400), carbs: int(0, 900), fat: int(30, 300), why: text(2000, 1),
+    }, ['expectCurrent', 'kcal', 'protein', 'carbs', 'fat', 'why']),
+    reminders: { type: 'array', maxItems: 5, items: obj({ kind: { enum: ['bodyCheck', 'checkIn'] }, text: text(200, 1) }, ['kind', 'text']) },
+  }, ['format', 'version', 'id', 'createdAt', 'basedOn', 'rationale']),
+  $defs: { ...patch.$defs, patch: (({ $schema, title, $defs, ...rest }) => rest)(patch) },
+};
+
+const out = { 'plan-v2.schema.json': plan, 'patch-v1.schema.json': patch, 'coach-export-v1.schema.json': coach, 'decision-v1.schema.json': decision };
 const check = process.argv.includes('--check');
 let stale = 0;
 for (const [name, value] of Object.entries(out)) {

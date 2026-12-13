@@ -15,6 +15,7 @@ import { DoneWorkoutCard, Head, PlanCard, Shell } from './WorkoutCard';
 import { Icon } from './Icon';
 import { NutritionCard } from './NutritionCard';
 import { Button, Card, Press, Row, Section, Stat, T } from './ui';
+import { sleepOf } from '../domain/readiness';
 
 /** "Today", "Yesterday", "In 3 days", "5 days ago". */
 export function relative(date: string, now = today()) {
@@ -71,7 +72,7 @@ export function DayDetail({ date }: { date: string }) {
       ))}
       {cardioDone.map((c) => <DoneCardioCard key={c.id} c={c} />)}
       {imported.map((x) => (
-        <PlanCard key={x.id} title={x.name} label={isToday ? 'Planned today' : 'Planned'} plan={x.plan} notes={x.notes} unit={s.profile.unit} onStart={isToday && !open ? () => start({ sessionId: x.id }) : undefined}
+        <PlanCard key={x.id} title={x.name} label={x.missed ? 'Missed · kept in your history' : isToday ? 'Planned today' : 'Planned'} plan={x.plan} notes={x.notes} unit={s.profile.unit} onStart={isToday && !open ? () => start({ sessionId: x.id }) : undefined}
           onRemove={() => confirmRemove(`Remove ${x.name}?`, `It is taken off ${longDate(date)}. Your logged workouts are not touched.`, 'Remove', () => s.removePlanned(x.id))} />
       ))}
       {programDay && (
@@ -147,8 +148,8 @@ export function DayDetail({ date }: { date: string }) {
             <Card>
               <Row style={{ justifyContent: 'space-between' }}>
                 {body?.weightKg ? <Stat small label="Weight" value={formatWeight(body.weightKg, s.profile.unit)} unit={s.profile.unit} /> : null}
-                {check ? <Stat small label="Sleep" value={check.sleepHours} unit="h" /> : null}
-                {check ? <Stat small label="Energy" value={`${check.energy}/5`} /> : null}
+                {check && sleepOf(check) !== null ? <Stat small label="Sleep" value={Math.round(sleepOf(check)! / 6) / 10} unit="h" /> : null}
+                {check?.energy != null ? <Stat small label="Energy" value={`${check.energy}/5`} /> : null}
               </Row>
             </Card>
           )}

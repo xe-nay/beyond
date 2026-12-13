@@ -16,8 +16,27 @@ export function saveJson(name: string, value: unknown) {
   } catch {}
 }
 
-export const keepPhoto = (uri: string) => uri;
-export const deletePhoto = (_uri: string) => {};
+export function saveJsonOnce(name: string, value: unknown) {
+  if (loadJson(name) === null) saveJson(name, value);
+}
+// The browser keeps a picked photo's object URL as its path (the preview has no private folder).
+export const photoUri = (path: string) => path;
+export const photoExists = (_path: string) => true;
+const staged = new Map<string, string>();
+export const stagePhoto = (uri: string, id: string, _move = false) => (staged.set(id, uri), uri);
+export const commitPhoto = (id: string) => staged.get(id) ?? id;
+export const clearStaging = () => {};
+export const movePhotosToPrivate = () => {};
+export const unlinkedPhotos = (_known: Set<string>): string[] => [];
+export const deleteAllPhotos = () => {};
+export const deleteTemp = (_uri: string) => {};
+export const uncommitPhoto = (_id: string) => {};
+// Backups need the phone's file system: not in the browser preview.
+export const pickFolder = async (): Promise<never> => { throw new Error('Backups are made on the iPhone'); };
+export const writeBackup = async (..._a: unknown[]): Promise<never> => { throw new Error('Backups are made on the iPhone'); };
+export const readBackup = async (_d: unknown) => null;
+export const restorePhoto = (_f: unknown, _p: string) => {};
+export const deletePhoto = (_path: string) => {};
 
 export function cacheText(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));

@@ -322,6 +322,8 @@ Notifications.setNotificationHandler?.({
 });
 
 let scheduled: string | null = null;
+/** The rest-end alert's fixed id: the Lock Screen rest buttons (RestIntent.swift) move or cancel it by this id. */
+const REST_END_ID = 'beyond-rest-end';
 /**
  * A notification that sounds the countdown so it ends exactly at `at`: it fires `lead` seconds early
  * (rounded down to a countdown length that exists) with that countdown as its sound.
@@ -337,7 +339,9 @@ export async function scheduleEnd(at: number, title: string, body: string, lead 
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted && perm.canAskAgain) await Notifications.requestPermissionsAsync();
     scheduled = await Notifications.scheduleNotificationAsync({
-      content: { title, body, sound: sound.file, data: { kind: 'timer' }, interruptionLevel: 'timeSensitive' },
+      identifier: REST_END_ID,
+      // lead: seconds the alert fires before the end (its countdown sound), read by RestIntent to move it.
+      content: { title, body, sound: sound.file, data: { kind: 'timer', lead: sound.seconds }, interruptionLevel: 'timeSensitive' },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds },
     });
   } catch {}

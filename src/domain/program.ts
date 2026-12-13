@@ -1,5 +1,6 @@
 // Deterministic program generation from the profile and a curated movement-pattern table.
-import type { Equipment, Exercise, Goal, Experience, Prescription, Profile, Program, ProgramDay } from './types.ts';
+import type { Equipment, Exercise, Goal, Experience, Prescription, Profile, Program, ProgramDay, Session } from './types.ts';
+import { regionRoles } from './taxonomy.ts';
 
 type Pattern =
   | 'squat' | 'hinge' | 'lunge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'fly'
@@ -133,3 +134,35 @@ export function substitutes(e: Exercise, all: Exercise[], equipment: Equipment[]
     .slice(0, limit)
     .map((s) => s.x);
 }
+
+/** How a replacement compares to the original, item by item; unknown stays unknown (no made-up similarity score). */
+export type Match = 'same' | 'different' | 'unknown';
+const FAMILY: Partial<Record<Equipment, string>> = { barbell: 'free', 'ez-bar': 'free', 'trap-bar': 'free', dumbbell: 'free', kettlebell: 'free', cable: 'cable', machine: 'machine', smith: 'machine', band: 'band', bodyweight: 'body' };
+const GRIP = /\b(neutral|pronated|supinated|reverse|hammer|wide|close|narrow)\b/i;
+
+export function fingerprint(a: Exercise, b: Exercise, equipment: Equipment[]): { key: string; label: string; match: Match }[] {
+  const same = (x: unknown, y: unknown): Match => (x == null || y == null ? 'unknown' : x === y ? 'same' : 'different');
+  const set = (x: string[], y: string[]): Match => (!x.length || !y.length ? 'unknown' : x.length === y.length && x.every((r) => y.includes(r)) ? 'same' : 'different');
+  // Muscles from the one mapping (taxonomy.regionRoles), as every count reads them.
+  const roles = (e: Exercise, role: 'primary' | 'secondary') => [...regionRoles(e)].filter(([, r]) => r === role).map(([g]) => g as string);
+  const grip = (e: Exercise) => GRIP.exec(e.name)?.[1]?.toLowerCase() ?? null;
+  const stable = (e: Exercise) => (FAMILY[e.equipment] === 'machine' ? 'supported' : FAMILY[e.equipment] ? 'free' : null);
+  return [
+    { key: 'primary', label: 'Main muscles', match: set(roles(a, 'primary'), roles(b, 'primary')) },
+    { key: 'secondary', label: 'Helpers', match: set(roles(a, 'secondary'), roles(b, 'secondary')) },
+    { key: 'movement', label: 'Movement', match: a.force && b.force ? (a.force === b.force && a.mechanic === b.mechanic ? 'same' : 'different') : 'unknown' },
+    { key: 'resistance', label: 'Resistance', match: same(FAMILY[a.equipment], FAMILY[b.equipment]) },
+    { key: 'stability', label: 'Stability', match: same(stable(a), stable(b)) },
+    { key: 'grip', label: 'Grip', match: same(grip(a), grip(b)) },
+    { key: 'sides', label: 'One side / both', match: a.unilateral === b.unilateral ? 'same' : 'different' },
+    { key: 'equipment', label: 'Your equipment', match: allowed(b, equipment) ? 'same' : 'different' },
+  ];
+}
+
+/** The id a program day gets when written down as a workout of its date (the same every time: never two copies). */
+export const programDayId = (programId: string, dayId: string, date: string) => `prog-${programId}-${dayId}-${date}`;
+/** A program workout of a date as a workout not started: the one builder (the planner compares these copies). */
+export const programDaySession = (programId: string, day: ProgramDay, date: string): Session => ({
+  id: programDayId(programId, day.id, date), programId, dayId: day.id, name: day.name, date, plan: day.exercises.map((x) => ({ ...x })),
+  sets: [], startedAt: null, finishedAt: null, sessionRpe: null, notes: '', source: 'app',
+});

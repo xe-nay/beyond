@@ -7,9 +7,9 @@ import { ExerciseImage } from '../src/components/ExerciseImage';
 import { Icon } from '../src/components/Icon';
 import { Press, Row, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
-import { substitutes } from '../src/domain/program';
+import { fingerprint, substitutes } from '../src/domain/program';
 import { useStore } from '../src/store';
-import { colors, space } from '../src/theme';
+import { alpha, colors, space } from '../src/theme';
 
 /** Swap an exercise in the running session for one hitting the same muscles with your equipment. */
 export default function Swap() {
@@ -64,6 +64,14 @@ export default function Swap() {
               <T v="headline" numberOfLines={1}>{item.name}</T>
               <T v="label" color={colors.dim} numberOfLines={1}>{EQUIPMENT_LABEL[item.equipment]} · {regionsOf([item.id], byId).primary.map((r) => REGION_NAMES[r]).join(', ')}</T>
               {item.why ? <T v="caption" color={colors.cyan} style={{ textTransform: 'none' }}>In your plan · {why[item.why] ?? item.why}</T> : null}
+              {/* How it compares, item by item: same, different, or not known. Never a made-up overall score. */}
+              <Row gap={3} style={{ flexWrap: 'wrap', marginTop: 2 }}>
+                {fingerprint(e, item, s.profile.equipment).map((f) => (
+                  <View key={f.key} style={{ borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2, backgroundColor: alpha(f.match === 'same' ? colors.lime : f.match === 'different' ? colors.amber : colors.steel, 0.16) }} accessible accessibilityLabel={`${f.label}: ${f.match}`}>
+                    <T v="caption" color={f.match === 'same' ? colors.lime : f.match === 'different' ? colors.amber : colors.dim} style={{ textTransform: 'none', fontSize: 11 }}>{f.match === 'same' ? '✓' : f.match === 'different' ? '≠' : '?'} {f.label}</T>
+                  </View>
+                ))}
+              </Row>
             </View>
             <Icon name="arrow.left.arrow.right" size={14} color={colors.cyan} />
           </Row>

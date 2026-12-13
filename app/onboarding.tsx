@@ -120,7 +120,7 @@ export default function Onboarding() {
     const profile = { ...p, sex: skipBody ? null : p.sex ?? 'male', birthYear: skipBody ? null : p.birthYear ?? 1995, heightCm: skipBody ? null : p.heightCm ?? 175, onboarded: true };
     store.setProfile(profile);
     if (!skipBody) {
-      store.saveBody({ id: uid(), date: today(), weightKg: kg, waistCm: null, chestCm: null, armCm: null, thighCm: null, photo: null });
+      store.saveBody({ id: store.bodyCheckFor(today()), date: today(), weightKg: kg, waistCm: null, chestCm: null, armCm: null, thighCm: null });
       const t = startingTargets(profile, kg);
       if (t) store.set({ targets: t });
     }

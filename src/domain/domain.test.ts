@@ -805,7 +805,7 @@ test('start weight: from last session sets, reps + RIR, with progression guarant
   // reps there: stay and build to 24 reps first (A35: no impossible step).
   const cable = startWeight({ ...p, minReps: 10, maxReps: 18, rir: 1 }, at([set(18, 3.75, 1), set(18, 3.75, 1)]));
   assert.deepEqual([cable.kind, cable.kg, cable.reps], ['extend', 3.75, 24]);
-  assert.match(cable.basis, /33% heavier/);
+  assert.match(cable.basis, /33.3% heavier/);
   // No RIR logged: double progression alone.
   assert.equal(startWeight(p, at([set(12, 40, null), set(12, 40, null)])).kg, 42.5);
   assert.equal(startWeight(p, at([set(10, 40, null), set(9, 40, null)])).kg, 40);

@@ -8,6 +8,7 @@ private let beyondLog = os.Logger(subsystem: "app.beyond.fitness", category: "Be
 
 public class LiveActivityModule: Module {
   private var answerObserver: NSObjectProtocol?
+  private var restObserver: NSObjectProtocol?
   static let workoutRelevance: Double = 100
   static let intakeRelevance: Double = 10
   /// The intake reminder appears this long before its time.
@@ -17,15 +18,34 @@ public class LiveActivityModule: Module {
     Name("LiveActivity")
 
     // Taken or Skip pressed on the intake reminder (IntakeAnswerIntent, run inside the app).
-    Events("onIntakeAnswer")
+    // −15 s, +15 s or Skip pressed on the rest countdown (RestIntent, run inside the app).
+    Events("onIntakeAnswer", "onRestPress")
     OnStartObserving {
       self.answerObserver = NotificationCenter.default.addObserver(forName: Notification.Name("BeyondIntakeAnswer"), object: nil, queue: .main) { [weak self] _ in
         self?.sendEvent("onIntakeAnswer", [:])
       }
+      self.restObserver = NotificationCenter.default.addObserver(forName: Notification.Name("BeyondRestPress"), object: nil, queue: .main) { [weak self] _ in
+        self?.sendEvent("onRestPress", [:])
+      }
     }
     OnStopObserving {
       if let o = self.answerObserver { NotificationCenter.default.removeObserver(o) }
+      if let o = self.restObserver { NotificationCenter.default.removeObserver(o) }
       self.answerObserver = nil
+      self.restObserver = nil
+    }
+
+    /// Rest presses since the app last asked ("plus|<rest end ms>|<pressed at ms>"), oldest first, cleared.
+    /// Each press is its own key (RestIntent), so taking them never loses one written meanwhile.
+    Function("takeRestPresses") { () -> [String] in
+      let defaults = UserDefaults.standard
+      let keys = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("beyond.restPress.") }.sorted()
+      var presses: [String] = []
+      for key in keys {
+        if let p = defaults.string(forKey: key) { presses.append(p) }
+        defaults.removeObject(forKey: key)
+      }
+      return presses
     }
 
     /// Answers given on the intake reminder since the app last asked ("2026-10-27|08:00|taken"), cleared.

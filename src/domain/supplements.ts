@@ -200,3 +200,11 @@ export function dueNow(supplements: Supplement[], intakes: Intake[], skipped: { 
     .map((time) => ({ time, list: supplements.filter((x) => x.time === time && x.createdAt.slice(0, 10) <= date && !answered(x.id, date, intakes, skipped)) }))
     .filter((g) => g.list.length);
 }
+
+/** What one dose costs, from the price of a full pack (null without a price or a dose that compares with the pack). */
+export function costPerDose(x: Supplement) {
+  const per = x.stock ? doseInUnit(x, x.stock.unit) : null;
+  if (!x.stock?.cost || !per || !x.stock.total) return null;
+  return { amount: Math.round((x.stock.cost * per / x.stock.total) * 100) / 100, currency: x.stock.currency ?? 'MAD' };
+}
+

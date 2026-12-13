@@ -6,7 +6,8 @@
 // unknown is null or left out, never made up. No photos, no name, no keys: only training data and the
 // modules chosen. Nothing is sent anywhere by the app; the file is shared by you.
 import { coverage, EVIDENCE, fractional, MUSCLES, TAXONOMY_VERSION, weekOf, type Muscle } from './taxonomy.ts';
-import type { BodyEntry, CardioSession, Exercise, FoodEntry, Profile, RecoveryCheck, Session, SetTarget } from './types.ts';
+import { nextReviewOn } from './energy.ts';
+import type { BodyEntry, CardioSession, Exercise, FoodEntry, Profile, RecoveryCheck, Session, SetTarget, NutritionTargets, NutritionPrefs } from './types.ts';
 import { writeSet, type PlanFile } from './planV2.ts';
 import { keyOf } from './steps.ts';
 import { weightsOf } from './equipment.ts';
@@ -44,6 +45,8 @@ interface Input {
   profile: Profile; sessions: Session[]; cardio: CardioSession[]; body: BodyEntry[]; checks: RecoveryCheck[]; entries: FoodEntry[];
   planFiles: Record<string, PlanFile>; exercises: Exercise[];
   equipmentProfiles?: EquipmentProfile[]; profileUse?: Record<string, ProfileUse>; blocks?: TrainingBlock[];
+  /** Food targets and review state: a decision file must name the targets it saw (domain/decision.ts). */
+  targets?: NutritionTargets; foodDays?: Record<string, boolean>; nutritionPrefs?: NutritionPrefs;
 }
 
 /** The imported plan file a session came from (its id starts with "imp-<file>-"), with the entry id inside it. */
@@ -58,7 +61,7 @@ const workingSet = (t: SetTarget) => writeSet(t);
 export function planSnapshot(sessions: Session[], cardio: CardioSession[], from: string, to: string, files: Record<string, PlanFile>, byId: Record<string, Exercise>) {
   const entries: unknown[] = [];
   for (const s of sessions) {
-    if (s.date < from || s.date > to || s.startedAt || s.finishedAt || !s.plan.length) continue;
+    if (s.date < from || s.date > to || s.startedAt || s.finishedAt || s.missed || !s.plan.length) continue;
     const used = new Set<string>();
     const occ = (p: Session['plan'][number]) => {
       let id = safeId(p.occurrence ?? p.exerciseId);
@@ -103,8 +106,14 @@ export function planSnapshot(sessions: Session[], cardio: CardioSession[], from:
   return { format: 'beyond-training', version: 2, id: 'beyond-export', revision: 1, name: `Plan ${from} to ${to}`, entries };
 }
 
+/** What a person chose to include beyond the defaults. Pain notes are personal health notes: left out unless chosen. */
+export interface Consent { painNotes?: boolean }
+
+/** Kept out of every export unless chosen; listed in the file so the reader knows the data is not lossless. */
+const WITHHELD = ['photos', 'profileName', 'painNotes'] as const;
+
 /** Builds the export for the dates from `from` to `to` (both included) with the chosen modules. */
-export function buildCoachExport(x: Input, from: string, to: string, modules: Module[], now = new Date()) {
+export function buildCoachExport(x: Input, from: string, to: string, modules: Module[], now = new Date(), consent: Consent = {}) {
   const byId = Object.fromEntries(x.exercises.map((e) => [e.id, e]));
   const on = (m: Module) => modules.includes(m);
   const inRange = (d: string) => d >= from && d <= to;
@@ -114,7 +123,8 @@ export function buildCoachExport(x: Input, from: string, to: string, modules: Mo
     capabilities: { planVersions: [1, 2], features: FEATURES, catalogVersion: `beyond-catalog-${x.exercises.length}` },
     profile: { goal: x.profile.goal, priorityMuscles: [], excludedExercises: [], equipment: x.profile.equipment, experience: x.profile.experience, unit: x.profile.unit, trainingDaysPerWeek: x.profile.days, minutesPerSession: x.profile.minutes },
     range: { from, to, modules, taxonomy: TAXONOMY_VERSION },
-    planSnapshots: on('plans') ? [planSnapshot(x.sessions, x.cardio, from, to, x.planFiles, byId)] : [],
+    // Nothing planned ahead: no snapshot (an empty plan is not a valid plan file).
+    planSnapshots: on('plans') ? [planSnapshot(x.sessions, x.cardio, from, to, x.planFiles, byId)].filter((p) => p.entries.length) : [],
     sessions: on('workouts') ? done.map((s) => {
       const o = origin(s.id, x.planFiles);
       return {
@@ -139,6 +149,8 @@ export function buildCoachExport(x: Input, from: string, to: string, modules: Mo
       };
     }) : [],
   };
+  // Workouts whose day passed and that were marked missed: part of the history, not lost, not planned.
+  if (on('workouts')) out.missedWorkouts = x.sessions.filter((s) => s.missed && inRange(s.date) && !s.sets.length).map((s) => ({ id: safeId(s.id), date: s.date, name: s.name, missedAt: s.missed, plannedSets: s.plan.reduce((n, p) => n + p.sets, 0) }));
   // The machines in use, with the weights they can be set to (so a plan never asks for one they lack).
   if (x.equipmentProfiles?.length) out.equipment = x.equipmentProfiles.map((p) => ({
     id: safeId(p.id), name: p.name, ...(p.gym ? { gym: p.gym } : {}), kind: p.kind, availableKg: weightsOf(p).slice(0, 200), available: !p.unavailable,
@@ -148,7 +160,14 @@ export function buildCoachExport(x: Input, from: string, to: string, modules: Mo
   if (x.blocks?.length) out.blocks = x.blocks.map((b) => ({ id: safeId(b.id), name: b.name, from: b.from, weeks: b.weeks, progression: b.progression, priorities: b.priorities }));
   if (on('cardio')) out.cardio = x.cardio.filter((c) => inRange(c.date)).map((c) => ({ id: safeId(c.id), date: c.date, activity: c.activity, name: c.name ?? null, completed: c.completed, minutes: c.minutes, distanceKm: c.distanceKm, rpe: c.rpe, avgHr: c.avgHr, notes: c.notes || null, source: 'userReported' }));
   if (on('body')) out.bodyMeasurements = x.body.filter((b) => inRange(b.date)).map(({ photo: _photo, ...b }) => ({ ...b, source: 'userReported' }));
-  if (on('readiness')) out.readiness = x.checks.filter((c) => inRange(c.date)).map((c) => ({ ...c, source: 'userReported' }));
+  // Pain in any form (the note, its level, whether new or getting worse) leaves the phone only with consent.
+  if (on('readiness')) out.readiness = x.checks.filter((c) => inRange(c.date)).map(({ pain, painLevel, painNew, painWorse, ...c }) => ({
+    ...c, ...(consent.painNotes ? { ...(pain ? { pain } : {}), ...(painLevel ? { painLevel } : {}), ...(painNew !== undefined ? { painNew } : {}), ...(painWorse !== undefined ? { painWorse } : {}) } : {}), source: 'userReported',
+  }));
+  out.privacy = {
+    withheld: WITHHELD.filter((w) => !(w === 'painNotes' && consent.painNotes)),
+    note: 'Left out on purpose, not missing: photos never travel in this file, nor the profile name; pain notes only when chosen.',
+  };
   if (on('nutrition')) {
     const days = new Map<string, { kcal: number; protein: number; carbs: number; fat: number; entries: number }>();
     for (const e of x.entries) {
@@ -157,7 +176,11 @@ export function buildCoachExport(x: Input, from: string, to: string, modules: Mo
       d.kcal += e.nutrients.kcal; d.protein += e.nutrients.protein; d.carbs += e.nutrients.carbs; d.fat += e.nutrients.fat; d.entries += 1;
       days.set(e.date, d);
     }
-    out.nutrition = [...days].sort().map(([date, d]) => ({ date, kcal: Math.round(d.kcal), proteinG: r1(d.protein), carbsG: r1(d.carbs), fatG: r1(d.fat), foodsLogged: d.entries, source: 'userReported' }));
+    out.nutrition = [...days].sort().map(([date, d]) => ({ date, kcal: Math.round(d.kcal), proteinG: r1(d.protein), carbsG: r1(d.carbs), fatG: r1(d.fat), foodsLogged: d.entries, complete: !!x.foodDays?.[date], source: 'userReported' }));
+    if (x.targets) out.nutritionTargets = {
+      kcal: x.targets.kcal, protein: x.targets.protein, carbs: x.targets.carbs, fat: x.targets.fat,
+      gainBandPctPerWeek: x.nutritionPrefs?.bandPct ?? null, lastReviewAt: x.nutritionPrefs?.lastReviewAt ?? null, nextReviewOn: nextReviewOn(x.nutritionPrefs?.lastReviewAt ?? null),
+    };
   }
   if (on('coverage')) {
     const weeks: unknown[] = [];

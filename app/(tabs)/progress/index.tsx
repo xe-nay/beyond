@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
@@ -21,6 +20,8 @@ import { formatWeight, toDisplay } from '../../../src/domain/plates';
 import type { Region } from '../../../src/domain/types';
 import { useStore } from '../../../src/store';
 import { alpha, colors, radius, space, type } from '../../../src/theme';
+import { allViews } from '../../../src/domain/bodyStudio';
+import { waistOf } from '../../../src/domain/body';
 
 const LEVELS = [
   { value: 'beginner', label: 'Basic' }, { value: 'intermediate', label: 'More' }, { value: 'advanced', label: 'Deep' }, { value: 'expert', label: 'Expert' },
@@ -83,7 +84,9 @@ export default function Progress() {
   const drops = done.slice(-6).flatMap((x) => groupByExercise(x.sets).map((g) => repDrop(g.sets))).filter(Boolean) as { percent: number }[];
   const weights = s.body.filter((b) => b.weightKg);
   const latest = [...s.body].reverse();
-  const photos = s.body.filter((b) => b.photo).slice(-6).reverse();
+  const photoSessions = s.photoSessions.length;
+  const lastPhotos = allViews(s.body, s.photoSessions, s.photoAssets)[0]?.date ?? null;
+  const waistNow = latest.map((b) => ({ b, cm: waistOf(b) })).find((x) => x.cm !== null);
   const cardioWeeks = Array.from({ length: 8 }, (_, i) => {
     const from = monday - (7 - i) * 7 * DAY;
     return s.cardio.filter((c) => c.completed && Date.parse(c.date) >= from && Date.parse(c.date) < from + 7 * DAY).reduce((n, c) => n + c.minutes, 0);
@@ -240,7 +243,7 @@ export default function Progress() {
               <Row style={{ justifyContent: 'space-between' }}>
                 <Stat small label="Weight" value={formatWeight(weights[weights.length - 1].weightKg!, unit)} unit={unit} />
                 {weights.length > 1 && <Stat small label="Change" value={`${weights[weights.length - 1].weightKg! >= weights[0].weightKg! ? '+' : ''}${(Math.round(toDisplay(weights[weights.length - 1].weightKg! - weights[0].weightKg!, unit) * 10) / 10).toFixed(1)}`} unit={unit} />}
-                {latest.find((b) => b.waistCm) && <Stat small label="Waist" value={latest.find((b) => b.waistCm)!.waistCm!} unit="cm" />}
+                {waistNow && <Stat small label="Waist" value={waistNow.cm!} unit="cm" />}
               </Row>
               {weights.length > 1 && <LineChart data={weights.map((w) => toDisplay(w.weightKg!, unit))} color={colors.lime} height={90} />}
             </>
@@ -253,7 +256,7 @@ export default function Progress() {
                   <Row style={{ paddingVertical: space.sm, borderTopWidth: 0.5, borderTopColor: colors.hairline }}>
                     <T v="label" color={colors.dim} style={{ flex: 1 }}>{new Date(`${b.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</T>
                     <T v="headline" style={type.num}>{b.weightKg ? `${(Math.round(toDisplay(b.weightKg, unit) * 10) / 10).toFixed(1)} ${unit}` : '—'}</T>
-                    {b.waistCm ? <T v="label" color={colors.faint} style={[type.num, { width: 64, textAlign: 'right' }]}>{b.waistCm} cm</T> : <View style={{ width: 64 }} />}
+                    {waistOf(b) !== null ? <T v="label" color={colors.faint} style={[type.num, { width: 64, textAlign: 'right' }]}>{waistOf(b)} cm</T> : <View style={{ width: 64 }} />}
                     <Icon name="chevron.right" size={12} color={colors.faint} style={{ marginLeft: space.sm }} />
                   </Row>
                 </Press>
@@ -265,11 +268,21 @@ export default function Progress() {
               )}
             </View>
           )}
-          {photos.length > 0 && (
-            <Row gap={6}>
-              {photos.map((b) => <Image key={b.id} source={b.photo!} style={{ flex: 1, aspectRatio: 0.75, borderRadius: radius.sm, maxWidth: 80 }} contentFit="cover" />)}
-            </Row>
-          )}
+        </Card>
+        <Card onPress={() => router.push('/coach-review')}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View style={{ gap: 2 }}><T v="headline">Weekly coach review</T><T v="footnote" color={colors.dim}>How complete the week is, and suggestions to review</T></View>
+            <Icon name="chevron.right" size={12} color={colors.faint} />
+          </Row>
+        </Card>
+        {/* Body Studio: photos stay behind its lock, so Progress shows counts only. */}
+        <Card onPress={() => router.push('/body-studio')} style={{ gap: space.sm }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T v="caption" color={colors.cyan}>Body Studio</T>
+            <Icon name="chevron.right" size={12} color={colors.faint} />
+          </Row>
+          <T v="footnote" color={colors.dim}>{photoSessions ? `${photoSessions} photo session${photoSessions === 1 ? '' : 's'}${lastPhotos ? ` · last ${new Date(`${lastPhotos}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}` : 'Guided progress photos, hands-free, private to this iPhone.'}</T>
+          <Button small kind="primary" icon="camera.fill" title="Open Body Studio" onPress={() => router.push('/body-studio')} />
         </Card>
       </Section>
 

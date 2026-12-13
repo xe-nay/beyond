@@ -13,7 +13,7 @@
       "supportsTablet": false,
       "infoPlist": {
         "CFBundleDisplayName": "Beyond",
-        "NSCameraUsageDescription": "Beyond uses the camera to scan food barcodes.",
+        "NSCameraUsageDescription": "Beyond uses the camera to scan food barcodes and to take your progress photos, which stay on this iPhone.",
         "NSPhotoLibraryUsageDescription": "Beyond saves the progress photos you choose, privately on this iPhone.",
         "UIBackgroundModes": [
           "audio",
@@ -25,7 +25,8 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Beyond measures the distance of your runs, walks and rides. Locations stay on this iPhone. Always lets it keep counting while the phone is locked.",
         "UIFileSharingEnabled": true,
         "LSSupportsOpeningDocumentsInPlace": true,
-        "NSSupportsLiveActivities": true
+        "NSSupportsLiveActivities": true,
+        "NSFaceIDUsageDescription": "Beyond uses Face ID to keep your progress photos private."
       }
     },
     "web": {
@@ -49,7 +50,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Beyond uses the camera to scan food barcodes.",
+          "cameraPermission": "Beyond uses the camera to scan food barcodes and to take your progress photos, which stay on this iPhone.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
@@ -66,6 +67,12 @@
           "image": "./assets/splash.png",
           "imageWidth": 140,
           "backgroundColor": "#000000"
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Beyond uses Face ID to keep your progress photos private."
         }
       ],
       "expo-asset",

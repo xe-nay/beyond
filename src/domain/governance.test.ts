@@ -162,7 +162,7 @@ test('start weight: a machine step bigger than 10% stays on the machine\'s weigh
   // 3.75 → 5 kg is +33%: predicted reps at 5 kg are under the range, so stay at 3.75 kg and build reps first.
   assert.equal(m.advice.kind, 'reps');
   assert.equal(m.advice.nextKg, 3.75);
-  assert.match(m.advice.basis, /5 kg, is 33% heavier/);
+  assert.match(m.advice.basis, /5 kg, is 33.3% heavier/); // SET-07
 });
 
 test('steps: every kind is named from STEP_LABEL in the plan lines', () => {

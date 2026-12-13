@@ -84,7 +84,22 @@ export default function RootLayout() {
           <Stack.Screen name="session/[id]" options={{ title: '' }} />
           <Stack.Screen name="finish" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="body-entry" options={{ ...sheet, sheetAllowedDetents: [0.8] }} />
-          <Stack.Screen name="check-in" options={{ ...sheet, sheetAllowedDetents: [0.55] }} />
+          <Stack.Screen name="body-studio" options={{ title: 'Body Studio' }} />
+          <Stack.Screen name="photo-session" options={{ title: 'New photo session' }} />
+          <Stack.Screen name="body-capture" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade' }} />
+          <Stack.Screen name="body-compare" options={{ title: 'Compare' }} />
+          <Stack.Screen name="body-settings" options={{ ...sheet, sheetAllowedDetents: [0.92] }} />
+          <Stack.Screen name="measure" options={{ title: 'Measure' }} />
+          <Stack.Screen name="body-evidence" options={{ title: 'Body evidence' }} />
+          <Stack.Screen name="reschedule" options={{ ...sheet, sheetAllowedDetents: [0.92, 1] }} />
+          <Stack.Screen name="readiness" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
+          <Stack.Screen name="food-trends" options={{ title: 'Food trends' }} />
+          <Stack.Screen name="target-review" options={{ ...sheet, sheetAllowedDetents: [0.92, 1] }} />
+          <Stack.Screen name="micros" options={{ ...sheet, sheetAllowedDetents: [0.92, 1] }} />
+          <Stack.Screen name="coach-review" options={{ title: 'Coach review' }} />
+          <Stack.Screen name="decision" options={{ ...sheet, sheetAllowedDetents: [0.92, 1] }} />
+          <Stack.Screen name="backup" options={{ ...sheet, sheetAllowedDetents: [0.92, 1] }} />
+          <Stack.Screen name="check-in" options={{ ...sheet, sheetAllowedDetents: [0.92] }} />
           <Stack.Screen name="targets" options={{ ...sheet, sheetAllowedDetents: [0.7] }} />
           <Stack.Screen name="cardio-edit" options={{ ...sheet, sheetAllowedDetents: [0.6] }} />
           <Stack.Screen name="inbox" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />

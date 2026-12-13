@@ -41,6 +41,11 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - name: Pinned catalog inputs (cached by their hashes)
+        uses: actions/cache@v4
+        with:
+          path: .catalog-cache
+          key: catalog-${{ hashFiles('scripts/catalog-pin.json') }}
       - run: node scripts/build-exercises.mjs
       - run: npx expo prebuild --platform ios --no-install
 

@@ -11,6 +11,7 @@ import { sum } from './domain/nutrition';
 import { formatWeight, toDisplay } from './domain/plates';
 import { MEALS } from './meals';
 import { intakeNutrients, type State } from './store';
+import { waistOf } from './domain/body';
 
 export type Line =
   | { t: 'title'; text: string; sub?: string }
@@ -34,7 +35,7 @@ export function buildReport(s: State, from: string, to: string): Page[] {
   const sessions = s.sessions.filter((x) => x.finishedAt && inRange(x.date)).sort((a, b) => a.finishedAt!.localeCompare(b.finishedAt!));
   const cardio = s.cardio.filter((c) => c.completed && inRange(c.date)).sort((a, b) => a.date.localeCompare(b.date));
   const foodDays = [...new Set([...s.entries.filter((e) => inRange(e.date)).map((e) => e.date), ...s.intakes.filter((i) => inRange(i.date)).map((i) => i.date)])].sort();
-  const body = s.body.filter((b) => inRange(b.date) && (b.weightKg || b.waistCm)).sort((a, b) => a.date.localeCompare(b.date));
+  const body = s.body.filter((b) => inRange(b.date) && (b.weightKg || waistOf(b) !== null)).sort((a, b) => a.date.localeCompare(b.date));
 
   // Blocks are kept together on a page when they fit; long ones continue on the next.
   const blocks: { lines: Line[]; widths: number[] }[] = [];
@@ -190,7 +191,7 @@ export function buildReport(s: State, from: string, to: string): Page[] {
     add([
       { t: 'gap' }, { t: 'title', text: 'Body' },
       { t: 'cells', head: true, cells: ['Date', 'Weight', 'Waist', 'Chest', 'Arm', 'Thigh'] },
-      ...body.map((b): Line => ({ t: 'cells', cells: [fmtDate(b.date), b.weightKg ? w(b.weightKg) : '—', b.waistCm ? `${b.waistCm} cm` : '—', b.chestCm ? `${b.chestCm} cm` : '—', b.armCm ? `${b.armCm} cm` : '—', b.thighCm ? `${b.thighCm} cm` : '—'] })),
+      ...body.map((b): Line => ({ t: 'cells', cells: [fmtDate(b.date), b.weightKg ? w(b.weightKg) : '—', waistOf(b) !== null ? `${waistOf(b)} cm` : '—', b.chestCm ? `${b.chestCm} cm` : '—', b.armCm ? `${b.armCm} cm` : '—', b.thighCm ? `${b.thighCm} cm` : '—'] })),
     ], [26, 16, 14, 14, 14, 16]);
   }
 

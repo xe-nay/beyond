@@ -45,7 +45,6 @@
     "exports src/intakeLive.ts:MAX_LIVE_INTAKES",
     "exports src/live.ts:liveState",
     "exports src/sound.ts:keptClips",
-    "exports src/storage.ts:deletePhoto",
     "exports src/storage.ts:photosDir",
     "exports src/store.ts:finished",
     "exports src/theme.ts:ease",
@@ -66,6 +65,7 @@
     "types src/store.ts:Rest",
     "unlisted app.json:expo-updates",
     "unlisted babel.config.js:babel-preset-expo",
+    "unlisted modules/body-camera/index.ts:expo-modules-core",
     "unlisted modules/live-activity/index.ts:expo-modules-core"
   ],
   "jscpd": [

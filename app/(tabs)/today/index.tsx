@@ -15,9 +15,12 @@ import { DoneWorkoutCard, Head, PlanCard, Shell } from '../../../src/components/
 import { Icon } from '../../../src/components/Icon';
 import { WeekCalendar } from '../../../src/components/WeekCalendar';
 import { Button, Card, Press, Ring, Row, Screen, Section, T } from '../../../src/components/ui';
+import { nextCheck } from '../../../src/domain/bodyStudio';
+import { missedSessions, undoable } from '../../../src/domain/reschedule';
+import { dayLabel } from '../../../src/meals';
 import { fatigueReport, startFor, weekStart, straight } from '../../../src/domain/calc';
 import { confirmRemove } from '../../../src/confirm';
-import { plannedFor } from '../../../src/schedule';
+import { missedProgramDays, plannedFor } from '../../../src/schedule';
 import { eatenOn, today, useStore } from '../../../src/store';
 import { alpha, colors, plural, space, type } from '../../../src/theme';
 import { useDaySwipe } from '../../../src/useDaySwipe';
@@ -26,6 +29,11 @@ export default function Today() {
   const router = useRouter();
   const s = useStore();
   const date = today();
+  const bodyDue = nextCheck(s.bodyPrefs.reminder, s.body, date) === date;
+  // Stored workouts whose day passed, and program workouts that did (written down when opened).
+  const missedNow = [...missedSessions(s.sessions, date).map((m) => ({ key: m.id, name: m.name, date: m.date, open: () => m.id })),
+    ...missedProgramDays(s, date).map((d) => ({ key: `${d.dayId}-${d.date}`, name: d.name, date: d.date, open: () => s.holdProgramDay(d.date, d.dayId) }))]
+    .sort((a, b) => a.date.localeCompare(b.date));
   // The day shown: today, or one picked in the calendar or reached by swiping.
   const [sel, setSel] = useState(date);
   const step = (n: 1 | -1) => setSel((d) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return today(x); });
@@ -108,6 +116,25 @@ export default function Today() {
         {cardioToday && <CardioPlanCard c={cardioToday} canStart={!s.cardioRun} />}
         {!open && <Button kind="secondary" icon="plus" title={todays || cardioToday ? 'Plan another' : 'Plan a workout'} onPress={() => router.push({ pathname: '/plan-day', params: { date } })} />}
 
+        {/* A workout whose day passed without it: options, never a debt. */}
+        {missedNow.slice(0, 1).map((m) => (
+          <Card key={m.key} onPress={() => { const id = m.open(); if (id) router.push({ pathname: '/reschedule', params: { id } }); }} style={{ borderColor: alpha(colors.amber, 0.5), borderWidth: 1 }}>
+            <Row>
+              <Icon name="calendar" color={colors.amber} size={20} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <T v="caption" color={colors.faint}>Missed · {dayLabel(m.date)}</T>
+                <T v="label">{m.name}: move it, merge the priority work, or keep the week as it is</T>
+              </View>
+              <Icon name="chevron.right" size={12} color={colors.faint} />
+            </Row>
+          </Card>
+        ))}
+        {s.rescheduleUndo && undoable(s.rescheduleUndo, s.sessions) && (
+          <Press onPress={() => s.undoReschedule()} label="Undo the last change to this week">
+            <T v="footnote" color={colors.cyan} style={{ textAlign: 'center' }}>Undo the last change to this week</T>
+          </Press>
+        )}
+
         {/* Fuel */}
         <Card onPress={() => router.navigate('/(tabs)/food')}>
           <Row style={{ justifyContent: 'space-around' }}>
@@ -118,7 +145,7 @@ export default function Today() {
         </Card>
 
         <Row style={{ alignItems: 'stretch' }}>
-          <Card style={{ flex: 1 }} onPress={() => router.push('/check-in')}>
+          <Card style={{ flex: 1 }} onPress={() => router.push('/readiness')}>
             <Icon name="gauge.with.dots.needle.67percent" color={tone} size={22} />
             <View style={{ gap: 2 }}>
               <T v="caption" color={colors.faint}>Readiness</T>
@@ -135,6 +162,18 @@ export default function Today() {
             </View>
           </Card>
         </Row>
+
+        {/* Body Studio shortcut: the same screen as Progress › Body. */}
+        <Card onPress={() => router.push('/body-studio')}>
+          <Row>
+            <Icon name="camera.fill" color={bodyDue ? colors.cyan : colors.dim} size={20} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <T v="caption" color={colors.faint}>Body Studio</T>
+              <T v="label" color={bodyDue ? colors.cyan : colors.dim}>{bodyDue ? 'Body check today, when it suits you' : 'Progress photos and measurements'}</T>
+            </View>
+            <Icon name="chevron.right" size={12} color={colors.faint} />
+          </Row>
+        </Card>
 
         {advice && todays && !doneToday.length && (
           <Section title="Coach">

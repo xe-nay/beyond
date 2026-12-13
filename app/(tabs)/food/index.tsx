@@ -17,6 +17,7 @@ import { MEALS } from '../../../src/meals';
 import { eatenOn, isPlanned, today, useStore } from '../../../src/store';
 import { alpha, colors, radius, space, type } from '../../../src/theme';
 import { useDaySwipe } from '../../../src/useDaySwipe';
+import { looksComplete } from '../../../src/domain/energy';
 
 export default function Food() {
   const router = useRouter();
@@ -68,6 +69,20 @@ export default function Food() {
       <DailyIntake date={date} />
 
       <NutritionCard n={total} targets={s.targets} onPress={() => router.push('/targets')} />
+
+      {/* Is this day's log complete? Only days you confirm count in averages; the app only suggests. */}
+      {date <= today() && (
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T v="footnote" color={s.foodDays[date] ? colors.lime : colors.dim} style={{ flex: 1 }}>
+            {s.foodDays[date] ? 'Day complete: counts in your averages' : entries.length ? (looksComplete(date, s.entries) ? 'Looks complete: confirm it?' : 'Partial: not counted in averages') : 'Nothing logged'}
+          </T>
+          {entries.length > 0 && <Chip label={s.foodDays[date] ? 'Reopen' : 'Day complete'} icon={s.foodDays[date] ? 'arrow.counterclockwise' : 'checkmark'} active={!s.foodDays[date] && looksComplete(date, s.entries)} onPress={() => s.setDayComplete(date, !s.foodDays[date])} />}
+        </Row>
+      )}
+      <Row gap={space.sm}>
+        <Chip label="Trends" icon="chart.xyaxis.line" onPress={() => router.push('/food-trends')} />
+        <Chip label="Micronutrients" icon="pills.fill" onPress={() => router.push({ pathname: '/micros', params: { date } })} />
+      </Row>
 
       {/* Adding food: scan first, search or type it in beside it */}
       <Row gap={space.sm}>

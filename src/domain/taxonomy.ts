@@ -325,6 +325,8 @@ function* contributions(sessions: Session[], from: string, to: string, mode: 'ac
       }
     } else {
       if (mode === 'remaining' && (s.finishedAt || s.startedAt || s.sets.length)) continue;
+      // A workout marked missed is no longer planned (it stays in the history as missed).
+      if (s.missed && !s.sets.length) continue;
       // A workout added on the fly has no plan of its own: nothing planned for it.
       if (mode === 'planned' && s.source !== 'import' && !s.programId) continue;
       for (const p of s.base ?? s.plan) {

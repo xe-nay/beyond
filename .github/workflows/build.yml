@@ -49,6 +49,11 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
 
+      - name: Pinned catalog inputs (cached by their hashes)
+        uses: actions/cache@v4
+        with:
+          path: .catalog-cache
+          key: catalog-${{ hashFiles('scripts/catalog-pin.json') }}
       # Generated at build time: the RepDB data may be used in the app but not republished as a dataset.
       - name: Build the exercise catalog
         run: node scripts/build-exercises.mjs

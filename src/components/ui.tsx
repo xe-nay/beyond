@@ -37,8 +37,10 @@ export function T({ children, style, v = 'body', color, numberOfLines }: { child
 }
 
 /** Scales to 0.97 on press-in (120 ms, ease-out), the press commits on release. */
-export function Press({ children, onPress, style, disabled, haptic = true, onLongPress, hitSlop, label }: {
+export function Press({ children, onPress, style, disabled, haptic = true, onLongPress, hitSlop, label, onPressIn, onPressOut }: {
   children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; haptic?: boolean; onLongPress?: () => void; hitSlop?: number; label?: string;
+  /** For press-and-hold controls (held down, let go). */
+  onPressIn?: () => void; onPressOut?: () => void;
 }) {
   const [down, setDown] = useState(false);
   // Sizing and placement belong to the touch target; everything else to the scaling view.
@@ -51,8 +53,8 @@ export function Press({ children, onPress, style, disabled, haptic = true, onLon
     <Pressable
       style={outer}
       disabled={disabled}
-      onPressIn={() => setDown(true)}
-      onPressOut={() => setDown(false)}
+      onPressIn={() => { setDown(true); onPressIn?.(); }}
+      onPressOut={() => { setDown(false); onPressOut?.(); }}
       onLongPress={onLongPress && (() => { if (!swipedRecently()) onLongPress(); })}
       hitSlop={hitSlop}
       accessibilityRole={label ? 'button' : undefined}

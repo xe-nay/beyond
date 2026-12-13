@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { exercises } from '../src/catalog';
@@ -165,7 +165,7 @@ export default function Import() {
                   </View>
                 ))}
               </Card>
-              <Button kind="lime" icon="checkmark" title={`Apply ${plural(patch.changes.length, 'change')}`} onPress={() => { s.applyPatch(patch.programId, patch.to, patch.sessions); leave(); }} />
+              <Button kind="lime" icon="checkmark" title={`Apply ${plural(patch.changes.length, 'change')}`} onPress={() => { const why = s.applyPatch(patch); if (why) Alert.alert('Not applied', why); else leave(); }} />
             </>
           )}
         </Animated.View>
@@ -268,6 +268,7 @@ export default function Import() {
         <T v="label" color={colors.dim}>Copy the guide into any AI chat, then describe your plan or past workouts with their dates. Copy the reply and tap Paste.</T>
         <Button icon={copied === 'guide' ? 'checkmark' : 'square.on.square'} kind="secondary" title={copied === 'guide' ? 'Guide copied' : 'Copy the guide'} onPress={() => copy('guide')} />
         <Button icon="curlybraces" kind="ghost" title="Send your training to the AI" onPress={() => router.push('/coach-export')} />
+        <Button icon="doc.badge.plus" kind="ghost" title="Read a decision from the AI" onPress={() => router.push('/decision')} />
         <Button icon={copied === 'names' ? 'checkmark' : 'list.bullet'} kind="ghost" title={copied === 'names' ? `${exercises.length} names copied` : 'Copy exercise names'} onPress={() => copy('names')} />
         <View style={{ gap: space.sm }}>
           <T v="caption" color={colors.faint}>Or start from an example · copies the guide with it</T>

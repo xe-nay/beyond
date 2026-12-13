@@ -19,6 +19,7 @@ export default function CoachExport() {
   const [weeks, setWeeks] = useState(8);
   const [mods, setMods] = useState<Module[]>(['plans', 'workouts', 'cardio', 'coverage', 'readiness']);
   const [done, setDone] = useState<string | null>(null);
+  const [pain, setPain] = useState(false); // pain notes: personal health notes, only when chosen for this export
   const range = useMemo(() => {
     const from = new Date(`${today()}T12:00:00`);
     from.setDate(from.getDate() - weeks * 7 + 1);
@@ -26,7 +27,13 @@ export default function CoachExport() {
     to.setDate(to.getDate() + 14); // two weeks of plan ahead
     return { from: today(from), to: today(to) };
   }, [weeks]);
-  const make = () => JSON.stringify(buildCoachExport({ profile: s.profile, sessions: s.sessions, cardio: s.cardio, body: s.body, checks: s.checks, entries: s.entries, planFiles: s.planFiles, exercises, equipmentProfiles: s.equipmentProfiles, profileUse: s.profileUse, blocks: s.blocks }, range.from, range.to, mods), null, 1);
+  const hasPain = s.checks.some((c) => (c.pain || (c.painLevel && c.painLevel !== 'none') || c.painNew || c.painWorse) && c.date >= range.from);
+  // The file's exportedAt is kept: a decision file sent back must name it (domain/decision.ts).
+  const make = () => {
+    const x = buildCoachExport({ profile: s.profile, sessions: s.sessions, cardio: s.cardio, body: s.body, checks: s.checks, entries: s.entries, planFiles: s.planFiles, exercises, equipmentProfiles: s.equipmentProfiles, profileUse: s.profileUse, blocks: s.blocks, targets: s.targets, foodDays: s.foodDays, nutritionPrefs: s.nutritionPrefs }, range.from, range.to, mods, new Date(), { painNotes: pain && mods.includes('readiness') }) as { exportedAt: string };
+    s.recordExport(x.exportedAt);
+    return JSON.stringify(x, null, 1);
+  };
   const count = useMemo(() => {
     const x = s.sessions.filter((y) => y.date >= range.from && y.date <= today() && (y.finishedAt || y.sets.length));
     return { workouts: x.length, sets: x.reduce((n, y) => n + y.sets.length, 0) };
@@ -55,7 +62,16 @@ export default function CoachExport() {
           </Row>
         ))}
       </View>
-      <T v="footnote" color={colors.faint}>Never included: photos, your name, notes on foods. Unknown values stay empty, never guessed. Nothing is sent: you choose where the file goes.</T>
+      {mods.includes('readiness') && hasPain && (
+        <Row style={styles.panel}>
+          <View style={{ flex: 1, gap: 2, paddingVertical: space.sm }}>
+            <T v="headline">Include pain notes</T>
+            <T v="footnote" color={colors.dim}>Off by default: what you wrote about pain stays on this iPhone unless you turn this on for this file.</T>
+          </View>
+          <Toggle value={pain} onChange={setPain} />
+        </Row>
+      )}
+      <T v="footnote" color={colors.faint}>Never included: photos, your name, notes on foods{pain ? '' : ', pain notes'}. The file lists what was left out. Unknown values stay empty, never guessed. Nothing is sent: you choose where the file goes.</T>
       <Button kind="lime" icon="square.and.arrow.up" title="Share the file" onPress={async () => {
         const uri = cacheText(`beyond-coach-export-${today()}.json`, make());
         await Sharing.shareAsync(uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Beyond coach export' });

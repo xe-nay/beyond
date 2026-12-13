@@ -30,7 +30,8 @@ const native = requireOptionalNativeModule<{
   planIntakes(title: string, plans: IntakePlan[]): Promise<string[]>;
   intakeSlots(): string[];
   takeIntakeAnswers(): string[];
-  addListener(event: 'onIntakeAnswer', listener: () => void): { remove(): void };
+  takeRestPresses(): string[];
+  addListener(event: 'onIntakeAnswer' | 'onRestPress', listener: () => void): { remove(): void };
 }>('LiveActivity');
 
 let lastError: string | null = null;
@@ -92,3 +93,16 @@ export function takeIntakeAnswers(): { date: string; time: string; answer: 'take
 }
 /** Called when an answer is pressed while the app is running. */
 export const onIntakeAnswer = (listener: () => void) => { try { return native?.addListener?.('onIntakeAnswer', listener) ?? null; } catch { return null; } };
+
+export interface RestPress { action: 'minus' | 'plus' | 'skip'; token: number; pressedAt: number }
+/** −15 s / +15 s / Skip pressed on the Lock Screen since the last call, in order; each is returned once. */
+export function takeRestPresses(): RestPress[] {
+  let raw: string[] = [];
+  try { raw = native?.takeRestPresses?.() ?? []; } catch {}
+  return raw.flatMap((r) => {
+    const [action, token, pressedAt] = r.split('|');
+    return (action === 'minus' || action === 'plus' || action === 'skip') && Number(token) > 0 && Number(pressedAt) > 0 ? [{ action, token: Number(token), pressedAt: Number(pressedAt) }] : [];
+  });
+}
+/** Called when a rest button is pressed while the app is running. */
+export const onRestPress = (listener: () => void) => { try { return native?.addListener?.('onRestPress', listener) ?? null; } catch { return null; } };

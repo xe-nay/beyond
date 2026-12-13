@@ -3,10 +3,19 @@
 //    republishing the dataset, so the merged file is generated at build time and never committed.
 //  - free-exercise-db (Unlicense): fills in every exercise RepDB does not have, with photos.
 // Usage: node scripts/build-exercises.mjs   (writes src/data/exercises.json)
-import { mkdirSync, writeFileSync } from 'node:fs';
+//
+// Pinned inputs: free-exercise-db is read at a fixed commit and both downloads must match the SHA-256 in
+// scripts/catalog-pin.json, so two builds of the same commit ship the same catalog. When a source has
+// changed, the build stops; to take the new data on purpose: node scripts/build-exercises.mjs --update-pin
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
+const PIN_FILE = 'scripts/catalog-pin.json';
+const pin = JSON.parse(readFileSync(PIN_FILE, 'utf8'));
+const update = process.argv.includes('--update-pin');
 const REPDB = 'https://exercise-dataset.com';
-const FEDB = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main';
+const FEDB = `https://raw.githubusercontent.com/yuhonas/free-exercise-db/${pin.freeExerciseDbCommit}`;
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
 // Muscle names from both datasets, mapped onto the regions the body map can highlight.
 const REGION = {
@@ -52,14 +61,33 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g
 
 const CATEGORY = { 'olympic weightlifting': 'olympic', powerlifting: 'strength', strongman: 'strength' };
 
-async function json(url) {
+// The pinned downloads are kept by content hash (in CI, in the Actions cache: private to the workflows, not
+// republished), so a build uses the pinned data even after the source has moved on, and only downloads when
+// the cache is empty.
+const CACHE = process.env.CATALOG_CACHE ?? '.catalog-cache';
+
+/** Downloads a source and checks it against its pinned hash (or records the new hash with --update-pin). */
+async function pinned(name, url) {
+  const kept = `${CACHE}/${pin.sha256[name]}.json`;
+  if (!update && existsSync(kept)) {
+    const text = readFileSync(kept, 'utf8');
+    if (sha256(text) === pin.sha256[name]) return JSON.parse(text);
+  }
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return res.json();
+  const text = await res.text();
+  const hash = sha256(text);
+  if (update) pin.sha256[name] = hash;
+  else if (pin.sha256[name] !== hash) {
+    throw new Error(`${name} changed upstream (${hash.slice(0, 12)}, pinned ${String(pin.sha256[name]).slice(0, 12)}). The catalog is not rebuilt from changed data silently: review the change, then run node scripts/build-exercises.mjs --update-pin and commit ${PIN_FILE}.`);
+  }
+  mkdirSync(CACHE, { recursive: true });
+  writeFileSync(`${CACHE}/${hash}.json`, text);
+  return JSON.parse(text);
 }
 
-const repdb = (await json(`${REPDB}/exercises.json`)).exercises;
-const fedb = await json(`${FEDB}/dist/exercises.json`);
+const repdb = (await pinned('repdb', `${REPDB}/exercises.json`)).exercises;
+const fedb = await pinned('freeExerciseDb', `${FEDB}/dist/exercises.json`);
 
 const out = [];
 const seen = new Set();
@@ -147,7 +175,10 @@ for (const e of OWN) {
 
 out.sort((a, b) => a.name.localeCompare(b.name));
 mkdirSync('src/data', { recursive: true });
-writeFileSync('src/data/exercises.json', JSON.stringify(out));
+const json = JSON.stringify(out);
+writeFileSync('src/data/exercises.json', json);
+if (update) writeFileSync(PIN_FILE, `${JSON.stringify(pin, null, 2)}\n`);
+console.log(`catalog sha256 ${sha256(json)}`);
 const by = (k) => Object.entries(out.reduce((m, e) => ((m[e[k]] = (m[e[k]] ?? 0) + 1), m), {}));
 console.log(`${out.length} exercises (${out.filter((e) => e.src === 'r').length} RepDB)`);
 console.log('equipment', by('equipment'));

@@ -48,6 +48,14 @@ export interface Profile {
   onboarded: boolean;
   /** Your own weekly set targets per muscle group (radar key → sets a week); none are assumed. */
   volumeTargets?: Record<string, number>;
+  /** Muscles you prioritise (taxonomy muscle ids): chosen by you, none by default. */
+  priorityMuscles?: string[];
+  /** Your weekly direct-set range per muscle (taxonomy muscle id); absent: no range. */
+  muscleRanges?: Record<string, { min: number; max: number }>;
+  /** How helper sets are shown in volume views (0, ½ or 1): display only. */
+  helperWeight?: 0 | 0.5 | 1;
+  /** Training availability for rescheduling: weekdays (0 = Monday) and the longest workout, minutes. */
+  availability?: { weekdays: number[]; maxMinutes: number };
 }
 
 export type Cue = 'beeps' | 'letsgo' | 'drill' | 'goggins' | 'ronnie' | 'sulek';
@@ -271,6 +279,8 @@ export interface Session {
   base?: Prescription[];
   /** The training block and week that shaped this plan. */
   block?: { id: string; week: number };
+  /** When it was marked as missed (its day passed, not done): kept as history, never deleted. */
+  missed?: string;
 }
 
 /**
@@ -478,25 +488,135 @@ export interface BodyEntry {
   chestCm: number | null;
   armCm: number | null;
   thighCm: number | null;
-  photo: string | null; // local file URI, never uploaded
+  /**
+   * State files before version 2 only: one photo URI per entry. The migration (domain/migrate.ts) moves it
+   * into a photo session (pose unknown, unstandardized) and clears it; nothing writes it any more.
+   */
+  photo?: string | null;
   /** Left/right girths and skinfolds, each with every reading taken (see domain/body.ts). */
   sites?: SiteReading[];
   /** How it was measured: time, before or after training, anything that may change it. */
   conditions?: string;
+  /** Local time of the check ("HH:MM"), when known. */
+  time?: string;
+}
+
+/**
+ * Body Studio poses. Sides are separate poses ("side-relaxed-right" is the right side facing the camera)
+ * so a left view is never compared with a right one. "unknown" is a photo nobody has labelled.
+ */
+export type PoseId = 'front-relaxed' | 'side-relaxed-right' | 'side-relaxed-left' | 'back-relaxed' | 'front-double-biceps' | 'back-double-biceps' | 'unknown';
+
+/** An original photo file kept in the app's private folder. The file is never modified. */
+export interface PhotoAsset {
+  id: string;
+  /** Relative to the app's data folder ("photos/<id>.jpg"); an absolute URI only for a file left where it was. */
+  path: string;
+  sha256: string | null;
+  width: number | null;
+  height: number | null;
+  createdAt: string | null; // null for photos kept from before Body Studio (time unknown)
+}
+
+/** How a session was set up: what the camera reports, and what the user entered (never measured by the phone). */
+export interface CaptureSetup {
+  camera: 'rear' | 'front' | 'unknown';
+  /** Zoom factor of the lens used (1 = the main rear lens at 1×), null when unknown. */
+  zoom: number | null;
+  orientation: 'portrait' | 'landscape' | 'unknown';
+  heightCm: number | null; // phone height, as entered
+  distanceCm: number | null; // phone to floor mark, as entered
+  lighting: string | null;
+  clothing: string | null;
+  beforeTraining: boolean | null;
+}
+
+/** What the camera's checks found when the photo was taken; null when the photo was imported. */
+export interface PhotoQuality {
+  /** Whole body inside the guide, with room above the head and below the feet. */
+  framed: boolean | null;
+  /** Phone tilt sideways in degrees (0 = level). */
+  rollDegrees: number | null;
+  /** Mean body-landmark confidence, 0–1 (Apple Vision); separate from occlusion. */
+  landmarkConfidence: number | null;
+  /** Landmarks expected for the pose that were not seen. */
+  missingLandmarks: number | null;
+  people: number | null;
+  brightness: number | null; // 0–1 mean luminance
+  sharpness: number | null; // relative, higher is sharper
+}
+
+export interface PhotoView {
+  id: string;
+  pose: PoseId;
+  assetId: string;
+  capturedAt: string | null; // null when unknown (older entries)
+  /** Taken with the session's protocol and accepted in review; false for imports and older photos. */
+  standardized: boolean;
+  mirrored: boolean;
+  quality: PhotoQuality | null;
+  /** Accepted although a check suggested a retake. */
+  overridden?: boolean;
+}
+
+/** Body Studio settings: what is taken, how, the baseline, reminders, privacy. */
+export interface BodyPrefs {
+  side: 'right' | 'left'; // the side view taken by default
+  queue: PoseId[]; // poses and their order for a session
+  auto: boolean; // hands-free: the countdown starts once the camera's checks hold
+  countdownSeconds: number;
+  voice: boolean;
+  haptics: boolean;
+  setup: CaptureSetup | null; // the last session's setup, offered again
+  baselineSessionId: string | null; // chosen baseline; null: the first standardized session
+  /** The chosen baseline was deleted: said once on Body Studio until dismissed or a new one is chosen. */
+  baselineDeleted?: boolean;
+  reminder: { on: boolean; weekday: number; weeks: number; time: string; anchor: string | null; snoozedUntil: string | null };
+  lock: boolean; // Face ID before photos are shown
+  hide: { photos: boolean; trends: boolean; evidence: boolean };
+  /** A third reading is suggested when the first two differ by more than this (cm). */
+  thirdReadingCm: number;
+}
+
+/** Photos taken together, linked to one body check (BodyEntry). */
+export interface PhotoSession {
+  id: string;
+  entryId: string;
+  protocol: string; // e.g. "relaxed-v1"
+  source: 'camera' | 'import' | 'legacy';
+  capturedAt: string | null;
+  setup: CaptureSetup | null;
+  views: PhotoView[];
 }
 
 export type BodySite =
-  | 'arm' | 'arm-flexed' | 'forearm' | 'thigh' | 'calf' | 'neck' | 'shoulders' | 'chest' | 'waist' | 'hips'
+  | 'arm' | 'arm-flexed' | 'forearm' | 'thigh' | 'calf' | 'neck' | 'shoulders' | 'chest' | 'waist' | 'waist-iliac' | 'hips'
   | 'sf-triceps' | 'sf-biceps' | 'sf-thigh' | 'sf-calf' | 'sf-abdominal' | 'sf-subscapular';
 /** One site on one side: girths in cm, skinfolds in mm, as many readings as were taken. */
-export interface SiteReading { site: BodySite; side: 'left' | 'right' | 'center'; values: number[] }
+export interface SiteReading {
+  site: BodySite;
+  side: 'left' | 'right' | 'center';
+  values: number[];
+  /** How it was measured (body.ts PROTOCOLS id), the tape or caliper used, and who measured: readings that differ in any are never paired or compared. Missing on older readings. */
+  protocol?: string;
+  instrument?: string;
+  measurer?: 'self' | 'helper';
+}
 
 export interface RecoveryCheck {
   date: string;
-  energy: number; // 1-5
-  soreness: number; // 1-5
-  sleepHours: number;
-  stress?: number; // 1-5
+  /** 1–5; null when not answered (older check-ins always had one). Nothing is filled in by default. */
+  energy: number | null;
+  soreness: number | null;
+  /** Hours slept, entered; null when not entered. With sleepStart/sleepEnd the times win (domain/readiness.ts). */
+  sleepHours: number | null;
+  sleepStart?: string; // ISO time gone to sleep
+  sleepEnd?: string; // ISO time woken
+  stress?: number | null; // 1-5
+  /** Pain, apart from soreness: none, mild, or sharp; whether it is new or getting worse. */
+  painLevel?: 'none' | 'mild' | 'sharp';
+  painNew?: boolean;
+  painWorse?: boolean;
   /** Where it is sore, by muscle group. */
   sore?: Region[];
   /** Pain or discomfort, in your words (not a diagnosis). */
@@ -539,6 +659,17 @@ export interface Stock {
   left: number; // at `at`
   at: string; // ISO time `left` was set (a new pack or a correction)
   warned?: string; // the `at` of the pack a buy reminder was already given for
+  /** What a full pack cost, in `currency` (e.g. MAD): gives the cost of each dose. */
+  cost?: number;
+  currency?: string;
+}
+
+/** Nutrition settings: the reference profile, the weekly bodyweight band for the energy review, the last review. */
+export interface NutritionPrefs {
+  authority: 'US' | 'EFSA';
+  /** Weekly bodyweight change wanted, % of bodyweight (gain positive). */
+  bandPct: [number, number];
+  lastReviewAt: string | null;
 }
 
 /** A message kept in the app's notification panel. */

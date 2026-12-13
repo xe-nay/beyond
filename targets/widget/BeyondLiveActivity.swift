@@ -84,10 +84,43 @@ private struct Badge: View {
   }
 }
 
+/// −15 s, +15 s and Skip under a running rest (iOS 17: buttons in a Live Activity run an intent in the app).
+private struct RestButtons: View {
+  let state: State
+  /// The rest's end while it still runs (the buttons name that rest), else nil.
+  private var runningEnd: Date? {
+    guard state.mode == "rest", let end = state.endsAt, end > Date() else { return nil }
+    return end
+  }
+  var body: some View {
+    if #available(iOS 17.0, *) {
+      if let end = runningEnd {
+        HStack(spacing: 8) {
+          Button(intent: RestIntent(action: "minus", token: RestIntent.tokenOf(end))) {
+            Text("−15 s").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+          }
+          .accessibilityLabel("Fifteen seconds less rest")
+          Button(intent: RestIntent(action: "plus", token: RestIntent.tokenOf(end))) {
+            Text("+15 s").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+          }
+          .accessibilityLabel("Fifteen seconds more rest")
+          Button(intent: RestIntent(action: "skip", token: RestIntent.tokenOf(end))) {
+            Text("Skip").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+          }
+          .accessibilityLabel("Skip the rest")
+        }
+        .buttonStyle(.bordered)
+        .tint(Color(hex: state.accent))
+      }
+    }
+  }
+}
+
 private struct LockScreen: View {
   let state: State
   var body: some View {
-    HStack(spacing: 14) {
+    VStack(spacing: 10) {
+      HStack(spacing: 14) {
       Badge(state: state, size: 46)
       VStack(alignment: .leading, spacing: 2) {
         Text(state.title).font(.headline).foregroundStyle(.white).lineLimit(1)
@@ -106,6 +139,8 @@ private struct LockScreen: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(width: clockWidth(state, size: 34), alignment: .trailing)
+    }
+    RestButtons(state: state)
     }
     .padding(16)
     .activityBackgroundTint(Color.black.opacity(0.85))

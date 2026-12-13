@@ -3,7 +3,7 @@
 // drawn by the system, so nothing needs to tick from here.
 import { AppState } from 'react-native';
 
-import { endLive, liveAvailable, liveLog, startLive, updateLive, type LiveState } from '../modules/live-activity';
+import { endLive, liveAvailable, liveLog, onRestPress, startLive, takeRestPresses, updateLive, type LiveState } from '../modules/live-activity';
 import { exercise } from './catalog';
 import { currentExercise } from './components/WorkoutDock';
 import { straight, warmupAhead } from './domain/calc';
@@ -167,7 +167,15 @@ async function push() {
   if (next.state.mode === 'cardio' && next.state.endsAt) phaseTimer = setTimeout(sync, Math.max(500, next.state.endsAt - Date.now() + 300));
 }
 
+/** Applies −15 s / +15 s / Skip pressed on the Lock Screen, in order, to the one rest timer. */
+function applyRestPresses() {
+  if (!useStore.getState().ready) return;
+  for (const p of takeRestPresses()) liveLog(`rest ${p.action}: ${useStore.getState().restPress(p) ? 'applied' : 'ignored (that rest is over)'}`);
+}
+onRestPress(applyRestPresses);
+
 useStore.subscribe((s, prev) => {
+  if (s.ready && !prev.ready) applyRestPresses();
   if (s.ready && (s.sessions !== prev.sessions || s.rest !== prev.rest || s.cardioRun !== prev.cardioRun || s.activeSession !== prev.activeSession)) sync();
 });
 /** Shows the live session again from scratch (after the Dynamic Island test in Timer settings replaced it). */
@@ -181,6 +189,7 @@ export function resyncLive() {
 // plays audio), and the island would otherwise keep the old state although the app thinks it is shown.
 AppState.addEventListener('change', (st) => {
   if (st !== 'active') return;
+  applyRestPresses();
   last = '';
   sync();
 });

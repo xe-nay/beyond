@@ -7,13 +7,19 @@ import { generateProgram, TEMPLATES } from './domain/program';
 import { doseNutrients, formatDose } from './domain/supplements';
 import { applyBlock, releaseBlock } from './domain/mesocycle';
 import { newKey } from './domain/steps';
+import { migrate, STATE_VERSION } from './domain/migrate';
+import { checkOn, defaultQueue } from './domain/bodyStudio';
+import { sameContext } from './domain/body';
+import { applyOption, undoable, type Option } from './domain/reschedule';
+import { programDaySession } from './domain/program';
+import type { DecisionPreview, GroupKey } from './domain/decision';
 import type {
   EquipmentProfile, ProfileUse, TrainingBlock,
-  BodyEntry, CardioSession, Food, FoodEntry, Intake, InboxItem, IntervalPlan, Meal, MealItem, SavedCardio, SavedMeal, NutritionTargets, Prescription, Profile, Program,
-  RecoveryCheck, Session, Supplement, TimerSettings, WorkoutSet,
+  BodyEntry, BodyPrefs, CardioSession, NutritionPrefs, Food, FoodEntry, Intake, InboxItem, IntervalPlan, Meal, MealItem, SavedCardio, SavedMeal, NutritionTargets, PhotoAsset, PhotoSession, Prescription, Profile, Program,
+  RecoveryCheck, Session, SiteReading, Supplement, TimerSettings, WorkoutSet,
 } from './domain/types';
-import type { PlanFile } from './domain/planV2';
-import { loadJson, saveJson } from './storage';
+import type { PatchPreview, PlanFile } from './domain/planV2';
+import { clearStaging, deleteAllPhotos, deletePhoto, loadJson, movePhotosToPrivate, saveJson, saveJsonOnce, unlinkedPhotos } from './storage';
 
 export const today = (d = new Date()) => {
   const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -30,7 +36,8 @@ export interface Period { from: string; until: string | null }
 export interface Rest { endsAt: number | null; total: number; paused: number | null; exerciseId: string | null; sessionId: string | null }
 
 interface Data {
-  version: 1;
+  /** Format of the saved file (domain/migrate.ts brings older files up to date when they load). */
+  version: number;
   profile: Profile;
   timer: TimerSettings;
   programs: Program[];
@@ -70,10 +77,35 @@ interface Data {
   blocks: TrainingBlock[];
   /** The plans the last block apply replaced, to put back. */
   blockUndo: { at: string; blockId: string; sessions: Session[] } | null;
+  /** The workouts a missed-session change touched, as they were, to put back while none has started. */
+  /** `held`: program workouts the change wrote down; undo takes them out again (the program shows its own). */
+  rescheduleUndo: { at: string; before: Session[]; after: Session[]; held?: string[] } | null;
+  /** Body Studio: photo sessions linked to body checks, and the original files they show. */
+  photoSessions: PhotoSession[];
+  photoAssets: PhotoAsset[];
+  bodyPrefs: BodyPrefs;
+  /** Food days the person confirmed complete (a day not here is partial or missing, never zero). */
+  foodDays: Record<string, boolean>;
+  nutritionPrefs: NutritionPrefs;
+  /** When each coach export was made (its exportedAt): a decision file must be based on one of them. */
+  coachExports: string[];
+  /** The latest decisions applied, with what they replaced (for undo while nothing changed since). */
+  decisions: DecisionReceipt[];
+  /** Every decision id answered (not undone), never trimmed: an id applies once. */
+  decisionIds: string[];
+}
+
+interface DecisionReceipt {
+  id: string;
+  at: string;
+  applied: GroupKey[];
+  before: { sessions: Session[]; plan: { programId: string; revision: number } | null; targets: NutritionTargets | null; lastReviewAt: string | null };
+  after: { sessions: Session[]; plan: { programId: string; revision: number } | null; targets: NutritionTargets | null; reminders: string[] };
+  undone?: string;
 }
 
 const initial: Data = {
-  version: 1,
+  version: STATE_VERSION,
   profile: {
     name: '', unit: 'kg', goal: 'hypertrophy', experience: 'intermediate', days: 4, minutes: 60,
     equipment: ['barbell', 'dumbbell', 'cable', 'machine', 'bodyweight', 'kettlebell', 'band'],
@@ -110,6 +142,19 @@ const initial: Data = {
   profileUse: {},
   blocks: [],
   blockUndo: null,
+  rescheduleUndo: null,
+  photoSessions: [],
+  photoAssets: [],
+  bodyPrefs: {
+    side: 'right', queue: defaultQueue('right'), auto: false, countdownSeconds: 10, voice: true, haptics: true, setup: null, baselineSessionId: null,
+    reminder: { on: false, weekday: 0, weeks: 2, time: '09:00', anchor: null, snoozedUntil: null },
+    lock: true, hide: { photos: false, trends: false, evidence: false }, thirdReadingCm: 0.5,
+  },
+  foodDays: {},
+  coachExports: [],
+  decisions: [],
+  decisionIds: [],
+  nutritionPrefs: { authority: 'US', bandPct: [0.25, 0.35], lastReviewAt: null },
 };
 
 interface Actions {
@@ -117,6 +162,19 @@ interface Actions {
   set(patch: Partial<Data>): void;
   setProfile(patch: Partial<Profile>): void;
   setTimer(patch: Partial<TimerSettings>): void;
+  setBodyPrefs(patch: Partial<BodyPrefs>): void;
+  setNutritionPrefs(patch: Partial<NutritionPrefs>): void;
+  /** Keeps when a coach export was made (the last 20). */
+  recordExport(exportedAt: string): void;
+  /**
+   * Applies the chosen groups of a decision at once, or nothing: the training group only if every workout it
+   * changes is still untouched and the plan still at the patch's base revision; refused if already applied.
+   */
+  applyDecision(d: DecisionPreview, groups: GroupKey[]): string | null;
+  /** Undoes a decision while what it changed is still as it left it. */
+  undoDecision(id: string): boolean;
+  /** Confirms a food day complete (or reopens it). Only confirmed days count in intake means. */
+  setDayComplete(date: string, complete: boolean): void;
   useTemplate(templateId: string, period?: Period): void;
   generate(period?: Period): void;
   /** Removes workouts planned (not started) between two dates, for a new program to take over. */
@@ -143,6 +201,18 @@ interface Actions {
   applyBlock(blockId: string, fromDate: string): number;
   /** Puts back the plans the last block apply changed (those still not started). */
   undoBlock(): void;
+  /**
+   * Applies a missed-session option as previewed: every workout it changes must be exactly as it was in the
+   * preview (not started, not edited since), else nothing changes and false is returned.
+   */
+  applyReschedule(o: Option, previewed: Session[]): boolean;
+  /** Puts the workouts back, only while none of them has started and none was changed since. */
+  undoReschedule(): boolean;
+  /**
+   * A program workout written down as a workout of its date (not started), so it can be marked missed, moved
+   * or merged like any other. Same id each time (schedule.programDayId): never two copies.
+   */
+  holdProgramDay(date: string, dayId: string): string | null;
   deleteSet(sessionId: string, setId: string): void;
   /** Adds a set to a workout after the fact, right after the set it copies. */
   addSet(sessionId: string, after: WorkoutSet): void;
@@ -154,7 +224,12 @@ interface Actions {
   startRest(seconds: number, exerciseId: string | null, sessionId: string | null): void;
   pauseRest(): void;
   resumeRest(): void;
-  addRest(seconds: number): void;
+  addRest(seconds: number, at?: number): void;
+  /**
+   * A press on the Lock Screen's rest countdown. Applied only to the rest it was made on (its end, `token`)
+   * and only if that rest was still running when pressed: a repeat or a late delivery changes nothing.
+   */
+  restPress(p: { action: 'minus' | 'plus' | 'skip'; token: number; pressedAt: number }): boolean;
   stopRest(): void;
   saveFood(food: Food): void;
   toggleFavorite(id: string): void;
@@ -175,12 +250,32 @@ interface Actions {
   saveCardio(c: CardioSession): void;
   deleteCardio(id: string): void;
   saveBody(b: BodyEntry): void;
+  /** Deletes a body check with its photo sessions and their files. */
   deleteBody(id: string): void;
+  /**
+   * The body check of a day, created (without a weight) when there is none: photos and readings taken the
+   * same day join one check instead of making a second one. Returns its id.
+   */
+  bodyCheckFor(date: string): string;
+  /** Saves a photo session (new or edited) and the files it adds; the files must already be committed. */
+  savePhotoSession(session: PhotoSession, assets: PhotoAsset[]): void;
+  /** Deletes one photo: its view, its file when no other view shows it, the session when it was the last. Readings and weight stay. */
+  deletePhotoView(sessionId: string, viewId: string): void;
+  /** Saves guided readings into the day's check: added to that day's readings of the same site, side and context; nothing replaced. */
+  saveReadings(date: string, readings: SiteReading[], conditions: string | null): void;
+  /** Photo files found without a record: added to a day's check as unlabelled, unstandardized photos. */
+  adoptUnlinked(date: string): void;
+  /** Or deleted. */
+  discardUnlinked(): void;
+
   saveCheck(c: RecoveryCheck): void;
   /** Adds imported entries next to everything else; only same ids and the ids in remove are replaced. */
   importData(sessions: Session[], cardio: CardioSession[], remove?: string[], rest?: { from: string | null; until: string | null; days: string[] }, source?: Omit<PlanFile, 'at'>): void;
-  /** Puts a previewed patch in place (only plans not started) and moves the plan to its next revision. */
-  applyPatch(programId: string, to: number, sessions: Session[]): void;
+  /**
+   * Puts a previewed patch in place and moves the plan to its next revision, all at once, or nothing: refused
+   * when the plan's revision moved or any workout it changes differs from the preview (edited, started).
+   */
+  applyPatch(p: PatchPreview): string | null;
   /** Plans a workout or a cardio session on its date. */
   /** Puts back the logged workouts and cardio the last import replaced or removed. */
   undoImport(): void;
@@ -190,36 +285,157 @@ interface Actions {
   /** Skips the program's workout on a date, or plans it again. */
   setOffDay(date: string, off: boolean): void;
   replaceAll(data: Partial<Data>): void;
+  /** The data as it is saved (no actions): what a backup holds. */
+  snapshot(): Partial<Data>;
   reset(): void;
 }
 
-export type State = Data & Actions & { ready: boolean };
+/** Kept only while the app runs (never saved): photo files found with no record, for the person to decide. */
+interface Runtime { ready: boolean; unlinked: string[] }
+export type State = Data & Actions & Runtime;
+
+/** A program workout of a date as a stored workout (not started), same id each time (programDayId). */
+function programDayCopy(s: Data, date: string, dayId: string): Session | null {
+  const program = s.programs.find((p) => p.id === s.activeProgram);
+  const day = program?.days.find((d) => d.id === dayId);
+  return program && day ? programDaySession(program.id, day, date) : null;
+}
+
+/** Why a previewed patch can no longer be applied: the plan moved on, or a workout it changes differs from the preview. */
+function patchRefused(s: Data, p: PatchPreview): string | null {
+  const file = s.planFiles[p.programId];
+  if (!file || file.revision !== p.from) return 'The plan changed since: ask for a patch made from the current revision.';
+  const changed = p.base.some((b) => JSON.stringify(s.sessions.find((x) => x.id === b.id)) !== JSON.stringify(b));
+  return changed ? 'A workout it changes was edited or started since the preview: nothing was applied.' : null;
+}
+/** The one way a patch lands: its workouts and the plan's next revision together. */
+function patchApplied(s: Data, p: PatchPreview, at: string): Partial<Data> {
+  const by = new Map(p.sessions.map((x) => [x.id, x]));
+  return { sessions: s.sessions.map((x) => by.get(x.id) ?? x), planFiles: { ...s.planFiles, [p.programId]: { ...s.planFiles[p.programId], revision: p.to, at } } };
+}
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+/** Writes the state at once (the data only, not the actions). */
+const saveNow = (s: State) => {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  saveJson('state.json', s.snapshot());
+};
 const persist = (s: State) => {
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const { ready, ...rest } = s;
-    const data = Object.fromEntries(Object.entries(rest).filter(([, v]) => typeof v !== 'function'));
-    saveJson('state.json', data);
-  }, 250);
+  saveTimer = setTimeout(() => saveNow(s), 250);
 };
 
+/** A chosen baseline whose session is gone is cleared, and said (never swapped silently). */
+const baselineAfter = (p: BodyPrefs, left: PhotoSession[]): BodyPrefs =>
+  p.baselineSessionId && !left.some((x) => x.id === p.baselineSessionId) ? { ...p, baselineSessionId: null, baselineDeleted: true } : p;
+
+/**
+ * Deletes photo files only after the state without them is saved: a crash in between leaves an unused file
+ * (harmless) rather than a saved record pointing at a file that is gone.
+ */
+function removeFiles(s: State, files: string[]) {
+  if (!files.length) return;
+  saveNow(s);
+  for (const f of files) deletePhoto(f);
+}
+
 const mapSession = (sessions: Session[], id: string, fn: (s: Session) => Session) => sessions.map((s) => (s.id === id ? fn(s) : s));
+
+/** Assets the removed sessions showed that nothing left refers to: dropped, their files listed for deletion. */
+function dropUnused(assets: PhotoAsset[], removed: PhotoSession[], left: PhotoSession[], files: string[]) {
+  const used = new Set(left.flatMap((x) => x.views.map((v) => v.assetId)));
+  const candidates = new Set(removed.flatMap((x) => x.views.map((v) => v.assetId)));
+  return assets.filter((a) => {
+    if (!candidates.has(a.id) || used.has(a.id)) return true;
+    files.push(a.path);
+    return false;
+  });
+}
+
+/** A saved state brought up to the current version (the old file kept first), with today's defaults filled in. */
+function load(saved: Partial<Data> | null, keep: boolean): Partial<Data> {
+  if (!saved) return {};
+  const m = migrate(saved);
+  if (!m.changed) return saved;
+  if (keep) saveJsonOnce(`state.v${m.from}.backup.json`, saved);
+  return m.state as Partial<Data>;
+}
+
+/** Photo files no saved record refers to (only once the state has loaded, so a failed load never lists everything). */
+const unlinkedOf = (assets: PhotoAsset[]) => unlinkedPhotos(new Set(assets.map((a) => a.path)));
 
 export const useStore = create<State>((set, get) => ({
   ...initial,
   ready: false,
+  unlinked: [],
 
   hydrate() {
-    const saved = loadJson<Partial<Data>>('state.json');
+    const raw = loadJson<Partial<Data>>('state.json');
+    // The file as it was is kept first; the migrated one is then saved whole, in one write.
+    const saved = load(raw, true);
+    if (raw && saved !== raw) saveJson('state.json', saved);
+    movePhotosToPrivate();
+    clearStaging();
     const data = { ...initial, ...saved };
     // Bodyweight sets logged before body weight counted in their load get it from the weight on their day.
-    set({ ...data, sessions: fillBodyKg(data.sessions, data.body, byId), profile: { ...initial.profile, ...saved?.profile }, timer: { ...initial.timer, ...saved?.timer }, ready: true });
+    set({ ...data, sessions: fillBodyKg(data.sessions, data.body, byId), profile: { ...initial.profile, ...saved?.profile }, timer: { ...initial.timer, ...saved?.timer }, bodyPrefs: { ...initial.bodyPrefs, ...saved?.bodyPrefs }, nutritionPrefs: { ...initial.nutritionPrefs, ...saved?.nutritionPrefs }, ready: true, unlinked: raw ? unlinkedOf(data.photoAssets) : [] });
   },
   set(patch) { set(patch); },
   setProfile(patch) { set((s) => ({ profile: { ...s.profile, ...patch } })); },
   setTimer(patch) { set((s) => ({ timer: { ...s.timer, ...patch } })); },
+  setBodyPrefs(patch) { set((s) => ({ bodyPrefs: { ...s.bodyPrefs, ...patch } })); },
+  setNutritionPrefs(patch) { set((s) => ({ nutritionPrefs: { ...s.nutritionPrefs, ...patch } })); },
+  recordExport(exportedAt) { set((s) => ({ coachExports: [exportedAt, ...s.coachExports.filter((x) => x !== exportedAt)].slice(0, 20) })); },
+  applyDecision(d, groups) {
+    const s = get();
+    if (d.errors.length || !groups.length) return 'Nothing to apply.';
+    if (s.decisionIds.includes(d.id)) return `Decision ${d.id} was already answered.`;
+    const t = groups.includes('training') ? d.training : null;
+    if (groups.includes('training') && !t) return 'The training part cannot be applied.';
+    const why = t ? patchRefused(s, t) : null;
+    if (why) return why;
+    const n = groups.includes('nutrition') ? d.nutrition : null;
+    if (n && JSON.stringify(s.targets) !== JSON.stringify(n.from)) return 'Your targets changed since: nothing was applied.';
+    const at = new Date().toISOString();
+    const before = { sessions: t ? t.base : [], plan: t ? { programId: t.programId, revision: t.from } : null, targets: n ? s.targets : null, lastReviewAt: s.nutritionPrefs.lastReviewAt };
+    const reminders = groups.includes('reminders') ? d.reminders.map((r) => ({ id: uid(), at, kind: 'intake' as const, title: r.kind === 'bodyCheck' ? 'Body check suggested' : 'Check-in suggested', body: r.text, read: false })) : [];
+    // One step: the parts ticked are applied, the others declined; the decision is answered once.
+    set((st) => ({
+      ...(t ? patchApplied(st, t, at) : {}),
+      // A food change from a coach is a review: the next one is 14 days on (energy.ts).
+      ...(n ? { targets: n.to, nutritionPrefs: { ...st.nutritionPrefs, lastReviewAt: today() } } : {}),
+      ...(reminders.length ? { inbox: [...reminders, ...st.inbox].slice(0, 100) } : {}),
+      decisionIds: [...st.decisionIds, d.id],
+      decisions: [{ id: d.id, at, applied: groups, before, after: { sessions: t ? t.sessions : [], plan: t ? { programId: t.programId, revision: t.to } : null, targets: n ? n.to : null, reminders: reminders.map((r) => r.id) } }, ...st.decisions].slice(0, 50),
+    }));
+    return null;
+  },
+  undoDecision(id) {
+    const s = get();
+    const r = s.decisions.find((x) => x.id === id && !x.undone);
+    if (!r) return false;
+    const sessionsSame = r.after.sessions.every((a) => JSON.stringify(s.sessions.find((x) => x.id === a.id)) === JSON.stringify(a));
+    const planSame = !r.after.plan || s.planFiles[r.after.plan.programId]?.revision === r.after.plan.revision;
+    const targetsSame = !r.after.targets || JSON.stringify(s.targets) === JSON.stringify(r.after.targets);
+    if (!sessionsSame || !planSame || !targetsSame) return false;
+    set((st) => ({
+      sessions: st.sessions.map((x) => r.before.sessions.find((b) => b.id === x.id) ?? x),
+      ...(r.before.plan ? { planFiles: { ...st.planFiles, [r.before.plan.programId]: { ...st.planFiles[r.before.plan.programId], revision: r.before.plan.revision } } } : {}),
+      ...(r.before.targets ? { targets: r.before.targets, nutritionPrefs: { ...st.nutritionPrefs, lastReviewAt: r.before.lastReviewAt } } : {}),
+      inbox: st.inbox.filter((m) => !r.after.reminders.includes(m.id)),
+      decisionIds: st.decisionIds.filter((x) => x !== id),
+      decisions: st.decisions.map((x) => (x.id === id ? { ...x, undone: new Date().toISOString() } : x)),
+    }));
+    return true;
+  },
+  setDayComplete(date, complete) {
+    set((s) => {
+      const foodDays = { ...s.foodDays };
+      if (complete) foodDays[date] = true; else delete foodDays[date];
+      return { foodDays };
+    });
+  },
 
   useTemplate(templateId, period) {
     const t = TEMPLATES.find((x) => x.id === templateId)!;
@@ -406,12 +622,19 @@ export const useStore = create<State>((set, get) => ({
     const r = get().rest;
     if (r.paused !== null) set({ rest: { ...r, endsAt: Date.now() + r.paused, paused: null } });
   },
-  addRest(seconds) {
+  addRest(seconds, at = Date.now()) {
     const r = get().rest;
-    if (r.endsAt) set({ rest: { ...r, endsAt: Math.max(Date.now(), r.endsAt + seconds * 1000), total: Math.max(1, r.total + seconds) } });
+    if (r.endsAt) set({ rest: { ...r, endsAt: Math.max(at, r.endsAt + seconds * 1000), total: Math.max(1, r.total + seconds) } });
     else if (r.paused !== null) set({ rest: { ...r, paused: Math.max(0, r.paused + seconds * 1000), total: Math.max(1, r.total + seconds) } });
   },
   stopRest() { set({ rest: initial.rest }); },
+  restPress(p) {
+    const r = get().rest;
+    if (!r.endsAt || r.endsAt !== p.token || p.token <= p.pressedAt) return false;
+    if (p.action === 'skip') get().stopRest();
+    else get().addRest(p.action === 'minus' ? -15 : 15, p.pressedAt);
+    return true;
+  },
 
   saveFood(food) { set((s) => ({ foods: { ...s.foods, [food.id]: { ...s.foods[food.id], ...food, favorite: s.foods[food.id]?.favorite ?? food.favorite } } })); },
   deleteFood(id) { set((s) => { const foods = { ...s.foods }; delete foods[id]; return { foods }; }); },
@@ -477,22 +700,115 @@ export const useStore = create<State>((set, get) => ({
     });
   },
   deleteBody(id) {
+    const files: string[] = [];
     set((s) => {
       const body = s.body.filter((x) => x.id !== id);
-      return { body, sessions: refillBodyKg(s.sessions, body, byId) };
+      const gone = s.photoSessions.filter((x) => x.entryId === id);
+      const photoSessions = s.photoSessions.filter((x) => x.entryId !== id);
+      return { body, sessions: refillBodyKg(s.sessions, body, byId), photoSessions, photoAssets: dropUnused(s.photoAssets, gone, photoSessions, files), bodyPrefs: baselineAfter(s.bodyPrefs, photoSessions) };
     });
+    removeFiles(get(), files);
+  },
+  applyReschedule(o, previewed) {
+    const s = get();
+    // Program workouts the change touches, as the planner saw them: copied in memory only, and stored in the
+    // same step as the change, once every check has passed. A refused change writes nothing.
+    const held = o.changes.flatMap((c) => {
+      const p = previewed.find((x) => x.id === c.sessionId);
+      return p && p.programId && p.dayId && !s.sessions.some((x) => x.id === p.id) ? [programDayCopy(s, p.date, p.dayId)].filter((x): x is Session => !!x) : [];
+    });
+    const sessions = [...s.sessions, ...held];
+    const ids = new Set(o.changes.map((c) => c.sessionId));
+    const now = sessions.filter((x) => ids.has(x.id));
+    const same = now.length === ids.size && now.every((x) => !x.startedAt && !x.finishedAt && JSON.stringify(x) === JSON.stringify(previewed.find((p) => p.id === x.id)));
+    // Nothing new on the days it moves to since the preview (a workout planned there meanwhile).
+    const days = new Set(o.changes.flatMap((c) => (c.kind === 'move' ? [c.to] : c.kind === 'add' ? [c.date] : [])));
+    const onDays = (list: Session[]) => list.filter((x) => days.has(x.date)).map((x) => x.id).sort().join();
+    if (!same || onDays(sessions) !== onDays(previewed)) return false;
+    const after = applyOption(sessions, o, new Date().toISOString());
+    set({ sessions: after, rescheduleUndo: { at: new Date().toISOString(), before: now, after: after.filter((x) => ids.has(x.id)), held: held.map((x) => x.id) } });
+    return true;
+  },
+  holdProgramDay(date, dayId) {
+    const s = get();
+    const copy = programDayCopy(s, date, dayId);
+    if (!copy) return null;
+    if (!s.sessions.some((x) => x.id === copy.id)) set({ sessions: [...s.sessions, copy] });
+    return copy.id;
+  },
+  undoReschedule() {
+    const u = get().rescheduleUndo;
+    if (!u) return false;
+    if (!undoable(u, get().sessions)) {
+      set({ rescheduleUndo: null }); // no longer possible: the offer goes away
+      return false;
+    }
+    // Back as before; program workouts the change wrote down go back to being the program's own.
+    set((st) => ({ sessions: st.sessions.filter((x) => !u.held?.includes(x.id)).map((x) => u.before.find((b) => b.id === x.id) ?? x), rescheduleUndo: null }));
+    return true;
+  },
+  bodyCheckFor(date) {
+    const had = checkOn(get().body, date);
+    if (had) return had.id;
+    const id = uid();
+    get().saveBody({ id, date, weightKg: null, waistCm: null, chestCm: null, armCm: null, thighCm: null });
+    return id;
+  },
+  savePhotoSession(session, assets) {
+    set((s) => ({
+      photoSessions: [...s.photoSessions.filter((x) => x.id !== session.id), session],
+      photoAssets: [...s.photoAssets.filter((a) => !assets.some((n) => n.id === a.id)), ...assets],
+      unlinked: s.unlinked.filter((p) => !assets.some((a) => a.path === p)),
+    }));
+    saveNow(get()); // written at once: the files are already in place, so the record must not wait
+  },
+  saveReadings(date, readings, conditions) {
+    const id = get().bodyCheckFor(date);
+    const e = get().body.find((b) => b.id === id)!;
+    // Measured again the same day the same way: the new readings join the earlier ones (none is dropped).
+    // Measured another way (tape, method, person): kept as its own reading beside it.
+    const sites = [...(e.sites ?? [])];
+    for (const n of readings) {
+      const i = sites.findIndex((r) => r.site === n.site && r.side === n.side && sameContext(r, n));
+      if (i >= 0) sites[i] = { ...sites[i], values: [...sites[i].values, ...n.values] };
+      else sites.push(n);
+    }
+    get().saveBody({ ...e, sites, ...(conditions && !e.conditions ? { conditions } : {}) });
+  },
+  adoptUnlinked(date) {
+    const paths = get().unlinked;
+    if (!paths.length) return;
+    const entryId = get().bodyCheckFor(date);
+    const assets = paths.map((path) => ({ id: path.replace(/^photos\//, '').replace(/\.jpg$/, ''), path, sha256: null, width: null, height: null, createdAt: null }));
+    get().savePhotoSession({
+      id: uid(), entryId, protocol: 'unknown', source: 'import', capturedAt: null, setup: null,
+      views: assets.map((a) => ({ id: `${a.id}-v`, pose: 'unknown', assetId: a.id, capturedAt: null, standardized: false, mirrored: false, quality: null })),
+    }, assets);
+  },
+  discardUnlinked() {
+    const files = get().unlinked;
+    set({ unlinked: [] });
+    for (const f of files) deletePhoto(f);
+  },
+
+  deletePhotoView(sessionId, viewId) {
+    const files: string[] = [];
+    set((s) => {
+      const session = s.photoSessions.find((x) => x.id === sessionId);
+      if (!session) return {};
+      const views = session.views.filter((v) => v.id !== viewId);
+      const photoSessions = views.length ? s.photoSessions.map((x) => (x.id === sessionId ? { ...x, views } : x)) : s.photoSessions.filter((x) => x.id !== sessionId);
+      return { photoSessions, photoAssets: dropUnused(s.photoAssets, [session], photoSessions, files), bodyPrefs: baselineAfter(s.bodyPrefs, photoSessions) };
+    });
+    removeFiles(get(), files);
   },
   saveCheck(c) { set((s) => ({ checks: [...s.checks.filter((x) => x.date !== c.date), c] })); },
 
-  applyPatch(programId, to, sessions) {
-    set((s) => {
-      const by = new Map(sessions.map((x) => [x.id, x]));
-      // Only what is still untouched: a workout started meanwhile keeps its own plan.
-      return {
-        sessions: s.sessions.map((x) => (by.has(x.id) && !x.startedAt && !x.sets.length ? by.get(x.id)! : x)),
-        planFiles: s.planFiles[programId] ? { ...s.planFiles, [programId]: { ...s.planFiles[programId], revision: to, at: new Date().toISOString() } } : s.planFiles,
-      };
-    });
+  applyPatch(p) {
+    const why = patchRefused(get(), p);
+    if (why) return why;
+    set((st) => patchApplied(st, p, new Date().toISOString()));
+    return null;
   },
   importData(sessions, cardio, remove = [], rest, source) {
     const out = new Set([...remove, ...sessions.map((x) => x.id), ...cardio.map((x) => x.id)]);
@@ -546,8 +862,21 @@ export const useStore = create<State>((set, get) => ({
   setOffDay(date, off) {
     set((s) => ({ offDays: off ? [...new Set([...s.offDays, date])].sort() : s.offDays.filter((d) => d !== date) }));
   },
-  replaceAll(data) { set({ ...initial, ...data, ready: true }); },
-  reset() { set({ ...initial, ready: true }); },
+  // A restored file goes through the same migration as a file loaded at start; photos it does not list
+  // stay on the iPhone and are offered back (never deleted silently).
+  snapshot() {
+    const { ready, unlinked, ...rest } = get();
+    return Object.fromEntries(Object.entries(rest).filter(([, v]) => typeof v !== 'function')) as Partial<Data>;
+  },
+  replaceAll(data) {
+    const d = { ...initial, ...load(data, false) };
+    set({ ...d, profile: { ...initial.profile, ...d.profile }, timer: { ...initial.timer, ...d.timer }, bodyPrefs: { ...initial.bodyPrefs, ...d.bodyPrefs }, ready: true, unlinked: unlinkedOf(d.photoAssets) });
+  },
+  reset() {
+    set({ ...initial, ready: true, unlinked: [] });
+    saveNow(get());
+    deleteAllPhotos(); // erasing everything takes the photo files too
+  },
 }));
 
 useStore.subscribe((s) => s.ready && persist(s));

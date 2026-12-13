@@ -2,6 +2,7 @@
 import { above, comparable, loadRounding } from './equipment.ts';
 import { belongs, sameInstance, setsOf } from './steps.ts';
 import type { EquipmentProfile, Exercise, Prescription, ProfileUse, RecoveryCheck, Region, Session, Unit, WorkoutSet } from './types.ts';
+import { sleepOf } from './readiness.ts';
 
 export const REGIONS: Region[] = [
   'chest', 'deltoids', 'biceps', 'triceps', 'forearm', 'abs', 'obliques', 'trapezius',
@@ -171,9 +172,11 @@ export function fatigueReport(sessions: Session[], checks: RecoveryCheck[], now 
 
   const check = [...checks].sort((a, b) => b.date.localeCompare(a.date))[0];
   const fresh = check && now - Date.parse(`${check.date}T00:00:00`) < 2 * DAY ? check : null;
-  if (fresh?.energy !== undefined && fresh.energy <= 2) signals.push({ label: 'Low energy', basis: `${fresh.energy}/5 on ${fresh.date}`, level: 'watch' });
-  if (fresh && fresh.soreness >= 4) signals.push({ label: 'High soreness', basis: `${fresh.soreness}/5 on ${fresh.date}`, level: 'watch' });
-  if (fresh && fresh.sleepHours < 6) signals.push({ label: 'Short sleep', basis: `${fresh.sleepHours} h on ${fresh.date}`, level: 'watch' });
+  // Only what was answered counts: a check-in without sleep says nothing about sleep.
+  if (fresh?.energy != null && fresh.energy <= 2) signals.push({ label: 'Low energy', basis: `${fresh.energy}/5 on ${fresh.date}`, level: 'watch' });
+  if (fresh?.soreness != null && fresh.soreness >= 4) signals.push({ label: 'High soreness', basis: `${fresh.soreness}/5 on ${fresh.date}`, level: 'watch' });
+  const slept = sleepOf(fresh);
+  if (fresh && slept !== null && slept < 360) signals.push({ label: 'Short sleep', basis: `${Math.round(slept / 6) / 10} h on ${fresh.date}`, level: 'watch' });
 
   const loads = recent.map(sessionLoad).filter((x): x is number => x !== null);
   const score = Math.min(100, signals.length * 25 + (effort.coverage ? effort.nearFailure * 2 : 0));
@@ -406,7 +409,7 @@ export function startWeight(p: Prescription, sessions: Session[], stepKg = 2.5, 
     const e1 = load * epley(median(possible));
     const lowerBound = at.every((x) => x.rir === null);
     const predicted = Math.floor(epleyReps(e1, next) - p.rir);
-    const pct = Math.round(((next - load) / load) * 100);
+    const pct = Math.round(((next - load) / load) * 1000) / 10; // 3.75 → 5 kg is +33.3%, not a rounded 33
     const head = `Last time ${kg(load)} × ${done}: the next weight, ${kg(next)}, is ${pct}% heavier (more than the ${Math.round(cap * 100)}% a step should be)`;
     if (predicted >= p.minReps) {
       return { kg: load, kind: 'confirm', upKg: next, reps: predicted, basis: `${head}; you should get ${lowerBound ? 'at least ' : 'about '}${predicted} reps there at RIR ${p.rir}. Take it if it feels right, or stay and add reps.` };

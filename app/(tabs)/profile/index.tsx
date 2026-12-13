@@ -1,13 +1,9 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
-import { useState } from 'react';
 import { Alert, Platform, TextInput, View } from 'react-native';
 
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { Card, Chip, Divider, Press, Row, Screen, Section, Segmented, T } from '../../../src/components/ui';
 import type { Equipment, Experience, Goal } from '../../../src/domain/types';
-import { cacheText, readUri } from '../../../src/storage';
 import { useStore } from '../../../src/store';
 import { colors, radius, space } from '../../../src/theme';
 import { pack } from '../../../src/voices';
@@ -19,39 +15,18 @@ export default function Profile() {
   const router = useRouter();
   const s = useStore();
   const p = s.profile;
-  const [msg, setMsg] = useState<string | null>(null);
 
-  const exportAll = async () => {
-    const { ready, ...state } = useStore.getState();
-    const data = Object.fromEntries(Object.entries(state).filter(([, v]) => typeof v !== 'function'));
-    const uri = cacheText(`beyond-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ format: 'beyond-backup', ...data }));
-    if (Platform.OS !== 'web') await Sharing.shareAsync(uri, { mimeType: 'application/json', UTI: 'public.json' });
-  };
   const resetApp = () => {
     const go = () => {
       useStore.getState().reset();
       router.replace('/onboarding');
     };
     if (Platform.OS === 'web') return go();
-    Alert.alert('Reset Beyond?', 'All workouts, food, body data and settings on this iPhone are erased, and the app starts again from the welcome screen. Export a backup first if you want to keep them.', [
+    Alert.alert('Reset Beyond?', 'All workouts, food, body data and settings on this iPhone are erased, and the app starts again from the welcome screen. Make a backup first (Backup and restore) if you want to keep them.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Reset', style: 'destructive', onPress: go },
     ]);
   };
-  const importAll = async () => {
-    const r = await DocumentPicker.getDocumentAsync({ type: 'application/json', copyToCacheDirectory: true });
-    if (r.canceled) return;
-    try {
-      const data = JSON.parse(await readUri(r.assets[0].uri));
-      if (data.format !== 'beyond-backup') return setMsg('That file is not a Beyond backup.');
-      const go = () => { s.replaceAll(data); setMsg('Backup restored.'); };
-      if (Platform.OS === 'web') go();
-      else Alert.alert('Replace all data?', 'Everything on this iPhone is replaced by the backup.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Restore', style: 'destructive', onPress: go }]);
-    } catch {
-      setMsg('Could not read that file.');
-    }
-  };
-
   return (
     <Screen>
       <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -95,13 +70,14 @@ export default function Profile() {
       <Section title="Data">
         <Card style={{ padding: 0, gap: 0 }}>
           <Item icon="doc.richtext" label="Export as PDF" detail="Workouts, food, body" onPress={() => router.push('/export')} />
-          <Item icon="square.and.arrow.up" label="Export backup" onPress={exportAll} />
           <Divider />
-          <Item icon="square.and.arrow.down" label="Restore backup" onPress={importAll} />
+          {/* The one backup (backup.tsx): checked files, current data kept before a restore. The older JSON backup was retired (C33). */}
+          <Item icon="externaldrive.fill" label="Backup and restore" detail="A folder in Files, photos only if you choose" onPress={() => router.push('/backup')} />
+          <Divider />
+          <Item icon="camera.fill" label="Body Studio" detail="Photos, measurements, privacy" onPress={() => router.push('/body-studio')} />
           <Divider />
           <Item icon="arrow.counterclockwise" label="Reset app" danger onPress={resetApp} />
         </Card>
-        {msg && <T v="label" color={colors.cyan} style={{ paddingHorizontal: 4 }}>{msg}</T>}
         <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0, paddingHorizontal: 4 }}>
           Everything is stored on this iPhone. Only barcode lookups go online.
         </T>

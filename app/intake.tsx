@@ -9,7 +9,7 @@ import { Button, Card, Chip, Divider, Press, Row, Stepper, T, Toggle } from '../
 import { dsldLabel, searchDsld } from '../src/domain/dsld';
 import { MICRO, MICROS } from '../src/domain/micros';
 import { lookupProduct, searchProducts } from '../src/domain/nutrition';
-import { daysLeft, doseMicros, doseNutrients, formatAmount, formatDose, LOW_DAYS, stockLeft, supplementFromOff, UNITS } from '../src/domain/supplements';
+import { costPerDose, daysLeft, doseMicros, doseNutrients, formatAmount, formatDose, LOW_DAYS, stockLeft, supplementFromOff, UNITS } from '../src/domain/supplements';
 import type { DoseUnit, Stock, Supplement } from '../src/domain/types';
 import { uid, useStore } from '../src/store';
 import { colors, radius, space, type } from '../src/theme';
@@ -243,6 +243,11 @@ function Pack({ x, isNew, onChange }: { x: Supplement; isNew: boolean; onChange:
               ? `Your dose is in ${x.unit}s: pick the same kind of unit for the pack to count the days.`
               : days <= 0 ? 'Finished' : `About ${days} ${days === 1 ? 'day' : 'days'} of doses · runs out around ${out}`}
           </T>
+          <Row>
+            <Stepper label={`Pack price (${st.currency ?? 'MAD'})`} value={st.cost ?? 0} step={5} min={0} max={100000} format={(v) => (v ? String(v) : 'Not set')}
+              onChange={(cost) => onChange({ ...st, cost: cost || undefined, currency: st.currency ?? 'MAD' })} />
+          </Row>
+          {costPerDose(x) && <T v="footnote" color={colors.dim} style={{ textAlign: 'center' }}>About {costPerDose(x)!.amount} {costPerDose(x)!.currency} a dose</T>}
           {!isNew && left < st.total && (
             <Button small kind="secondary" icon="arrow.clockwise" title="New pack" onPress={() => onChange({ ...st, left: st.total, at: now, warned: undefined })} />
           )}

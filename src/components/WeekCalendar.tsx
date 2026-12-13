@@ -99,7 +99,7 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
     const wd = (day.getDay() + 6) % 7;
     const trained = s.sessions.some((x) => x.finishedAt && x.date === iso) || s.cardio.some((c) => c.completed && c.date === iso);
     const planned = iso >= todayIso && (
-      s.sessions.some((x) => !x.startedAt && x.date === iso) ||
+      s.sessions.some((x) => !x.startedAt && !x.missed && x.date === iso) ||
       s.cardio.some((c) => !c.completed && c.plan && c.date === iso) ||
       (!!program?.days.some((p) => p.weekday === wd) && programCovers(s, iso, until))
     );

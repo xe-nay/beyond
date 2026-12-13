@@ -489,9 +489,59 @@
     },
     "nutrition": {
       "type": "array",
-      "description": "Daily totals.",
+      "description": "Daily totals of what was logged (eaten so far; planned meals left out).",
       "items": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "format": "date"
+          },
+          "kcal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "proteinG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "carbsG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "fatG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "foodsLogged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "The person confirmed this day was logged completely; other days are partial, never zero."
+          },
+          "source": {
+            "const": "userReported"
+          }
+        },
+        "required": [
+          "date",
+          "kcal",
+          "proteinG",
+          "carbsG",
+          "fatG",
+          "foodsLogged",
+          "complete",
+          "source"
+        ],
+        "additionalProperties": false
       }
     },
     "muscleCoverage": {
@@ -658,6 +708,125 @@
         ],
         "additionalProperties": false
       }
+    },
+    "privacy": {
+      "type": "object",
+      "properties": {
+        "withheld": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "photos",
+              "profileName",
+              "painNotes"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "Data left out on purpose (not missing)."
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "withheld"
+      ],
+      "additionalProperties": false
+    },
+    "missedWorkouts": {
+      "type": "array",
+      "description": "Workouts whose day passed, marked missed: history, not planned.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "format": "date"
+          },
+          "name": {
+            "type": "string"
+          },
+          "missedAt": {
+            "type": "string"
+          },
+          "plannedSets": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "name",
+          "missedAt",
+          "plannedSets"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "nutritionTargets": {
+      "type": "object",
+      "properties": {
+        "kcal": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "protein": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "carbs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "fat": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "gainBandPctPerWeek": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "lastReviewAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nextReviewOn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kcal",
+        "protein",
+        "carbs",
+        "fat",
+        "gainBandPctPerWeek",
+        "lastReviewAt",
+        "nextReviewOn"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

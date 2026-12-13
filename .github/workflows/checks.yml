@@ -27,6 +27,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Pinned catalog inputs (cached by their hashes)
+        uses: actions/cache@v4
+        with:
+          path: .catalog-cache
+          key: catalog-${{ hashFiles('scripts/catalog-pin.json') }}
       - name: Exercise catalog (downloaded at build time, never committed)
         run: node scripts/build-exercises.mjs
       - name: TypeScript

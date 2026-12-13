@@ -132,6 +132,10 @@ const OWNED = [
     // Exported only: a local variable may well be called `strength`.
     rule: { any: [{ kind: 'function_declaration', has: { field: 'name', regex: '^(strength|dropWeight|previousSets|chainText|stepTitle)$' }, inside: { kind: 'export_statement' } },
       { kind: 'variable_declarator', has: { field: 'name', regex: '^(strength|dropWeight|previousSets|chainText|stepTitle|STEP_NAMES)$' }, inside: { kind: 'lexical_declaration', inside: { kind: 'export_statement' } } }] } },
+  { id: 'photo-delete', msg: 'photo file deleted outside the store (store.deletePhotoView / deleteBody save the state first, then delete)', owners: ['src/store.ts', 'src/storage.ts', 'src/storage.web.ts'],
+    rule: { any: [{ pattern: 'deletePhoto($$$)' }, { pattern: '$X.deletePhoto($$$)' }, { kind: 'import_specifier', has: { field: 'name', regex: '^deletePhoto$' } }] } },
+  { id: 'legacy-photo', msg: 'the single photo field of a body entry written again (photos are photo sessions: store.savePhotoSession)', owners: ['src/domain/migrate.ts'],
+    rule: { kind: 'pair', has: { field: 'key', regex: '^photo$' }, inside: { any: [{ pattern: '$X.saveBody($$$)' }, { pattern: 'saveBody($$$)' }], stopBy: 'end' } } },
   { id: 'region-counts', msg: 'region or group set counting outside taxonomy (taxonomy.regionSets / groupSets)', owners: ['src/domain/taxonomy.ts'],
     rule: { kind: 'function_declaration', has: { field: 'name', regex: '^(regionSets|groupSets)$' }, inside: { kind: 'export_statement' } } },
 ];
