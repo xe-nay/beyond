@@ -61,6 +61,12 @@ name: Beyond 2.0 techniques
     direction: UP
     timeout: 30000
 - takeScreenshot: 42b-planned-card-steps
+# Back down to the button, centred: at the bottom edge it sits under the floating tab bar.
+- scrollUntilVisible:
+    element: "Start workout"
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
 - tapOn: "Start workout"
 - waitForAnimationToEnd
 
@@ -116,7 +122,16 @@ name: Beyond 2.0 techniques
 - waitForAnimationToEnd
 - takeScreenshot: 47-same-exercise-twice
 
-# Drops then partials.
+# Drops then partials. On a small phone the exercise is further along the strip: swiped into view first.
+- repeat:
+    times: 4
+    while:
+      notVisible: ".*Dumbbell Lateral Raise.*"
+    commands:
+      - swipe:
+          start: "85%, 22%"
+          end: "15%, 22%"
+      - waitForAnimationToEnd
 - tapOn:
     text: ".*Dumbbell Lateral Raise.*"
     index: 0

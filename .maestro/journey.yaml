@@ -44,6 +44,20 @@ name: First run, workout, food, progress and cardio
     text: "Start .+"
     index: 0
     retryTapIfNoChange: true
+# Train mounts on its first visit: a tap during that first render can be lost. Tapped again only if the
+# workout did not open (still on Train).
+- extendedWaitUntil:
+    visible: ".*Log warm-up.*"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      notVisible: ".*Log warm-up.*"
+      visible: "Start .+"
+    commands:
+      - tapOn:
+          text: "Start .+"
+          index: 0
 - extendedWaitUntil:
     visible: ".*Log warm-up.*"
     timeout: 10000
