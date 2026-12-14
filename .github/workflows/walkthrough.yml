@@ -161,7 +161,15 @@ jobs:
             xcrun simctl privacy "$SMALL" grant notifications app.beyond.fitness || true
             mkdir -p maestro-output/small
             pkill -f maestro || true
-            ( attempt .maestro/sub/onboard.yaml small-onboard "$SMALL" /small && attempt .maestro/sub/v2.yaml small-v2 "$SMALL" /small ) || echo "SMALL_FAILED=1" >> "$GITHUB_ENV"
+            # simctl itself sometimes times out on launch (TimeoutException in setLocationPermission):
+            # only then is the flow tried a second time.
+            small() {
+              attempt "$1" "$2" "$SMALL" /small && return 0
+              grep -q "TimeoutException\|iOS driver not ready in time" "maestro-output/$2.log" || return 1
+              pkill -f maestro || true
+              attempt "$1" "$2" "$SMALL" /small
+            }
+            ( small .maestro/sub/onboard.yaml small-onboard && small .maestro/sub/v2.yaml small-v2 ) || echo "SMALL_FAILED=1" >> "$GITHUB_ENV"
             xcrun simctl shutdown "$SMALL" || true
           fi
           xcrun simctl io "$DEVICE" screenshot maestro-output/final.png || true

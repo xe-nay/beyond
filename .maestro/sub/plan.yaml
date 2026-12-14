@@ -9,9 +9,7 @@ name: Your plan, end to end
 # recent Xcode versions (Apple forums, "Clipboard issues with simulators").
 - openLink: ${PLAN_URL}
 # iOS may ask before a link opens the app.
-- tapOn:
-    text: "Open"
-    optional: true
+- runFlow: open.yaml
 - waitForAnimationToEnd
 - assertVisible: "Test Upper"
 - takeScreenshot: 30-import-preview

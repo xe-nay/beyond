@@ -1,0 +1,15 @@
+# Opens a beyond:// link's "Open in Beyond?" prompt. iOS can show the prompt seconds after openLink
+# (slower while a cardio session runs), so wait for it, then tap until it is gone. (No screen these flows link to has an "Open" of its own.)
+appId: app.beyond.fitness
+---
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 6000
+    optional: true
+- repeat:
+    while:
+      visible: "Open"
+    times: 3
+    commands:
+      - tapOn: "Open"
+      - waitForAnimationToEnd
