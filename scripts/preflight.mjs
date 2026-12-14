@@ -113,6 +113,24 @@ check('Walkthrough text matches the app', () => {
 // The AI pack: the published schemas, the capabilities and the synthetic plan are what their scripts
 // write from the app's code (the plan must import and pass its schema), and the import guide's doc
 // matches the guide the app copies.
+// Screens under the see-through header: iOS draws the header over the content, so a screen must let
+// iOS inset it (the shared Screen, or contentInsetAdjustmentBehavior="automatic"); otherwise its top
+// sits under the header and cannot be scrolled into view. Sheets and screens without a header are exempt.
+check('Screens under the header start below it', () => {
+  const root = readFileSync('app/_layout.tsx', 'utf8');
+  const noHeader = new Set([...root.matchAll(/<Stack\.Screen name="([^"]+)" options=\{\{([^\n]*)\}\} \/>/g)]
+    .filter((m) => /\.\.\.sheet|headerShown: false/.test(m[2])).map((m) => m[1]));
+  const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+  const bad = walk('app').filter((p) => p.endsWith('.tsx') && !/_layout\.tsx$/.test(p)).filter((p) => {
+    const route = p.replace(/\\/g, '/').replace(/^app\//, '').replace(/\.tsx$/, '');
+    if (noHeader.has(route)) return false;
+    const src = readFileSync(p, 'utf8');
+    if (/<Redirect[\s/]/.test(src)) return false; // draws nothing
+    return !/<Screen[\s>]/.test(src) && !/contentInsetAdjustmentBehavior="automatic"/.test(src);
+  });
+  return bad.length ? `These screens draw under the header: ${bad.join(', ')}. Use Screen (src/components/ui) or contentInsetAdjustmentBehavior="automatic".` : null;
+});
+
 check('Published schemas, AI pack and import guide match the app', () => {
   for (const args of [['scripts/make-schemas.mjs', '--check'], ['scripts/make-ai-pack.mjs', '--check']]) {
     const r = run('node', args);

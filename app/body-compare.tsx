@@ -9,7 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { Icon } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
 import { bodyCamera } from '../modules/body-camera';
-import { Button, Chip, Press, Row, Segmented, T, Toggle } from '../src/components/ui';
+import { Button, Chip, Press, Row, Screen, Segmented, T, Toggle } from '../src/components/ui';
 import { allViews, baselineOf, compareMatch, IDENTITY, placement, POSES, standardized, type Placement, type ShownView } from '../src/domain/bodyStudio';
 import type { PoseId } from '../src/domain/types';
 import { dayLabel } from '../src/meals';
@@ -92,7 +92,7 @@ export default function BodyCompare() {
 
   return (
     <PrivacyGate>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 120 }}>
+      <Screen style={{ gap: space.md }}>
         <Segmented options={[{ value: 'split', label: 'Split' }, { value: 'overlay', label: 'Overlay' }, { value: 'blink', label: 'Blink' }]} value={mode} onChange={setMode} />
         <View style={{ gap: 6 }}>
           <T v="caption" color={colors.cyan}>First · {dateOf(aId) ? dayLabel(dateOf(aId)!) : '—'}</T>
@@ -189,7 +189,7 @@ export default function BodyCompare() {
             }} />
           </View>
         )}
-      </ScrollView>
+      </Screen>
     </PrivacyGate>
   );
 }

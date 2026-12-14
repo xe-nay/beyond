@@ -2,13 +2,13 @@ import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { bodyCamera } from '../modules/body-camera';
 import { Icon } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
-import { Button, Card, Chip, Press, Row, Segmented, Stepper, T, Toggle } from '../src/components/ui';
+import { Button, Card, Chip, Press, Row, Screen, Segmented, Stepper, T, Toggle } from '../src/components/ui';
 import { defaultQueue, POSES } from '../src/domain/bodyStudio';
 import type { CaptureSetup, PhotoAsset, PhotoSession, PoseId } from '../src/domain/types';
 import { commitPhoto, photoUri, stagePhoto, uncommitPhoto } from '../src/storage';
@@ -131,7 +131,7 @@ export default function PhotoSessionSetup() {
 
   return (
     <PrivacyGate>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
+      <Screen style={{ gap: space.md, paddingBottom: 140 }}>
         <Card style={{ gap: space.sm }}>
           <Row style={{ justifyContent: 'space-between' }}><T v="caption" color={colors.dim}>{p.setup ? 'Last session' : 'Your setup'}</T><T v="caption" color={colors.faint}>as you entered it</T></Row>
           <SetupDrawing setup={setup} width={width - space.lg * 4} />
@@ -178,7 +178,7 @@ export default function PhotoSessionSetup() {
           ? <Button kind="primary" icon="camera.fill" title="Open camera" onPress={open} />
           : <T v="footnote" color={colors.dim} style={{ textAlign: 'center' }}>No camera here (simulator or browser preview): import photos instead.</T>}
         {importing ? <ImportPhotos onDone={() => router.back()} /> : <Button kind="secondary" icon="photo.fill" title="Import from library" onPress={() => setImporting(true)} />}
-      </ScrollView>
+      </Screen>
     </PrivacyGate>
   );
 }

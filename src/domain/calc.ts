@@ -252,7 +252,9 @@ export function weeklySeries(sessions: Session[], weeks = 8, now = new Date()) {
  */
 export const E1RM_MAX_REPS = 10;
 export const E1RM_RULE = `Epley: weight × (1 + reps ÷ 30), from working sets of ${E1RM_MAX_REPS} reps or fewer (no warm-ups, drops or other steps). An estimate, not a tested max.`;
-export const estimateOf = (x: WorkoutSet) => (x.warmup || x.technique || x.seconds !== undefined ? null : e1rm(totalLoad(x), x.reps));
+/** Which sets a lift's strength is read from: working sets, not warm-ups, drops, mini-sets or timed holds. */
+const strengthSet = (x: WorkoutSet) => !x.warmup && !x.technique && x.seconds === undefined;
+export const estimateOf = (x: WorkoutSet) => (strengthSet(x) ? e1rm(totalLoad(x), x.reps) : null);
 
 /** Best estimated 1RM per finished session for one exercise, with the set it came from. */
 export function strengthTrend(sessions: Session[], exerciseId: string) {
@@ -268,6 +270,33 @@ export function strengthTrend(sessions: Session[], exerciseId: string) {
       }
       return best ? [{ date: s.date, value: best.value, set: best.set }] : [];
     });
+}
+
+/**
+ * For a lift with no estimate (every working set above E1RM_MAX_REPS: calves, abs, high-rep machines):
+ * the heaviest working set per finished workout, more reps breaking a tie. A weight lifted, not a 1RM:
+ * `value` is the weight as logged (setKg, one dumbbell), the same number the set chips show. The same
+ * sets as estimateOf (strengthSet). Once any set of E1RM_MAX_REPS reps or fewer exists, liftTrend shows
+ * the estimate instead: the chart never mixes the two.
+ */
+export function topSetTrend(sessions: Session[], exerciseId: string) {
+  return sessions
+    .filter((s) => s.finishedAt)
+    .sort((a, b) => a.finishedAt!.localeCompare(b.finishedAt!))
+    .flatMap((s) => {
+      let top: WorkoutSet | null = null;
+      for (const x of s.sets) {
+        if (x.exerciseId !== exerciseId || !strengthSet(x) || !(totalLoad(x) > 0) || x.reps < 1) continue;
+        if (!top || totalLoad(x) > totalLoad(top) || (totalLoad(x) === totalLoad(top) && x.reps > top.reps)) top = x;
+      }
+      return top ? [{ date: s.date, value: setKg(top), set: top }] : [];
+    });
+}
+
+/** What a lift's chart shows: the estimated 1RM when one exists, otherwise its top set per workout. */
+export function liftTrend(sessions: Session[], exerciseId: string) {
+  const e1 = strengthTrend(sessions, exerciseId);
+  return e1.length ? { kind: 'e1rm' as const, points: e1 } : { kind: 'top' as const, points: topSetTrend(sessions, exerciseId) };
 }
 
 export function bestSet(sessions: Session[], exerciseId: string, before?: string) {

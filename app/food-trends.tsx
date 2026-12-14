@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, Line, Path, Pattern, Rect, Text as SvgText } from 'react-native-svg';
 
-import { Button, Card, Row, T } from '../src/components/ui';
+import { Button, Card, Row, Screen, T } from '../src/components/ui';
 import { addDays } from '../src/domain/dates';
 import { dayStatus, intakeMean, weightTrend } from '../src/domain/energy';
 import { formatWeight } from '../src/domain/plates';
@@ -33,7 +33,7 @@ export default function FoodTrends() {
   const unit = s.profile.unit;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 80 }}>
+    <Screen style={{ gap: space.md }}>
       <Card style={{ gap: space.sm }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <T v="caption" color={colors.dim}>14 days · complete days only</T>
@@ -73,6 +73,6 @@ export default function FoodTrends() {
         <T v="footnote" color={colors.faint}>Grey ticks are days without a weigh-in. Day-to-day weight moves with water and food; only the trend over weeks is read.</T>
       </Card>
       <Button kind="secondary" icon="slider.horizontal.3" title="Review targets" onPress={() => router.push('/target-review')} />
-    </ScrollView>
+    </Screen>
   );
 }

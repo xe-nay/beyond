@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { byId } from '../src/catalog';
-import { Button, Card, Ring, Row, T } from '../src/components/ui';
+import { Button, Card, Ring, Row, Screen, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
 import { addDays } from '../src/domain/dates';
 import { completeness, doseAdvice } from '../src/domain/coach';
@@ -35,7 +35,7 @@ export default function CoachReview() {
   const energy = energyReview(s.entries, s.foodDays, s.body, s.targets, date, { ...ENERGY_DEFAULTS, bandPct: s.nutritionPrefs.bandPct }, { lastReviewAt: s.nutritionPrefs.lastReviewAt, ill: null });
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 80 }}>
+    <Screen style={{ gap: space.md }}>
       <T v="title">Coach review</T>
       <Card style={{ gap: space.sm }}>
         <T v="caption" color={colors.dim}>Week of {week.from} · how complete the data is</T>
@@ -70,6 +70,6 @@ export default function CoachReview() {
       <Button kind="primary" icon="square.and.arrow.up" title="Export for your coach" onPress={() => router.push('/coach-export')} />
       <Button kind="secondary" icon="doc.badge.plus" title="Read a decision file" onPress={() => router.push('/decision')} />
       {energy.proposal && <Button kind="secondary" title="Review food targets" onPress={() => router.push('/target-review')} />}
-    </ScrollView>
+    </Screen>
   );
 }

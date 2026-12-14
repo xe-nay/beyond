@@ -7,7 +7,7 @@ import { MuscleDetail } from '../../src/components/MusclePeek';
 import { ExerciseImage } from '../../src/components/ExerciseImage';
 import { Card, Chip, Press, Row, Screen, Section, Stat, T } from '../../src/components/ui';
 import { anatomy } from '../../src/domain/anatomy';
-import { bestSet, E1RM_RULE, setKg, startFor, strengthTrend } from '../../src/domain/calc';
+import { bestSet, E1RM_MAX_REPS, E1RM_RULE, liftTrend, setKg, startFor } from '../../src/domain/calc';
 import { formatClock } from '../../src/domain/intervals';
 import { formatWeight } from '../../src/domain/plates';
 import type { Prescription } from '../../src/domain/types';
@@ -27,7 +27,8 @@ export default function ExerciseDetail() {
   const sex = s.profile.sex === 'female' ? 'female' : 'male';
   const done = s.sessions.filter((x) => x.finishedAt);
   const best = bestSet(done, e.id);
-  const trend = strengthTrend(done, e.id);
+  const lift = liftTrend(done, e.id);
+  const trend = lift.points;
   const unit = s.profile.unit;
   const alts = substitutes(e, exercises, s.profile.equipment, 6);
   // Opened from a planned workout: that workout's sets for this exercise, with weights.
@@ -82,17 +83,18 @@ export default function ExerciseDetail() {
         </Section>
       )}
 
-      {(best || trend.length > 1) && (
+      {(best || trend.length > 0) && (
         <Card>
           <Row style={{ justifyContent: 'space-between' }}>
             {best && <Stat small label="Best e1RM" value={formatWeight(best.e1rm, unit)} unit={unit} color={colors.lime} />}
             {best && <Stat small label="Best set" value={`${formatWeight(setKg(best.set), unit)}×${best.set.reps}`} />}
+            {!best && lift.kind === 'top' && trend.length > 0 && <Stat small label="Top set" value={`${formatWeight(setKg(trend[trend.length - 1].set), unit)}×${trend[trend.length - 1].set.reps}`} />}
           </Row>
           {/* Where the estimate comes from: the set, its day, its RIR and the machine, and the rule (the same on every screen). */}
           {best && <T v="footnote" color={colors.dim}>From {formatWeight(setKg(best.set), unit)} {unit} × {best.set.reps} on {best.date}{best.set.rir !== null ? ` at RIR ${best.set.rir}` : best.set.rirUnknown ? ' (RIR not assessed)' : ' (no RIR logged)'}{best.set.target?.kind === 'topSet' ? ' · top set' : best.set.target?.kind === 'backOff' ? ' · back-off' : ''}{best.set.profileId ? ` · ${s.equipmentProfiles.find((x) => x.id === best.set.profileId)?.name ?? 'another machine'}` : ''}</T>}
           {trend.length > 1 && <LineChart data={trend.map((t) => t.value)} height={90} />}
-          {trend.length > 1 && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{trend[0].date} → {trend[trend.length - 1].date} · best estimate per workout</T>}
-          <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{E1RM_RULE}</T>
+          {trend.length > 1 && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{trend[0].date} → {trend[trend.length - 1].date} · {lift.kind === 'top' ? 'heaviest working set per workout' : 'best estimate per workout'}</T>}
+          <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{lift.kind === 'top' ? `No 1RM estimate: every working set is above ${E1RM_MAX_REPS} reps. ${E1RM_RULE}` : E1RM_RULE}</T>
         </Card>
       )}
 

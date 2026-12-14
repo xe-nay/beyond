@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { Icon } from '../src/components/Icon';
-import { Button, Card, Chip, Press, Row, T, Toggle } from '../src/components/ui';
+import { Button, Card, Chip, Press, Row, Screen, T, Toggle } from '../src/components/ui';
 import { GUIDED, median, protocolOf, readReadings, SITES, spreadOf, thirdSuggested } from '../src/domain/body';
 import type { BodySite, SiteReading } from '../src/domain/types';
 import { dayLabel } from '../src/meals';
@@ -102,7 +102,7 @@ export default function Measure() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+    <Screen style={{ gap: space.md }}>
       <Row gap={6} style={{ flexWrap: 'wrap' }}>
         <Chip label={dayLabel(date)} />
         <Chip label={before ? 'Before training' : 'Any time'} active={before} onPress={() => setBefore(!before)} />
@@ -160,7 +160,7 @@ export default function Measure() {
         </View>
       ))}
       <Button kind="lime" icon="checkmark" title={done.size ? `Save ${done.size} ${done.size === 1 ? 'site' : 'sites'}` : 'Close'} onPress={save} />
-    </ScrollView>
+    </Screen>
   );
 }
 

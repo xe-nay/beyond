@@ -12,7 +12,7 @@ import { BarChart, LineChart } from '../../../src/components/Charts';
 import { Icon } from '../../../src/components/Icon';
 import { Button, Card, Chip, Press, Row, Screen, Section, Segmented, Stat, T } from '../../../src/components/ui';
 import {
-  effortSummary, fatigueReport, straight, groupByExercise, REGION_NAMES, REGIONS, repDrop, rirToRpe, sessionMinutes, strengthTrend, totalReps, volumeLoad, weekStart, weeklySeries,
+  effortSummary, fatigueReport, straight, groupByExercise, REGION_NAMES, REGIONS, repDrop, rirToRpe, sessionMinutes, liftTrend, E1RM_MAX_REPS, totalReps, volumeLoad, weekStart, weeklySeries,
 } from '../../../src/domain/calc';
 import { groupSets, regionSets } from '../../../src/domain/taxonomy';
 import { formatClock } from '../../../src/domain/intervals';
@@ -76,7 +76,8 @@ export default function Progress() {
   const freq = groupByExercise(done.flatMap((x) => straight(x.sets))).sort((a, b) => b.sets.length - a.sets.length).slice(0, 12);
   const [lift, setLift] = useState<string | null>(null);
   const liftId = lift ?? freq[0]?.exerciseId;
-  const trend = liftId ? strengthTrend(done, liftId) : [];
+  const liftData = liftId ? liftTrend(done, liftId) : null;
+  const trend = liftData?.points ?? [];
   const fatigue = fatigueReport(done, s.checks);
   const effort = effortSummary(inRange.flatMap((x) => x.sets));
   const recentSets = done.slice(-6).flatMap((x) => x.sets);
@@ -162,13 +163,13 @@ export default function Progress() {
               {trend.length ? (
                 <>
                   <Row style={{ justifyContent: 'space-between' }}>
-                    <Stat small label="Estimated 1RM" value={formatWeight(trend[trend.length - 1].value, unit)} unit={unit} color={colors.cyan} />
+                    <Stat small label={liftData?.kind === 'top' ? `Top set · ${trend[trend.length - 1].set.reps} reps` : 'Estimated 1RM'} value={formatWeight(trend[trend.length - 1].value, unit)} unit={unit} color={colors.cyan} />
                     {trend.length > 1 && <Stat small label="Change" value={`${trend[trend.length - 1].value >= trend[0].value ? '+' : ''}${formatWeight(trend[trend.length - 1].value - trend[0].value, unit)}`} unit={unit} color={trend[trend.length - 1].value >= trend[0].value ? colors.lime : colors.amber} />}
                   </Row>
                   <LineChart data={trend.map((t) => toDisplay(t.value, unit))} />
-                  <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>Epley estimate from working sets of 10 reps or fewer (no warm-ups or steps), the same on every screen. Not a tested max.</T>
+                  <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{liftData?.kind === 'top' ? `Heaviest working set per workout. Every set here is above ${E1RM_MAX_REPS} reps, too many for a 1RM estimate, so this is the weight lifted, not an estimate.` : `Epley estimate from working sets of ${E1RM_MAX_REPS} reps or fewer (no warm-ups or steps), the same on every screen. Not a tested max.`}</T>
                 </>
-              ) : <T v="label" color={colors.faint}>Log weighted sets of 1–10 reps to see a trend.</T>}
+              ) : <T v="label" color={colors.faint}>Log a set with weight to see a trend.</T>}
             </>
           ) : <T v="label" color={colors.faint}>Finish a workout to start your history.</T>}
         </Card>
@@ -303,13 +304,14 @@ export default function Progress() {
   );
 }
 
-/** Lifts as swipeable cards: picture, estimated max, change and a small trend line. */
-function LiftCarousel({ ids, selected, onSelect, done, unit }: { ids: string[]; selected?: string; onSelect: (id: string) => void; done: Parameters<typeof strengthTrend>[0]; unit: 'kg' | 'lb' }) {
+/** Lifts as swipeable cards: picture, estimated max (or top set, said so), change and a small trend line. */
+function LiftCarousel({ ids, selected, onSelect, done, unit }: { ids: string[]; selected?: string; onSelect: (id: string) => void; done: Parameters<typeof liftTrend>[0]; unit: 'kg' | 'lb' }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={152} decelerationRate="fast" contentContainerStyle={{ gap: space.sm, paddingRight: space.lg }} style={{ marginHorizontal: -space.lg, paddingLeft: space.lg }}>
       {ids.map((id) => {
         const e = exercise(id);
-        const t = strengthTrend(done, id);
+        const lt = liftTrend(done, id);
+        const t = lt.points;
         const last = t[t.length - 1]?.value ?? 0;
         const change = t.length > 1 ? last - t[0].value : 0;
         const on = id === selected;
@@ -323,6 +325,7 @@ function LiftCarousel({ ids, selected, onSelect, done, unit }: { ids: string[]; 
               {t.length > 1 && <T v="footnote" color={change >= 0 ? colors.lime : colors.amber} style={type.num}>{change >= 0 ? '+' : ''}{formatWeight(change, unit)}</T>}
             </Row>
             {t.length > 1 ? <LineChart data={t.map((x) => toDisplay(x.value, unit))} height={26} color={on ? colors.cyan : colors.dim} /> : <View style={{ height: 26 }} />}
+            <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{last ? (lt.kind === 'top' ? 'Top set' : 'Estimated 1RM') : ' '}</T>
           </Press>
         );
       })}

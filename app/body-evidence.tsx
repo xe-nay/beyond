@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { byId } from '../src/catalog';
-import { Button, Card, Press, Row, Segmented, T } from '../src/components/ui';
+import { Button, Card, Press, Row, Screen, Segmented, T } from '../src/components/ui';
 import { median, sameContext, type SiteChange } from '../src/domain/body';
 import { formatWeight } from '../src/domain/plates';
 import { BODY_REGIONS, regionEvidence, type BodyRegion, type RegionEvidence, type Stream } from '../src/domain/evidence';
@@ -76,7 +76,7 @@ export default function BodyEvidence() {
   if (s.bodyPrefs.hide.evidence) return <View style={{ flex: 1, padding: space.xxl, justifyContent: 'center' }}><T v="footnote" color={colors.dim}>Body evidence is turned off in Body Studio settings.</T></View>;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 120 }}>
+    <Screen style={{ gap: space.md }}>
       <Segmented options={[{ value: 4, label: '4 weeks' }, { value: 8, label: '8 weeks' }, { value: 12, label: '12 weeks' }]} value={weeks} onChange={setWeeks} />
       <Row gap={space.md} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
         {STREAMS.map((x) => <Row key={x.key} gap={4}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x.color }} /><T v="footnote" color={colors.dim}>{x.label}</T></Row>)}
@@ -133,7 +133,7 @@ export default function BodyEvidence() {
         );
       })}
       <Press onPress={() => router.push('/measure')} style={styles.cta} label="Measure"><T v="headline" color={colors.cyan}>Measure (optional)</T></Press>
-    </ScrollView>
+    </Screen>
   );
 }
 

@@ -473,6 +473,21 @@ test('gate B: 140 × 5 and 130 × 15 give one estimate on every screen (Epley, 1
   assert.equal(Math.round(quad.after * 10) / 10, 169.2); // 145 × (1 + 5/30)
 });
 
+test('a lift trained only above 10 reps charts its top set, never an invented 1RM', async () => {
+  const { liftTrend, topSetTrend } = await import('./calc.ts');
+  const calf = 'seated-calf-raise';
+  const p: Prescription[] = [{ exerciseId: calf, sets: 2, minReps: 15, maxReps: 25, rir: 2, restSeconds: 90, loadKg: null }];
+  const a = done('2030-01-01', p, [set(calf, 5, 20, { warmup: true, completedAt: '2030-01-01T10:00:00Z' }), set(calf, 23, 32.5, { completedAt: '2030-01-01T10:02:00Z' }), set(calf, 20, 32.5, { completedAt: '2030-01-01T10:04:00Z' })]);
+  const b = done('2030-01-08', p, [set(calf, 18, 35, { completedAt: '2030-01-08T10:02:00Z' }), set(calf, 25, 40, { technique: 'drop', completedAt: '2030-01-08T10:03:00Z' })]);
+  const t = liftTrend([{ ...b, finishedAt: '2030-01-08T11:00:00Z' }, { ...a, finishedAt: '2030-01-01T11:00:00Z' }], calf);
+  assert.equal(t.kind, 'top');
+  assert.deepEqual(t.points.map((x) => [x.date, x.value, x.set.reps]), [['2030-01-01', 32.5, 23], ['2030-01-08', 35, 18]]); // warm-up and drop left out; a tie goes to more reps
+  // As soon as a set of 10 reps or fewer exists, the chart is the estimate again.
+  const c = done('2030-01-15', p, [set(calf, 10, 45, { completedAt: '2030-01-15T10:02:00Z' })]);
+  assert.equal(liftTrend([{ ...c, finishedAt: '2030-01-15T11:00:00Z' }], calf).kind, 'e1rm');
+  assert.deepEqual(topSetTrend([], calf), []);
+});
+
 // An exercise the muscle map gives the hamstrings as a helper only.
 let muscleMapHelps = (id: string) => false;
 

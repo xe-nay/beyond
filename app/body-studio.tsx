@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { Icon, type IconName } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
-import { Card, Chip, Press, Row, Segmented, T } from '../src/components/ui';
+import { Card, Chip, Press, Row, Screen, Segmented, T } from '../src/components/ui';
 import { allViews, baselineOf, checkpoints, filterCheckpoints, NO_FILTER, POSES, poseName, standardized, tracks, type Checkpoint, type TimelineFilter } from '../src/domain/bodyStudio';
 import { formatWeight } from '../src/domain/plates';
 import { dayLabel } from '../src/meals';
@@ -127,7 +127,7 @@ export default function BodyStudio() {
 
   return (
     <PrivacyGate>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 120 }}>
+      <Screen style={{ gap: space.md }}>
         <Segmented options={[{ value: 'overview', label: 'Overview' }, { value: 'timeline', label: 'Timeline' }]} value={tab} onChange={setTab} />
         {s.bodyPrefs.baselineDeleted && (
           <Card style={{ borderColor: colors.amber, borderWidth: 1, gap: space.sm }}>
@@ -202,7 +202,7 @@ export default function BodyStudio() {
             {shown.map((c) => <CheckRow key={c.entry.id} c={c} baselineId={base.session?.id ?? null} showPhotos={showPhotos} onBaseline={(id) => s.setBodyPrefs({ baselineSessionId: id, baselineDeleted: false })} />)}
           </>
         )}
-      </ScrollView>
+      </Screen>
     </PrivacyGate>
   );
 }
