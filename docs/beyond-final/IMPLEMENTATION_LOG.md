@@ -148,6 +148,7 @@ intake references (PRI/AI) could not be read from an EFSA source here, so none a
 | Backup | A folder chosen in Files (On My iPhone suggested, Q32): state.json, photos only if chosen, then manifest.json last with each file's SHA-256 and size. Not encrypted, and said so | `backup.test` |
 | Restore | Manifest checked (safe paths only), every file's checksum and size checked before anything changes; a preview of what it holds; current data saved beside the app's data first; photos copied without overwriting; state replaced in one step and migrated. Photos of the replaced data stay on the phone and are offered back (keep / delete), never deleted by themselves | `backup.test`, reliability (migration) |
 | Lock Screen rest | −15 s, +15 s, Skip under a running rest (iOS 17+). The button carries the rest's end; the press is applied to the activity at once and to the app's single rest timer by `store.restPress` with the same rule; repeats and late deliveries do nothing | `reliability` (rest presses) |
+| Cardio run, VoiceOver | Minimize, End session, Pause/Resume and Skip to next step were icon-only with no label. They now have labels; with VoiceOver a double-tap on End session ends at once (a finger still has to hold 0.8 s). Ending only opens Save/Discard, and Discard asks first | review 8 (PASS), device check pending |
 
 ### Independent review 5
 Blocked on six major findings, all fixed before the commit:

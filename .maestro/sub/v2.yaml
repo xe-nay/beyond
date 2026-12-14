@@ -140,11 +140,19 @@ name: Beyond 2.0 techniques
 - tapOn: "Log .*drop 1 of 3.*"
 - takeScreenshot: 49-drop-chain-second-step
 
-# RIR: "?" for not assessed.
+# RIR: "?" for not assessed (below the fold on a small iPhone).
+- scrollUntilVisible:
+    element: "Not assessed"
+    direction: DOWN
+    centerElement: true
 - tapOn: "Not assessed"
 - takeScreenshot: 50-rir-not-assessed
 
-# Superset: the transition timer to the second member.
+# Superset: the transition timer to the second member (back up to the exercise strip first).
+- scrollUntilVisible:
+    element: ".*Incline Dumbbell Curl.*"
+    direction: UP
+    visibilityPercentage: 40
 - tapOn:
     text: ".*Incline Dumbbell Curl.*"
     index: 0

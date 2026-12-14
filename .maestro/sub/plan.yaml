@@ -5,6 +5,19 @@ appId: app.beyond.fitness
 name: Your plan, end to end
 ---
 - launchApp
+# The journey ends with a cardio session running (CI photographs its Dynamic Island first). While it runs,
+# the walkthrough does not see iOS's "Open in Beyond?" prompt, so end it and discard it here.
+- runFlow:
+    when:
+      visible: ".*Running.*"
+    commands:
+      - tapOn: ".*Running.*"
+      - waitForAnimationToEnd
+      - longPressOn: "End session"
+      - waitForAnimationToEnd
+      - tapOn: "Discard"
+      - tapOn: "Discard session"
+      - waitForAnimationToEnd
 # The plan arrives as a link (CI passes it in PLAN_URL): the simulator's clipboard is unreliable in
 # recent Xcode versions (Apple forums, "Clipboard issues with simulators").
 - openLink: ${PLAN_URL}

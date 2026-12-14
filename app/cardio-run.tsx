@@ -152,7 +152,7 @@ export default function CardioRun() {
       <Ambient kind={kind} pulseKey={pos.index} />
       <View style={{ flex: 1, paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.lg, paddingHorizontal: space.xl }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <GlassButton size={38} onPress={() => router.back()}><Icon name="chevron.down" size={15} /></GlassButton>
+          <GlassButton size={38} label="Minimize" onPress={() => router.back()}><Icon name="chevron.down" size={15} /></GlassButton>
           <Row gap={6}>
             <Icon name={ACTIVITY_ICON[run.plan.activity] ?? 'figure.run'} size={15} color={look.a} />
             <T v="headline">{run.plan.activity}</T>
@@ -210,9 +210,9 @@ export default function CardioRun() {
         </Glass>
 
         <Row style={{ justifyContent: 'space-between', paddingHorizontal: space.lg }}>
-          <HoldButton size={64} onConfirm={end}><Icon name="stop.fill" size={18} color={colors.red} /></HoldButton>
-          <GlassButton size={92} tint={look.a} onPress={togglePause}><Icon name={paused ? 'play.fill' : 'pause.fill'} size={32} color={colors.black} /></GlassButton>
-          <GlassButton size={64} onPress={() => { stopCue(); set(skip({ banked: run.banked, resumedAt: run.resumedAt }, phases)); }}><Icon name="forward.fill" size={18} /></GlassButton>
+          <HoldButton size={64} label="End session" onConfirm={end}><Icon name="stop.fill" size={18} color={colors.red} /></HoldButton>
+          <GlassButton size={92} tint={look.a} label={paused ? 'Resume' : 'Pause'} onPress={togglePause}><Icon name={paused ? 'play.fill' : 'pause.fill'} size={32} color={colors.black} /></GlassButton>
+          <GlassButton size={64} label="Skip to next step" onPress={() => { stopCue(); set(skip({ banked: run.banked, resumedAt: run.resumedAt }, phases)); }}><Icon name="forward.fill" size={18} /></GlassButton>
         </Row>
         <T v="footnote" color={colors.faint} style={{ textAlign: 'center', marginTop: space.sm }}>Hold the stop button to end</T>
       </View>

@@ -148,11 +148,14 @@ export function Glass({ children, style, round }: { children: ReactNode; style?:
   return <View style={[shape, styles.webGlass]}>{children}</View>;
 }
 
-export function GlassButton({ size, onPress, children, tint }: { size: number; onPress: () => void; children: ReactNode; tint?: string }) {
+/** A round icon button; `label` is what VoiceOver reads, since the icon alone says nothing. */
+export function GlassButton({ size, onPress, children, tint, label }: { size: number; onPress: () => void; children: ReactNode; tint?: string; label: string }) {
   const s = useSharedValue(1);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
       onPressIn={() => s.set(withTiming(0.92, { duration: 110 }))}
       onPressOut={() => s.set(withSpring(1, { duration: 380, dampingRatio: 0.55 }))}
       onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }}>
@@ -167,8 +170,9 @@ export function GlassButton({ size, onPress, children, tint }: { size: number; o
   );
 }
 
-/** Hold for 0.8 s to confirm; a ring fills around the button while held. */
-export function HoldButton({ size, onConfirm, children }: { size: number; onConfirm: () => void; children: ReactNode }) {
+/** Hold for 0.8 s to confirm; a ring fills around the button while held. With VoiceOver (or Switch Control),
+ * a double-tap is already deliberate, so it confirms at once; a finger on the screen still has to hold. */
+export function HoldButton({ size, onConfirm, children, label }: { size: number; onConfirm: () => void; children: ReactNode; label: string }) {
   const fill = useSharedValue(0);
   const r = size / 2 - 2;
   const c = 2 * Math.PI * r;
@@ -179,6 +183,9 @@ export function HoldButton({ size, onConfirm, children }: { size: number; onConf
   };
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onAccessibilityTap={done}
       onPressIn={() => {
         fill.set(withTiming(1, { duration: 800, easing: Easing.linear }, (finished) => {
           'worklet';
