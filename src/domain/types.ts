@@ -567,6 +567,8 @@ export interface BodyPrefs {
   countdownSeconds: number;
   voice: boolean;
   haptics: boolean;
+  /** The front (selfie) camera, so the screen faces the person; the back camera is sharper. */
+  front?: boolean;
   setup: CaptureSetup | null; // the last session's setup, offered again
   baselineSessionId: string | null; // chosen baseline; null: the first standardized session
   /** The chosen baseline was deleted: said once on Body Studio until dismissed or a new one is chosen. */

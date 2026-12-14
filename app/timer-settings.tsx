@@ -183,7 +183,7 @@ function CoachVoice() {
   const [list, setList] = useState<Speech.Voice[]>([]);
   useEffect(() => { englishVoices().then(setList); }, []);
   const current = s.timer.voiceId && list.some((v) => v.identifier === s.timer.voiceId) ? s.timer.voiceId : list[0]?.identifier;
-  const pick = (id: string) => { s.setTimer({ voiceId: id }); prepareAudio(); say(SAMPLE); };
+  const pick = (id: string) => { s.setTimer({ voiceId: id }); prepareAudio(); say(SAMPLE, { latest: true }); };
   return (
     <View style={{ gap: space.sm }}>
       <T v="caption" color={colors.faint}>Coach voice</T>
@@ -197,7 +197,7 @@ function CoachVoice() {
         <T v="footnote" color={colors.dim}>No English voice found on this iPhone.</T>
       )}
       <T v="footnote" color={colors.dim}>Male voices come first. More voices, and better HD versions: iPhone Settings › Accessibility › Spoken Content › Voices › English.</T>
-      <Button small kind="ghost" icon="speaker.wave.2.fill" title="Hear a sample" onPress={() => { prepareAudio(); say(SAMPLE); }} />
+      <Button small kind="ghost" icon="speaker.wave.2.fill" title="Hear a sample" onPress={() => { prepareAudio(); say(SAMPLE, { latest: true }); }} />
     </View>
   );
 }

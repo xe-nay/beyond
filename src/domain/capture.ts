@@ -33,8 +33,13 @@ export interface CaptureSettings {
   minConfidence: number;
   /** Space kept free above the head and below the feet, as a share of the frame height. */
   margin: number;
+  /**
+   * The voice is on: a countdown starts counting only once its announcement has been said in full
+   * (the 'spoken' event), so the beeps never talk over the voice.
+   */
+  waitForVoice: boolean;
 }
-const CAPTURE_DEFAULTS: CaptureSettings = { auto: false, countdownSeconds: 10, holdMs: 1500, maxRollDegrees: 3, minConfidence: 0.5, margin: 0.03 };
+const CAPTURE_DEFAULTS: CaptureSettings = { auto: false, countdownSeconds: 10, holdMs: 1500, maxRollDegrees: 3, minConfidence: 0.5, margin: 0.03, waitForVoice: false };
 
 export type Issue = 'noBody' | 'people' | 'stepBack' | 'stepIn' | 'level' | 'dark' | 'bright' | 'unsure';
 export const ISSUE_TEXT: Record<Issue, string> = {
@@ -105,7 +110,7 @@ type Phase =
   | { kind: 'prepare' }
   | { kind: 'permission'; status: 'denied' | 'restricted' | 'unavailable' }
   | { kind: 'preview'; steadySince: number | null }
-  | { kind: 'countdown'; endsAt: number; auto: boolean; beeped: number | null }
+  | { kind: 'countdown'; endsAt: number; auto: boolean; beeped: number | null; voiced?: true }
   | { kind: 'capturing' }
   | { kind: 'final' }
   | { kind: 'committing' }
@@ -137,6 +142,7 @@ export type Event =
   | { type: 'shutter'; at: number } // the person pressed the shutter
   | { type: 'cancel' } // stop the countdown
   | { type: 'tick'; at: number }
+  | { type: 'spoken'; at: number; saidAt: number } // a line asked for at saidAt was said in full at `at`
   | { type: 'captured'; uri: string; at: number; mirrored: boolean }
   | { type: 'captureFailed'; message: string }
   | { type: 'interrupted'; reason: string } // camera interrupted, app sent to the background, overheating
@@ -154,6 +160,10 @@ export function startCapture(queue: PoseId[], settings: Partial<CaptureSettings>
 const say = (text: string): Cue => ({ kind: 'say', text });
 const live = (p: Phase) => p.kind === 'preview' || p.kind === 'countdown';
 export const currentPose = (c: Capture) => c.queue[c.index];
+/** The seconds a countdown shows: all of them while its announcement is still being said. */
+export const secondsLeft = (c: Capture, now: number) => (c.phase.kind !== 'countdown' ? 0
+  : c.settings.waitForVoice && !c.phase.voiced ? c.settings.countdownSeconds
+  : Math.max(0, Math.ceil((c.phase.endsAt - now) / 1000)));
 
 /** After a photo or a skip: the next pose in the queue not yet taken or skipped, or the final review. */
 function advance(c: Capture, cues: Cue[]): { state: Capture; cues: Cue[] } {
@@ -211,8 +221,16 @@ export function step(c: Capture, e: Event): { state: Capture; cues: Cue[] } {
       // Stopped by the person: hands-free waits for the shutter (or the next pose) instead of starting again.
       return c.phase.kind === 'countdown' ? { state: { ...c, held: c.settings.auto, phase: { kind: 'preview', steadySince: null } }, cues: [say(c.settings.auto ? 'Countdown stopped. Press the shutter when ready.' : 'Countdown stopped.')] } : same;
 
+    case 'spoken': {
+      // The countdown's own announcement is over (not an older line): it counts from now.
+      if (c.phase.kind !== 'countdown' || c.phase.voiced) return same;
+      if (e.saidAt < c.phase.endsAt - c.settings.countdownSeconds * 1000) return same;
+      return { state: { ...c, phase: { ...c.phase, endsAt: e.at + c.settings.countdownSeconds * 1000, beeped: null, voiced: true } }, cues: [] };
+    }
+
     case 'tick': {
       if (c.phase.kind !== 'countdown') return same;
+      if (c.settings.waitForVoice && !c.phase.voiced) return same; // still announcing
       const left = Math.ceil((c.phase.endsAt - e.at) / 1000);
       if (left <= 0) return { state: { ...c, phase: { kind: 'capturing' } }, cues: [{ kind: 'shutter' }] };
       // One beep per second in the last three, however often the clock ticks.

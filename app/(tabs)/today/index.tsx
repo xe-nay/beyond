@@ -19,6 +19,7 @@ import { nextCheck } from '../../../src/domain/bodyStudio';
 import { missedSessions, undoable } from '../../../src/domain/reschedule';
 import { dayLabel } from '../../../src/meals';
 import { fatigueReport, startFor, weekStart, straight } from '../../../src/domain/calc';
+import { readiness } from '../../../src/domain/readiness';
 import { confirmRemove } from '../../../src/confirm';
 import { missedProgramDays, plannedFor } from '../../../src/schedule';
 import { eatenOn, today, useStore } from '../../../src/store';
@@ -48,6 +49,9 @@ export default function Today() {
   const monday = weekStart();
   const eaten = eatenOn(s, date);
   const fatigue = fatigueReport(done, s.checks);
+  // Today's check-in as it was answered (domain/readiness.ts), shown on the card instead of a fixed word.
+  const ready = readiness(s.checks, done, date);
+  const checkedIn = s.checks.some((c) => c.date === date);
   // The same start weight as the workout screen (calc.startFor): the equipment's steps and machine profile.
   const first = todays?.exercises[0];
   const advice = first ? startFor(done, first, { kind: loadKind(exercise(first.exerciseId)), unit: s.profile.unit, ...profileOf(first.exerciseId, s.profileUse, s.equipmentProfiles), place: 0 }).advice : null;
@@ -149,8 +153,12 @@ export default function Today() {
             <Icon name="gauge.with.dots.needle.67percent" color={tone} size={22} />
             <View style={{ gap: 2 }}>
               <T v="caption" color={colors.faint}>Readiness</T>
-              <T v="headline" color={tone}>{fatigue.status}</T>
-              <T v="label" color={colors.dim} numberOfLines={2}>{fatigue.signals[0]?.label ?? (s.checks.some((c) => c.date === date) ? 'Checked in' : 'Tap to check in')}</T>
+              <T v="headline" color={ready.headline ? colors.amber : tone}>{ready.headline ?? fatigue.status}</T>
+              <T v="label" color={colors.dim} numberOfLines={3}>
+                {checkedIn
+                  ? [fatigue.signals[0]?.label, ...ready.reported].filter(Boolean).slice(0, 3).join(' · ') || 'Checked in, nothing answered'
+                  : fatigue.signals[0]?.label ?? 'Tap to check in'}
+              </T>
             </View>
           </Card>
           <Card style={{ flex: 1 }} onPress={() => router.push('/cardio')}>

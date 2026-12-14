@@ -86,7 +86,7 @@ function CheckRow({ c, baselineId, onBaseline, showPhotos }: { c: Checkpoint; ba
       {showPhotos && views.length > 0 && (
         <Row gap={6}>{views.slice(0, 5).map((v) => photoExists(v.asset.path)
           // Long press: delete this one photo (the check, its weight and readings stay).
-          ? <Press key={v.view.id} onLongPress={() => removePhoto(v.session.id, v.view.id, poseName(v.view.pose))} label={`${poseName(v.view.pose)}. Long press to delete this photo.`}>
+          ? <Press key={v.view.id} onPress={() => router.push({ pathname: '/photo-viewer', params: { view: v.view.id } })} onLongPress={() => removePhoto(v.session.id, v.view.id, poseName(v.view.pose))} label={`${poseName(v.view.pose)}. Tap to see it full screen; long press to delete it.`}>
               <Image source={photoUri(v.asset.path)} style={styles.thumb} contentFit="cover" />
             </Press>
           // A record whose file is gone (deleted outside the app, a restore without photos): said, not hidden.
@@ -158,14 +158,18 @@ export default function BodyStudio() {
             <Card style={{ gap: space.sm }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <T v="caption" color={colors.dim}>{latest ? `Latest session · ${dayLabel(latest.entry.date)}` : 'No photo session yet'}</T>
-                {latest && <T v="caption" color={colors.lime}>{plural(latestViews.length, 'view')}</T>}
+                {latest && showPhotos && latestViews[0] && (
+                  <Press onPress={() => router.push({ pathname: '/photo-viewer', params: { view: latestViews[0].view.id } })} hitSlop={10} label="See all photos, one by one">
+                    <T v="caption" color={colors.cyan}>{plural(latestViews.length, 'view')} · see all ›</T>
+                  </Press>
+                )}
               </Row>
               {latest && showPhotos ? (
                 <Row gap={6}>{latestViews.slice(0, 5).map((v) => (
-                  <View key={v.view.id} style={{ flex: 1 }}>
-                    <Image source={photoUri(v.asset.path)} style={[styles.thumb, { width: '100%', height: 110 }]} contentFit="cover" accessibilityLabel={poseName(v.view.pose)} />
+                  <Press key={v.view.id} style={{ flex: 1 }} onPress={() => router.push({ pathname: '/photo-viewer', params: { view: v.view.id } })} label={`${poseName(v.view.pose)}. Tap to see it full screen.`}>
+                    <Image source={photoUri(v.asset.path)} style={[styles.thumb, { width: '100%', height: 110 }]} contentFit="cover" />
                     <T v="footnote" color={colors.faint} numberOfLines={1}>{POSES.find((p) => p.id === v.view.pose)!.short}</T>
-                  </View>
+                  </Press>
                 ))}</Row>
               ) : !latest ? (
                 <T v="footnote" color={colors.dim}>Five photos in under five minutes: front, side and back relaxed, and both double-biceps poses. The phone guides you hands-free; photos stay on this iPhone.</T>

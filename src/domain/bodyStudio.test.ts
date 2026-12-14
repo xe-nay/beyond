@@ -179,3 +179,21 @@ test('review findings: a stopped hands-free countdown waits for the shutter; one
   assert.equal(keptStandardized(shot({ framed: false }, true)), true, 'kept explicitly');
   assert.equal(keptStandardized(shot({}, false)), false);
 });
+
+test('with the voice on, a countdown counts only once its announcement is said in full', () => {
+  let { state, cues } = run(startCapture(defaultQueue('right'), { countdownSeconds: 3, waitForVoice: true }), [{ type: 'permission', status: 'granted' }, { type: 'shutter', at: 1000 }]);
+  assert.equal(state.phase.kind, 'countdown');
+  // Ticks while the voice still speaks: no beep, no photo.
+  ({ state, cues } = run(state, [{ type: 'tick', at: 3500 }, { type: 'tick', at: 4500 }]));
+  assert.equal(state.phase.kind, 'countdown');
+  assert.deepEqual(cues, []);
+  // An older line finishing does not start it; its own announcement does.
+  ({ state } = run(state, [{ type: 'spoken', at: 4600, saidAt: 900 }]));
+  assert.equal(state.phase.kind === 'countdown' && state.phase.voiced, undefined);
+  ({ state } = run(state, [{ type: 'spoken', at: 5000, saidAt: 1000 }]));
+  assert.ok(state.phase.kind === 'countdown' && state.phase.endsAt === 8000);
+  ({ state, cues } = run(state, [{ type: 'tick', at: 5100 }]));
+  assert.ok(cues.some((x) => x.kind === 'beep'), 'the beeps start after the voice');
+  ({ state, cues } = run(state, [{ type: 'tick', at: 8000 }]));
+  assert.ok(cues.some((x) => x.kind === 'shutter'));
+});

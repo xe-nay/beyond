@@ -36,6 +36,8 @@ export interface Readiness {
   observed: string[];
   unknown: string[];
   decision: 'warmup' | 'stop';
+  /** A word for the card when the check-in changes the plan (pain), else null. */
+  headline: string | null;
   text: string;
 }
 
@@ -63,12 +65,12 @@ export function readiness(checks: RecoveryCheck[], sessions: Session[], today: s
 
   if (c && (c.painLevel === 'sharp' || c.painNew || c.painWorse)) {
     return {
-      reported, observed, unknown, decision: 'stop',
+      reported, observed, unknown, decision: 'stop', headline: 'Pain reported',
       text: 'Stop any exercise that brings the pain on, and choose a pain-free alternative for it. If the pain is new, sharp or getting worse, have it checked by a clinician. This is not a diagnosis.',
     };
   }
   return {
-    reported, observed, unknown, decision: 'warmup',
+    reported, observed, unknown, decision: 'warmup', headline: null,
     text: 'Decide at the warm-up: if your reps feel normal, train as planned; if they are clearly harder, go lighter on that exercise and skip its optional steps.',
   };
 }

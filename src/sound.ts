@@ -31,6 +31,8 @@ const S = {
 export type Sound = keyof typeof S;
 
 const players = new Map<string, AudioPlayer>();
+const subs = new Map<AudioPlayer, { remove(): void }>();
+let starts = 0; // counts plays, so a check made for one start never clears a later one
 let current: AudioPlayer | null = null;
 let ready = false;
 let cap: ReturnType<typeof setTimeout> | null = null;
@@ -137,9 +139,56 @@ function whenLoaded(p: AudioPlayer, go: () => void) {
   setTimeout(once, 1500);
 }
 
-function start(key: string, source: number | string, seconds?: number, full = false) {
+// One lane for the voice and the sounds, so neither cuts the other off: a line waits for the sound that
+// is playing to finish, and a sound asked for while the voice speaks plays once the line is said.
+// Ducking and handing the audio back happen only when both are quiet (closing the audio session in the
+// middle of a line stopped the voice; the silent hand-back clip stopped a beep).
+let speaking = 0; // lines being said or waiting their turn
+let gen = 0; // stopCue moves it on: whatever was waiting before is dropped
+let lane: Promise<void> = Promise.resolve();
+let wave = 0; // the newest `latest` line
+
+/** Resolves when this sound has finished (or was stopped or replaced); never waits past its length. */
+function finished(p: AudioPlayer): Promise<void> {
+  if (current !== p) return Promise.resolve();
+  return new Promise((resolve) => {
+    let done = false;
+    const end = () => { if (done) return; done = true; sub.remove(); clearTimeout(t); resolve(); };
+    const sub = p.addListener('playbackStatusUpdate', (st: any) => { if (st?.didJustFinish || current !== p) end(); });
+    const left = Math.max(0, (p.duration || 0) - (p.currentTime || 0));
+    const t = setTimeout(end, (left > 0 ? left + 0.5 : 4) * 1000);
+  });
+}
+
+/** Both quiet: the music comes back up. */
+function release() {
+  if (speaking > 0 || current) return;
+  if (keeper) duck(false);
+  else startNow('silence', S.silence);
+}
+
+/**
+ * `retime`: for a sound tied to a moment (a countdown ending on time), what to play instead if it had to
+ * wait for a line: a shorter countdown, the closing tone alone, or nothing (a tick whose second is past).
+ */
+type Retime = () => [string, number | string] | null;
+function start(key: string, source: number | string, seconds?: number, full = false, retime?: Retime) {
   const { sound, volume } = useStore.getState().timer;
   if (!sound || volume <= 0) return;
+  if (speaking > 0) {
+    const g = gen;
+    lane = lane.then(() => {
+      if (g !== gen) return;
+      const r = retime ? retime() : [key, source] as [string, number | string];
+      if (r) startNow(r[0], r[1], seconds, full);
+    });
+    return;
+  }
+  startNow(key, source, seconds, full);
+}
+
+function startNow(key: string, source: number | string, seconds?: number, full = false) {
+  const { volume } = useStore.getState().timer;
   try {
     current?.pause();
     const p = player(key, source);
@@ -147,27 +196,38 @@ function start(key: string, source: number | string, seconds?: number, full = fa
     p.volume = full ? 1 : volume;
     current = p;
     if (cap) clearTimeout(cap);
-    cap = seconds ? setTimeout(() => current === p && stopCue(), seconds * 1000) : null;
+    // A clip of known length is cut there (some files carry trailing silence); only this clip, not a line waiting.
+    cap = seconds ? setTimeout(() => { if (current !== p) return; try { p.pause(); } catch {} current = null; release(); }, seconds * 1000) : null;
     const kept = keeper && key !== 'silence';
-    if (kept) {
-      const sub = p.addListener('playbackStatusUpdate', (st: any) => {
-        if (!st?.didJustFinish) return;
-        sub.remove();
-        if (current === p) current = null;
-        if (!current) duck(false);
-      });
-    }
+    subs.get(p)?.remove(); // one listener per player (players are reused)
+    const sub = p.addListener('playbackStatusUpdate', (st: any) => {
+      if (!st?.didJustFinish) return;
+      sub.remove();
+      subs.delete(p);
+      if (current === p) current = null;
+      if (kept && !current && speaking === 0) duck(false);
+    });
+    subs.set(p, sub);
     whenLoaded(p, () => {
       if (current !== p) return;
-      const go = () => { if (current === p) p.seekTo(0).then(() => p.play()).catch(() => p.play()); };
+      const go = () => {
+        if (current !== p) return;
+        const id = ++starts;
+        p.seekTo(0).then(() => p.play()).catch(() => p.play());
+        // A clip that never starts (a voice clip offline) must not hold up the voice or keep music low;
+        // only this start is checked, not a later restart of the same player.
+        setTimeout(() => { if (current === p && starts === id && !p.playing) { current = null; release(); } }, 2500);
+      };
       if (kept) duck(true).then(go);
       else go();
     });
   } catch {}
 }
 
-/** Stops whatever cue is playing (pausing or skipping a rest); the music comes back up. */
+/** Stops whatever cue or line is playing, and anything waiting (pausing or skipping a rest); the music comes back up. */
 export function stopCue() {
+  gen++;
+  try { Speech.stop(); } catch {}
   try {
     current?.pause();
   } catch {}
@@ -183,7 +243,9 @@ export function buzz(kind: 'tick' | 'end') {
 
 export function play(name: Sound) {
   buzz(name === 'tick' ? 'tick' : 'end');
-  start(name, S[name]);
+  const at = Date.now();
+  // A tick held up by a line more than a second is not played late; other sounds are.
+  start(name, S[name], undefined, false, () => (name === 'tick' && Date.now() - at > 1000 ? null : [name, S[name]]));
 }
 
 // English male iPhone voices, most natural first. The novelty voices (Grandpa, Rocko...) are left out.
@@ -220,29 +282,54 @@ async function voiceFor() {
 englishVoices();
 
 /**
- * Speaks a short line in an English iPhone voice. Music dips while it talks; a silent clip played
- * afterwards hands the audio session back so the music comes up again.
+ * Speaks a short line in an English iPhone voice, after the line or sound before it has finished, and
+ * resolves once it has been said in full (or was stopped). Music dips while it talks and comes back up
+ * when nothing else is playing.
  */
-export function say(text: string) {
+export function say(text: string, opts: { latest?: boolean } = {}): Promise<void> {
   const { sound, volume } = useStore.getState().timer;
-  if (!sound || volume <= 0) return;
+  if (!sound || volume <= 0) return Promise.resolve();
   buzz('end');
-  voiceFor().then(async (voice) => {
-    // While kept awake the session is open, so the music is lowered by reopening it (duck above), and
-    // brought back up afterwards; otherwise a silent clip hands the session back.
-    const after = () => { if (keeper) duck(false); else start('silence', S.silence); };
+  const g = gen;
+  // `latest`: a line that only describes the moment (hands-free capture, a voice sample); if a newer
+  // such line is asked for before its turn, it is dropped rather than said late. A line being said is
+  // never cut.
+  const w = opts.latest ? ++wave : 0;
+  speaking++;
+  const mine = lane.then(async () => {
+    if (g !== gen || (opts.latest && w !== wave)) return;
+    // A beep or a clip ends first (not the silent hand-back clip, which only gives the audio back).
+    if (current && current !== players.get('silence')) await finished(current);
+    const voice = await voiceFor();
+    if (g !== gen) return;
     if (keeper) await duck(true);
-    try {
-      Speech.stop();
-      Speech.speak(text, { language: 'en-US', voice, rate: 0.95, volume, useApplicationAudioSession: true, onDone: after, onStopped: after, onError: after });
-    } catch {}
-  });
+    if (g !== gen) return;
+    await new Promise<void>((resolve) => {
+      // Never wait forever on a lost callback: about half a second a word, and some margin.
+      const t = setTimeout(resolve, (text.split(/\s+/).length * 0.5 + 3) * 1000);
+      const done = () => { clearTimeout(t); resolve(); };
+      try {
+        Speech.speak(text, { language: 'en-US', voice, rate: 0.95, volume, useApplicationAudioSession: true, onDone: done, onStopped: done, onError: done });
+      } catch { done(); }
+    });
+  }).catch(() => {}).finally(() => { speaking--; release(); });
+  lane = mine;
+  return mine;
 }
+
+/** About how long a line takes to say (the cardio coach starts one only if it ends before a countdown). */
+export const lineSeconds = (text: string) => text.split(/\s+/).length * 0.42 + 0.8;
 
 /** One file holding N ticks and the closing tone; N is rounded down to an available length. */
 export function playCountdown(seconds: number, ending: 'end' | 'phase') {
-  const n = [15, 10, 5, 3].find((x) => x <= seconds);
-  start(n ? `count${n}-${ending}` : ending, n ? S[`count${n}-${ending}` as Sound] : S[ending]);
+  const pick = (left: number): [string, number] => {
+    const n = [15, 10, 5, 3].find((x) => x <= left);
+    return n ? [`count${n}-${ending}`, S[`count${n}-${ending}` as Sound]] : [ending, S[ending]];
+  };
+  const [key, source] = pick(seconds);
+  // Held up by a line: the countdown still ends on time, shorter (or the closing tone alone).
+  const due = Date.now() + seconds * 1000;
+  start(key, source, undefined, false, () => pick(Math.max(0, Math.floor((due - Date.now()) / 1000))));
 }
 
 /** Clips of a pack the user kept in rotation (all of them when every clip was removed). */

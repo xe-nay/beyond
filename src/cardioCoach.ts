@@ -7,7 +7,7 @@ import { usesGps } from './domain/machines';
 import { announce, elapsed, position, spokenTime, timeline, upNext } from './domain/intervals';
 import { paceVerdict, rollingPace, spokenPace, tracksDistance } from './domain/track';
 import { gps } from './gps';
-import { play, playCountdown, say } from './sound';
+import { lineSeconds, play, playCountdown, say } from './sound';
 import { useStore } from './store';
 
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -46,8 +46,10 @@ function coach(runId: string) {
     }
 
     if (s.timer.voiceCoach === false) return;
+    // A line starts only if it is over before the countdown beeps (sound.ts would otherwise hold them).
+    const fits = (text: string) => !pos.phase || pos.remaining > run.plan.countdown + lineSeconds(text) + 0.5;
     const speak = (key: string, text: string) => {
-      if (said.has(key)) return;
+      if (said.has(key) || !fits(text)) return;
       said.add(key);
       last = now;
       say(text);
@@ -83,12 +85,13 @@ function coach(runId: string) {
     const held = now - since;
     const unit = run.plan.paceUnit ?? 'km';
     const aim = range.fast === range.slow ? spokenPace(range.fast, unit) : `${spokenPace(range.fast, unit)} to ${spokenPace(range.slow, unit)}`;
-    if (v !== 'on' && held >= 8000 && now - last >= 40000) {
+    const warning = `${v === 'slow' ? 'Pick it up' : 'Ease off'}. You're at ${spokenPace(live, unit)}. Aim for ${aim}.`;
+    if (v !== 'on' && held >= 8000 && now - last >= 40000 && fits(warning)) {
       last = now;
       warned = true;
-      say(`${v === 'slow' ? 'Pick it up' : 'Ease off'}. You're at ${spokenPace(live, unit)}. Aim for ${aim}.`);
+      say(warning);
     } else if (v === 'on' && held >= 6000 && now - last >= 8000) {
-      if (warned) { warned = false; last = now; say('Back on pace.'); }
+      if (warned && fits('Back on pace.')) { warned = false; last = now; say('Back on pace.'); }
       else if (pos.phase.kind === 'work') speak(`on${pos.index}`, "You're on pace.");
     }
   };

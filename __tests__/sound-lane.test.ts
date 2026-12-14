@@ -1,0 +1,102 @@
+/// <reference types="jest" />
+// The voice and the beeps share one lane (src/sound.ts): a line is never cut by a beep, a beep is never
+// cut by the end of a line, and lines wait for each other instead of stopping the one being said.
+type Listener = (st: unknown) => void;
+type FakePlayer = { play: jest.Mock; pause: jest.Mock; listeners: Listener[]; source: unknown };
+let players: FakePlayer[] = [];
+let speak: jest.Mock;
+let stop: jest.Mock;
+const said = () => speak.mock.calls.map((c) => c[0]);
+const finishLine = (i: number) => speak.mock.calls[i][1].onDone();
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const played = () => players.filter((p) => p.play.mock.calls.length > 0);
+
+let sound: typeof import('../src/sound');
+beforeEach(() => {
+  jest.resetModules();
+  // The modules sound.ts will load, fresh for each test.
+  const Speech = require('expo-speech');
+  speak = Speech.speak;
+  stop = Speech.stop;
+  players = [];
+  require('expo-audio').createAudioPlayer.mockImplementation((source: unknown) => {
+    const p: any = { play: jest.fn(), pause: jest.fn(), seekTo: jest.fn(() => Promise.resolve()), listeners: [] as Listener[], source, volume: 1, loop: false, playing: false, duration: 1, currentTime: 0 };
+    p.addListener = jest.fn((_: string, f: Listener) => { p.listeners.push(f); return { remove: () => { p.listeners = p.listeners.filter((x: Listener) => x !== f); } }; });
+    players.push(p);
+    return p;
+  });
+  sound = require('../src/sound');
+});
+
+test('a beep asked for while the voice speaks plays once the line is said', async () => {
+  sound.say('Hold still. 5 seconds.');
+  await flush();
+  expect(said()).toEqual(['Hold still. 5 seconds.']);
+  sound.play('tick');
+  await flush();
+  expect(played()).toHaveLength(0); // not over the voice
+  finishLine(0);
+  await flush();
+  expect(played().length).toBeGreaterThan(0);
+  expect(stop).not.toHaveBeenCalled();
+});
+
+test('the next line waits for the beep to finish, and for the line before it', async () => {
+  sound.play('end');
+  await flush();
+  const beep = played()[0];
+  sound.say('Next: back relaxed');
+  sound.say('Hold still.');
+  await flush();
+  expect(said()).toEqual([]); // the beep is still playing
+  beep.listeners.forEach((f) => f({ didJustFinish: true }));
+  await flush();
+  expect(said()).toEqual(['Next: back relaxed']);
+  finishLine(0);
+  await flush();
+  expect(said()).toEqual(['Next: back relaxed', 'Hold still.']);
+  expect(stop).not.toHaveBeenCalled(); // no line stopped another
+  expect(beep.pause).not.toHaveBeenCalled(); // and the end of a line did not stop the beep
+});
+
+test('say resolves when the line is said in full; stopCue drops what was waiting', async () => {
+  let done = false;
+  sound.say('First').then(() => { done = true; });
+  await flush();
+  expect(done).toBe(false);
+  finishLine(0);
+  await flush();
+  expect(done).toBe(true);
+  sound.say('Second');
+  sound.say('Third');
+  await flush();
+  sound.stopCue();
+  speak.mock.calls[1][1].onStopped();
+  await flush();
+  expect(said()).toEqual(['First', 'Second']);
+});
+
+test('a countdown held up by a line still ends on time: shorter, or the closing tone alone', async () => {
+  jest.useFakeTimers({ now: new Date('2030-01-01T10:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+  sound.say('Recover. Two minutes, easy jog.');
+  await flush();
+  sound.playCountdown(5, 'phase');
+  jest.setSystemTime(new Date('2030-01-01T10:00:03.200Z')); // the line took 3.2 s: 1.8 s of the countdown left
+  finishLine(0);
+  await flush();
+  const first = played()[0];
+  expect(first.source).toBe(require('../assets/sounds/phase.wav')); // not the 5-second file, now late
+  jest.useRealTimers();
+});
+
+test('lines that only describe the moment: one overtaken before its turn is dropped, the one being said is not cut', async () => {
+  sound.say('Hold still. 10 seconds.', { latest: true });
+  await flush(); // being said
+  sound.say('Paused. Step back a little.', { latest: true });
+  sound.say('Hold still. 10 seconds.', { latest: true });
+  await flush();
+  finishLine(0);
+  await flush();
+  expect(said()).toEqual(['Hold still. 10 seconds.', 'Hold still. 10 seconds.']);
+  expect(stop).not.toHaveBeenCalled();
+});

@@ -88,6 +88,7 @@ export default function RootLayout() {
           <Stack.Screen name="photo-session" options={{ title: 'New photo session' }} />
           <Stack.Screen name="body-capture" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="body-compare" options={{ title: 'Compare' }} />
+          <Stack.Screen name="photo-viewer" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="body-settings" options={{ ...sheet, sheetAllowedDetents: [0.92] }} />
           <Stack.Screen name="measure" options={{ title: 'Measure' }} />
           <Stack.Screen name="body-evidence" options={{ title: 'Body evidence' }} />

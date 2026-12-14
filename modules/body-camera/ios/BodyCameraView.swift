@@ -45,7 +45,22 @@ final class BodyCameraView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
   private var pitch: Double?
 
   var analyzeFrames = true
-  var front = false
+  var front = false {
+    didSet {
+      if front == oldValue { return }
+      // Another lens: the session is built again around it, and started again if it was running.
+      sessionQueue.async { [weak self] in
+        guard let self, self.configured else { return }
+        if self.session.isRunning { self.session.stopRunning() }
+        self.configured = false
+        self.session.beginConfiguration()
+        for input in self.session.inputs { self.session.removeInput(input) }
+        for output in self.session.outputs { self.session.removeOutput(output) }
+        self.session.commitConfiguration()
+        DispatchQueue.main.async { if self.active && self.window != nil { self.start() } }
+      }
+    }
+  }
   var active = false {
     didSet {
       if active == oldValue { return }
