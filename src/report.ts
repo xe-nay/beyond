@@ -3,7 +3,7 @@
 import { byId, exercise } from './catalog';
 import { repsText } from './domain/sides';
 import { regionSets } from './domain/taxonomy';
-import { straight, effortSummary, fatigueReport, groupByExercise, personalRecords, REGION_NAMES, restBefore, sessionMinutes, setKg, strengthTrend, totalReps, volumeLoad, weekStart } from './domain/calc';
+import { straight, effortSummary, fatigueReport, groupByExercise, personalRecords, REGION_NAMES, restBefore, sessionMinutes, setKg, liftTrend, totalReps, volumeLoad, weekStart } from './domain/calc';
 import { fitness, guidelineMinutes } from './domain/cardioStats';
 import { formatClock, pace } from './domain/intervals';
 import { MICROS } from './domain/micros';
@@ -71,15 +71,16 @@ export function buildReport(s: State, from: string, to: string): Page[] {
   if (sessions.length || cardio.length || body.length) heading = [{ t: 'gap' }, { t: 'title', text: 'Progress' }];
 
   const lifts = groupByExercise(sessions.flatMap((x) => straight(x.sets))).sort((a, b) => b.sets.length - a.sets.length).slice(0, 10);
-  const trends = lifts.map((g) => ({ id: g.exerciseId, sets: g.sets.length, t: strengthTrend(sessions, g.exerciseId) })).filter((x) => x.t.length);
+  // The same series as the app's Progress chart (calc.liftTrend): the estimate, or the top set, said so.
+  const trends = lifts.map((g) => { const l = liftTrend(sessions, g.exerciseId); return { id: g.exerciseId, sets: g.sets.length, t: l.points, top: l.kind === 'top' }; }).filter((x) => x.t.length);
   if (trends.length) {
     add([
-      { t: 'h', text: 'Strength', right: 'estimated 1RM (Epley), first and latest session' },
+      { t: 'h', text: 'Strength', right: 'estimated 1RM (Epley), or * the top set lifted; first and latest session' },
       { t: 'cells', head: true, cells: ['Exercise', 'Sets', 'First', 'Latest', 'Change'] },
-      ...trends.map(({ id, sets, t }): Line => {
+      ...trends.map(({ id, sets, t, top }): Line => {
         const a = t[0].value;
         const b = t[t.length - 1].value;
-        return { t: 'cells', cells: [exercise(id)?.name ?? id, String(sets), w(a), w(b), t.length > 1 ? `${signed(b - a, w(b - a))} (${pct(a, b)})` : '—'] };
+        return { t: 'cells', cells: [`${exercise(id)?.name ?? id}${top ? ' *' : ''}`, String(sets), w(a), w(b), t.length > 1 ? `${signed(b - a, w(b - a))} (${pct(a, b)})` : '—'] };
       }),
     ], [40, 8, 16, 16, 20]);
   }

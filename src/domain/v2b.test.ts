@@ -482,9 +482,20 @@ test('a lift trained only above 10 reps charts its top set, never an invented 1R
   const t = liftTrend([{ ...b, finishedAt: '2030-01-08T11:00:00Z' }, { ...a, finishedAt: '2030-01-01T11:00:00Z' }], calf);
   assert.equal(t.kind, 'top');
   assert.deepEqual(t.points.map((x) => [x.date, x.value, x.set.reps]), [['2030-01-01', 32.5, 23], ['2030-01-08', 35, 18]]); // warm-up and drop left out; a tie goes to more reps
-  // As soon as a set of 10 reps or fewer exists, the chart is the estimate again.
+  // One set of 10 reps among three workouts: still the top set (one estimate is not a line).
   const c = done('2030-01-15', p, [set(calf, 10, 45, { completedAt: '2030-01-15T10:02:00Z' })]);
+  const three = [a, b, c].map((x) => ({ ...x, finishedAt: `${x.date}T11:00:00Z` }));
+  assert.equal(liftTrend(three, calf).kind, 'top');
+  assert.equal(liftTrend(three, calf).points.length, 3);
+  // Estimates in at least half the workouts (and two or more): the chart is the estimate.
+  const d4 = done('2030-01-22', p, [set(calf, 8, 47.5, { completedAt: '2030-01-22T10:02:00Z' })]);
+  assert.equal(liftTrend([...three, { ...d4, finishedAt: '2030-01-22T11:00:00Z' }], calf).kind, 'e1rm');
+  // A first workout of five reps is an estimate, not a top set; two estimates in five workouts are not.
   assert.equal(liftTrend([{ ...c, finishedAt: '2030-01-15T11:00:00Z' }], calf).kind, 'e1rm');
+  const e5 = done('2030-01-29', p, [set(calf, 20, 40, { completedAt: '2030-01-29T10:02:00Z' })]);
+  const five = [...three, d4, e5].map((x) => ({ ...x, finishedAt: `${x.date}T11:00:00Z` }));
+  assert.equal(liftTrend(five, calf).kind, 'top');
+  assert.equal(liftTrend(five, calf).points.length, 5);
   assert.deepEqual(topSetTrend([], calf), []);
 });
 

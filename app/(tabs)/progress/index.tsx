@@ -167,7 +167,7 @@ export default function Progress() {
                     {trend.length > 1 && <Stat small label="Change" value={`${trend[trend.length - 1].value >= trend[0].value ? '+' : ''}${formatWeight(trend[trend.length - 1].value - trend[0].value, unit)}`} unit={unit} color={trend[trend.length - 1].value >= trend[0].value ? colors.lime : colors.amber} />}
                   </Row>
                   <LineChart data={trend.map((t) => toDisplay(t.value, unit))} />
-                  <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{liftData?.kind === 'top' ? `Heaviest working set per workout. Every set here is above ${E1RM_MAX_REPS} reps, too many for a 1RM estimate, so this is the weight lifted, not an estimate.` : `Epley estimate from working sets of ${E1RM_MAX_REPS} reps or fewer (no warm-ups or steps), the same on every screen. Not a tested max.`}</T>
+                  <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{liftData?.kind === 'top' ? `Heaviest working set per workout: the weight lifted, not an estimate. Most sets here are above ${E1RM_MAX_REPS} reps, too many for a 1RM estimate.` : `Epley estimate from working sets of ${E1RM_MAX_REPS} reps or fewer (no warm-ups or steps), the same on every screen. Not a tested max.`}</T>
                 </>
               ) : <T v="label" color={colors.faint}>Log a set with weight to see a trend.</T>}
             </>

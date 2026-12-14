@@ -94,7 +94,7 @@ export default function ExerciseDetail() {
           {best && <T v="footnote" color={colors.dim}>From {formatWeight(setKg(best.set), unit)} {unit} × {best.set.reps} on {best.date}{best.set.rir !== null ? ` at RIR ${best.set.rir}` : best.set.rirUnknown ? ' (RIR not assessed)' : ' (no RIR logged)'}{best.set.target?.kind === 'topSet' ? ' · top set' : best.set.target?.kind === 'backOff' ? ' · back-off' : ''}{best.set.profileId ? ` · ${s.equipmentProfiles.find((x) => x.id === best.set.profileId)?.name ?? 'another machine'}` : ''}</T>}
           {trend.length > 1 && <LineChart data={trend.map((t) => t.value)} height={90} />}
           {trend.length > 1 && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{trend[0].date} → {trend[trend.length - 1].date} · {lift.kind === 'top' ? 'heaviest working set per workout' : 'best estimate per workout'}</T>}
-          <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{lift.kind === 'top' ? `No 1RM estimate: every working set is above ${E1RM_MAX_REPS} reps. ${E1RM_RULE}` : E1RM_RULE}</T>
+          <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{lift.kind === 'top' ? `The chart is the heaviest working set per workout: most sets are above ${E1RM_MAX_REPS} reps. ${E1RM_RULE}` : E1RM_RULE}</T>
         </Card>
       )}
 

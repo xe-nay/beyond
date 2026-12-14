@@ -276,8 +276,7 @@ export function strengthTrend(sessions: Session[], exerciseId: string) {
  * For a lift with no estimate (every working set above E1RM_MAX_REPS: calves, abs, high-rep machines):
  * the heaviest working set per finished workout, more reps breaking a tie. A weight lifted, not a 1RM:
  * `value` is the weight as logged (setKg, one dumbbell), the same number the set chips show. The same
- * sets as estimateOf (strengthSet). Once any set of E1RM_MAX_REPS reps or fewer exists, liftTrend shows
- * the estimate instead: the chart never mixes the two.
+ * sets as estimateOf (strengthSet). liftTrend picks one of the two for the chart.
  */
 export function topSetTrend(sessions: Session[], exerciseId: string) {
   return sessions
@@ -293,10 +292,16 @@ export function topSetTrend(sessions: Session[], exerciseId: string) {
     });
 }
 
-/** What a lift's chart shows: the estimated 1RM when one exists, otherwise its top set per workout. */
+/**
+ * What a lift's chart shows, one kind only (never the two mixed): the estimated 1RM when it covers at
+ * least half of the workouts the lift was trained in (and two of them once there are two); otherwise the
+ * top set per workout. A leg press done at 15 reps for months with one set of 5 is charted by its top set, not by a
+ * single estimate.
+ */
 export function liftTrend(sessions: Session[], exerciseId: string) {
   const e1 = strengthTrend(sessions, exerciseId);
-  return e1.length ? { kind: 'e1rm' as const, points: e1 } : { kind: 'top' as const, points: topSetTrend(sessions, exerciseId) };
+  const top = topSetTrend(sessions, exerciseId);
+  return e1.length >= Math.min(2, top.length) && e1.length * 2 >= top.length && e1.length > 0 ? { kind: 'e1rm' as const, points: e1 } : { kind: 'top' as const, points: top };
 }
 
 export function bestSet(sessions: Session[], exerciseId: string, before?: string) {

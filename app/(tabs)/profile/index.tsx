@@ -72,7 +72,7 @@ export default function Profile() {
           <Item icon="doc.richtext" label="Export as PDF" detail="Workouts, food, body" onPress={() => router.push('/export')} />
           <Divider />
           {/* The one backup (backup.tsx): checked files, current data kept before a restore. The older JSON backup was retired (C33). */}
-          <Item icon="externaldrive.fill" label="Backup and restore" detail="A folder in Files, photos only if you choose" onPress={() => router.push('/backup')} />
+          <Item icon="externaldrive.fill" label="Backup and restore" detail="A folder in Files" onPress={() => router.push('/backup')} />
           <Divider />
           <Item icon="camera.fill" label="Body Studio" detail="Photos, measurements, privacy" onPress={() => router.push('/body-studio')} />
           <Divider />
@@ -102,8 +102,9 @@ function Item({ icon, label, detail, onPress, danger }: { icon: IconName; label:
         <View style={{ width: 30, height: 30, borderRadius: radius.sm, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={icon} size={15} color={danger ? colors.red : colors.cyan} />
         </View>
-        <T v="headline" color={danger ? colors.red : undefined} style={{ flex: 1 }}>{label}</T>
-        {detail && <T v="label" color={colors.dim}>{detail}</T>}
+        {/* The label keeps its width; the detail takes what is left and is cut short, never the label. */}
+        <T v="headline" color={danger ? colors.red : undefined} style={{ flexShrink: 0, maxWidth: '62%' }}>{label}</T>
+        <T v="label" color={colors.dim} numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{detail ?? ''}</T>
         <Icon name="chevron.right" size={13} color={colors.faint} />
       </Row>
     </Press>
