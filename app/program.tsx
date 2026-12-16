@@ -8,6 +8,7 @@ import { Icon } from '../src/components/Icon';
 import { Button, Card, Press, Row, Screen, Section, T } from '../src/components/ui';
 import { weekStart } from '../src/domain/calc';
 import { weekTemplate } from '../src/domain/importer';
+import { groupLabel } from '../src/domain/planV2';
 import { formatClock } from '../src/domain/intervals';
 import { cacheText } from '../src/storage';
 import { dayLabel } from '../src/meals';
@@ -52,7 +53,7 @@ export default function ProgramEditor() {
                   <Press style={{ flex: 1 }} haptic={false} onPress={() => router.push({ pathname: '/prescription', params: { program: program.id, day: d.id, index: i } })}>
                     <T v="headline" numberOfLines={1}>{e?.name ?? x.exerciseId}</T>
                     <T v="label" color={colors.dim}>
-                      {x.sets} × {x.minReps}–{x.maxReps} · RIR {x.rir} · {formatClock(x.restSeconds)}{x.superset ? ` · ${x.superset}` : ''}
+                      {x.sets} × {x.minReps}–{x.maxReps} · RIR {x.rir} · {formatClock(x.restSeconds)}{x.superset ? ` · ${groupLabel(d.exercises, x.superset)}` : ''}
                     </T>
                   </Press>
                   <Press onPress={() => router.push({ pathname: '/swap', params: { program: program.id, day: d.id, index: i } })} hitSlop={8}>

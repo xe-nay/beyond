@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { defaultImplements, exercise, loadKind } from '../src/catalog';
 import { ExerciseImage } from '../src/components/ExerciseImage';
+import { ExerciseStrip } from '../src/components/ExerciseStrip';
 import { Icon } from '../src/components/Icon';
 import { AttachmentPicker } from '../src/components/AttachmentPicker';
 import { motionFor, WeightControl } from '../src/components/LoadVisual';
@@ -18,9 +19,10 @@ import { defaultAttachment, takesAttachment } from '../src/domain/attachments';
 import { bodyKg, bodyShare } from '../src/domain/bodyweight';
 import { e1rmWithRir, estimateOf, fatigueIndex, liveAim, previousInstanceSets, repDrop, rirToRpe, sessionLeft, setKg, startFor, straight, totalLoad, volumeLoad } from '../src/domain/calc';
 import { comparable, profileOf } from '../src/domain/equipment';
-import { keyOf, ordinal, setsOf, STEP_LABEL, stepRowName, stepWeight, stopsAfter } from '../src/domain/steps';
+import { dropFromPlan, keyOf, movePlan, ordinal, setsOf, STEP_LABEL, stepRowName, stepWeight, stopsAfter } from '../src/domain/steps';
+import { currentExercise } from '../src/components/WorkoutDock';
 import { formatClock } from '../src/domain/intervals';
-import { chainAt, plannedLoad, roundRest, targetAt } from '../src/domain/planV2';
+import { chainAt, groupLabel, plannedLoad, roundRest, targetAt } from '../src/domain/planV2';
 import { appSuggestion, metricsOf, suggest, type Suggestion } from '../src/domain/rules';
 import { confirmRemove } from '../src/confirm';
 import { eachSide, fromSides, repsText } from '../src/domain/sides';
@@ -38,6 +40,9 @@ import { alpha, colors, radius, space, type } from '../src/theme';
 // rirUnknown: effort deliberately left unrated ("?"), logged as unknown, never as the plan's RIR.
 interface Draft { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; addRest?: number }
 
+/** An error on the workout screen shows what happened, with Try again and Close; the workout is kept. */
+export { ErrorScreen as ErrorBoundary } from '../src/components/ErrorScreen';
+
 // Rest after a warm-up set: shorter between warm-ups, a little longer before the first working set.
 // App defaults; studies on warm-ups set the loads, not these rests.
 const WARM_REST = 60;
@@ -51,7 +56,11 @@ export default function Workout() {
   const s = useStore();
   const session = s.sessions.find((x) => x.id === s.activeSession);
   const history = useMemo(() => s.sessions.filter((x) => x.finishedAt), [s.sessions]);
-  const [index, setIndex] = useState(0);
+  // The exercise open: where the workout was left (the session keeps it), else the next one to do.
+  const [index, setIndex] = useState(() => {
+    const x = useStore.getState().sessions.find((y) => y.id === useStore.getState().activeSession);
+    return Math.max(0, x ? currentExercise(x)?.index ?? 0 : 0);
+  });
   const [editing, setEditing] = useState<string | null>(null);
   // Moving sets logged on the wrong exercise: the one being edited, or all of this exercise's.
   const [moving, setMoving] = useState<null | 'one' | 'all'>(null);
@@ -62,15 +71,9 @@ export default function Workout() {
   const lastLog = useRef(0);
   const [, tick] = useState(0);
   const scroll = useRef<ScrollView>(null);
-  const strip = useRef<ScrollView>(null);
-  const chips = useRef<Record<number, { x: number; w: number }>>({});
   const { width: screenW } = useWindowDimensions();
   // The exercise picture is square; the body beside it takes the rest of the row.
   const hero = Math.min(210, Math.round((screenW - space.lg * 2) * 0.54));
-  useEffect(() => {
-    const c = chips.current[index];
-    if (c) strip.current?.scrollTo({ x: Math.max(0, c.x + c.w / 2 - screenW / 2), animated: true });
-  }, [index, screenW]);
 
   useEffect(() => {
     prepareAudio();
@@ -80,6 +83,13 @@ export default function Workout() {
   useEffect(() => {
     if (!session) router.back();
   }, [session]);
+  // The session keeps which exercise is open: the Lock Screen and the dock show it, a reopened workout starts on it.
+  const openEntry = session?.plan[Math.min(index, session.plan.length - 1)];
+  const openKey = openEntry ? keyOf(openEntry) : undefined;
+  useEffect(() => {
+    const x = useStore.getState().sessions.find((y) => y.id === session?.id);
+    if (x && openKey && x.current !== openKey) s.patchSession(x.id, { current: openKey });
+  }, [openKey, session?.id]);
   if (!session) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
 
   const plan = session.plan;
@@ -455,33 +465,37 @@ export default function Workout() {
         </View>
       </View>
 
-      {/* Exercise strip */}
-      <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm, paddingBottom: space.md }} style={{ flexGrow: 0, flexShrink: 0 }}>
-        {plan.map((x, i) => {
-          const e = exercise(x.exerciseId);
-          const n = straight(setsOf(session, i)).length;
-          const full = n >= x.sets;
-          const nth = ordinal(plan, i);
-          return (
-            <View key={`${keyOf(x)}-${i}`} onLayout={(e) => { chips.current[i] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; if (i === index && strip.current) strip.current.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x + e.nativeEvent.layout.width / 2 - screenW / 2), animated: false }); }}>
-            <Press onPress={() => { setIndex(i); setEditing(null); setMoving(null); }} style={[styles.chip, i === index && styles.chipOn]}>
-              {e && <ExerciseImage exercise={e} thumb style={{ width: 28, height: 28, borderRadius: 8 }} />}
-              <View>
-                <T v="label" numberOfLines={1} style={{ maxWidth: 110, fontWeight: '600' }} color={i === index ? colors.text : colors.dim}>{e?.name ?? x.exerciseId}</T>
-                <T v="caption" color={full ? colors.lime : colors.faint}>{n}/{x.sets}{nth ? ` · #${nth + 1}` : ''}{x.superset ? ` · ${x.superset}` : ''}
-                  {/* The steps this exercise chains to its sets (D drop, RP rest-pause, M myo-reps…), visible before it starts. */}
-                  {(() => { const k = [...new Set(Array.from({ length: x.sets }, (_, j) => chainAt(x, j)).flat().map((e) => e.kind))]; return k.length ? <T v="caption" color={colors.amber}> · +{k.map((kk) => STEP_LABEL[kk].short).join(' ')}</T> : null; })()}
-                </T>
-              </View>
-            </Press>
-            </View>
-          );
-        })}
-        <Press onPress={() => router.push({ pathname: '/library', params: { pick: 'session' } })} style={[styles.chip, styles.addChip]}>
-          <View style={styles.addIcon}><Icon name="plus" size={14} color={colors.black} /></View>
-          <T v="footnote" color={colors.cyan} style={{ fontWeight: '600' }}>Add</T>
-        </Press>
-      </ScrollView>
+      {/* Exercise strip: tap to open, hold for remove and move, or hold and drag to reorder. */}
+      <ExerciseStrip session={session} index={index}
+        onSelect={(i) => { setIndex(i); setEditing(null); setMoving(null); }}
+        onMove={(from, to) => {
+          const x = useStore.getState().sessions.find((y) => y.id === session.id);
+          if (!x) return;
+          const openNow = plan[idx] ? keyOf(plan[idx]) : undefined;
+          const next = movePlan(x, from, to);
+          // The open exercise stays open wherever it moved (kept in the same update, so the Lock Screen never shows another).
+          s.patchSession(session.id, { ...next, ...(openNow ? { current: openNow } : {}) });
+          const at = next.plan.findIndex((q) => keyOf(q) === openNow);
+          if (at >= 0) setIndex(at);
+        }}
+        onRemove={(i) => {
+          const x = plan[i];
+          const n = setsOf(session, i).length;
+          confirmRemove(`Remove ${exercise(x.exerciseId)?.name ?? x.exerciseId}?`, n ? `Its ${n} logged set${n === 1 ? '' : 's'} today are deleted with it.` : 'It is taken out of this workout only; the plan for other days is not changed.', 'Remove', () => {
+            const y = useStore.getState().sessions.find((z) => z.id === session.id);
+            if (!y) return;
+            const openNow = plan[idx] ? keyOf(plan[idx]) : undefined;
+            const next = dropFromPlan(y, i);
+            const stay = next.plan.findIndex((q) => keyOf(q) === openNow);
+            const open = next.plan[stay >= 0 ? stay : Math.min(i, next.plan.length - 1)];
+            s.patchSession(session.id, { ...next, current: open ? keyOf(open) : undefined, skipped: [...(y.skipped ?? []), { id: keyOf(x), at: new Date().toISOString(), reason: 'removed during the workout' }] });
+            setEditing(null);
+            setMoving(null);
+            const at = next.plan.findIndex((q) => keyOf(q) === openNow);
+            setIndex(at >= 0 ? at : Math.min(i, Math.max(0, next.plan.length - 1)));
+          });
+        }}
+        onAdd={() => router.push({ pathname: '/library', params: { pick: 'session' } })} />
 
       {!p || !ex ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md }}>
@@ -508,7 +522,7 @@ export default function Workout() {
               return (
                 <View style={styles.group}>
                   <Row style={{ justifyContent: 'space-between' }}>
-                    <T v="caption" color={colors.lime} style={{ fontWeight: '700' }}>{name} {p.superset} · round {round} of {rounds}</T>
+                    <T v="caption" color={colors.lime} style={{ fontWeight: '700' }}>{name} {groupLabel(plan, p.superset!)} · round {round} of {rounds}</T>
                     <T v="footnote" color={colors.faint}>{g?.transitionSeconds ? `${g.transitionSeconds} s between · ` : ''}{formatClock(afterRound)} after the round</T>
                   </Row>
                   <Row gap={4} style={{ alignItems: 'center' }}>
@@ -519,10 +533,10 @@ export default function Workout() {
                       return (
                         <Row key={i} gap={4} style={{ flex: 1, alignItems: 'center' }}>
                           {k > 0 && <Icon name="chevron.right" size={10} color={colors.faint} />}
-                          <Press haptic={false} onPress={() => setIndex(i)} label={`${x.superset}${k + 1}: ${exercise(x.exerciseId)?.name ?? x.exerciseId}${doneRound ? ', done this round' : here ? ', now' : ''}`}
+                          <Press haptic={false} onPress={() => setIndex(i)} label={`${groupLabel(plan, x.superset!)}${k + 1}: ${exercise(x.exerciseId)?.name ?? x.exerciseId}${doneRound ? ', done this round' : here ? ', now' : ''}`}
                             style={[styles.member, { borderColor: alpha(tint, here ? 0.9 : 0.3), backgroundColor: alpha(tint, here ? 0.12 : 0.04) }]}>
                             <Row gap={4} style={{ alignItems: 'center' }}>
-                              <T v="caption" color={tint} style={{ fontWeight: '700', fontSize: 11 }}>{x.superset}{k + 1}</T>
+                              <T v="caption" color={tint} style={{ fontWeight: '700', fontSize: 11 }}>{groupLabel(plan, x.superset!)}{k + 1}</T>
                               {doneRound && <Icon name="checkmark" size={10} color={colors.lime} />}
                             </Row>
                             <T v="footnote" color={here ? colors.text : colors.dim} numberOfLines={1}>{exercise(x.exerciseId)?.name ?? x.exerciseId}</T>
@@ -816,7 +830,8 @@ export default function Workout() {
                   </Animated.View>
                 );
               })}
-              <Row style={{ justifyContent: 'center', padding: space.sm }} gap={space.xl}>
+              {/* Wraps to a second line on a narrow screen or a long row, never past the card's edge. */}
+              <Row style={{ justifyContent: 'center', padding: space.sm, flexWrap: 'wrap', rowGap: space.sm, columnGap: space.lg }}>
                 <Press onPress={() => s.patchPlan(session.id, idx, { sets: p.sets + 1 })} haptic hitSlop={12} label="Add a set"><Row gap={4}><Icon name="plus" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>Set</T></Row></Press>
                 {p.sets > 1 && p.sets > doneWork.length && (
                   <Press onPress={() => s.patchPlan(session.id, idx, { sets: p.sets - 1 })} hitSlop={12} label="Remove a set"><Row gap={4}><Icon name="minus" size={13} color={colors.dim} /><T v="label" color={colors.dim}>Set</T></Row></Press>
@@ -1077,10 +1092,6 @@ const styles = StyleSheet.create({
   moveTo: { padding: space.sm, borderRadius: radius.sm, backgroundColor: colors.surface2 },
   progressTrack: { height: 3, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
   progressFill: { height: 3, borderRadius: 2, backgroundColor: colors.lime },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: 6, paddingRight: space.md, height: 46, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
-  addChip: { borderStyle: 'dashed', borderColor: alpha(colors.cyan, 0.45), backgroundColor: alpha(colors.cyan, 0.06) },
-  addIcon: { width: 28, height: 28, borderRadius: 8, backgroundColor: colors.cyan, alignItems: 'center', justifyContent: 'center' },
-  chipOn: { borderColor: alpha(colors.cyan, 0.6), backgroundColor: alpha(colors.cyan, 0.08) },
   heroBar: { marginTop: space.md, gap: space.sm, alignItems: 'center' },
   setHead: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
   setRow: { paddingHorizontal: space.lg, height: 48 },

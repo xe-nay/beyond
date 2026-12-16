@@ -39,7 +39,8 @@ export function useDaySwipe(step: (n: 1 | -1) => void, canStep: (n: 1 | -1) => b
     .onEnd((e) => {
       scheduleOnRN(markSwipe);
       if (innerSwipe.get()) return void x.set(withSpring(0, { duration: 300, dampingRatio: 0.9 }));
-      const far = Math.abs(e.translationX) > 60 || Math.abs(e.velocityX) > 600;
+      // A real swipe: a good way across, or a quick flick that still travels; a tap that slips a little is not one.
+      const far = Math.abs(e.translationX) > 80 || (Math.abs(e.velocityX) > 800 && Math.abs(e.translationX) > 45);
       if (far) scheduleOnRN(go, e.translationX < 0 ? 1 : -1);
       else x.set(withSpring(0, { duration: 350, dampingRatio: 0.85 }));
     });

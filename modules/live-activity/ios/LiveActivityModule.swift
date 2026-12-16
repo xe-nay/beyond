@@ -240,7 +240,14 @@ public class LiveActivityModule: Module {
       startedAt: date(s["startedAt"]),
       endsAt: date(s["endsAt"]),
       total: s["total"] as? Double ?? 0,
-      detail: s["detail"] as? String
+      detail: s["detail"] as? String,
+      setTag: s["setTag"] as? String,
+      warm: s["warm"] as? Bool,
+      setLoad: s["setLoad"] as? String,
+      loadLabel: s["loadLabel"] as? String,
+      setReps: s["setReps"] as? String,
+      repsLabel: s["repsLabel"] as? String,
+      setRir: s["setRir"] as? String
     )
   }
 }

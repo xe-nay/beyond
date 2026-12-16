@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseTrainingFile } from './importer.ts';
-import { chainAt, readPatch, writeSet } from './planV2.ts';
-import { belongs, keyOf, newKey, ordinal, sameInstance, setsOf, stepLines, stepWeight, stopsAfter } from './steps.ts';
+import { chainAt, groupLabel, readPatch, writeSet } from './planV2.ts';
+import { belongs, dropFromPlan, keyOf, movePlan, newKey, ordinal, sameInstance, setsOf, stepLines, stepWeight, stopsAfter } from './steps.ts';
 import { above, comparable, readList, snapTo, stepFrom, weightsOf } from './equipment.ts';
 import { liveAim, previousInstanceSets, startWeight, sessionLeft, straight, warmupAhead } from './calc.ts';
 import { metricsOf, suggest } from './rules.ts';
@@ -547,4 +547,57 @@ test('app suggestion: one hard set changes nothing; two in a row suggest 5% less
   const s = appSuggestion({ rir: 0, target: t }, { rir: 0 }, t, 'x', new Set())!;
   assert.deepEqual([s.source, s.action, s.amount], ['app', 'changeLoadPercent', -5]);
   assert.equal(appSuggestion({ rir: 0, target: t }, { rir: 0 }, t, 'x', new Set(['app:repeated-effort:x'])), null);
+});
+
+test('moving an exercise in a running workout keeps each set on the entry it was logged on', () => {
+  const p = (exerciseId: string, occurrence?: string): Prescription => ({ exerciseId, sets: 2, minReps: 8, maxReps: 12, rir: 2, restSeconds: 90, loadKg: null, ...(occurrence ? { occurrence } : {}) });
+  const set = (id: string, exerciseId: string, instanceId?: string): WorkoutSet => ({ id, exerciseId, ...(instanceId ? { instanceId } : {}), loadKg: 50, reps: 10, rir: 2, warmup: false, completedAt: '2030-01-07T10:00:00Z', restSeconds: null });
+  // The bench press twice: the first entry's set has no key (logged before keys), the second's has one.
+  const s = { plan: [p('bench-press'), p('row'), p('bench-press', 'bench-press#2')], sets: [set('a', 'bench-press'), set('b', 'row'), set('c', 'bench-press', 'bench-press#2')] };
+  const moved = movePlan(s, 2, 0);
+  assert.deepEqual(moved.plan.map(keyOf), ['bench-press#2', 'bench-press', 'row']);
+  // Set a stays with the first bench press, now second in the list; c with the second.
+  assert.deepEqual(setsOf(moved, 1).map((x) => x.id), ['a']);
+  assert.deepEqual(setsOf(moved, 0).map((x) => x.id), ['c']);
+  assert.deepEqual(setsOf(moved, 2).map((x) => x.id), ['b']);
+  // A set logged after the move on the first bench press carries its key (the screen logs instanceId
+  // from the entry's occurrence), so it stays there too.
+  const first = moved.plan[1];
+  assert.equal(first.occurrence, 'bench-press');
+  const after = { ...moved, sets: [...moved.sets, set('d', 'bench-press', first.occurrence)] };
+  assert.deepEqual(setsOf(after, 1).map((x) => x.id), ['a', 'd']);
+  // Out of range: nothing changes.
+  assert.equal(movePlan(s, 0, 9).plan, s.plan);
+});
+
+test('removing an exercise takes its sets and draft, and a superset left with one member is no longer one', () => {
+  const p = (exerciseId: string, superset?: string): Prescription => ({ exerciseId, sets: 2, minReps: 8, maxReps: 12, rir: 2, restSeconds: 90, loadKg: null, ...(superset ? { superset } : {}) });
+  const set = (id: string, exerciseId: string): WorkoutSet => ({ id, exerciseId, loadKg: 20, reps: 12, rir: 2, warmup: false, completedAt: '2030-01-07T10:00:00Z', restSeconds: null });
+  const s = {
+    plan: [p('incline-db-curl', 'arms-pair'), p('cable-overhead-tricep-extension', 'arms-pair'), p('tricep-pushdown')],
+    sets: [set('a', 'incline-db-curl'), set('b', 'tricep-pushdown')],
+    drafts: { 'incline-db-curl': { kg: 10, reps: 12, rir: null, warmup: false, implements: 2 as const } },
+    groups: [{ id: 'arms-pair', type: 'superset' as const, members: ['incline-db-curl', 'cable-overhead-tricep-extension'], rounds: 2, transitionSeconds: 15, roundRestSeconds: 120 }],
+    current: 'incline-db-curl',
+  };
+  const out = dropFromPlan(s, 0);
+  assert.deepEqual(out.plan.map((x) => [x.exerciseId, x.superset]), [['cable-overhead-tricep-extension', undefined], ['tricep-pushdown', undefined]]);
+  assert.deepEqual(out.sets.map((x) => x.id), ['b']);
+  assert.equal(out.groups, undefined);
+  assert.equal(out.drafts?.['incline-db-curl'], undefined);
+  assert.equal(out.current, undefined);
+  // A giant set of three keeps its group with two left.
+  const three = { ...s, plan: [...s.plan.slice(0, 2), p('hammer-curl', 'arms-pair'), s.plan[2]], groups: [{ ...s.groups[0], members: [...s.groups[0].members, 'hammer-curl'] }] };
+  const left = dropFromPlan(three, 0);
+  assert.deepEqual(left.groups?.[0].members, ['cable-overhead-tricep-extension', 'hammer-curl']);
+  assert.deepEqual(left.plan.filter((x) => x.superset).length, 2);
+});
+
+test('groups are named A, B on screen: a version 1 letter as written, a version 2 id by order', () => {
+  const plan = [{ superset: 'arms-pair' }, { superset: 'arms-pair' }, {}, { superset: 'shoulders' }, { superset: 'A' }];
+  // "A" is taken by the version 1 letter, so the version 2 groups are B and C.
+  assert.equal(groupLabel(plan, 'A'), 'A');
+  assert.equal(groupLabel(plan, 'arms-pair'), 'B');
+  assert.equal(groupLabel(plan, 'shoulders'), 'C');
+  assert.equal(groupLabel([{ superset: 'arms-pair' }], 'arms-pair'), 'A');
 });

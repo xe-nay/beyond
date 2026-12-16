@@ -8,7 +8,7 @@ import Animated, { FadeInDown, FadeOutDown, LinearTransition, useReducedMotion }
 
 import { exercise } from '../catalog';
 import { straight, warmupAhead } from '../domain/calc';
-import { setsOf } from '../domain/steps';
+import { keyOf, setsOf } from '../domain/steps';
 import type { Session } from '../domain/types';
 import { elapsed, formatClock, phaseTitle, position, timeline } from '../domain/intervals';
 import { settingsText } from '../domain/machines';
@@ -18,9 +18,17 @@ import { PHASE } from './CardioVisuals';
 import { Icon } from './Icon';
 import { Press, Ring, T } from './ui';
 
-/** The exercise to do next: the first one in the plan with sets still to go. */
-export function currentExercise(session: Pick<Session, 'plan' | 'sets'>) {
-  for (const [i, p] of session.plan.entries()) {
+/**
+ * The exercise being worked on: the one open on the workout screen while it has sets left, else the next
+ * one with sets left after it (as the screen moves on), from the top when none is after it.
+ */
+export function currentExercise(session: Pick<Session, 'plan' | 'sets' | 'current'>) {
+  const n = session.plan.length;
+  const at = session.current ? session.plan.findIndex((p) => keyOf(p) === session.current) : -1;
+  const from = Math.max(0, at);
+  for (let k = 0; k < n; k++) {
+    const i = (from + k) % n;
+    const p = session.plan[i];
     const done = straight(setsOf(session, i)).length;
     if (done < p.sets) return { exerciseId: p.exerciseId, index: i, set: done + 1, of: p.sets };
   }

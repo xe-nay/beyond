@@ -18,20 +18,23 @@ const DAY = 86400000;
 
 /**
  * Every reminder time from now to 24 hours ahead with something unanswered, and today's earlier times
- * still unanswered (shown as due).
+ * still unanswered (shown as due). Yesterday's times come in only while their reminder is on screen
+ * (`shown`): a reminder stays until it is answered, also past midnight.
  */
 export function upcomingSlots(
   s: { supplements: Supplement[]; intakes: Intake[]; skipped: { supplementId: string; date: string }[] },
   now = new Date(),
+  shown: string[] = [],
 ) {
   const on = activeSupplements(s.supplements);
   const times = [...new Set(on.map((x) => x.time).filter((t): t is string => !!t))].sort();
   const out: { date: string; time: string; slot: string; dueAt: number; items: string[] }[] = [];
-  for (const offset of [0, 1]) {
+  for (const offset of [-1, 0, 1]) {
     const date = today(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12));
     for (const time of times) {
       const dueAt = new Date(`${date}T${time}:00`).getTime();
       if (dueAt - now.getTime() > DAY) continue;
+      if (offset < 0 && !shown.includes(`${date}|${time}`)) continue;
       const due = on.filter((x) => x.time === time && x.createdAt.slice(0, 10) <= date && !answered(x.id, date, s.intakes, s.skipped));
       if (due.length) out.push({ date, time, slot: `${date}|${time}`, dueAt, items: due.map((x) => `${x.name} · ${formatDose(x)}`) });
     }
@@ -42,15 +45,19 @@ export function upcomingSlots(
 /**
  * iOS lets one app hold only a few Live Activities at once (about five in reports; Apple gives no number)
  * and scheduled ones count. One for each time of the day filled that up, and the workout's own activity
- * was then refused: nothing showed in the Dynamic Island. So at most two are live: the latest one due and
- * the next one coming. The other times get ordinary notifications (reminders.ts skips only covered ones).
+ * was then refused: nothing showed in the Dynamic Island. So at most two are started: the latest one due
+ * and the next one coming. The other times get ordinary notifications (reminders.ts skips only covered ones).
+ * A reminder already on screen (`shown`) and due is never taken away by the app: it stays until it is
+ * answered (answering one time used to close another one still unanswered).
  */
 export const MAX_LIVE_INTAKES = 2;
-export function liveSlots<T extends { dueAt: number }>(slots: T[], now = Date.now()): T[] {
+export function liveSlots<T extends { dueAt: number; slot?: string }>(slots: T[], now = Date.now(), shown: string[] = []): T[] {
   const sorted = [...slots].sort((a, b) => a.dueAt - b.dueAt);
   const due = sorted.filter((x) => x.dueAt <= now);
   const next = sorted.filter((x) => x.dueAt > now);
-  return [...due.slice(-1), ...next].slice(0, MAX_LIVE_INTAKES);
+  const out = due.filter((x) => x.slot !== undefined && shown.includes(x.slot));
+  for (const x of [...due.slice(-1), ...next]) if (!out.includes(x) && out.length < MAX_LIVE_INTAKES) out.push(x);
+  return out.sort((a, b) => a.dueAt - b.dueAt);
 }
 
 /** Applies Taken / Skip pressed on the reminder. */
@@ -64,7 +71,8 @@ async function refresh() {
   running = true;
   try {
     applyAnswers();
-    const plans = liveSlots(upcomingSlots(useStore.getState()));
+    const shown = intakeSlots();
+    const plans = liveSlots(upcomingSlots(useStore.getState(), new Date(), shown), Date.now(), shown);
     if (AppState.currentState === 'active') {
       // Schedules, starts, updates and ends them all; then notifications skip the times they cover.
       await planIntakes(plans.map(({ slot, items, dueAt }) => ({ slot, items, dueAt })));

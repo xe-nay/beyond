@@ -273,6 +273,8 @@ export interface Session {
   adjustments?: { at: string; rule: string; exerciseId: string; text: string; accepted: boolean }[];
   /** Plan v2: coach rules from the plan (domain/rules.ts); they only suggest. */
   rules?: import('./rules.ts').Rule[];
+  /** The exercise open on the workout screen (its key, domain/steps.keyOf): the Lock Screen, the dock and a reopened workout follow it. */
+  current?: string;
   /** Values being entered per exercise (by instance), kept so a closed app resumes exactly where it was. */
   drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; addRest?: number }>;
   /** The plan as imported, before a training block adjusted it (sets, RIR, deload): blocks always start from it. */

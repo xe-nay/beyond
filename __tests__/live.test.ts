@@ -48,3 +48,27 @@ test('a drop started by hand on a set planned with a rest-pause does not borrow 
   const session = { id: 's', programId: null, dayId: null, name: 'Push', date: '2030-01-07', plan: [rp], sets: [set], drafts: { 'push-up': { kg: 0, reps: 8, rir: null, warmup: false, implements: 1, technique: 'drop', step: 1, count: 1 } }, startedAt: '2030-01-07T09:50:00Z', finishedAt: null, sessionRpe: null, notes: '' };
   expect(nextSetText(session, 'kg')).toBe('D1 · Drop set 1 of 1 · 8 reps');
 });
+
+test('the Lock Screen follows the exercise that is open, and shows the next set as tiles (W1 for a warm-up, 2/3 for a working set)', () => {
+  const { liveState } = require('../src/live');
+  const ex = (exerciseId: string) => ({ exerciseId, sets: 3, minReps: 12, maxReps: 18, rir: 2, restSeconds: 90, loadKg: null });
+  const set = { id: 'a', exerciseId: 'tricep-pushdown', loadKg: 15, reps: 15, rir: 2, warmup: false, completedAt: '2030-01-07T10:00:00Z', restSeconds: null };
+  const session = {
+    id: 's', programId: null, dayId: null, name: 'Shoulders & Arms', date: '2030-01-07', plan: [ex('incline-db-curl'), ex('tricep-pushdown')], sets: [set],
+    drafts: { 'tricep-pushdown': { kg: 15, reps: 14, rir: null, warmup: false, implements: 1 } },
+    current: 'tricep-pushdown', startedAt: '2030-01-07T09:00:00Z', finishedAt: null, sessionRpe: null, notes: '',
+  };
+  const state = (x: object) => liveState({ ...useStore.getState(), sessions: [x], activeSession: 's', rest: { endsAt: null, paused: null, total: 0 }, cardioRun: null }).state;
+  // The pushdown is open (the curl, first in the list, is not started): the island shows the pushdown.
+  const lift = state(session);
+  expect(lift.subtitle).toBe('Cable Tricep Pushdown');
+  expect([lift.setTag, lift.warm, lift.setLoad, lift.loadLabel, lift.setReps, lift.setRir]).toEqual(['2/3', false, '15', 'KG', '12–18', '2']);
+  // A warm-up: W and its number, no "Warm-up" spelled out.
+  const warm = state({ ...session, sets: [], drafts: { 'tricep-pushdown': { kg: 10, reps: 5, rir: 5, warmup: true, implements: 1 } } });
+  expect([warm.setTag, warm.warm, warm.setReps, warm.setRir]).toEqual(['W1', true, '5', '5+']);
+  // Nothing open yet: the first exercise with sets left.
+  expect(state({ ...session, current: undefined }).subtitle).toBe('Incline Dumbbell Curl');
+  // The open one finished: the next one after it.
+  const done = { ...set, id: 'b' }, done2 = { ...set, id: 'c' };
+  expect(state({ ...session, plan: [ex('incline-db-curl'), ex('tricep-pushdown'), ex('cable-lateral-raise')], sets: [set, done, done2] }).subtitle).toBe('Cable Lateral Raise');
+});

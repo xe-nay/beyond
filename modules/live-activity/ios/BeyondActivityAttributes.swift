@@ -14,7 +14,16 @@ struct BeyondActivityAttributes: ActivityAttributes {
     var startedAt: Date? // counts up from here (lifting)
     var endsAt: Date? // counts down to here (rest, cardio phase)
     var total: Double // seconds of the countdown, for its ring
-    var detail: String? = nil // Lock Screen only: the next set (warm-up or working), weight, target reps, RIR
+    var detail: String? = nil // the next set as one line (with tempo and range), sent for the device log; the tiles below are what is drawn
+    // The next set as tiles on the Lock Screen: SET (W1 for a warm-up, 2/3 for a working set), the weight,
+    // the target reps (or seconds of a hold) and the target RIR.
+    var setTag: String? = nil
+    var warm: Bool? = nil
+    var setLoad: String? = nil
+    var loadLabel: String? = nil
+    var setReps: String? = nil
+    var repsLabel: String? = nil
+    var setRir: String? = nil
   }
 
   var name: String

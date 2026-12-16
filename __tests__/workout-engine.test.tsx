@@ -259,3 +259,24 @@ test('a machine profile: suggested weights only from what it has; other machines
   expect(setsOf('row')[0].profileId).toBe('cable-l');
   expect(screen.getAllByText(/Cable left/).length).toBeGreaterThan(0);
 });
+
+test('exercises can be moved and removed during the workout; the open one is kept for the Lock Screen', () => {
+  start('upper');
+  const plan0 = session().plan.map(keyOf);
+  // Opening an exercise is kept with the session.
+  open(/Incline Dumbbell Curl/);
+  expect(session().current).toBe('curl');
+  // VoiceOver's actions on an exercise (the same as holding it): move it later.
+  const chip = () => screen.getAllByLabelText(/^Incline Dumbbell Curl, \d of \d sets/)[0];
+  const at = plan0.indexOf('curl');
+  fireEvent(chip(), 'accessibilityAction', { nativeEvent: { actionName: 'later' } });
+  expect(session().plan.map(keyOf).indexOf('curl')).toBe(at + 1);
+  expect(session().current).toBe('curl');
+  // Remove it: asked first, then gone with its group.
+  const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation((...a: any[]) => a[2].find((b: any) => b.style === 'destructive').onPress());
+  fireEvent(chip(), 'accessibilityAction', { nativeEvent: { actionName: 'remove' } });
+  expect(alert).toHaveBeenCalled();
+  expect(session().plan.map(keyOf)).not.toContain('curl');
+  expect(session().plan.some((p) => p.superset)).toBe(false);
+  alert.mockRestore();
+});

@@ -496,6 +496,19 @@ export function roundRest(g: { roundRestSeconds: number } | undefined, last: Pre
   return g?.roundRestSeconds || targetAt(last, Math.min(setIndex, last.sets - 1)).restSeconds;
 }
 
+/**
+ * How a group is named on screen: its letter as a version 1 file writes it ("A"), else A, B, C… in the
+ * order its groups first appear in the plan (a version 2 group id such as "arms-pair" is the file's key,
+ * not a label). Members are then A1, A2.
+ */
+export function groupLabel(plan: Pick<Prescription, 'superset'>[], id: string) {
+  if (/^[A-Za-z]$/.test(id)) return id.toUpperCase();
+  const ids = [...new Set(plan.map((p) => p.superset).filter((g): g is string => !!g && !/^[A-Za-z]$/.test(g)))];
+  const taken = new Set(plan.map((p) => p.superset).filter((g): g is string => !!g && /^[A-Za-z]$/.test(g)).map((g) => g.toUpperCase()));
+  const free = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter((c) => !taken.has(c));
+  return free[ids.indexOf(id)] ?? id;
+}
+
 export function targetAt(p: Prescription, i: number): SetTarget {
   const t = p.setPlan?.[i];
   if (t) return t;

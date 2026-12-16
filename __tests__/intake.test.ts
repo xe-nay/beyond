@@ -44,3 +44,20 @@ test('at most two intake reminders are live: the latest one due and the next one
   // Nothing due yet: the next two.
   expect(liveSlots([at(18), at(22), at(23)], now).map((x) => x.h)).toEqual([18, 22]);
 });
+
+test('a reminder on screen stays until it is answered: answering another time never closes it', () => {
+  const s = { supplements: [supp('creatine', '08:00'), supp('magnesium', '22:00')], intakes: [], skipped: [] as { supplementId: string; date: string }[] };
+  const now = new Date(2026, 9, 28, 8, 20);
+  const y = today(new Date(2026, 9, 27, 12));
+  const d = today(now);
+  // Last night's 22:00 is still on screen, unanswered, with this morning's 08:00.
+  const shown = [`${y}|22:00`, `${d}|08:00`];
+  const keep = (st: typeof s) => liveSlots(upcomingSlots(st, now, shown), now.getTime(), shown).map((x) => x.slot);
+  expect(keep(s)).toEqual([`${y}|22:00`, `${d}|08:00`]);
+  // Taken pressed on 08:00: last night's stays (before, the app closed it with the answered one).
+  expect(keep({ ...s, skipped: [{ supplementId: 'creatine', date: d }] })).toContain(`${y}|22:00`);
+  // Answered, it goes.
+  expect(keep({ ...s, skipped: [{ supplementId: 'magnesium', date: y }] })).not.toContain(`${y}|22:00`);
+  // Not on screen: yesterday's times are not brought back.
+  expect(upcomingSlots(s, now).map((x) => x.date)).not.toContain(y);
+});

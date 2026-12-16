@@ -56,6 +56,47 @@ export function newKey(plan: Prescription[], exerciseId: string) {
   return `${exerciseId}#${n}`;
 }
 
+/**
+ * Moves plan entry `from` to place `to` in a running workout. Each set keeps the instance it was logged
+ * on: when an exercise is in the plan more than once, each of its entries gets its key written as its
+ * occurrence (the key itself does not change), and a set without a key gets its entry's key. Otherwise
+ * sets without a key, logged before or after the move, would follow whichever entry comes first.
+ */
+export function movePlan(s: Pick<Session, 'plan' | 'sets'>, from: number, to: number): Pick<Session, 'plan' | 'sets'> {
+  const n = s.plan.length;
+  if (from < 0 || from >= n || to < 0 || to >= n || from === to) return { plan: s.plan, sets: s.sets };
+  const twice = (id: string) => s.plan.filter((q) => q.exerciseId === id).length > 1;
+  const sets = s.sets.map((x) => {
+    if (x.instanceId || !twice(x.exerciseId)) return x;
+    const i = s.plan.findIndex((_, k) => belongs(x, s.plan, k));
+    return i >= 0 ? { ...x, instanceId: keyOf(s.plan[i]) } : x;
+  });
+  const plan = s.plan.map((q) => (twice(q.exerciseId) && !q.occurrence ? { ...q, occurrence: keyOf(q) } : q));
+  const [moved] = plan.splice(from, 1);
+  plan.splice(to, 0, moved);
+  return { plan, sets };
+}
+
+/**
+ * Removes plan entry `i` from a running workout with the sets logged on it and what it was being set up
+ * with. A superset, giant set or circuit loses the member; one left with a single member is no longer a group.
+ */
+export function dropFromPlan(s: Pick<Session, 'plan' | 'sets' | 'drafts' | 'groups' | 'current'>, i: number): Pick<Session, 'plan' | 'sets' | 'drafts' | 'groups' | 'current'> {
+  const p = s.plan[i];
+  if (!p) return { plan: s.plan, sets: s.sets, drafts: s.drafts, groups: s.groups, current: s.current };
+  const key = keyOf(p);
+  const sets = s.sets.filter((x) => !belongs(x, s.plan, i));
+  let plan = s.plan.filter((_, k) => k !== i);
+  // Group members are entry keys (or exercise ids); the exercise id goes only when no other entry has it.
+  const gone = (m: string) => m === key || (m === p.exerciseId && !plan.some((q) => q.exerciseId === p.exerciseId));
+  const groups = s.groups?.map((g) => ({ ...g, members: g.members.filter((m) => !gone(m)) }));
+  const left = new Set(plan.map((q) => q.superset).filter((g): g is string => !!g).filter((g) => plan.filter((q) => q.superset === g).length >= 2));
+  plan = plan.map((q) => (q.superset && !left.has(q.superset) ? { ...q, superset: undefined } : q));
+  const kept = groups?.filter((g) => left.has(g.id));
+  const drafts = s.drafts && key in s.drafts ? Object.fromEntries(Object.entries(s.drafts).filter(([k]) => k !== key)) : s.drafts;
+  return { plan, sets, drafts, groups: kept?.length ? kept : undefined, current: s.current === key ? undefined : s.current };
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Steps
 

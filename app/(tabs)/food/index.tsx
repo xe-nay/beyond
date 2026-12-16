@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
@@ -17,6 +17,7 @@ import { MEALS } from '../../../src/meals';
 import { eatenOn, isPlanned, today, useStore } from '../../../src/store';
 import { alpha, colors, radius, space, type } from '../../../src/theme';
 import { useDaySwipe } from '../../../src/useDaySwipe';
+import { InnerSlider } from '../../../src/components/InnerSlider';
 import { looksComplete } from '../../../src/domain/energy';
 
 export default function Food() {
@@ -103,20 +104,20 @@ export default function Food() {
       {/* Saved meals: log one in one go, or make one from this day's foods. */}
       {(entries.length > 0 || s.savedMeals.length > 0) && (
         <Section title="Meals">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} style={{ marginHorizontal: -space.lg }}>
+          <InnerSlider>
             <View style={{ width: space.sm }} />
             {entries.length > 0 && <Chip icon="plus" label="Create meal" onPress={() => router.push({ pathname: '/meal-new', params: { date } })} />}
             {[...s.savedMeals].sort((a, b) => b.lastUsed.localeCompare(a.lastUsed)).map((m) => (
               <Chip key={m.id} icon="takeoutbag.and.cup.and.straw" label={`${m.name} · ${mealTotal(m.items).kcal} kcal`} onPress={() => router.push({ pathname: '/meal/[id]', params: { id: m.id, date } })} />
             ))}
             <View style={{ width: space.sm }} />
-          </ScrollView>
+          </InnerSlider>
         </Section>
       )}
 
       {recent.length > 0 && (
         <Section title="Quick add">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} style={{ marginHorizontal: -space.lg }}>
+          <InnerSlider>
             <View style={{ width: space.sm }} />
             {recent.map((f) => (
               <Press key={f.id} onPress={() => router.push({ pathname: '/food/[id]', params: { id: f.id, date } })} style={{ width: 104, gap: 6 }}>
@@ -128,7 +129,7 @@ export default function Food() {
               </Press>
             ))}
             <View style={{ width: space.sm }} />
-          </ScrollView>
+          </InnerSlider>
         </Section>
       )}
 

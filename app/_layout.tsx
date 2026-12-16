@@ -1,9 +1,10 @@
 import { DarkTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { LogBox, Platform, View } from 'react-native';
+import { Alert, LogBox, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { takeFatal } from '../src/crashLog'; // keeps the message of an error that closes the app
 import { RestEngine } from '../src/components/RestEngine';
 import '../src/gps'; // registers the background location task before iOS delivers updates
 import '../src/reminders'; // plans daily intake reminders and handles their buttons
@@ -49,6 +50,12 @@ export default function RootLayout() {
       document.head.appendChild(link);
     }
   }, []);
+  // The app closed on an error last time: its message, once, so a screenshot can report it.
+  useEffect(() => {
+    if (!ready) return;
+    const e = takeFatal();
+    if (e) Alert.alert('Beyond closed because of an error', `${e.message}\n\n${new Date(e.at).toLocaleString()}. A screenshot of this message shows what went wrong; your data is kept.`);
+  }, [ready]);
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
 
   return (
@@ -115,3 +122,6 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+/** Any screen without its own: an error shows what happened, with Try again, instead of closing the app. */
+export { ErrorScreen as ErrorBoundary } from '../src/components/ErrorScreen';

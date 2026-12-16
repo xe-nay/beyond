@@ -20,17 +20,22 @@ const PHASE_COLOR = { warmup: '#FFB340', work: '#40E0F0', recovery: '#C2F95C', c
 const ACTIVITY: Record<string, string> = { Running: 'figure.run', Walking: 'figure.walk', Cycling: 'bicycle', Rowing: 'figure.rower', Swimming: 'figure.pool.swim', HIIT: 'figure.highintensity.intervaltraining' };
 
 /**
- * The next set as the Lock Screen shows it: "Warm-up · 20 kg × 8", "Set 2 of 3 · 40 kg × 12 (8–12) ·
- * RIR 2", "D1 · Drop set 1 of 2 · 32 kg × 12 (up to 30) · RIR 0". The weight and reps are those set up on the workout
- * screen for that exercise; before it was opened, the plan's range and RIR.
+ * The next set as the Lock Screen shows it, as four tiles and as one line.
+ * Tiles: SET is W1 for a warm-up, 2/3 for a working set (TOP, BO1 for a top or back-off set, D1, RP1 for a
+ * step); then the weight set up on the workout screen (— before it is), the target reps and the target RIR.
+ * Line: "Warm-up 1 of 2 · 20 kg × 8", "Set 2 of 3 · 40 kg × 12 (8–12) · RIR 2",
+ * "D1 · Drop set 1 of 2 · 32 kg × 12 (up to 30) · RIR 0".
  */
-export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Session[] = []): string {
+export interface NextSet { text: string; tag: string; warm: boolean; load: string | null; loadLabel: string; reps: string; repsLabel: string; rir: string }
+
+function nextSet(session: Session, unit: 'kg' | 'lb', history: Session[] = []): NextSet | null {
   const now = currentExercise(session);
   const p = now && session.plan[now.index];
-  if (!now || !p || !now.of) return '';
+  if (!now || !p || !now.of) return null;
   const d = session.drafts?.[keyOf(p)];
 
   const w = (kg: number) => `${formatWeight(kg, unit)} ${unit}${d?.implements === 2 ? ' each' : ''}`;
+  const tile = { load: d && d.kg > 0 ? formatWeight(d.kg, unit) : null, loadLabel: `${unit.toUpperCase()}${d?.implements === 2 ? ' EACH' : ''}`, repsLabel: 'REPS' };
   if (d?.technique) {
     // A step (drop, rest-pause mini-set, myo-rep, cluster bout, easier variation, partials): its weight, the
     // reps set up for it with the plan's cap, and its RIR, as for a set. The step belongs to the set it
@@ -45,20 +50,38 @@ export function nextSetText(session: Session, unit: 'kg' | 'lb', history: Sessio
     const reps = d.reps > 0 ? `${d.reps}${e && e.maxReps !== d.reps ? ` (up to ${e.maxReps})` : ''}` : e ? `up to ${e.maxReps}` : '';
     const load = d.kg > 0 ? w(d.kg) : '';
     const what = load ? [load, reps].filter(Boolean).join(' × ') : reps ? `${reps} reps` : '';
-    return [label, what || null, e ? `RIR ${e.rir}` : null].filter(Boolean).join(' · ');
+    return {
+      ...tile, text: [label, what || null, e ? `RIR ${e.rir}` : null].filter(Boolean).join(' · '),
+      tag: `${STEP_LABEL[d.technique].short}${step}`, warm: false,
+      reps: d.reps > 0 ? String(d.reps) : e ? `≤${e.maxReps}` : '—', rir: e ? String(e.rir) : '—',
+    };
   }
+  // Warm-ups have no target effort: they are logged at 5+ in reserve unless rated lower.
   const warm = warmupAhead(session, now.index, history);
-  if (warm) return `Warm-up ${warm.n} of ${warm.of} · ${d?.kg ? `${w(d.kg)} × ${warm.reps}` : `${warm.reps} reps, light`}`;
-  if (d?.warmup) return `Warm-up · ${w(d.kg)} × ${d.reps}`;
+  if (warm) return { ...tile, text: `Warm-up ${warm.n} of ${warm.of} · ${d?.kg ? `${w(d.kg)} × ${warm.reps}` : `${warm.reps} reps, light`}`, tag: `W${warm.n}`, warm: true, reps: String(warm.reps), rir: '5+' };
+  if (d?.warmup) return { ...tile, text: `Warm-up · ${w(d.kg)} × ${d.reps}`, tag: 'W', warm: true, reps: String(d.reps), rir: '5+' };
   const done = straight(setsOf(session, now.index)).length;
   // Plan v2: the set's own target (a top set, a back-off, a hold).
-  const t = targetAt(p, Math.min(done, p.sets - 1));
+  const at = Math.min(done, p.sets - 1);
+  const t = targetAt(p, at);
   const kindWord = t.kind === 'topSet' ? 'Top set' : t.kind === 'backOff' ? 'Back-off' : 'Set';
   const head = `${kindWord} ${Math.min(done + 1, p.sets)} of ${p.sets}`;
-  const range = t.hold ? `${t.hold.minSeconds === t.hold.maxSeconds ? t.hold.minSeconds : `${t.hold.minSeconds}–${t.hold.maxSeconds}`} s hold` : t.minReps === t.maxReps ? `${t.minReps}` : `${t.minReps}–${t.maxReps}`;
+  const tag = t.kind === 'topSet' ? 'TOP' : t.kind === 'backOff' ? `BO${(p.setPlan ?? []).slice(0, at + 1).filter((x) => x.kind === 'backOff').length}` : `${Math.min(done + 1, p.sets)}/${p.sets}`;
+  const span = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
+  const range = t.hold ? `${span(t.hold.minSeconds, t.hold.maxSeconds)} s hold` : span(t.minReps, t.maxReps);
   const tempo = t.tempo ? ` · tempo ${t.tempo}` : '';
-  if (t.hold) return `${head} · ${d && d.kg > 0 ? `${w(d.kg)} · ` : ''}${range}${tempo}`;
-  return d && d.kg > 0 ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${t.rir}${tempo}` : `${head} · ${range} reps · RIR ${t.rir}${tempo}`;
+  const tiles = { ...tile, tag, warm: false, rir: String(t.rir), ...(t.hold ? { reps: span(t.hold.minSeconds, t.hold.maxSeconds), repsLabel: 'SEC' } : { reps: range }) };
+  if (t.hold) return { ...tiles, text: `${head} · ${d && d.kg > 0 ? `${w(d.kg)} · ` : ''}${range}${tempo}` };
+  return { ...tiles, text: d && d.kg > 0 ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${t.rir}${tempo}` : `${head} · ${range} reps · RIR ${t.rir}${tempo}` };
+}
+
+/** The next set as one line (nextSet). */
+export const nextSetText = (session: Session, unit: 'kg' | 'lb', history: Session[] = []) => nextSet(session, unit, history)?.text ?? '';
+
+/** The next set's tiles for the Lock Screen (none when no set is ahead). */
+function tilesOf(n: NextSet | null): Partial<LiveState> {
+  if (!n) return {};
+  return { detail: n.text, setTag: n.tag, warm: n.warm, setLoad: n.load, loadLabel: n.loadLabel, setReps: n.reps, repsLabel: n.repsLabel, setRir: n.rir };
 }
 
 export function liveState(s: State): { name: string; state: LiveState } | null {
@@ -87,15 +110,14 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
   const now = currentExercise(session);
   const name = now ? exercise(now.exerciseId)?.name ?? '' : '';
   const history = s.sessions.filter((x) => x.finishedAt);
-  const warm = now?.of ? warmupAhead(session, now.index, history) : null;
-  const next = warm ? ` · warm-up ${warm.n} of ${warm.of}` : now?.of ? ` · set ${now.set} of ${now.of}` : '';
   if (s.rest.endsAt || s.rest.paused !== null) {
     return {
       name: session.name,
       state: {
         mode: s.rest.endsAt ? 'rest' : 'paused',
         title: s.rest.endsAt ? 'Rest' : 'Rest paused',
-        subtitle: `Next: ${name}${next}`,
+        // The exercise; its next set is in the tiles under it.
+        subtitle: `Next: ${name}`,
         symbol: 'timer',
         accent: '#40E0F0',
         endsAt: s.rest.endsAt,
@@ -104,7 +126,7 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
         // island turns itself to "rest over" then, still showing the session's clock.
         startedAt: session.startedAt ? Date.parse(session.startedAt) : null,
         staleAt: s.rest.endsAt,
-        detail: nextSetText(session, s.profile.unit, history),
+        ...tilesOf(nextSet(session, s.profile.unit, history)),
       },
     };
   }
@@ -113,12 +135,12 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
     state: {
       mode: 'lift',
       title: session.name,
-      subtitle: `${name}${next}`,
+      subtitle: name,
       symbol: 'dumbbell.fill',
       accent: '#C2F95C',
       startedAt: session.startedAt ? Date.parse(session.startedAt) : Date.now(),
       total: 0,
-      detail: nextSetText(session, s.profile.unit, history),
+      ...tilesOf(nextSet(session, s.profile.unit, history)),
     },
   };
 }

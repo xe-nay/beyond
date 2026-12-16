@@ -11,8 +11,16 @@ export interface LiveState {
   startedAt?: number | null;
   endsAt?: number | null;
   total: number;
-  /** Lock Screen only: the next set, warm-up or working, with its weight, target reps and RIR. */
+  /** The next set as one line (with tempo and the target range); not drawn, the tiles below are. */
   detail?: string | null;
+  /** The next set as tiles on the Lock Screen: W1 or 2/3, the weight (null before it is set), target reps and RIR. */
+  setTag?: string | null;
+  warm?: boolean | null;
+  setLoad?: string | null;
+  loadLabel?: string | null;
+  setReps?: string | null;
+  repsLabel?: string | null;
+  setRir?: string | null;
   /** When the content is out of date by itself (a rest that has ended): the island then shows that, without an update. */
   staleAt?: number | null;
 }

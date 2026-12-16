@@ -15,6 +15,7 @@ import { byId, exercise } from '../catalog';
 import { repsText } from '../domain/sides';
 import { groupByExercise, personalRecords, REGION_NAMES, sessionLeft, sessionMinutes, setKg, volumeLoad, type PR, straight } from '../domain/calc';
 import { ordinal, STEP_LABEL, stepLines } from '../domain/steps';
+import { groupLabel } from '../domain/planV2';
 import { regionsOf } from '../domain/taxonomy';
 import { formatClock } from '../domain/intervals';
 import { formatWeight, toDisplay } from '../domain/plates';
@@ -138,7 +139,7 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
               <Row style={{ alignItems: 'flex-start' }}>
                 <Step n={i + 1} />
                 <View style={{ flex: 1, gap: 6 }}>
-                  <T v="headline">{x.superset ? `${x.superset} · ` : ''}{e?.name ?? x.exerciseId}</T>
+                  <T v="headline">{x.superset ? `${groupLabel(plan, x.superset)} · ` : ''}{e?.name ?? x.exerciseId}</T>
                   {x.setPlan ? <SetList x={x} unit={unit} /> : (
                   <Row gap={6} style={{ flexWrap: 'wrap' }}>
                     {!!x.warmupSets && <Pill text={`${x.warmupSets} warm-up`} muted />}
