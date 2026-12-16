@@ -27,7 +27,7 @@ const draft = (key: string) => session().drafts?.[key];
 const tick = (ms = 800) => act(() => { jest.advanceTimersByTime(ms); });
 const tap = (text: RegExp | string) => { fireEvent.press(screen.getAllByText(text)[0]); };
 const enter = (key: string, patch: Record<string, unknown>) => act(() => {
-  S().patchSession(session().id, { drafts: { ...session().drafts, [key]: { ...(draft(key) ?? {}), ...patch } as never } });
+  S().patchSession(session().id, { drafts: { ...session().drafts, [key]: { ...(draft(key) ?? {}), ...patch, auto: undefined } as never } });
 });
 const open = (name: RegExp) => { tap(name); };
 
@@ -281,4 +281,52 @@ test('exercises can be moved and removed during the workout; the open one is kep
   expect(session().plan.map(keyOf)).not.toContain('curl');
   expect(session().plan.some((p) => p.superset)).toBe(false);
   alert.mockRestore();
+});
+
+test('superset warm-ups alternate like the sets, and the Lock Screen shows each warm-up with its weight', () => {
+  // A superset whose two exercises each have one warm-up (as plans write them).
+  const sets = (id: string) => [1, 2].map((n) => ({ id: `${id}-${n}`, type: 'working', load: { mode: 'auto' }, minReps: 10, maxReps: 15, rir: 2, restSeconds: 90 }));
+  const ex = (id: string, name: string) => ({ id, name, exerciseId: id, priority: 'high', progression: 'double', warmups: [{ percent: 60, reps: 5, restSeconds: 60 }], workingSets: sets(id) });
+  const file = { format: 'beyond-training', version: 2, id: 'ss-warm', revision: 1, name: 'Superset warm-ups', metadata: { timezone: 'UTC', goal: 'hypertrophy' }, rules: [],
+    entries: [{ id: 'ss', date: day, type: 'strength', name: 'Superset warm-ups', exercises: [ex('incline-db-curl', 'Incline Dumbbell Curl'), ex('cable-overhead-tricep-extension', 'Cable Overhead Tricep Extension')],
+      groups: [{ id: 'arms-pair', type: 'superset', members: ['incline-db-curl', 'cable-overhead-tricep-extension'], rounds: 2, transitionSeconds: 15, restBetweenRoundsSeconds: 90 }] }] };
+  const r = parseTrainingFile(JSON.stringify(file), exercises, { sessions: [], cardio: [] });
+  expect(r.errors).toEqual([]);
+  const a = applyChoices(r, {}, 'replace');
+  S().importData(a.sessions, a.cardio, a.remove, a.rest, r.source);
+  S().startSession({ sessionId: S().sessions.find((x) => x.date === day)!.id });
+  const Workout = require('../app/workout').default;
+  render(<Workout />);
+  const { liveState } = require('../src/live');
+  const lock = () => liveState(S()).state;
+  // The curl's warm-up: the screen's numbers are saved on opening, so the Lock Screen has its weight.
+  expect(session().current).toBe('incline-db-curl');
+  expect([lock().setTag, lock().warm, lock().setLoad !== null]).toEqual(['W1', true, true]);
+  tap(/^Log warm-up$/);
+  // On to the extension's warm-up, with its weight on the Lock Screen too.
+  expect(session().current).toBe('cable-overhead-tricep-extension');
+  expect([lock().setTag, lock().warm, lock().setLoad !== null]).toEqual(['W1', true, true]);
+  tick();
+  tap(/^Log warm-up$/);
+  // Back to the curl for the first working set.
+  expect(session().current).toBe('incline-db-curl');
+  expect(screen.getAllByText(/Complete set 1/).length).toBeGreaterThan(0);
+  expect(lock().setTag).toBe('1/2');
+});
+
+test('numbers saved on opening stay automatic: a swap recalculates them, a number you set is kept', () => {
+  start('upper');
+  open(/Incline Dumbbell Curl/);
+  const at = entry('curl');
+  expect(draft('curl')!.auto).toBe(true);
+  const before = draft('curl')!.kg;
+  // Swapped to a barbell curl (as the Swap screen does: the entry keeps its key, the exercise changes).
+  act(() => { S().patchPlan(session().id, at, { exerciseId: 'barbell-curl' }); });
+  tick(1100);
+  expect(draft('curl')!.auto).toBe(true);
+  expect(draft('curl')!.kg).not.toBe(before);
+  // A number you set makes them yours: no longer recalculated.
+  fireEvent.press(screen.getAllByLabelText('3 reps in reserve')[0]);
+  expect(draft('curl')!.auto).toBeUndefined();
+  expect(draft('curl')!.rir).toBe(3);
 });

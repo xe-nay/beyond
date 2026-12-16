@@ -17,7 +17,7 @@ import { RestBar } from '../src/components/RestBar';
 import { Button, Card, Divider, Press, Row, Segmented, Stepper, T, thud } from '../src/components/ui';
 import { defaultAttachment, takesAttachment } from '../src/domain/attachments';
 import { bodyKg, bodyShare } from '../src/domain/bodyweight';
-import { e1rmWithRir, estimateOf, fatigueIndex, liveAim, previousInstanceSets, repDrop, rirToRpe, sessionLeft, setKg, startFor, straight, totalLoad, volumeLoad } from '../src/domain/calc';
+import { e1rmWithRir, estimateOf, fatigueIndex, liveAim, previousInstanceSets, repDrop, rirToRpe, sessionLeft, setKg, startFor, straight, totalLoad, volumeLoad, warmupAhead } from '../src/domain/calc';
 import { comparable, profileOf } from '../src/domain/equipment';
 import { dropFromPlan, keyOf, movePlan, ordinal, setsOf, STEP_LABEL, stepRowName, stepWeight, stopsAfter } from '../src/domain/steps';
 import { currentExercise } from '../src/components/WorkoutDock';
@@ -38,7 +38,7 @@ import { alpha, colors, radius, space, type } from '../src/theme';
 // in percent or the pause in seconds; workKg keeps the working weight to come back to.
 // A timed hold: seconds held, and when the hold timer was started (epoch ms, kept so a closed app resumes it).
 // rirUnknown: effort deliberately left unrated ("?"), logged as unknown, never as the plan's RIR.
-interface Draft { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; addRest?: number }
+interface Draft { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; addRest?: number; auto?: boolean }
 
 /** An error on the workout screen shows what happened, with Try again and Close; the workout is kept. */
 export { ErrorScreen as ErrorBoundary } from '../src/components/ErrorScreen';
@@ -48,13 +48,24 @@ export { ErrorScreen as ErrorBoundary } from '../src/components/ErrorScreen';
 const WARM_REST = 60;
 const LAST_WARM_REST = 90;
 
+/** The workout screen while a workout is open; back to where it was opened from once it is not. */
 export default function Workout() {
+  const router = useRouter();
+  const open = useStore((s) => s.sessions.some((x) => x.id === s.activeSession));
+  useEffect(() => {
+    if (!open) router.back();
+  }, [open]);
+  return open ? <WorkoutScreen /> : <View style={{ flex: 1, backgroundColor: colors.black }} />;
+}
+
+function WorkoutScreen() {
   useScreenOn('workout');
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const s = useStore();
-  const session = s.sessions.find((x) => x.id === s.activeSession);
+  // Shown only while the workout is open (Workout above).
+  const session = s.sessions.find((x) => x.id === s.activeSession)!;
   const history = useMemo(() => s.sessions.filter((x) => x.finishedAt), [s.sessions]);
   // The exercise open: where the workout was left (the session keeps it), else the next one to do.
   const [index, setIndex] = useState(() => {
@@ -80,17 +91,13 @@ export default function Workout() {
     const id = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => {
-    if (!session) router.back();
-  }, [session]);
   // The session keeps which exercise is open: the Lock Screen and the dock show it, a reopened workout starts on it.
-  const openEntry = session?.plan[Math.min(index, session.plan.length - 1)];
+  const openEntry = session.plan[Math.min(index, session.plan.length - 1)];
   const openKey = openEntry ? keyOf(openEntry) : undefined;
   useEffect(() => {
-    const x = useStore.getState().sessions.find((y) => y.id === session?.id);
+    const x = useStore.getState().sessions.find((y) => y.id === session.id);
     if (x && openKey && x.current !== openKey) s.patchSession(x.id, { current: openKey });
-  }, [openKey, session?.id]);
-  if (!session) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
+  }, [openKey, session.id]);
 
   const plan = session.plan;
   const idx = Math.min(index, plan.length - 1);
@@ -150,7 +157,7 @@ export default function Workout() {
   const drafts = session.drafts ?? {};
   const baseKg = fallbackKg();
   const firstWarm = planned && !doneWork.length && !warmLogged ? planned.warmups[0] : undefined;
-  const draft: Draft = (p && drafts[key]) ?? {
+  const computedDraft: Draft = {
     kg: firstWarm ? snap(baseKg * firstWarm.share) : baseKg,
     reps: firstWarm ? firstWarm.reps : prevAt(doneWork.length)?.reps ?? doneWork[doneWork.length - 1]?.reps ?? tgt?.maxReps ?? p?.maxReps ?? 10,
     // Warm-ups start at "5+" in reserve; rated lower, they feed the suggestion for the working sets.
@@ -163,6 +170,11 @@ export default function Workout() {
     // A timed hold starts from last time's seconds, else the bottom of the plan's range.
     ...(tgt?.hold ? { seconds: prevAt(doneWork.length)?.seconds ?? tgt.hold.minSeconds } : {}),
   };
+  // What the screen shows: the numbers you set, else the computed ones above. Computed numbers are also
+  // saved, marked automatic, so the Lock Screen and the dock show them; while automatic they follow the
+  // plan, a swap or a machine change, and the first number you change makes them yours.
+  const savedDraft = p ? drafts[key] : undefined;
+  const draft: Draft = savedDraft && !savedDraft.auto ? savedDraft : computedDraft;
   const holding = !!tgt?.hold && !draft.warmup && !draft.technique;
   // The working weight, also while a warm-up is being entered; the warm-ups ramp up to it.
   // Cable pulldowns and rows: the bar or handle, as last used for this exercise unless changed.
@@ -190,7 +202,16 @@ export default function Workout() {
     if (a.floor && kg <= workingKg) return null;
     return { ...a, kg, reps };
   })();
-  const setDraft = (patch: Partial<Draft>) => p && s.patchSession(session.id, { drafts: { ...useStore.getState().sessions.find((x) => x.id === session.id)?.drafts, [key]: { ...draft, ...patch } } });
+  const setDraft = (patch: Partial<Draft>) => p && s.patchSession(session.id, { drafts: { ...useStore.getState().sessions.find((x) => x.id === session.id)?.drafts, [key]: { ...draft, ...patch, auto: undefined } } });
+  // The computed numbers saved as automatic (see draft above): the Lock Screen and the dock read the saved
+  // ones, and before this a warm-up showed there without its weight.
+  const autoText = p && (!savedDraft || savedDraft.auto) ? JSON.stringify({ ...computedDraft, auto: true }) : null;
+  useEffect(() => {
+    if (!autoText) return;
+    const now = useStore.getState().sessions.find((x) => x.id === session.id);
+    if (!now || JSON.stringify(now.drafts?.[key]) === autoText) return;
+    s.patchSession(session.id, { drafts: { ...now.drafts, [key]: JSON.parse(autoText) } });
+  }, [autoText, key]);
   // Left and right as entered (one-sided exercises); the set keeps both, its load and reps the weaker side's.
   const split = draft.kgR !== undefined;
   const left = { kg: draft.kg, reps: draft.reps };
@@ -302,9 +323,19 @@ export default function Workout() {
       // Rests between warm-ups: as the plan writes them, else the app's defaults.
       const planned = p.warmups?.[warmLogged]?.rest;
       if (s.timer.autoStart) s.startRest(planned ?? (nextWarm ? WARM_REST : LAST_WARM_REST), p.exerciseId, session.id);
-      return setDraft(nextWarm
+      setDraft(nextWarm
         ? { kg: nextWarm.kg, reps: nextWarm.reps, rir: 5, rirUnknown: undefined, repsR: undefined, kgR: undefined, side: undefined }
         : { warmup: false, kg: draft.workKg ?? baseKg, reps: workReps, rir: null, rirUnknown: undefined, workKg: undefined, repsR: undefined, kgR: undefined, side: undefined });
+      // In a superset, giant set or circuit the warm-ups alternate like the sets: the next member with a
+      // warm-up left, then back to the first member with a working set left.
+      if (p.superset) {
+        const after = useStore.getState().sessions.find((x) => x.id === session.id)!;
+        const members = plan.map((x, i) => ({ x, i })).filter(({ x }) => x.superset === p.superset);
+        const order = [...members.filter(({ i }) => i > idx), ...members.filter(({ i }) => i <= idx)];
+        const to = order.find(({ i }) => warmupAhead(after, i, history)) ?? members.find(({ x, i }) => straight(setsOf(after, i)).length < x.sets);
+        if (to && to.i !== idx) setIndex(to.i);
+      }
+      return;
     }
     const index0 = doneWork.length; // this set's number, from 0
     // Coach rules from the plan: a suggestion to take or leave, never applied by itself.
@@ -521,10 +552,11 @@ export default function Workout() {
               const afterRound = roundRest(g, plan[finisher.i], round - 1);
               return (
                 <View style={styles.group}>
-                  <Row style={{ justifyContent: 'space-between' }}>
+                  {/* Name and round on one line, the rests under it: side by side they ran past the box. */}
+                  <View style={{ gap: 1 }}>
                     <T v="caption" color={colors.lime} style={{ fontWeight: '700' }}>{name} {groupLabel(plan, p.superset!)} · round {round} of {rounds}</T>
                     <T v="footnote" color={colors.faint}>{g?.transitionSeconds ? `${g.transitionSeconds} s between · ` : ''}{formatClock(afterRound)} after the round</T>
-                  </Row>
+                  </View>
                   <Row gap={4} style={{ alignItems: 'center' }}>
                     {members.map(({ x, i }, k) => {
                       const doneRound = doneOf(i) >= round;

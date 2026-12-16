@@ -8,6 +8,7 @@ import { Icon } from '../src/components/Icon';
 import { Press, Row, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
 import { fingerprint, substitutes } from '../src/domain/program';
+import { keyOf } from '../src/domain/steps';
 import { useStore } from '../src/store';
 import { alpha, colors, space } from '../src/theme';
 
@@ -53,6 +54,8 @@ export default function Swap() {
                 adjustments: [...(ses.adjustments ?? []), { at: new Date().toISOString(), rule: 'swap', exerciseId: e.id, text: `${e.name} → ${item.name}`, accepted: true }],
                 // Groups list plan keys; only older plans (no key) listed the exercise itself.
                 ...(ses.groups && !current.occurrence ? { groups: ses.groups.map((g) => ({ ...g, members: g.members.map((m) => (m === e.id ? item.id : m)) })) } : {}),
+                // The numbers being entered belonged to the old exercise: the new one starts from its own.
+                drafts: Object.fromEntries(Object.entries(ses.drafts ?? {}).filter(([k]) => k !== keyOf(current))),
               });
             }
             else s.updatePrescription(program!, day!, i, patch);

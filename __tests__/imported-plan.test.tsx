@@ -28,7 +28,7 @@ const tap = (text: RegExp | string) => { fireEvent.press(screen.getAllByText(tex
 const on = (date: string) => S().sessions.filter((x) => x.date === date && !x.finishedAt);
 const active = (): Session => S().sessions.find((x) => x.id === S().activeSession)!;
 const enter = (key: string, patch: Record<string, unknown>) => act(() => {
-  S().patchSession(active().id, { drafts: { ...active().drafts, [key]: { ...(active().drafts?.[key] ?? {}), ...patch } as never } });
+  S().patchSession(active().id, { drafts: { ...active().drafts, [key]: { ...(active().drafts?.[key] ?? {}), ...patch, auto: undefined } as never } });
 });
 
 function importFile(text: string) {
