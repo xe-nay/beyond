@@ -67,9 +67,15 @@ export const ease = {
   sheet: [0.32, 0.72, 0, 1] as const,
 };
 
-export function alpha(hex: string, a: number) {
-  const v = hex.replace('#', '');
-  return `rgba(${parseInt(v.slice(0, 2), 16)}, ${parseInt(v.slice(2, 4), 16)}, ${parseInt(v.slice(4, 6), 16)}, ${a})`;
+export function alpha(color: string, a: number) {
+  // Any colour the theme uses: #RGB, #RRGGBB, #RRGGBBAA, rgb() or rgba() (its own opacity is replaced).
+  // A colour it cannot read is returned as it is: a NaN in a colour stops the screen on the phone (the
+  // superset strip did that with the theme's grey).
+  const fn = color.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  let v = color.startsWith('#') ? color.slice(1) : '';
+  if (v.length === 3) v = v.split('').map((c) => c + c).join('');
+  const rgb = fn ? [fn[1], fn[2], fn[3]].map(Number) : /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v) ? [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)) : null;
+  return rgb ? `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})` : color;
 }
 
 /** "1 set", "3 sets". */

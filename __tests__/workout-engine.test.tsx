@@ -181,6 +181,8 @@ test('superset: the transition after the first member, the round rest after the 
   // The group shows as one strip: its members in order, the round, the transition and the round rest.
   expect(screen.getAllByText(/^Superset \w+ · round 1 of \d+$/).length).toBe(1);
   expect(screen.getAllByText(/15 s between · 1:30 after the round/).length).toBe(1);
+  // No NaN anywhere on screen (a colour or size with NaN stops the screen on the phone, not here).
+  expect(JSON.stringify(screen.toJSON())).not.toMatch(/NaN/);
   enter('curl', { kg: 10, reps: 11, rir: 1, warmup: false });
   tap(/Complete set 1/);
   // On to the pushdown after its 15 s transition.

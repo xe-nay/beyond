@@ -756,7 +756,7 @@ export default function Workout() {
                       // set's weight (a drop reads as a staircase), and three stat tiles: reps, RIR, pause.
                       const setKgNow = set ? set.loadKg : w0;
                       const nothingLighter = cards[0]?.state === 'live' && cards[0].e.kind === 'drop' && lastDone <= draft.kg;
-                      const tintOf = (state: 'live' | 'locked' | 'next') => (state === 'live' ? colors.cyan : state === 'next' ? colors.amber : colors.steel); // hex: alpha() needs it
+                      const tintOf = (state: 'live' | 'locked' | 'next') => (state === 'live' ? colors.cyan : state === 'next' ? colors.amber : colors.steel);
                       const nodes = plan.filter((e, k) => !e.series || k === 0 || plan[k - 1].series?.id !== e.series.id);
                       return (
                         <View style={styles.chainWrap}>
