@@ -1,5 +1,6 @@
-// The day's nutrition as a card that turns over. Front: energy, then where the calories came from (each
-// macro's grams, calories and share). Back: the micronutrients against their daily values, a few per page;
+// The day's nutrition as a card that turns over. Front: one ring for the calories against the goal, split
+// by where they came from, with each macro beside it (share, grams against the goal, calories) and what is
+// left or over. Back: the micronutrients against their daily values, a few per page;
 // swipe sideways through the pages. Tap the card to turn it; hold the front to change the goals.
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
@@ -12,16 +13,18 @@ import { formatMicro, MICRO, type MicroUnit } from '../domain/micros';
 import { innerSwipe, releaseInner } from '../swipeGuard';
 import type { Nutrients, NutritionTargets } from '../domain/types';
 import { alpha, colors, radius, space, type } from '../theme';
-import { MacroDonut, MacroEnergy } from './Nutrition';
+import { EnergyRing, MacroColumn } from './Nutrition';
 import { PageDots, Press, Row, T } from './ui';
 
 type Line = { label: string; value: number; unit: MicroUnit | 'g'; dv: number | null; limit?: boolean };
+// At most five rows a page, so the micros stay about as tall as the front.
 const PAGES: { title: string; keys: string[] }[] = [
   { title: 'Fats, sugar, fibre', keys: ['fiber', 'sugar', 'satFat', 'cholesterol', 'omega3'] },
   { title: 'Minerals', keys: ['sodium', 'potassium', 'calcium', 'magnesium', 'iron'] },
   { title: 'Minerals', keys: ['zinc', 'phosphorus', 'selenium', 'iodine'] },
   { title: 'Vitamins', keys: ['vitaminA', 'vitaminC', 'vitaminD', 'vitaminE', 'vitaminK'] },
-  { title: 'Vitamins B', keys: ['b1', 'b2', 'b3', 'b6', 'folate', 'b12'] },
+  { title: 'Vitamins B', keys: ['b1', 'b2', 'b3'] },
+  { title: 'Vitamins B', keys: ['b6', 'folate', 'b12'] },
   { title: 'Other', keys: ['caffeine', 'creatine'] },
 ];
 // Label values that live on the main nutrient record, with FDA daily values (sugar and saturated fat are limits).
@@ -87,17 +90,18 @@ export function NutritionCard({ n, targets, onPress }: { n: Nutrients; targets: 
       <View style={{ height }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         <Animated.View style={[styles.face, front]} pointerEvents={back ? 'none' : 'auto'}>
           {/* Held, not tapped, so scrolling past the card never opens the goals. */}
-          <Press onPress={flip} onLongPress={onPress && (() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onPress(); })} haptic={false} label="Hold to change your daily goals" style={{ flex: 1 }}>
+          <Press onPress={flip} onLongPress={onPress && (() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onPress(); })} haptic={false} label={`${Math.round(n.kcal)} of ${targets.kcal} kcal, ${Math.round(Math.abs(left))} ${left >= 0 ? 'left' : 'over'}. Protein ${Math.round(n.protein)} grams, carbs ${Math.round(n.carbs)}, fat ${Math.round(n.fat)}. Tap for micros${onPress ? ', hold to change your daily goals' : ''}`} style={{ flex: 1 }}>
             <View style={{ gap: space.lg }} onLayout={(e) => setFrontH(e.nativeEvent.layout.height)}>
-              <Row gap={space.xl}>
-                <MacroDonut n={n} size={120} label={`of ${targets.kcal}`} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <T v="caption" color={colors.faint}>{left >= 0 ? 'Remaining' : 'Over'}</T>
-                  <T v="title" color={left >= 0 ? colors.lime : colors.amber} style={type.num}>{Math.abs(left)} kcal</T>
-                </View>
+              <Row gap={space.lg} style={{ alignItems: 'center' }}>
+                <EnergyRing n={n} goal={targets.kcal} size={136} />
+                <MacroColumn n={n} targets={targets} />
               </Row>
-              <MacroEnergy n={n} targets={targets} />
-              <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>Tap for micros{onPress ? ' · hold to change goals' : ''}</T>
+              <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 4, columnGap: space.sm }}>
+                <T v="footnote" color={colors.dim} style={type.num}>
+                  <T v="headline" style={type.num}>{Math.round(Math.abs(left))}</T> kcal {left >= 0 ? 'left' : 'over'}
+                </T>
+                <T v="footnote" color={colors.faint}>Tap for micros{onPress ? ' · hold for goals' : ''}</T>
+              </Row>
             </View>
           </Press>
         </Animated.View>

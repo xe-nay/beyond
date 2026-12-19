@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Line } from 'react-native-svg';
 
 import { percents } from '../domain/foodDay';
 import { macroEnergy, macroSplit } from '../domain/nutrition';
@@ -102,10 +102,52 @@ export function MacroLegend({ n, targets }: { n: Nutrients; targets?: { protein:
 }
 
 /**
- * Where the calories came from: one bar split by the energy of protein, carbs and fat (4 / 4 / 9 kcal per
- * gram), then each macro's grams against its goal, the calories it gave and its share.
+ * The day's energy as one ring: a full turn is the goal, or what was eaten when that is more. The filled
+ * part is split by the energy of protein, carbs and fat (4 / 4 / 9 kcal per gram); past the goal a tick
+ * marks where the goal was reached. The calories eaten sit in the middle.
  */
-export function MacroEnergy({ n, targets }: { n: Nutrients; targets: { protein: number; carbs: number; fat: number } }) {
+export function EnergyRing({ n, goal, size = 140 }: { n: Nutrients; goal: number; size?: number }) {
+  const split = macroSplit(n);
+  const stroke = 14;
+  const scale = Math.max(goal, n.kcal, 1);
+  const filled = n.protein + n.carbs + n.fat === 0 ? 0 : n.kcal / scale;
+  const p = filled * split.protein, c = filled * split.carbs, f = filled * split.fat;
+  const over = goal > 0 && n.kcal > goal;
+  // The goal's place on the ring, as an angle from the top, clockwise; the tick spans the ring's width and
+  // no more, so the drawing never clips it.
+  const a = ((goal / scale) * 360 - 90) * (Math.PI / 180);
+  const r = (size - stroke) / 2, o = size / 2;
+  const tick = (d: number) => ({ x1: o + (r - stroke / 2 - d) * Math.cos(a), y1: o + (r - stroke / 2 - d) * Math.sin(a), x2: o + (r + stroke / 2 + d) * Math.cos(a), y2: o + (r + stroke / 2 + d) * Math.sin(a) });
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
+      accessibilityLabel={`${Math.round(n.kcal)} of ${goal} kcal`}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle cx={o} cy={o} r={r} stroke={colors.surface3} strokeWidth={stroke} fill="none" />
+        {filled > 0 && (
+          <>
+            <Arc size={size} stroke={stroke} start={0} length={p} color={colors.protein} />
+            <Arc size={size} stroke={stroke} start={p} length={c} color={colors.carbs} />
+            <Arc size={size} stroke={stroke} start={p + c} length={f} color={colors.fat} />
+          </>
+        )}
+        {over && (
+          <>
+            <Line {...tick(0)} stroke={colors.surface} strokeWidth={6} />
+            <Line {...tick(0)} stroke={colors.text} strokeWidth={2.5} />
+          </>
+        )}
+      </Svg>
+      <CountUp value={n.kcal} style={[type.big, { color: colors.text, fontSize: digitSize(n.kcal, size - stroke * 2 - 24), lineHeight: undefined }]} />
+      <T v="caption" color={colors.faint} numberOfLines={1}>of {goal}</T>
+    </View>
+  );
+}
+
+/**
+ * Each macro beside the ring: its share of the calories, its grams against the goal (with a bar), and the
+ * calories it gave. Shares add up to 100.
+ */
+export function MacroColumn({ n, targets }: { n: Nutrients; targets: { protein: number; carbs: number; fat: number } }) {
   const e = macroEnergy(n);
   const pct = percents([e.protein, e.carbs, e.fat]);
   const items: [string, number, number, string, number, number][] = [
@@ -113,27 +155,23 @@ export function MacroEnergy({ n, targets }: { n: Nutrients; targets: { protein: 
     ['Carbs', n.carbs, e.carbs, colors.carbs, targets.carbs, pct[1]],
     ['Fat', n.fat, e.fat, colors.fat, targets.fat, pct[2]],
   ];
-  const empty = e.protein + e.carbs + e.fat <= 0;
   return (
-    <View style={{ gap: 10 }}>
-      <T v="caption" color={colors.faint}>Where the calories came from</T>
-      <View style={{ flexDirection: 'row', gap: 2, height: 10 }} accessibilityLabel={empty ? 'Nothing eaten yet' : items.map(([k, , kc, , , p]) => `${k} ${Math.round(kc)} kcal, ${p}%`).join('; ')}>
-        {empty ? <View style={{ flex: 1, borderRadius: 4, backgroundColor: colors.surface3 }} /> : items.filter(([, , kc]) => kc > 0).map(([k, , kc, c], i, all) => (
-          <View key={k} style={{ flex: kc, backgroundColor: c, borderTopLeftRadius: i === 0 ? 4 : 0, borderBottomLeftRadius: i === 0 ? 4 : 0, borderTopRightRadius: i === all.length - 1 ? 4 : 0, borderBottomRightRadius: i === all.length - 1 ? 4 : 0 }} />
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {items.map(([k, g, kc, c, t, p]) => (
-          <View key={k} style={{ flex: 1, gap: 3 }}>
-            <Row gap={6}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} /><T v="footnote" color={colors.dim}>{k}</T></Row>
+    <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
+      {items.map(([k, g, kc, c, t, p]) => (
+        <View key={k} style={{ gap: 3 }} accessibilityLabel={`${k} ${Math.round(g)} of ${t} grams, ${Math.round(kc)} kcal, ${p}% of the calories`}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Row gap={6} style={{ flexShrink: 1 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} /><T v="footnote" color={colors.dim} numberOfLines={1}>{k}</T></Row>
+            <T v="footnote" color={colors.dim} style={type.num}>{p}%</T>
+          </Row>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6 }}>
             <T v="headline" style={type.num}>{Math.round(g)}<T v="footnote" color={colors.faint}> / {t} g</T></T>
-            <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' }}>
-              <View style={{ height: 4, borderRadius: 2, backgroundColor: c, width: `${t > 0 ? Math.min(100, (g / t) * 100) : 0}%` }} />
-            </View>
-            <T v="footnote" style={type.num}>{Math.round(kc)} kcal<T v="footnote" color={colors.faint}> · {p}%</T></T>
+            <T v="footnote" color={colors.dim} style={type.num}>{Math.round(kc)} kcal</T>
+          </Row>
+          <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' }}>
+            <View style={{ height: 4, borderRadius: 2, backgroundColor: c, width: `${t > 0 ? Math.min(100, (g / t) * 100) : 0}%` }} />
           </View>
-        ))}
-      </View>
+        </View>
+      ))}
     </View>
   );
 }

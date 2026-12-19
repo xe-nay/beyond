@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -7,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../src/components/Icon';
 import { chrome } from '../src/components/overlayChrome';
 import { PrivacyGate } from '../src/components/PrivacyGate';
+import { ZoomPhoto } from '../src/components/ZoomPhoto';
 import { Press, T } from '../src/components/ui';
 import { allViews, poseName } from '../src/domain/bodyStudio';
 import { dayLabel } from '../src/meals';
@@ -16,7 +16,8 @@ import { colors, radius, space } from '../src/theme';
 
 /**
  * Every progress photo full screen, newest first: swipe left and right, one at a time, opened at the photo
- * that was tapped (`view`). Behind the same Face ID lock as the rest of Body Studio.
+ * that was tapped (`view`). Pinch or double-tap a photo to zoom in; paging waits while it is zoomed.
+ * Behind the same Face ID lock as the rest of Body Studio.
  */
 export default function PhotoViewer() {
   const router = useRouter();
@@ -27,6 +28,7 @@ export default function PhotoViewer() {
   const photos = useMemo(() => allViews(s.body, s.photoSessions, s.photoAssets).filter((v) => photoExists(v.asset.path)), [s.body, s.photoSessions, s.photoAssets]);
   const first = Math.max(0, photos.findIndex((v) => v.view.id === view));
   const [index, setIndex] = useState(first);
+  const [zoomed, setZoomed] = useState(false);
   const list = useRef<FlatList>(null);
   const shown = photos[index];
 
@@ -40,13 +42,14 @@ export default function PhotoViewer() {
             keyExtractor={(v) => v.view.id}
             horizontal
             pagingEnabled
+            scrollEnabled={!zoomed}
             showsHorizontalScrollIndicator={false}
             initialScrollIndex={first}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-            onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-            renderItem={({ item }) => (
+            onMomentumScrollEnd={(e) => { setIndex(Math.round(e.nativeEvent.contentOffset.x / width)); setZoomed(false); }}
+            renderItem={({ item, index: i }) => (
               <View style={{ width, height, justifyContent: 'center' }}>
-                <Image source={photoUri(item.asset.path)} style={{ width, height: height - insets.top - insets.bottom - 140 }} contentFit="contain" accessibilityLabel={`${poseName(item.view.pose)}, ${dayLabel(item.date)}`} />
+                <ZoomPhoto uri={photoUri(item.asset.path)} width={width} height={height - insets.top - insets.bottom - 140} active={i === index} onZoom={(z) => i === index && setZoomed(z)} label={`${poseName(item.view.pose)}, ${dayLabel(item.date)}`} />
               </View>
             )}
           />
@@ -67,11 +70,11 @@ export default function PhotoViewer() {
         </View>
         {photos.length > 1 && (
           <View style={[styles.bottom, { bottom: insets.bottom + space.lg }]}>
-            <Press onPress={() => { const i = Math.max(0, index - 1); list.current?.scrollToIndex({ index: i }); setIndex(i); }} disabled={index === 0} style={chrome.round} label="Newer photo">
+            <Press onPress={() => { const i = Math.max(0, index - 1); list.current?.scrollToIndex({ index: i }); setIndex(i); setZoomed(false); }} disabled={index === 0} style={chrome.round} label="Newer photo">
               <Icon name="chevron.left" size={16} color={index === 0 ? colors.faint : colors.text} />
             </Press>
-            <T v="footnote" color={colors.dim}>Swipe to see each photo</T>
-            <Press onPress={() => { const i = Math.min(photos.length - 1, index + 1); list.current?.scrollToIndex({ index: i }); setIndex(i); }} disabled={index === photos.length - 1} style={chrome.round} label="Older photo">
+            <T v="footnote" color={colors.dim}>{zoomed ? 'Double-tap to zoom out' : 'Swipe · pinch to zoom'}</T>
+            <Press onPress={() => { const i = Math.min(photos.length - 1, index + 1); list.current?.scrollToIndex({ index: i }); setIndex(i); setZoomed(false); }} disabled={index === photos.length - 1} style={chrome.round} label="Older photo">
               <Icon name="chevron.right" size={16} color={index === photos.length - 1 ? colors.faint : colors.text} />
             </Press>
           </View>
