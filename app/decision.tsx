@@ -9,7 +9,7 @@ import { Icon } from '../src/components/Icon';
 import { Button, Card, Chip, Press, Row, T } from '../src/components/ui';
 import { groupsOf, readDecision, type DecisionPreview, type GroupKey } from '../src/domain/decision';
 import { readUri } from '../src/storage';
-import { latestWeight, today, useStore } from '../src/store';
+import { foodDaysOf, latestWeight, today, useStore } from '../src/store';
 import { alpha, colors, radius, space } from '../src/theme';
 
 const LABEL: Record<GroupKey, string> = { training: 'Training plan', nutrition: 'Food targets', reminders: 'Reminders' };
@@ -27,7 +27,7 @@ export default function Decision() {
   // As in your own food review: an illness in the last two weeks holds any food change.
   const [ill, setIll] = useState<boolean | null>(null);
   const read = (text: string) => {
-    const x = readDecision(text, exercises, { sessions: s.sessions, planFiles: s.planFiles, targets: s.targets, exports: s.coachExports, receipts: s.decisionIds.map((id) => ({ id })), lastReviewAt: s.nutritionPrefs.lastReviewAt, weightKg: latestWeight(s), today: today(), food: { entries: s.entries, complete: s.foodDays, body: s.body, bandPct: s.nutritionPrefs.bandPct } });
+    const x = readDecision(text, exercises, { sessions: s.sessions, planFiles: s.planFiles, targets: s.targets, exports: s.coachExports, receipts: s.decisionIds.map((id) => ({ id })), lastReviewAt: s.nutritionPrefs.lastReviewAt, weightKg: latestWeight(s), today: today(), food: { entries: s.entries, complete: foodDaysOf(s), body: s.body, bandPct: s.nutritionPrefs.bandPct } });
     setD(x);
     setPick(groupsOf(x));
     setResult(null);

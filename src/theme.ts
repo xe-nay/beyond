@@ -25,6 +25,12 @@ export const colors = {
   steel: '#8E96A8',
 };
 
+// The meals in the order of the day, one violet from light (morning) to deep (night): an ordinal scale checked
+// for steady steps and contrast on the card surface. Macros keep cyan, lime and amber.
+export const mealTint = { breakfast: '#E4DAFF', lunch: '#B8A2FF', snack: '#8E6CF6', dinner: '#6A47DB' } as const;
+/** Text on a meal's colour: dark on the two light ones, white on the two deep ones. */
+export const mealInk = { breakfast: '#140F2B', lunch: '#140F2B', snack: '#FFFFFF', dinner: '#FFFFFF' } as const;
+
 export const radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 32 };
 

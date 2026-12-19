@@ -4,11 +4,12 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Icon } from '../../src/components/Icon';
+import { WhenPanel } from '../../src/components/WhenPanel';
 import { MacroDonut, MacroLegend, NutriScore } from '../../src/components/Nutrition';
-import { Button, Chip, Divider, Press, Row, Segmented, Stepper, T, tap } from '../../src/components/ui';
+import { Button, Chip, Divider, Press, Row, Segmented, T, tap } from '../../src/components/ui';
 import { scale, servingOf } from '../../src/domain/nutrition';
 import type { Meal } from '../../src/domain/types';
-import { dayLabel, MEALS, mealNow } from '../../src/meals';
+import { MEALS, mealNow } from '../../src/meals';
 import { clock, isPlanned, today, useStore } from '../../src/store';
 import { alpha, colors, radius, space, type } from '../../src/theme';
 
@@ -34,18 +35,11 @@ export default function FoodSheet() {
   const [meal, setMeal] = useState<Meal>((entry?.meal ?? (params.meal as Meal)) || sticky || mealNow());
   const [mealPicked, setMealPicked] = useState(!!entry || !!params.meal || !!sticky);
   const [time, setTime] = useState(entry?.time ?? clock());
-  const [when, setWhen] = useState(false);
-  const [h, m] = time.split(':').map(Number);
   const pad = (v: number) => String(v).padStart(2, '0');
   // The meal follows the time until one is picked by hand.
   const setClock = (hh: number, mm: number) => {
     setTime(`${pad(hh)}:${pad(mm)}`);
     if (!mealPicked) setMeal(hh < 11 ? 'breakfast' : hh < 15 ? 'lunch' : hh < 18 ? 'snack' : 'dinner');
-  };
-  const shiftDay = (d: number) => {
-    const x = new Date(`${date}T12:00:00`);
-    x.setDate(x.getDate() + d);
-    setDate(today(x));
   };
   const planned = isPlanned({ date, time });
   const amount = mode === 'serving' && serving ? servings * serving : grams;
@@ -66,7 +60,8 @@ export default function FoodSheet() {
 
   const save = () => {
     if (entry) s.deleteEntry(entry.id);
-    s.logFood(food, Math.round(amount * 10) / 10, meal, date, n, time);
+    // A food of a logged meal stays in that meal's block when changed.
+    s.logFood(food, Math.round(amount * 10) / 10, meal, date, n, time, entry?.from ? { group: entry.group, from: entry.from, loggedAt: entry.loggedAt } : undefined);
     if (mealPicked && !entry) s.set({ mealPick: { date, meal } });
     router.back();
   };
@@ -165,32 +160,7 @@ export default function FoodSheet() {
         </Row>
 
         {/* When it was eaten, or when it is planned */}
-        <View style={styles.panel}>
-          <Press onPress={() => setWhen(!when)} haptic={false}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Row gap={space.sm}>
-                <Icon name="clock" size={16} color={planned ? colors.amber : colors.cyan} />
-                <T v="headline">{dayLabel(date)} · {time}</T>
-              </Row>
-              <T v="footnote" color={planned ? colors.amber : colors.faint}>{planned ? 'Planned meal' : 'Eaten'}</T>
-            </Row>
-          </Press>
-          {when && (
-            <View style={{ gap: space.md }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Press onPress={() => shiftDay(-1)} style={styles.step}><Icon name="chevron.left" size={16} /></Press>
-                <T v="headline">{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</T>
-                <Press onPress={() => shiftDay(1)} style={styles.step}><Icon name="chevron.right" size={16} /></Press>
-              </Row>
-              <Row>
-                <Stepper label="Hour" value={h} onChange={(v) => setClock(v, m)} min={0} max={23} format={pad} />
-                <Stepper label="Minute" value={m} onChange={(v) => setClock(h, v)} step={5} min={0} max={55} format={pad} />
-              </Row>
-              <Chip label="Now" onPress={() => { const d = new Date(); setDate(today(d)); setClock(d.getHours(), d.getMinutes()); }} />
-              {planned && <T v="footnote" color={colors.dim}>Counted once its time comes; you get a reminder then.</T>}
-            </View>
-          )}
-        </View>
+        <WhenPanel date={date} time={time} onChange={(d, t) => { setDate(d); const [hh, mm] = t.split(':').map(Number); setClock(hh, mm); }} />
 
         <Button kind="lime" icon={entry ? 'checkmark' : planned ? 'clock' : 'plus'} title={entry ? 'Update' : planned ? `Plan ${n.kcal} kcal` : `Add ${n.kcal} kcal`} onPress={save} />
         {entry && <Button kind="danger" icon="trash" title="Remove from diary" onPress={() => { s.deleteEntry(entry.id); router.back(); }} />}

@@ -126,9 +126,12 @@ export const sum = (list: Nutrients[]): Nutrients =>
     micro: addMicros(a.micro, b.micro),
   }), { kcal: 0, protein: 0, carbs: 0, fat: 0 } as Nutrients);
 
-/** Share of energy from each macro (4/4/9 kcal per gram). */
+/** The energy of each macro, in kcal (4 / 4 / 9 kcal per gram). */
+export const macroEnergy = (n: Pick<Nutrients, 'protein' | 'carbs' | 'fat'>) => ({ protein: n.protein * 4, carbs: n.carbs * 4, fat: n.fat * 9 });
+
+/** Share of energy from each macro. */
 export function macroSplit(n: Nutrients) {
-  const p = n.protein * 4, c = n.carbs * 4, f = n.fat * 9;
+  const { protein: p, carbs: c, fat: f } = macroEnergy(n);
   const t = p + c + f || 1;
   return { protein: p / t, carbs: c / t, fat: f / t };
 }
@@ -184,8 +187,10 @@ export function servingOf(food: Pick<Food, 'servingSize' | 'servingLabel' | 'myS
 export function mealItem(e: FoodEntry, food?: Food): MealItem {
   const back = (v: number | null | undefined) => (v === null || v === undefined || e.amount <= 0 ? v ?? null : Math.round((v * 100 / e.amount) * 100) / 100);
   const per100: Nutrients = food?.per100 ?? {
-    kcal: Math.round(e.amount > 0 ? (e.nutrients.kcal * 100) / e.amount : 0), protein: back(e.nutrients.protein) ?? 0, carbs: back(e.nutrients.carbs) ?? 0, fat: back(e.nutrients.fat) ?? 0,
+    // Kept to two decimals (not whole kcal), so the same amount logged again gives back the same calories.
+    kcal: e.amount > 0 ? Math.round(((e.nutrients.kcal * 100) / e.amount) * 100) / 100 : 0, protein: back(e.nutrients.protein) ?? 0, carbs: back(e.nutrients.carbs) ?? 0, fat: back(e.nutrients.fat) ?? 0,
     sugar: back(e.nutrients.sugar), fiber: back(e.nutrients.fiber), salt: back(e.nutrients.salt), satFat: back(e.nutrients.satFat),
+    micro: e.amount > 0 ? scaleMicros(e.nutrients.micro, 100 / e.amount) : undefined,
   };
   return { foodId: e.foodId, name: e.name, brand: e.brand, image: e.image, basis: e.basis, amount: e.amount, per100 };
 }

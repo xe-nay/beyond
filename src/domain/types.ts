@@ -453,6 +453,8 @@ export interface FoodEntry {
   time?: string; // "HH:MM" when it was eaten, or will be: a later time is a planned meal
   /** Logged as part of a saved meal: its name. */
   from?: string;
+  /** The foods of one saved-meal log share this id (they show, move and go together); older logs have none. */
+  group?: string;
 }
 
 /** One food of a saved meal: the amount it was saved with and its values per 100 g/ml (kept, so the meal outlives the food). */

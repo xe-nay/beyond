@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { byId } from './catalog';
 import { bodyKg, fillBodyKg, refillBodyKg } from './domain/bodyweight';
 import { scale, sum } from './domain/nutrition';
+import { completeDays } from './domain/energy';
 import { generateProgram, TEMPLATES } from './domain/program';
 import { doseNutrients, formatDose } from './domain/supplements';
 import { applyBlock, releaseBlock } from './domain/mesocycle';
@@ -84,7 +85,7 @@ interface Data {
   photoSessions: PhotoSession[];
   photoAssets: PhotoAsset[];
   bodyPrefs: BodyPrefs;
-  /** Food days the person confirmed complete (a day not here is partial or missing, never zero). */
+  /** Days confirmed complete by hand before days completed themselves; no longer written or read (see foodDaysOf). */
   foodDays: Record<string, boolean>;
   nutritionPrefs: NutritionPrefs;
   /** When each coach export was made (its exportedAt): a decision file must be based on one of them. */
@@ -173,8 +174,6 @@ interface Actions {
   applyDecision(d: DecisionPreview, groups: GroupKey[]): string | null;
   /** Undoes a decision while what it changed is still as it left it. */
   undoDecision(id: string): boolean;
-  /** Confirms a food day complete (or reopens it). Only confirmed days count in intake means. */
-  setDayComplete(date: string, complete: boolean): void;
   useTemplate(templateId: string, period?: Period): void;
   generate(period?: Period): void;
   /** Removes workouts planned (not started) between two dates, for a new program to take over. */
@@ -235,14 +234,20 @@ interface Actions {
   toggleFavorite(id: string): void;
   /** Removes a food from the library; meals already logged keep their own name and nutrients. */
   deleteFood(id: string): void;
-  logFood(food: Food, amount: number, meal: Meal, date: string, nutrients: FoodEntry['nutrients'], time?: string): void;
+  /** Logs a food; keep carries an edited entry's place in a logged meal (its group, meal name and moment). */
+  logFood(food: Food, amount: number, meal: Meal, date: string, nutrients: FoodEntry['nutrients'], time?: string, keep?: Pick<FoodEntry, 'group' | 'from' | 'loggedAt'>): void;
   deleteEntry(id: string): void;
+  /** Removes several foods at once: a whole meal logged from a saved meal. */
+  deleteEntries(ids: string[]): void;
   /** Sets (or with null removes) a food's own serving, kept for every later log. */
   setServing(foodId: string, serving: { size: number; label: string | null } | null): void;
   saveMeal(m: SavedMeal): void;
   deleteMeal(id: string): void;
-  /** Logs a saved meal's foods (at the amounts given, the saved ones by default) into one meal of a day. */
-  logMeal(m: SavedMeal, items: MealItem[], meal: Meal, date: string, time?: string): void;
+  /**
+   * Logs a saved meal's foods (at the amounts given, the saved ones by default) into one meal of a day, as one
+   * group. With replace, those entries go first: a logged meal changed (amounts, time, meal) in one step.
+   */
+  logMeal(m: Pick<SavedMeal, 'id' | 'name'>, items: MealItem[], meal: Meal, date: string, time?: string, replace?: string[]): void;
   saveSupplement(x: Supplement): void;
   deleteSupplement(id: string): void;
   /** Ticks or unticks a supplement as taken on a date. */
@@ -429,14 +434,6 @@ export const useStore = create<State>((set, get) => ({
     }));
     return true;
   },
-  setDayComplete(date, complete) {
-    set((s) => {
-      const foodDays = { ...s.foodDays };
-      if (complete) foodDays[date] = true; else delete foodDays[date];
-      return { foodDays };
-    });
-  },
-
   useTemplate(templateId, period) {
     const t = TEMPLATES.find((x) => x.id === templateId)!;
     const profile = { ...get().profile, ...t.profile };
@@ -639,12 +636,13 @@ export const useStore = create<State>((set, get) => ({
   saveFood(food) { set((s) => ({ foods: { ...s.foods, [food.id]: { ...s.foods[food.id], ...food, favorite: s.foods[food.id]?.favorite ?? food.favorite } } })); },
   deleteFood(id) { set((s) => { const foods = { ...s.foods }; delete foods[id]; return { foods }; }); },
   toggleFavorite(id) { set((s) => (s.foods[id] ? { foods: { ...s.foods, [id]: { ...s.foods[id], favorite: !s.foods[id].favorite } } } : {})); },
-  logFood(food, amount, meal, date, nutrients, time = clock()) {
+  logFood(food, amount, meal, date, nutrients, time = clock(), keep) {
     get().saveFood({ ...food, lastUsed: new Date().toISOString() });
-    const entry: FoodEntry = { id: uid(), date, meal, foodId: food.id, name: food.name, brand: food.brand, image: food.image, amount, basis: food.basis, nutrients, loggedAt: new Date().toISOString(), time };
+    const entry: FoodEntry = { id: uid(), date, meal, foodId: food.id, name: food.name, brand: food.brand, image: food.image, amount, basis: food.basis, nutrients, loggedAt: keep?.loggedAt ?? new Date().toISOString(), time, ...(keep?.from ? { from: keep.from } : {}), ...(keep?.group ? { group: keep.group } : {}) };
     set((s) => ({ entries: [...s.entries, entry] }));
   },
   deleteEntry(id) { set((s) => ({ entries: s.entries.filter((e) => e.id !== id) })); },
+  deleteEntries(ids) { const out = new Set(ids); set((s) => ({ entries: s.entries.filter((e) => !out.has(e.id)) })); },
   setServing(foodId, serving) {
     set((s) => {
       const f = s.foods[foodId];
@@ -655,16 +653,18 @@ export const useStore = create<State>((set, get) => ({
   },
   saveMeal(m) { set((s) => ({ savedMeals: [...s.savedMeals.filter((x) => x.id !== m.id), m] })); },
   deleteMeal(id) { set((s) => ({ savedMeals: s.savedMeals.filter((x) => x.id !== id) })); },
-  logMeal(m, items, meal, date, time = clock()) {
+  logMeal(m, items, meal, date, time = clock(), replace = []) {
     const at = new Date().toISOString();
+    const group = uid();
+    const out = new Set(replace);
     const add: FoodEntry[] = items.filter((x) => x.amount > 0).map((x) => ({
       id: uid(), date, meal, foodId: x.foodId, name: x.name, brand: x.brand, image: x.image, amount: Math.round(x.amount * 10) / 10, basis: x.basis,
-      nutrients: scale(x.per100, x.amount), loggedAt: at, time, from: m.name,
+      nutrients: scale(x.per100, x.amount), loggedAt: at, time, from: m.name, group,
     }));
     set((s) => {
       const foods = { ...s.foods };
       for (const x of items) if (foods[x.foodId]) foods[x.foodId] = { ...foods[x.foodId], lastUsed: at };
-      return { entries: [...s.entries, ...add], foods, savedMeals: s.savedMeals.map((x) => (x.id === m.id ? { ...x, lastUsed: at } : x)) };
+      return { entries: [...s.entries.filter((e) => !out.has(e.id)), ...add], foods, savedMeals: s.savedMeals.map((x) => (x.id === m.id ? { ...x, lastUsed: at } : x)) };
     });
   },
   saveSupplement(x) {
@@ -896,6 +896,8 @@ export const eatenOn = (s: Data, date: string) =>
     ...s.intakes.filter((i) => i.date === date).map((i) => intakeNutrients(s, i)).filter((n): n is NonNullable<typeof n> => !!n),
   ]);
 export const finished = (s: State) => s.sessions.filter((x) => x.finishedAt);
+/** The days that count as complete: every past day with food logged (a day completes itself once it is over). */
+export const foodDaysOf = (s: Pick<Data, 'entries'>) => completeDays(s.entries, today());
 export const latestWeight = (s: State) => [...s.body].reverse().find((b) => b.weightKg)?.weightKg ?? null;
 
 /** Seconds left on the rest timer now (0 when none is running). */

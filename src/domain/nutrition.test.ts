@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays } from './dates.ts';
-import { energyReview, intakeMean, looksComplete, macroKcal, nutrientDay, upperStatus } from './energy.ts';
+import { completeDays, energyReview, intakeMean, macroKcal, nutrientDay, upperStatus } from './energy.ts';
 import { intakeFor, referenceOf } from './references.ts';
 import type { BodyEntry, FoodEntry, Intake } from './types.ts';
 
@@ -19,8 +19,16 @@ test('FOOD-01: 14 days with 3 incomplete: the mean uses the 11 confirmed days; g
   assert.equal(w.partial, 3);
   assert.equal(w.mean!.kcal, 3000, 'partial days are left out, not averaged in');
   assert.equal(intakeMean([], {}, days[0], T).mean, null);
-  assert.equal(looksComplete(T, [food(T, 1, 'breakfast'), food(T, 1, 'lunch'), food(T, 1, 'dinner')]), true);
-  assert.equal(looksComplete(T, [food(T, 1, 'lunch')]), false);
+});
+
+test('FOOD-01b: a day completes itself once it is over: every past day with food, never today or an empty day', () => {
+  const y = addDays(T, -1), old = addDays(T, -9);
+  const c = completeDays([food(y, 500, 'lunch'), food(old, 200, 'snack'), food(T, 900)], T);
+  assert.deepEqual(c, { [y]: true, [old]: true }, 'one lunch is enough; today stays partial until it ends');
+  assert.equal(c[addDays(T, -5)], undefined, 'a day with nothing logged is missing, not complete');
+  // Food added to a past day later only joins it: the day stays complete and its mean includes it.
+  const later = [food(y, 500), food(y, 700)];
+  assert.equal(intakeMean(later, completeDays(later, T), y, y).mean!.kcal, 1200);
 });
 
 const weigh = (dates: string[], start = 80, perWeek = 0): BodyEntry[] => dates.map((d, i) => ({ id: d, date: d, weightKg: Math.round((start + (perWeek / 7) * days.indexOf(d)) * 100) / 100, waistCm: null, chestCm: null, armCm: null, thighCm: null }));

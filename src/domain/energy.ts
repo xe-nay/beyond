@@ -1,29 +1,35 @@
 // Energy and nutrient ledgers (final specification P4, N01–N06).
-// - A day is complete only when the person confirms it (the app may suggest); partial and missing days are
-//   left out of the intake mean (never counted as zero), with the denominator shown.
+// - A day completes itself once it is over: any past day with food logged is complete (food added later just
+//   joins it). Today is partial until it ends; a day with nothing logged is missing. Partial and missing days
+//   are left out of the intake mean (never counted as zero), with the denominator shown.
 // - The energy review: every 14 days, only with enough complete days and weigh-ins spread over both weeks; a
 //   proposal moves the target by at most a capped step toward the chosen gain band and is never applied
 //   without confirmation. Bodyweight change is not split into fat and muscle; no 7700 kcal/kg conversion.
 // - A nutrient's day: what is known from food, from supplements, and how many items have no value. With
 //   unknowns, being under an upper level cannot be declared; no upper estimate is invented.
 import { addDays } from './dates.ts';
+import { macroEnergy } from './nutrition.ts';
 import type { Reference } from './references.ts';
 import type { BodyEntry, FoodEntry, Intake, NutritionTargets } from './types.ts';
 
-export type DayStatus = 'complete' | 'partial' | 'missing';
+type DayStatus = 'complete' | 'partial' | 'missing';
 
-/** Confirmed complete; else partial when something was logged; else missing. */
-export function dayStatus(date: string, entries: FoodEntry[], complete: Record<string, boolean>): DayStatus {
+/** Every day before today with food logged: the days that count as complete (no confirmation asked). */
+export function completeDays(entries: Pick<FoodEntry, 'date'>[], today: string): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const e of entries) if (e.date < today) out[e.date] = true;
+  return out;
+}
+
+/** Complete (see completeDays); else partial when something was logged; else missing. */
+function dayStatus(date: string, entries: FoodEntry[], complete: Record<string, boolean>): DayStatus {
   if (complete[date]) return 'complete';
   return entries.some((e) => e.date === date) ? 'partial' : 'missing';
 }
 
-/** The app's suggestion only: food logged in at least three of the day's meals. The person confirms. */
-export const looksComplete = (date: string, entries: FoodEntry[]) => new Set(entries.filter((e) => e.date === date).map((e) => e.meal)).size >= 3;
-
 export interface IntakeWindow { mean: { kcal: number; protein: number; carbs: number; fat: number } | null; complete: number; partial: number; missing: number; days: number }
 
-/** Mean intake over confirmed complete days only, from `from` to `to`. */
+/** Mean intake over complete days only, from `from` to `to`. */
 export function intakeMean(entries: FoodEntry[], complete: Record<string, boolean>, from: string, to: string): IntakeWindow {
   let n = 0, partial = 0, missing = 0, days = 0;
   const sum = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
@@ -76,7 +82,7 @@ export interface EnergyReview {
 }
 
 /** Macros' energy at 4/9/4 kcal per gram: shown beside the target so rounding differences are visible. */
-export const macroKcal = (t: Pick<NutritionTargets, 'protein' | 'carbs' | 'fat'>) => t.protein * 4 + t.carbs * 4 + t.fat * 9;
+export const macroKcal = (t: Pick<NutritionTargets, 'protein' | 'carbs' | 'fat'>) => { const x = macroEnergy(t); return x.protein + x.carbs + x.fat; };
 
 /** The review of the last 14 days ending `today`. A proposal is a suggestion: applying it is the person's call. */
 export function energyReview(entries: FoodEntry[], complete: Record<string, boolean>, body: BodyEntry[], targets: NutritionTargets, today: string, s: EnergySettings = ENERGY_DEFAULTS, ctx: { lastReviewAt: string | null; ill: boolean | null } = { lastReviewAt: null, ill: null }): EnergyReview {

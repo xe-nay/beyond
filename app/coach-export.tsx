@@ -7,7 +7,7 @@ import { exercises } from '../src/catalog';
 import { Button, Chip, Row, T, Toggle } from '../src/components/ui';
 import { buildCoachExport, MODULES, type Module } from '../src/domain/coachExport';
 import { cacheText } from '../src/storage';
-import { today, useStore } from '../src/store';
+import { foodDaysOf, today, useStore } from '../src/store';
 import { colors, radius, space } from '../src/theme';
 
 /**
@@ -30,7 +30,7 @@ export default function CoachExport() {
   const hasPain = s.checks.some((c) => (c.pain || (c.painLevel && c.painLevel !== 'none') || c.painNew || c.painWorse) && c.date >= range.from);
   // The file's exportedAt is kept: a decision file sent back must name it (domain/decision.ts).
   const make = () => {
-    const x = buildCoachExport({ profile: s.profile, sessions: s.sessions, cardio: s.cardio, body: s.body, checks: s.checks, entries: s.entries, planFiles: s.planFiles, exercises, equipmentProfiles: s.equipmentProfiles, profileUse: s.profileUse, blocks: s.blocks, targets: s.targets, foodDays: s.foodDays, nutritionPrefs: s.nutritionPrefs }, range.from, range.to, mods, new Date(), { painNotes: pain && mods.includes('readiness') }) as { exportedAt: string };
+    const x = buildCoachExport({ profile: s.profile, sessions: s.sessions, cardio: s.cardio, body: s.body, checks: s.checks, entries: s.entries, planFiles: s.planFiles, exercises, equipmentProfiles: s.equipmentProfiles, profileUse: s.profileUse, blocks: s.blocks, targets: s.targets, foodDays: foodDaysOf(s), nutritionPrefs: s.nutritionPrefs }, range.from, range.to, mods, new Date(), { painNotes: pain && mods.includes('readiness') }) as { exportedAt: string };
     s.recordExport(x.exportedAt);
     return JSON.stringify(x, null, 1);
   };

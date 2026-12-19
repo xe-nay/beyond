@@ -1,6 +1,6 @@
-// The day's nutrition as a card that turns over. Front: energy and the three macros. Back: the
-// micronutrients against their daily values, a few per page; swipe sideways through the pages.
-// Tap the card (or use the switch above it) to turn it; hold the front to change the goals.
+// The day's nutrition as a card that turns over. Front: energy, then where the calories came from (each
+// macro's grams, calories and share). Back: the micronutrients against their daily values, a few per page;
+// swipe sideways through the pages. Tap the card to turn it; hold the front to change the goals.
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -12,9 +12,8 @@ import { formatMicro, MICRO, type MicroUnit } from '../domain/micros';
 import { innerSwipe, releaseInner } from '../swipeGuard';
 import type { Nutrients, NutritionTargets } from '../domain/types';
 import { alpha, colors, radius, space, type } from '../theme';
-import { Icon } from './Icon';
-import { MacroDonut, MacroLegend } from './Nutrition';
-import { PageDots, Press, Row, Segmented, T } from './ui';
+import { MacroDonut, MacroEnergy } from './Nutrition';
+import { PageDots, Press, Row, T } from './ui';
 
 type Line = { label: string; value: number; unit: MicroUnit | 'g'; dv: number | null; limit?: boolean };
 const PAGES: { title: string; keys: string[] }[] = [
@@ -51,7 +50,9 @@ export function NutritionCard({ n, targets, onPress }: { n: Nutrients; targets: 
   // Each page's rows, measured at the current width; the card is as tall as the tallest.
   const [heights, setHeights] = useState<{ w: number; h: Record<number, number> }>({ w: 0, h: {} });
   const tallest = heights.w === w ? Math.max(0, ...Object.values(heights.h)) : 0;
-  const height = Math.max(H, tallest + DOTS + space.sm + space.lg * 2 + 4);
+  // The front's own content, measured: larger text makes the card taller rather than cutting it.
+  const [frontH, setFrontH] = useState(0);
+  const height = Math.max(H, tallest + DOTS + space.sm + space.lg * 2 + 4, frontH + space.lg * 2 + 2);
   const measured = (i: number, h: number) => setHeights((x) => (x.w === w && Math.abs((x.h[i] ?? 0) - h) < 0.5 ? x : { w, h: { ...(x.w === w ? x.h : {}), [i]: h } }));
   const left = targets.kcal - n.kcal;
 
@@ -82,19 +83,20 @@ export function NutritionCard({ n, targets, onPress }: { n: Nutrients; targets: 
   }));
 
   return (
-    <View style={{ gap: space.sm }}>
-    <Segmented options={[{ value: 'macros', label: 'Macros' }, { value: 'micros', label: 'Micros' }]} value={back ? 'micros' : 'macros'} onChange={(v) => show(v === 'micros')} />
+    <View>
       <View style={{ height }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         <Animated.View style={[styles.face, front]} pointerEvents={back ? 'none' : 'auto'}>
           {/* Held, not tapped, so scrolling past the card never opens the goals. */}
-          <Press onPress={flip} onLongPress={onPress && (() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onPress(); })} haptic={false} label="Hold to change your daily goals" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
-            <MacroDonut n={n} size={136} label={`of ${targets.kcal}`} />
-            <View style={{ flex: 1, gap: space.md }}>
-              <View>
-                <T v="caption" color={colors.faint}>{left >= 0 ? 'Remaining' : 'Over'}</T>
-                <T v="title" color={left >= 0 ? colors.lime : colors.amber} style={type.num}>{Math.abs(left)} kcal</T>
-              </View>
-              <MacroLegend n={n} targets={targets} />
+          <Press onPress={flip} onLongPress={onPress && (() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onPress(); })} haptic={false} label="Hold to change your daily goals" style={{ flex: 1 }}>
+            <View style={{ gap: space.lg }} onLayout={(e) => setFrontH(e.nativeEvent.layout.height)}>
+              <Row gap={space.xl}>
+                <MacroDonut n={n} size={120} label={`of ${targets.kcal}`} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T v="caption" color={colors.faint}>{left >= 0 ? 'Remaining' : 'Over'}</T>
+                  <T v="title" color={left >= 0 ? colors.lime : colors.amber} style={type.num}>{Math.abs(left)} kcal</T>
+                </View>
+              </Row>
+              <MacroEnergy n={n} targets={targets} />
               <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>Tap for micros{onPress ? ' · hold to change goals' : ''}</T>
             </View>
           </Press>

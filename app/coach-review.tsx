@@ -10,7 +10,7 @@ import { energyReview, ENERGY_DEFAULTS } from '../src/domain/energy';
 import { MUSCLES, weekOf, type Muscle } from '../src/domain/taxonomy';
 import type { Region } from '../src/domain/types';
 import { plannedFor } from '../src/schedule';
-import { today, useStore } from '../src/store';
+import { foodDaysOf, today, useStore } from '../src/store';
 import { colors, space } from '../src/theme';
 
 /**
@@ -24,7 +24,7 @@ export default function CoachReview() {
   const week = weekOf(date);
   let planned = 0;
   for (let d = week.from; d <= week.to; d = addDays(d, 1)) { const p = plannedFor(s, d, d); planned += p.sessions.filter((x) => x.plan.length && !x.missed).length + (p.programDay ? 1 : 0) + p.done.length; }
-  const cards = completeness({ sessions: s.sessions, checks: s.checks, body: s.body, foodDays: s.foodDays }, week, planned, date);
+  const cards = completeness({ sessions: s.sessions, checks: s.checks, body: s.body, foodDays: foodDaysOf(s) }, week, planned, date);
   const priorities = s.profile.priorityMuscles ?? [];
   const input = { sessions: s.sessions, checks: s.checks, byId, profileUse: s.profileUse };
   const advice = priorities.map((k) => {
@@ -32,7 +32,7 @@ export default function CoachReview() {
     const name = typeof target === 'string' ? MUSCLES[target]?.name ?? k : `${REGION_NAMES[target.region]} (overall)`;
     return { k, name, a: doseAdvice(input, target, date) };
   });
-  const energy = energyReview(s.entries, s.foodDays, s.body, s.targets, date, { ...ENERGY_DEFAULTS, bandPct: s.nutritionPrefs.bandPct }, { lastReviewAt: s.nutritionPrefs.lastReviewAt, ill: null });
+  const energy = energyReview(s.entries, foodDaysOf(s), s.body, s.targets, date, { ...ENERGY_DEFAULTS, bandPct: s.nutritionPrefs.bandPct }, { lastReviewAt: s.nutritionPrefs.lastReviewAt, ill: null });
 
   return (
     <Screen style={{ gap: space.md }}>

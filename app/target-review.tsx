@@ -6,7 +6,7 @@ import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { Button, Card, Chip, Row, Stepper, T } from '../src/components/ui';
 import { energyReview, ENERGY_DEFAULTS, macroKcal } from '../src/domain/energy';
 import type { NutritionTargets } from '../src/domain/types';
-import { today, useStore } from '../src/store';
+import { foodDaysOf, today, useStore } from '../src/store';
 import { colors, space } from '../src/theme';
 
 function Macros({ label, t }: { label: string; t: NutritionTargets }) {
@@ -37,7 +37,7 @@ export default function TargetReview() {
   const prefs = s.nutritionPrefs;
   // Asked, not assumed: an illness in the window holds any change (the contract's illness gate).
   const [ill, setIll] = useState<boolean | null>(null);
-  const r = energyReview(s.entries, s.foodDays, s.body, s.targets, today(), { ...ENERGY_DEFAULTS, bandPct: prefs.bandPct }, { lastReviewAt: prefs.lastReviewAt, ill });
+  const r = energyReview(s.entries, foodDaysOf(s), s.body, s.targets, today(), { ...ENERGY_DEFAULTS, bandPct: prefs.bandPct }, { lastReviewAt: prefs.lastReviewAt, ill });
   const W = width - space.lg * 4;
   const marks = [s.targets.kcal, r.intake.mean?.kcal ?? null, r.proposal?.targets.kcal ?? null].filter((v): v is number => v !== null);
   const lo = Math.min(...marks) - 300, hi = Math.max(...marks) + 300;

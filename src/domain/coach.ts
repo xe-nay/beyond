@@ -71,7 +71,7 @@ export function completeness(x: { sessions: Session[]; checks: RecoveryCheck[]; 
   const lastCheck = x.checks.map((c) => c.date).sort().pop();
   return [
     { key: 'training', label: 'Training', done, of: Math.max(plannedWorkouts, done), detail: `${done} of ${Math.max(plannedWorkouts, done)} planned workouts done` },
-    { key: 'food', label: 'Food', done: food, of: days, detail: `${food} of ${days} days confirmed complete` },
+    { key: 'food', label: 'Food', done: food, of: days, detail: `${food} of ${days} days complete (past days with food logged)` },
     { key: 'body', label: 'Body', done: x.body.filter((b) => inWeek(b.date)).length, of: 1, detail: x.body.some((b) => inWeek(b.date)) ? 'A body check this week' : 'No body check this week' },
     { key: 'recovery', label: 'Recovery', done: checks, of: days, detail: lastCheck && lastCheck < addDays(today, -3) ? `Last check-in ${lastCheck}: stale` : `${checks} of ${days} days checked in` },
   ];

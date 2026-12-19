@@ -87,8 +87,9 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
         <Animated.View style={[styles.side, front]}>
           {face(
             <>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <View>
+              {/* The name takes the room left beside the logo and wraps there: a long one never pushes the logo off the card. */}
+              <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <T v="caption" color={colors.cyan}>{new Date(`${session.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</T>
                   <T v="title" style={{ fontSize: 26 }}>{session.name}</T>
                 </View>

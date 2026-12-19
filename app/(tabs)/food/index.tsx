@@ -11,14 +11,17 @@ import { DailyIntake } from '../../../src/components/DailyIntake';
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { NutritionCard } from '../../../src/components/NutritionCard';
 import { Card, Chip, Press, Row, Screen, Section, T } from '../../../src/components/ui';
-import { mealTotal } from '../../../src/domain/nutrition';
+import { macroEnergy, mealTotal } from '../../../src/domain/nutrition';
 import type { FoodEntry } from '../../../src/domain/types';
 import { MEALS } from '../../../src/meals';
 import { eatenOn, isPlanned, today, useStore } from '../../../src/store';
-import { alpha, colors, radius, space, type } from '../../../src/theme';
+import { alpha, colors, mealTint, radius, space, type } from '../../../src/theme';
 import { useDaySwipe } from '../../../src/useDaySwipe';
 import { InnerSlider } from '../../../src/components/InnerSlider';
-import { looksComplete } from '../../../src/domain/energy';
+import { DayByMeal } from '../../../src/components/DayByMeal';
+import { MealBlock } from '../../../src/components/MealBlock';
+import { confirmRemove } from '../../../src/confirm';
+import { blockKey, blocks, mealShares, percents } from '../../../src/domain/foodDay';
 
 export default function Food() {
   const router = useRouter();
@@ -36,6 +39,12 @@ export default function Food() {
   const date = today(d);
   const entries = s.entries.filter((e) => e.date === date);
   const total = eatenOn(s, date);
+  // Eaten (not planned) foods: what the day-by-meal card and each meal's share are made of.
+  const eaten = entries.filter((e) => !isPlanned(e));
+  const shares = mealShares(eaten, MEALS.map((m) => m.value));
+  const dayPct = percents(shares.map((x) => x.n.kcal));
+  // The saved meal a logged block came from (by name), for its sheet; a deleted one opens the log alone.
+  const mealIdOf = (name: string) => s.savedMeals.find((x) => x.name === name)?.id ?? 'logged';
   // Every product you have used, favourites and the most recent first; one card per product even when
   // it is also saved under a scanned barcode.
   const recent = useMemo(() => {
@@ -71,15 +80,9 @@ export default function Food() {
 
       <NutritionCard n={total} targets={s.targets} onPress={() => router.push('/targets')} />
 
-      {/* Is this day's log complete? Only days you confirm count in averages; the app only suggests. */}
-      {date <= today() && (
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T v="footnote" color={s.foodDays[date] ? colors.lime : colors.dim} style={{ flex: 1 }}>
-            {s.foodDays[date] ? 'Day complete: counts in your averages' : entries.length ? (looksComplete(date, s.entries) ? 'Looks complete: confirm it?' : 'Partial: not counted in averages') : 'Nothing logged'}
-          </T>
-          {entries.length > 0 && <Chip label={s.foodDays[date] ? 'Reopen' : 'Day complete'} icon={s.foodDays[date] ? 'arrow.counterclockwise' : 'checkmark'} active={!s.foodDays[date] && looksComplete(date, s.entries)} onPress={() => s.setDayComplete(date, !s.foodDays[date])} />}
-        </Row>
-      )}
+      {/* The day by meal: each meal's part of the calories and of each macro. */}
+      <DayByMeal eaten={eaten} />
+
       <Row gap={space.sm}>
         <Chip label="Trends" icon="chart.xyaxis.line" onPress={() => router.push('/food-trends')} />
         <Chip label="Micronutrients" icon="pills.fill" onPress={() => router.push({ pathname: '/micros', params: { date } })} />
@@ -134,14 +137,48 @@ export default function Food() {
       )}
 
       {MEALS.map((m) => {
-        const list = entries.filter((e) => e.meal === m.value).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
-        const kcal = list.filter((e) => !isPlanned(e)).reduce((n, e) => n + e.nutrients.kcal, 0);
+        const list = entries.filter((e) => e.meal === m.value);
+        const share = shares.find((x) => x.meal === m.value)!;
+        const kcal = Math.round(share.n.kcal);
+        const pct = dayPct[MEALS.indexOf(m)];
+        const e3 = macroEnergy(share.n);
         return (
-          <Section key={m.value} title={m.label} action={<T v="label" color={colors.dim} style={type.num}>{kcal ? `${kcal} kcal` : ''}</T>}>
+          <View key={m.value} style={{ gap: space.sm }}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 4 }}>
+              <Row gap={8}><View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: mealTint[m.value] }} /><T v="caption" color={colors.faint}>{m.label}</T></Row>
+              {kcal > 0 && (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <T v="label" style={type.num}>{kcal} kcal</T>
+                  <T v="footnote" color={colors.faint} style={type.num}>{pct}% of the day</T>
+                </View>
+              )}
+            </Row>
             <Card style={{ padding: list.length ? space.sm : space.md, gap: 0 }}>
-              {list.map((e) => (
-                <Animated.View key={e.id} entering={reduced ? undefined : FadeIn.duration(200)} layout={reduced ? undefined : LinearTransition.duration(200)}>
-                  <EntryRow e={e} onPress={() => router.push({ pathname: '/food/[id]', params: { id: e.foodId, entry: e.id } })} />
+              {kcal > 0 && (
+                <View style={{ paddingHorizontal: space.sm, paddingTop: space.xs, paddingBottom: space.sm, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.hairline, marginBottom: space.xs }} accessibilityLabel={`${m.label}: ${Math.round(share.n.protein)} g protein, ${Math.round(share.n.carbs)} g carbs, ${Math.round(share.n.fat)} g fat`}>
+                  <View style={{ flexDirection: 'row', gap: 2, height: 6 }}>
+                    {([['p', e3.protein, colors.protein], ['c', e3.carbs, colors.carbs], ['f', e3.fat, colors.fat]] as const).filter(([, v]) => v > 0).map(([k, v, c]) => <View key={k} style={{ flex: v, backgroundColor: c, borderRadius: 3 }} />)}
+                  </View>
+                  <Row gap={space.md}>
+                    <T v="footnote" color={colors.dim}><T v="footnote" style={[type.num, { fontWeight: '600' }]}>{Math.round(share.n.protein)} g</T> protein</T>
+                    <T v="footnote" color={colors.dim}><T v="footnote" style={[type.num, { fontWeight: '600' }]}>{Math.round(share.n.carbs)} g</T> carbs</T>
+                    <T v="footnote" color={colors.dim}><T v="footnote" style={[type.num, { fontWeight: '600' }]}>{Math.round(share.n.fat)} g</T> fat</T>
+                  </Row>
+                </View>
+              )}
+              {blocks(list).map((b) => (
+                <Animated.View key={b.kind === 'meal' ? b.key : b.entry.id} entering={reduced ? undefined : FadeIn.duration(200)} layout={reduced ? undefined : LinearTransition.duration(200)}>
+                  {b.kind === 'food' ? (
+                    <EntryRow e={b.entry} onPress={() => router.push({ pathname: '/food/[id]', params: { id: b.entry.foodId, entry: b.entry.id } })} />
+                  ) : (
+                    <MealBlock
+                      name={b.name} entries={b.entries} planned={b.entries.some((e) => isPlanned(e))}
+                      onFood={(e) => router.push({ pathname: '/food/[id]', params: { id: e.foodId, entry: e.id } })}
+                      onTime={() => router.push({ pathname: '/meal/[id]', params: { id: mealIdOf(b.name), group: b.key, when: '1' } })}
+                      onAmounts={() => router.push({ pathname: '/meal/[id]', params: { id: mealIdOf(b.name), group: b.key } })}
+                      onRemove={() => { const all = s.entries.filter((e) => e.date === date && blockKey(e) === b.key); confirmRemove(`Remove ${b.name}?`, `Its ${all.length} food${all.length === 1 ? '' : 's'} leave the day. The saved meal stays.`, 'Remove', () => s.deleteEntries(all.map((e) => e.id))); }}
+                    />
+                  )}
                 </Animated.View>
               ))}
               {/* Always there, also once the meal has foods: adds to this meal (and makes it the one new foods go to). */}
@@ -154,7 +191,7 @@ export default function Food() {
                 </Press>
               </Row>
             </Card>
-          </Section>
+          </View>
         );
       })}
       <T v="caption" color={colors.faint} style={{ textAlign: 'center', textTransform: 'none' }}>Food data from Open Food Facts (ODbL)</T>

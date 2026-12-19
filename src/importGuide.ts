@@ -604,7 +604,7 @@ Decisions after a coach export: answer with one "beyond-decision" file. Each par
     }
 
 - "training" is a patch exactly as above (the same checks: current revision, workouts not started); it applies whole.
-- "nutrition": expectCurrent must be the person's four current targets as shown in the export. Only when the person's own food review would be allowed now: 14 days since the last one, at least 10 complete food days and 8 weigh-ins spread over both weeks (nutritionTargets and the complete flags in the export show this); a change of at most 150 kcal a day; protein, carbs and fat must add up to the calories within 25 kcal (4, 4 and 9 kcal per gram); protein 1.2–3 g and fat at least 0.5 g per kg of bodyweight. Applying it counts as that review.
+- "nutrition": expectCurrent must be the person's four current targets as shown in the export. Only when the person's own food review would be allowed now: 14 days since the last one, at least 10 complete food days and 8 weigh-ins spread over both weeks (nutritionTargets and the complete flags in the export show this; a day is complete once it is over and has food logged, not by the person's own judgement); a change of at most 150 kcal a day; protein, carbs and fat must add up to the calories within 25 kcal (4, 4 and 9 kcal per gram); protein 1.2–3 g and fat at least 0.5 g per kg of bodyweight. Applying it counts as that review.
 - "reminders": "bodyCheck" or "checkIn", up to 5, as suggestions. Never write measurements, weights or check-ins: only the person records those.
 - A decision with the same id is applied once. Unknown fields are refused with their path.
 

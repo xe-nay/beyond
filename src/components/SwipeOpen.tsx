@@ -7,7 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { innerSwipe, releaseInner } from '../swipeGuard';
 import { colors } from '../theme';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 
 const OPEN = 84; // how far left, in points, opens it
 
@@ -15,9 +15,10 @@ const buzz = () => Platform.OS !== 'web' && Haptics.impactAsync(Haptics.ImpactFe
 
 /**
  * A row that opens by swiping it left: it moves slowly under the finger, an eye appears behind it,
- * and letting go past the eye opens it. A swipe to the right is left to the page (changing day).
+ * and letting go past the eye opens it. A swipe to the right is left to the page (changing day). With
+ * another icon and colour it does something else past the mark (a red bin removes).
  */
-export function SwipeOpen({ children, onOpen, background = 'transparent' }: { children: ReactNode; onOpen: () => void; background?: string }) {
+export function SwipeOpen({ children, onOpen, background = 'transparent', icon = 'eye.fill', tint = colors.cyan }: { children: ReactNode; onOpen: () => void; background?: string; icon?: IconName; tint?: string }) {
   const x = useSharedValue(0);
   const past = useSharedValue(0);
   const pan = Gesture.Pan()
@@ -43,13 +44,13 @@ export function SwipeOpen({ children, onOpen, background = 'transparent' }: { ch
     opacity: interpolate(-x.get(), [8, OPEN * 0.7], [0, 1], Extrapolation.CLAMP),
     transform: [{ scale: interpolate(-x.get(), [OPEN * 0.6, OPEN, OPEN * 1.3], [0.8, 1.15, 1.25], Extrapolation.CLAMP) }],
   }));
-  const eyeTint = useAnimatedStyle(() => ({ backgroundColor: x.get() <= -OPEN ? colors.cyan : colors.surface3 }));
+  const eyeTint = useAnimatedStyle(() => ({ backgroundColor: x.get() <= -OPEN ? tint : colors.surface3 }));
 
   return (
     <View>
       <View style={[StyleSheet.absoluteFill, { alignItems: 'flex-end', justifyContent: 'center' }]} pointerEvents="none">
         <Animated.View style={[{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginRight: 6 }, eye, eyeTint]}>
-          <Icon name="eye.fill" size={15} color={colors.text} />
+          <Icon name={icon} size={15} color={colors.text} />
         </Animated.View>
       </View>
       <GestureDetector gesture={pan}>
