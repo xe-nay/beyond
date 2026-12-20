@@ -39,7 +39,8 @@ export default function BodyCompare() {
   const [blink, setBlink] = useState(false);
   const [align, setAlign] = useState(false);
   const [place, setPlace] = useState<Placement>(IDENTITY);
-  const [hideFace, setHideFace] = useState(true);
+  // Starts from the Body Studio setting (unset: on); changed here for this share only.
+  const [hideFace, setHideFace] = useState(s.bodyPrefs.hideFace !== false);
 
   const inA = views.filter((v) => v.session.id === aId);
   const inB = views.filter((v) => v.session.id === bId);

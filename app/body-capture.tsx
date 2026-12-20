@@ -2,12 +2,13 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState, Linking, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Linking, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { BodyCameraView, bodyCamera, signalsOf, type BodyCameraHandle, type CameraStatus } from '../modules/body-camera';
-import { Icon } from '../src/components/Icon';
+import { Icon, type IconName } from '../src/components/Icon';
 import { chrome } from '../src/components/overlayChrome';
 import { PrivacyGate } from '../src/components/PrivacyGate';
 import { Button, Press, Row, T } from '../src/components/ui';
@@ -28,19 +29,16 @@ const shortOf = (id: string) => POSES.find((p) => p.id === id)!.short;
 /** The pose track: done, now, next (the same reading as the workout's step chain). */
 function PoseTrack({ c }: { c: Capture }) {
   return (
-    <Row gap={4} style={styles.track}>
+    <Row gap={6} style={styles.track}>
       {c.queue.map((p, i) => {
         const done = c.shots.some((x) => x.pose === p);
         const skipped = c.skipped.includes(p);
         const now = i === c.index && c.phase.kind !== 'final';
         return (
-          <Row key={p} gap={4} style={{ flex: now ? 1.6 : 1 }}>
-            {i > 0 && <View style={{ flex: 1, height: 2, backgroundColor: done ? colors.lime : colors.surface3 }} />}
-            <View style={[styles.dot, done && { backgroundColor: colors.lime }, now && { backgroundColor: colors.cyan }, skipped && { opacity: 0.4 }]}>
-              {done ? <Icon name="checkmark" size={11} color={colors.black} /> : <T v="footnote" color={now ? colors.black : colors.dim}>{i + 1}</T>}
-            </View>
-            {now && <T v="footnote" color={colors.cyan} numberOfLines={1}>{shortOf(p)}</T>}
-          </Row>
+          <View key={p} style={{ flex: 1, gap: 5, alignItems: 'center', opacity: skipped ? 0.4 : 1 }} accessible accessibilityLabel={`${shortOf(p)}: ${done ? 'taken' : skipped ? 'skipped' : now ? 'now' : 'next'}`}>
+            <View style={{ alignSelf: 'stretch', height: 4, borderRadius: 2, backgroundColor: done ? colors.lime : now ? alpha(colors.cyan, 0.55) : 'rgba(255,255,255,0.18)' }} />
+            <T numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: done ? colors.lime : now ? colors.text : colors.faint }}>{shortOf(p).replace(/ relaxed$/, '')}</T>
+          </View>
         );
       })}
     </Row>
@@ -54,7 +52,7 @@ function Review({ c, dispatch, onSave, saving }: { c: Capture; dispatch: (e: Eve
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 60 }}>
       <T v="title">Review photos</T>
-      <T v="footnote" color={colors.dim}>Originals are kept as taken. A photo kept as unstandardized can still be looked at, but is never compared as like for like.</T>
+      <T v="footnote" color={colors.dim}>Kept as taken, the head pixelated when Hide my face is on (Body Studio settings). A photo kept as unstandardized can still be looked at, but is never compared as like for like.</T>
       <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
         {c.queue.map((pose) => {
           const shot = c.shots.find((x) => x.pose === pose);
@@ -185,11 +183,14 @@ export default function BodyCapture() {
       const at = new Date().toISOString();
       const assets: PhotoAsset[] = [];
       const views: PhotoView[] = [];
+      let unhidden = 0; // photos where no head was found (or hiding failed): said after the save
       for (const shot of ref.current.shots) {
         const id = uid();
         stagePhoto(shot.uri, id); // copied: the camera's temporary file stays until the save has succeeded
         const path = commitPhoto(id); // the file is in place before anything refers to it
         committed.push(id);
+        // The head pixelated in the photo itself before its checksum, when chosen (Body Studio settings).
+        if (prefs.hideFace !== false) { const n = await bodyCamera.hideFace(photoUri(path)).catch(() => -1); if (n === 0 || n === -1) unhidden += 1; }
         const [sha256, size] = await Promise.all([bodyCamera.sha256(photoUri(path)).catch(() => null), bodyCamera.imageSize(photoUri(path)).catch(() => null)]);
         assets.push({ id, path, sha256, width: size?.width ?? null, height: size?.height ?? null, createdAt: at });
         const standardized = keptStandardized(shot);
@@ -205,6 +206,7 @@ export default function BodyCapture() {
       s.savePhotoSession(session, assets);
       dispatch({ type: 'committed' });
       for (const x of ref.current.shots) deleteTemp(x.uri);
+      if (unhidden) Alert.alert('Face not hidden', `No head was found in ${unhidden === 1 ? 'one photo' : `${unhidden} photos`}, so the face may show. Check before you share; Save and Share hide it again where they can.`);
       router.back();
     } catch (err) {
       // Nothing half-saved and nothing lost: committed copies go back to staging (cleared at the next start),
@@ -279,74 +281,130 @@ export default function BodyCapture() {
         <Image source={photoUri(ghostView.asset.path)} style={{ position: 'absolute', left, top, width: frameW, height: frameH, opacity: 0.35, transform: front ? [{ scaleX: -1 }] : [] }} contentFit="contain" />
       )}
       <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
-        {/* guide corners, lime when the checks pass */}
-        {[[left, top, 1, 1], [left + frameW, top, -1, 1], [left, top + frameH, 1, -1], [left + frameW, top + frameH, -1, -1]].map(([x, y, dx, dy], i) => (
-          <Path key={i} d={`M${x} ${y + dy * 26} V${y} H${x + dx * 26}`} stroke={a.ready ? colors.lime : '#ffffff'} strokeWidth={3} fill="none" strokeLinecap="round" />
-        ))}
-        <Line x1={left - 14} x2={left} y1={top + margin} y2={top + margin} stroke={colors.cyan} strokeWidth={2} />
-        <Line x1={left - 14} x2={left} y1={top + frameH - margin} y2={top + frameH - margin} stroke={colors.cyan} strokeWidth={2} />
-        <Line x1={width / 2} x2={width / 2} y1={top} y2={top + frameH} stroke="#ffffff" strokeOpacity={0.12} strokeDasharray="4 6" />
-        {/* the landmarks the camera found */}
-        {Object.values(c.last?.points ?? {}).map((p, i) => p && <Circle key={i} cx={left + p.x * frameW} cy={top + p.y * frameH} r={3} fill={colors.cyan} fillOpacity={0.4 + 0.6 * p.c} />)}
+        {/* the pose to stand in: dashed amber until the checks pass, then solid lime */}
+        <Path d={outline(pose, width / 2, top + margin, (frameH - margin * 2) / 200)} stroke={a.ready ? colors.lime : colors.amber} strokeWidth={a.ready ? 2.5 : 2}
+          strokeDasharray={a.ready ? undefined : '6 6'} strokeOpacity={0.9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        {/* the feet line: the margin the photo keeps under the feet */}
+        <Line x1={left + 12} x2={left + frameW - 12} y1={top + frameH - margin} y2={top + frameH - margin} stroke="#ffffff" strokeOpacity={0.25} strokeDasharray="3 7" />
+        {/* the level: the iPhone camera's horizon, two halves tilting with the phone, one lime line when straight */}
+        {level ? (
+          <Line x1={left + 6} x2={left + frameW - 6} y1={top + frameH / 2} y2={top + frameH / 2} stroke={colors.lime} strokeWidth={2} />
+        ) : (
+          <>
+            <Line x1={left + 6} x2={width / 2 - 18} y1={top + frameH / 2} y2={top + frameH / 2} stroke={colors.amber} strokeWidth={2} rotation={-roll} origin={`${width / 2}, ${top + frameH / 2}`} />
+            <Line x1={width / 2 + 18} x2={left + frameW - 6} y1={top + frameH / 2} y2={top + frameH / 2} stroke={colors.amber} strokeWidth={2} rotation={-roll} origin={`${width / 2}, ${top + frameH / 2}`} />
+          </>
+        )}
       </Svg>
-      {/* level: a line that tilts with the phone and turns lime when straight */}
-      <View style={[styles.level, { top: insets.top + 64 }]} accessible accessibilityLabel={level ? 'Phone level' : `Phone tilted ${Math.round(roll)} degrees`}>
-        <View style={{ width: 120, height: 2, backgroundColor: level ? colors.lime : colors.amber, transform: [{ rotate: `${-roll}deg` }] }} />
-        <T v="footnote" color={level ? colors.lime : colors.amber}>{level ? 'Level' : `${Math.round(Math.abs(roll))}°`}</T>
-      </View>
       <View style={[chrome.top, { top: insets.top + space.sm }]}>
-        <Press onPress={() => { dispatch({ type: 'stop' }); }} style={chrome.round} label="Stop and review"><Icon name="xmark" size={16} /></Press>
+        <Press onPress={() => { dispatch({ type: 'stop' }); }} style={styles.round} label="Stop and review"><Icon name="xmark" size={15} /></Press>
         <PoseTrack c={c} />
         {/* One lens per session (it is stored with the session), so it is chosen before the first photo. */}
-        <Press onPress={flip} disabled={c.shots.length > 0 || c.phase.kind === 'countdown' || c.phase.kind === 'capturing'} style={[chrome.round, c.shots.length > 0 && { opacity: 0.4 }]} label={front ? 'Use the back camera' : 'Use the front camera, facing you'}>
-          <Icon name="arrow.triangle.2.circlepath.camera" size={18} color={front ? colors.cyan : colors.text} />
+        <Press onPress={flip} disabled={c.shots.length > 0 || c.phase.kind === 'countdown' || c.phase.kind === 'capturing'} style={[styles.round, c.shots.length > 0 && { opacity: 0.4 }]} label={front ? 'Use the back camera' : 'Use the front camera, facing you'}>
+          <Icon name="arrow.triangle.2.circlepath.camera" size={17} color={front ? colors.cyan : colors.text} />
         </Press>
+      </View>
+      {/* One thing to do, only while something is off; the countdown speaks for itself. */}
+      {c.phase.kind !== 'countdown' && (!a.ready || !c.settings.auto) && (
+        <View style={[styles.cue, { top: insets.top + 74 }]} accessibilityLiveRegion="polite">
+          {!a.ready && <Icon name={CUE_ICON[a.issues[0]] ?? 'exclamationmark.circle'} size={14} color={colors.amber} />}
+          <T v="headline" color={a.ready ? colors.lime : colors.text}>{a.ready ? 'Ready: press the shutter' : ISSUE_TEXT[a.issues[0]]}</T>
+        </View>
+      )}
+      {(status?.status === 'interrupted' || c.error) && (
+        <T v="footnote" color={colors.amber} style={[styles.note, { top: insets.top + 118 }]}>{status?.status === 'interrupted' ? `Camera paused (${status.message})` : c.error}</T>
+      )}
+      {/* The four checks as icons: one person, framing, level, light. */}
+      <View style={[styles.checks, { top: top + frameH * 0.32 }]} accessible accessibilityLabel={`${CHECKS.map(([label, ok]) => `${label} ${ok(a.issues) ? 'fine' : 'not yet'}`).join(', ')}; ${level ? 'phone level' : `phone tilted ${Math.round(Math.abs(roll))} degrees`}`}>
+        {CHECKS.map(([label, ok, icon]) => (
+          <View key={label} style={[styles.check, { borderColor: ok(a.issues) ? colors.lime : colors.amber }]}>
+            <Icon name={icon} size={15} color={ok(a.issues) ? colors.lime : colors.amber} />
+          </View>
+        ))}
       </View>
       {c.phase.kind === 'countdown' && (
         <View style={styles.countdown} pointerEvents="none" accessibilityLiveRegion="assertive">
-          <T v="hero">{shownSeconds}</T>
-          <T v="headline">Hold still</T>
+          <T style={styles.count}>{shownSeconds}</T>
+          <T style={styles.hold}>Hold still</T>
         </View>
       )}
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + space.lg }]}>
-        <View style={styles.guide} accessibilityLiveRegion="polite">
-          <T v="headline">{c.phase.kind === 'countdown' ? POSES.find((p) => p.id === pose)!.name : a.ready ? (c.settings.auto ? 'Hold still…' : 'Ready: press the shutter') : ISSUE_TEXT[a.issues[0]]}</T>
-          <T v="footnote" color={colors.dim}>{status?.status === 'interrupted' ? `Camera paused (${status.message}).` : c.error ? c.error : `${shortOf(pose)} · ${c.settings.auto ? 'hands-free' : 'manual'} · ${c.settings.countdownSeconds} s`}</T>
-        </View>
-        <Row gap={6} style={{ justifyContent: 'center', flexWrap: 'wrap', paddingHorizontal: space.sm }}>
-          {([['One person', !a.issues.includes('people') && !a.issues.includes('noBody')], ['Framing', !a.issues.some((i) => i === 'stepBack' || i === 'stepIn' || i === 'noBody')], ['Level', !a.issues.includes('level')], ['Light', !a.issues.includes('dark') && !a.issues.includes('bright')]] as const).map(([label, ok]) => (
-            <View key={label} style={[styles.pill, { borderColor: ok ? alpha(colors.lime, 0.5) : alpha(colors.amber, 0.6) }]}><T v="footnote" color={ok ? colors.lime : colors.amber}>{ok ? '●' : '○'} {label}</T></View>
-          ))}
-        </Row>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.lg }}>
-          <Press onPress={() => setGhost(!ghost)} style={styles.side} label={ghost ? 'Hide last photo' : 'Show last photo'}>
-            <Icon name="square.on.square" size={20} color={ghost && ghostView ? colors.cyan : colors.dim} /><T v="footnote" color={colors.dim}>{ghostView ? 'Ghost' : 'No ghost'}</T>
+      <LinearGradient colors={['transparent', 'rgba(0,0,0,0.78)']} style={[styles.bottom, { paddingBottom: insets.bottom + space.lg }]} pointerEvents="box-none">
+        {/* The last photo of this pose: tap to lay it over as a ghost. */}
+        <Press onPress={() => setGhost(!ghost)} disabled={!ghostView} style={[styles.thumb, ghost && ghostView && styles.thumbOn]} label={ghostView ? (ghost ? 'Hide the last photo' : 'Show the last photo over the camera') : 'No earlier photo of this pose'}>
+          {ghostView ? <Image source={photoUri(ghostView.asset.path)} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Icon name="person.fill" size={18} color={colors.faint} />}
+        </Press>
+        {c.phase.kind === 'countdown' ? (
+          <Press onPress={() => dispatch({ type: 'cancel' })} style={styles.shutter} label="Stop the countdown">
+            <Svg width={84} height={84} style={StyleSheet.absoluteFill}>
+              <Circle cx={42} cy={42} r={39} stroke="rgba(255,255,255,0.25)" strokeWidth={4} fill="none" />
+              <Circle cx={42} cy={42} r={39} stroke={colors.lime} strokeWidth={4} fill="none" strokeLinecap="round"
+                strokeDasharray={`${2 * Math.PI * 39}`} strokeDashoffset={2 * Math.PI * 39 * (1 - shownSeconds / Math.max(1, c.settings.countdownSeconds))} rotation={-90} origin="42, 42" />
+            </Svg>
+            <View style={styles.stop} />
           </Press>
-          {c.phase.kind === 'countdown'
-            ? <Press onPress={() => dispatch({ type: 'cancel' })} style={[styles.shutter, { borderColor: colors.amber }]} label="Stop the countdown"><Icon name="stop.fill" size={26} color={colors.amber} /></Press>
-            : <Press onPress={() => dispatch({ type: 'shutter', at: clock() })} style={styles.shutter} label="Take the photo" disabled={c.phase.kind === 'capturing'}><View style={styles.shutterIn} /></Press>}
-          {c.phase.kind === 'countdown'
-            ? <Press onPress={() => dispatch({ type: 'shutter', at: clock() })} style={styles.side} label="Take the photo now"><Icon name="bolt.fill" size={20} color={colors.lime} /><T v="footnote" color={colors.lime}>Now</T></Press>
-            : <Press onPress={() => dispatch({ type: 'skip' })} style={styles.side} label={`Skip ${shortOf(pose)}`}><Icon name="forward.fill" size={20} color={colors.dim} /><T v="footnote" color={colors.dim}>Skip</T></Press>}
-        </Row>
-      </View>
+        ) : (
+          <Press onPress={() => dispatch({ type: 'shutter', at: clock() })} style={styles.shutter} label="Take the photo" disabled={c.phase.kind === 'capturing'}>
+            <Svg width={84} height={84} style={StyleSheet.absoluteFill}><Circle cx={42} cy={42} r={39} stroke={a.ready ? colors.lime : 'rgba(255,255,255,0.85)'} strokeWidth={4} fill="none" /></Svg>
+            <View style={[styles.shutterIn, !a.ready && { opacity: 0.45 }]} />
+          </Press>
+        )}
+        {c.phase.kind === 'countdown'
+          ? <Press onPress={() => dispatch({ type: 'shutter', at: clock() })} style={styles.side} label="Take the photo now"><Icon name="bolt.fill" size={20} color={colors.lime} /><T v="footnote" color={colors.lime} style={{ fontWeight: '600' }}>Now</T></Press>
+          : <Press onPress={() => dispatch({ type: 'skip' })} style={styles.side} label={`Skip ${shortOf(pose)}`}><Icon name="forward.fill" size={18} color={colors.dim} /><T v="footnote" color={colors.dim} style={{ fontWeight: '600' }}>Skip</T></Press>}
+      </LinearGradient>
     </View>
     </PrivacyGate>
   );
 }
 
+/** What to do for each issue, as an icon beside the one instruction. */
+const CUE_ICON: Partial<Record<string, IconName>> = { noBody: 'figure.stand', people: 'person.2.fill', stepBack: 'arrow.down', stepIn: 'arrow.up', level: 'iphone', dark: 'sun.max.fill', bright: 'sun.max.fill', unsure: 'hourglass' };
+/** The four checks: one person, framing, level, light. */
+const CHECKS: [string, (issues: string[]) => boolean, IconName][] = [
+  ['One person', (i) => !i.includes('people') && !i.includes('noBody'), 'person.fill'],
+  ['Framing', (i) => !i.some((x) => x === 'stepBack' || x === 'stepIn' || x === 'noBody'), 'viewfinder'],
+  ['Level', (i) => !i.includes('level'), 'level'],
+  ['Light', (i) => !i.includes('dark') && !i.includes('bright'), 'sun.max.fill'],
+];
+
+/**
+ * The outline of the pose to stand in, drawn in a 100 × 200 box (head top at 0, feet at 200), centred on
+ * `cx`, its top at `y0`, `k` points a unit: relaxed front or back, a side, or arms raised (double biceps).
+ */
+function outline(pose: string, cx: number, y0: number, k: number) {
+  const side = pose.startsWith('side');
+  const biceps = pose.includes('biceps');
+  const head = side ? { x: 52, y: 13, r: 11 } : { x: 50, y: 13, r: 12 };
+  const body = side
+    ? 'M46 26 L45 34 Q40 40 40 52 L41 100 Q42 112 44 116 L45 196 M56 26 L58 34 Q64 42 62 56 L60 98 Q60 110 57 116 L56 196 M50 38 L51 104'
+    : `${biceps ? 'M31 36 L15 34 L9 16 M69 36 L85 34 L91 16' : 'M31 34 Q50 28 69 34 L80 41 Q85 45 86 52 L91 108 M31 34 L20 41 Q15 45 14 52 L9 108'} M32 42 L30 100 Q31 110 36 113 L37 196 M68 42 L70 100 Q69 110 64 113 L63 196 M50 113 L50 192`;
+  const X = (x: number) => (cx + (x - 50) * k).toFixed(1);
+  const Y = (y: number) => (y0 + y * k).toFixed(1);
+  const path = body.replace(/([MLQ])\s*([\d.]+) ([\d.]+)(?: ([\d.]+) ([\d.]+))?/g, (_m, c, a1, b1, a2, b2) =>
+    `${c}${X(+a1)} ${Y(+b1)}${a2 !== undefined ? ` ${X(+a2)} ${Y(+b2)}` : ''}`);
+  const r = head.r * k;
+  const hx = +X(head.x), hy = +Y(head.y);
+  return `M${(hx - r).toFixed(1)} ${hy.toFixed(1)} a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0 ${path}`;
+}
+
 const styles = StyleSheet.create({
-  track: { flex: 1, alignItems: 'center', backgroundColor: 'rgba(20,23,29,0.7)', borderRadius: radius.xl, paddingHorizontal: space.md, height: 48 },
-  dot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
+  track: { flex: 1, paddingHorizontal: 4 },
+  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(20,23,29,0.55)', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
   close: { position: 'absolute', right: space.lg, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  level: { position: 'absolute', alignSelf: 'center', alignItems: 'center', gap: 4 },
-  countdown: { position: 'absolute', alignSelf: 'center', top: '38%', width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(0,0,0,0.5)', borderWidth: 5, borderColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: space.md, paddingTop: space.lg, backgroundColor: 'rgba(0,0,0,0.55)' },
-  guide: { alignSelf: 'center', alignItems: 'center', backgroundColor: 'rgba(20,23,29,0.75)', borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.sm, gap: 2 },
-  pill: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(20,23,29,0.6)' },
-  shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 4, borderColor: colors.cyan, alignItems: 'center', justifyContent: 'center' },
-  shutterIn: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.cyan },
-  side: { width: 64, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  cue: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: 'rgba(20,23,29,0.66)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
+  note: { position: 'absolute', alignSelf: 'center', textAlign: 'center', paddingHorizontal: space.lg },
+  checks: { position: 'absolute', right: 14, gap: 10 },
+  check: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,23,29,0.5)' },
+  countdown: { position: 'absolute', alignSelf: 'center', top: '36%', alignItems: 'center' },
+  count: { fontSize: 120, lineHeight: 130, fontWeight: '200', color: colors.text, letterSpacing: -4, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 24 },
+  hold: { fontSize: 15, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase', color: colors.lime, marginTop: -6 },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 70, paddingHorizontal: space.xxl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  thumb: { width: 50, height: 64, borderRadius: 10, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2 },
+  thumbOn: { borderColor: colors.cyan },
+  shutter: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
+  shutterIn: { width: 66, height: 66, borderRadius: 33, backgroundColor: '#ffffff' },
+  stop: { width: 30, height: 30, borderRadius: 8, backgroundColor: colors.amber },
+  side: { width: 50, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4 },
   reviewTile: { backgroundColor: colors.surface, borderRadius: radius.md, padding: 6, gap: 4, borderWidth: 1.5, borderColor: 'transparent' },
   mini: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.surface2 },
 });

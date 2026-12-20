@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { bodyCamera } from '../modules/body-camera';
 import { Icon } from '../src/components/Icon';
 import { chrome } from '../src/components/overlayChrome';
 import { PrivacyGate } from '../src/components/PrivacyGate';
@@ -16,7 +17,8 @@ import { colors, radius, space } from '../src/theme';
 
 /**
  * Every progress photo full screen, newest first: swipe left and right, one at a time, opened at the photo
- * that was tapped (`view`). Pinch or double-tap a photo to zoom in; paging waits while it is zoomed.
+ * that was tapped (`view`). Pinch or double-tap a photo to zoom in; paging waits while it is zoomed. The
+ * button at the top right saves the photo shown to Photos (the face hidden when chosen).
  * Behind the same Face ID lock as the rest of Body Studio.
  */
 export default function PhotoViewer() {
@@ -31,6 +33,22 @@ export default function PhotoViewer() {
   const [zoomed, setZoomed] = useState(false);
   const list = useRef<FlatList>(null);
   const shown = photos[index];
+  // Save the photo shown to the Photos library: a clean copy (no location, no metadata), the head
+  // pixelated when "Hide my face" is on. Photos asks for add-only access the first time.
+  const hide = s.bodyPrefs.hideFace !== false;
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!shown || saving) return;
+    setSaving(true);
+    try {
+      const heads = await bodyCamera.saveToPhotos(photoUri(shown.asset.path), hide);
+      Alert.alert('Saved to Photos', hide && heads === 0 ? 'No head was found to hide in this one: check it before you share it.' : hide ? 'With your face hidden.' : '');
+    } catch (e) {
+      Alert.alert('Not saved', e instanceof Error && /access/i.test(e.message) ? 'Beyond may add photos only with your permission: Settings › Beyond › Photos.' : 'The photo could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <PrivacyGate>
@@ -66,7 +84,11 @@ export default function PhotoViewer() {
               <T v="footnote" color={colors.dim}>{dayLabel(shown.date)} · {index + 1} of {photos.length}</T>
             </View>
           )}
-          <View style={{ width: 44 }} />
+          {shown && bodyCamera.available() ? (
+            <Press onPress={save} disabled={saving} style={chrome.round} label={hide ? 'Save to Photos with your face hidden' : 'Save to Photos'}>
+              <Icon name={saving ? 'hourglass' : 'square.and.arrow.down'} size={16} />
+            </Press>
+          ) : <View style={{ width: 44 }} />}
         </View>
         {photos.length > 1 && (
           <View style={[styles.bottom, { bottom: insets.bottom + space.lg }]}>

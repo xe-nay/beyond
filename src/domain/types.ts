@@ -581,6 +581,8 @@ export interface BodyPrefs {
   baselineDeleted?: boolean;
   reminder: { on: boolean; weekday: number; weeks: number; time: string; anchor: string | null; snoozedUntil: string | null };
   lock: boolean; // Face ID before photos are shown
+  /** The head pixelated in each photo right after it is taken (front, side, back). Unset: on. */
+  hideFace?: boolean;
   hide: { photos: boolean; trends: boolean; evidence: boolean };
   /** A third reading is suggested when the first two differ by more than this (cm). */
   thirdReadingCm: number;

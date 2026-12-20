@@ -210,7 +210,7 @@ function SetTile({ count = 1, big, small, corner, rir, tint, ghost, steps, label
         {count > 1 && <View style={[styles.tile, styles.layer, { top: 2, left: 4, right: 2, bottom: 4, opacity: 0.6 }]} />}
         <View style={[styles.tile, ghost && styles.ghost, !ghost && { borderColor: alpha(tint, 0.45) }]}>
           {!!corner && <T style={[type.num, { fontSize: 10, lineHeight: 12, fontWeight: '700', color: ghost ? colors.faint : alpha(tint, 0.9) }]}>{corner}</T>}
-          <T style={[type.num, { fontSize: 18, fontWeight: '700', color: ghost ? colors.dim : colors.text, letterSpacing: -0.3 }]} numberOfLines={1}>{big}</T>
+          <T style={[type.num, { fontSize: bigSize(big), fontWeight: '700', color: ghost ? colors.dim : colors.text, letterSpacing: -0.4 }]} numberOfLines={1}>{big}</T>
           {!!small && <T style={[type.num, { fontSize: 11, color: colors.dim }]} numberOfLines={1}>{small}</T>}
           {!ghost && <View style={{ marginTop: 4 }}><Effort rir={rir} color={tint} /></View>}
         </View>
@@ -220,6 +220,9 @@ function SetTile({ count = 1, big, small, corner, rir, tint, ghost, steps, label
     </View>
   );
 }
+
+/** The tile's number made to fit its width whole, never cut: "8" large, "10–12" and "30–45s" smaller. */
+const bigSize = (t: string) => (t.length <= 3 ? 20 : t.length === 4 ? 18 : t.length === 5 ? 16 : 14);
 
 /** The rest between sets of an exercise, as a small clock: one time, or the shortest to the longest. */
 function RestClock({ seconds }: { seconds: number[] }) {
@@ -436,7 +439,7 @@ const styles = StyleSheet.create({
   coach: { padding: space.md, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.06), borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(colors.cyan, 0.25) },
   rail: { position: 'absolute', left: -9, width: 2.5, borderRadius: 1, backgroundColor: alpha(SUPER, 0.55) },
   supTag: { paddingHorizontal: 7, height: 18, borderRadius: 9, justifyContent: 'center', backgroundColor: alpha(SUPER, 0.16) },
-  tile: { width: 72, height: 68, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.hairline, backgroundColor: '#121A2A', justifyContent: 'center' },
+  tile: { width: 76, height: 68, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.hairline, backgroundColor: '#121A2A', justifyContent: 'center' },
   layer: { position: 'absolute', minWidth: 0, height: undefined },
   ghost: { borderStyle: 'dashed', borderColor: alpha('#FFFFFF', 0.18), backgroundColor: 'transparent' },
   count: { position: 'absolute', top: -4, right: -6, minWidth: 24, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },

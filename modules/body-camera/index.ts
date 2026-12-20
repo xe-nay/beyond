@@ -16,6 +16,8 @@ const native = requireOptionalNativeModule<{
   sha256(uri: string): Promise<string>;
   imageSize(uri: string): Promise<{ width: number; height: number }>;
   shareCopy(uri: string, blurFaces: boolean): Promise<{ uri: string; faces: number }>;
+  hideFace(uri: string): Promise<number>;
+  saveToPhotos(uri: string, blurFaces: boolean): Promise<number>;
   protect(uri: string, file: boolean): Promise<boolean>;
 }>('BodyCamera');
 
@@ -30,6 +32,10 @@ export const bodyCamera = {
   protect: async (uri: string, file: boolean) => (native ? native.protect(uri, file) : false),
   /** A copy for sharing without metadata (and with faces pixelated when asked), or null where unavailable. */
   shareCopy: async (uri: string, blurFaces: boolean) => (native ? native.shareCopy(uri, blurFaces) : null),
+  /** Pixelates the head in the photo file itself (front, side or back); how many heads, or null where unavailable. */
+  hideFace: async (uri: string) => (native ? native.hideFace(uri) : null),
+  /** Saves a copy to the Photos library (no metadata; the head pixelated when asked); how many heads, or null where unavailable. */
+  saveToPhotos: async (uri: string, blurFaces: boolean) => (native ? native.saveToPhotos(uri, blurFaces) : null),
 };
 
 /** What a photo comes back as. */

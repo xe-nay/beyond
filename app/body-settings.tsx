@@ -53,6 +53,7 @@ export default function BodySettings() {
       </Card>
       <Card style={{ gap: space.sm }}>
         <T v="caption" color={colors.dim}>Privacy</T>
+        <Line title="Hide my face in new photos" detail="Right after each photo, front, side or back, the head is pixelated in the photo itself. Saving to Photos and sharing start from this too." value={p.hideFace !== false} onChange={(hideFace) => s.setBodyPrefs({ hideFace })} />
         <Line title="Lock photos with Face ID" detail="Asked again each time Beyond comes back to the screen. Photos never leave this iPhone unless you share them." value={p.lock} onChange={(lock) => s.setBodyPrefs({ lock })} />
       </Card>
       <Card style={{ gap: space.sm }}>

@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { bodyCamera } from '../modules/body-camera';
@@ -67,9 +67,12 @@ function ImportPhotos({ onDone }: { onDone: () => void }) {
       const entryId = s.bodyCheckFor(today());
       const at = new Date().toISOString();
       const assets: PhotoAsset[] = [];
+      let unhidden = 0; // photos where no head was found (or hiding failed): said after the save
       for (const it of items) {
         const path = commitPhoto(it.id);
         committed.push(it.id);
+        // The head pixelated in the photo itself before its checksum, when chosen (Body Studio settings).
+        if (s.bodyPrefs.hideFace !== false) { const n = await bodyCamera.hideFace(photoUri(path)).catch(() => -1); if (n === 0 || n === -1) unhidden += 1; }
         const [sha256, size] = await Promise.all([bodyCamera.sha256(photoUri(path)).catch(() => null), bodyCamera.imageSize(photoUri(path)).catch(() => null)]);
         assets.push({ id: it.id, path, sha256, width: size?.width ?? null, height: size?.height ?? null, createdAt: at });
       }
@@ -78,6 +81,7 @@ function ImportPhotos({ onDone }: { onDone: () => void }) {
         views: items.map((it) => ({ id: `${it.id}-v`, pose: it.pose, assetId: it.id, capturedAt: null, standardized: false, mirrored: false, quality: null })),
       };
       s.savePhotoSession(session, assets);
+      if (unhidden) Alert.alert('Face not hidden', `No head was found in ${unhidden === 1 ? 'one photo' : `${unhidden} photos`}, so the face may show. Check before you share.`);
       onDone();
     } catch (e) {
       for (const id of committed) uncommitPhoto(id); // back to staging: a retry finds them

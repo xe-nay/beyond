@@ -15,6 +15,7 @@
         "CFBundleDisplayName": "Beyond",
         "NSCameraUsageDescription": "Beyond uses the camera to scan food barcodes and to take your progress photos, which stay on this iPhone.",
         "NSPhotoLibraryUsageDescription": "Beyond saves the progress photos you choose, privately on this iPhone.",
+        "NSPhotoLibraryAddUsageDescription": "Beyond saves the progress photo you choose to your Photos, with your face hidden if you asked.",
         "UIBackgroundModes": [
           "audio",
           "location"
