@@ -94,15 +94,21 @@ export function compareMatch(a: ShownView, b: ShownView): { items: MatchItem[]; 
   return { items, comparable };
 }
 
-/** How a comparison photo is placed: moved, turned and (only with a known common scale) zoomed evenly. */
+/** How a comparison photo is placed: moved, turned and zoomed evenly (one scale for both axes). */
 export interface Placement { x: number; y: number; rotation: number; scale: number }
 export const IDENTITY: Placement = { x: 0, y: 0, rotation: 0, scale: 1 };
 
-/** Keeps a placement rigid: one scale for both axes, and none at all when the common scale is not known. */
-export function placement(p: Placement, scaleKnown: boolean): Placement {
-  const scale = scaleKnown ? Math.min(2, Math.max(0.5, p.scale)) : 1;
-  return { x: p.x, y: p.y, rotation: Math.max(-15, Math.min(15, p.rotation)), scale };
+/**
+ * Keeps a placement rigid: one scale for both axes (0.5 to 4), turned at most 15°. Each photo has its own,
+ * set by hand to line them up (owner decision 2026-12-20: zoom each photo, not only with a known scale).
+ */
+export const SCALE = { min: 0.5, max: 4 };
+export function placement(p: Placement): Placement {
+  return { x: p.x, y: p.y, rotation: Math.max(-15, Math.min(15, p.rotation)), scale: Math.min(SCALE.max, Math.max(SCALE.min, p.scale)) };
 }
+
+/** The two photos zoomed to different sizes by hand without a known common scale: then not like for like. */
+export const sizedByHand = (a: Placement, b: Placement, scaleKnown: boolean) => !scaleKnown && Math.abs(a.scale / b.scale - 1) > 0.01;
 
 // ---------- Evidence tracks and timeline ----------
 

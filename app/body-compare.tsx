@@ -5,12 +5,13 @@ import { useMemo, useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Icon } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
 import { bodyCamera } from '../modules/body-camera';
 import { Button, Chip, Press, Row, Screen, Segmented, T, Toggle } from '../src/components/ui';
-import { allViews, baselineOf, compareMatch, IDENTITY, placement, POSES, standardized, type Placement, type ShownView } from '../src/domain/bodyStudio';
+import { allViews, baselineOf, compareMatch, IDENTITY, placement, POSES, SCALE, sizedByHand, standardized, type ShownView } from '../src/domain/bodyStudio';
 import type { PoseId } from '../src/domain/types';
 import { dayLabel } from '../src/meals';
 import { deleteTemp, photoUri } from '../src/storage';
@@ -20,9 +21,11 @@ import { alpha, colors, radius, space } from '../src/theme';
 type Mode = 'split' | 'overlay' | 'blink';
 
 /**
- * Two photos of the same pose, three ways to look: split (drag the divider), overlay (two tints, an opacity
- * control) and blink (hold to see the other). Zoom and pan move both together; the second photo can be
- * moved and turned to line up, never stretched. The files themselves are never changed.
+ * Two photos of the same pose, three ways to look: split (drag the line), overlay (an opacity control) and
+ * blink (hold to see the other). Each photo has its own zoom and place, to line them up by hand: in split,
+ * pinch or drag on a side to move that side's photo (a drag starting on the line moves the line); in overlay
+ * and blink, the photo picked below. "Together" moves both. The cut stays on the line whatever the zoom.
+ * Never stretched (one scale for both axes); sizes set apart by hand are said. The files are never changed.
  */
 export default function BodyCompare() {
   const router = useRouter();
@@ -38,7 +41,11 @@ export default function BodyCompare() {
   const [opacity, setOpacity] = useState(0.5);
   const [blink, setBlink] = useState(false);
   const [align, setAlign] = useState(false);
-  const [place, setPlace] = useState<Placement>(IDENTITY);
+  // Turned by the buttons, per photo; moved and zoomed by the fingers (below).
+  const [turn, setTurn] = useState({ a: 0, b: 0 });
+  const [target, setTarget] = useState<'a' | 'b'>('b');
+  const [together, setTogether] = useState(false);
+  const [sizes, setSizes] = useState({ a: 1, b: 1 });
   // Starts from the Body Studio setting (unset: on); changed here for this share only.
   const [hideFace, setHideFace] = useState(s.bodyPrefs.hideFace !== false);
 
@@ -50,22 +57,64 @@ export default function BodyCompare() {
   const b: ShownView | undefined = inB.find((v) => v.view.pose === shownPose) ?? inB[0];
   const match = a && b ? compareMatch(a, b) : null;
   const scaleKnown = match?.items.find((i) => i.key === 'scale')?.status === 'same';
-  const p = placement(place, scaleKnown);
+  const handSized = sizedByHand({ ...IDENTITY, scale: sizes.a }, { ...IDENTITY, scale: sizes.b }, scaleKnown);
 
   const W = width - space.lg * 2;
   const H = W / 0.75;
-  // Shared view zoom and pan (both photos together), and the divider for split.
-  const zoom = useSharedValue(1), savedZoom = useSharedValue(1), tx = useSharedValue(0), ty = useSharedValue(0), sx = useSharedValue(0), sy = useSharedValue(0);
+  // Each photo's own place and zoom (on the UI thread), and the line for split.
+  const ax = useSharedValue(0), ay = useSharedValue(0), as = useSharedValue(1);
+  const bx = useSharedValue(0), by = useSharedValue(0), bs = useSharedValue(1);
+  // Where each gesture started: the pinch keeps its own sizes, the pans their own places, so a pinch and a
+  // drag that begin a moment apart never count the other's change twice.
+  const startSize = useSharedValue({ as: 1, bs: 1 });
+  const startPlace = useSharedValue({ ax: 0, ay: 0, bx: 0, by: 0 });
+  const which = useSharedValue(0); // 1 the first photo, 2 the second, 3 both, 4 the line
   const divider = useSharedValue(W / 2);
-  const pinch = Gesture.Pinch().onUpdate((e) => { zoom.set(Math.min(4, Math.max(1, savedZoom.get() * e.scale))); }).onEnd(() => { savedZoom.set(zoom.get()); });
-  const pan = Gesture.Pan().minPointers(2).onUpdate((e) => { tx.set(sx.get() + e.translationX); ty.set(sy.get() + e.translationY); }).onEnd(() => { sx.set(tx.get()); sy.set(ty.get()); });
-  const drag = Gesture.Pan().maxPointers(1).onUpdate((e) => { divider.set(Math.min(W - 8, Math.max(8, e.x))); });
-  const view = useAnimatedStyle(() => ({ transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: zoom.get() }] }));
+  const split = mode === 'split';
+  const picked = together ? 3 : target === 'a' ? 1 : 2;
+  const keepSize = () => { 'worklet'; startSize.set({ as: as.get(), bs: bs.get() }); };
+  const keepPlace = () => { 'worklet'; startPlace.set({ ax: ax.get(), ay: ay.get(), bx: bx.get(), by: by.get() }); };
+  const sideAt = (x: number) => { 'worklet'; return together ? 3 : x < divider.get() ? 1 : 2; };
+  const clampS = (v: number) => { 'worklet'; return Math.min(SCALE.max, Math.max(SCALE.min, v)); };
+  // A photo can be zoomed out past the frame's edges (blank around it) and moved, but at least a quarter of
+  // it stays inside the frame, so it can never be lost off the screen.
+  const inX = (x: number, sc: number) => { 'worklet'; const m = (W / 2) * (1 + sc) - (W * sc) / 4; return Math.max(-m, Math.min(m, x)); };
+  const inY = (y: number, sc: number) => { 'worklet'; const m = (H / 2) * (1 + sc) - (H * sc) / 4; return Math.max(-m, Math.min(m, y)); };
+  const sized = () => setSizes({ a: as.get(), b: bs.get() });
+  const pinch = Gesture.Pinch()
+    .onStart((e) => { keepSize(); which.set(split ? sideAt(e.focalX) : picked); })
+    .onUpdate((e) => {
+      const w = which.get(), st = startSize.get();
+      if (w & 1) as.set(clampS(st.as * e.scale));
+      if (w & 2) bs.set(clampS(st.bs * e.scale));
+    })
+    .onEnd(() => scheduleOnRN(sized));
+  const move = (e: { translationX: number; translationY: number }) => {
+    'worklet';
+    const w = which.get(), st = startPlace.get();
+    if (w === 4) return;
+    if (w & 1) { ax.set(inX(st.ax + e.translationX, as.get())); ay.set(inY(st.ay + e.translationY, as.get())); }
+    if (w & 2) { bx.set(inX(st.bx + e.translationX, bs.get())); by.set(inY(st.by + e.translationY, bs.get())); }
+  };
+  // Two fingers: move the photo under them. One finger: in split, on the line moves the line, beside it
+  // moves that side's photo; elsewhere it moves the photo picked.
+  const pan2 = Gesture.Pan().minPointers(2).onStart((e) => { keepPlace(); which.set(split ? sideAt(e.x) : picked); }).onUpdate(move);
+  // One finger only sideways, so an up or down swipe on the photos still scrolls the page.
+  const pan1 = Gesture.Pan().maxPointers(1).activeOffsetX([-10, 10]).failOffsetY([-14, 14])
+    .onStart((e) => { keepPlace(); which.set(split && Math.abs(e.x - divider.get()) < 30 ? 4 : split ? sideAt(e.x) : picked); })
+    .onUpdate((e) => { if (which.get() === 4) divider.set(Math.min(W - 8, Math.max(8, e.x))); else move(e); });
+  const styleA = useAnimatedStyle(() => ({ transform: [{ translateX: ax.get() }, { translateY: ay.get() }, { rotate: `${turn.a}deg` }, { scale: as.get() }] }));
+  const styleB = useAnimatedStyle(() => ({ transform: [{ translateX: bx.get() }, { translateY: by.get() }, { rotate: `${turn.b}deg` }, { scale: bs.get() }] }));
   const clip = useAnimatedStyle(() => ({ width: divider.get() }));
   const bar = useAnimatedStyle(() => ({ left: divider.get() - 1 }));
-  const reset = () => { zoom.set(1); savedZoom.set(1); tx.set(0); ty.set(0); sx.set(0); sy.set(0); divider.set(W / 2); setPlace(IDENTITY); };
-  const follow = { transform: [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rotation}deg` }, { scale: p.scale }] };
-  const nudge = (patch: Partial<Placement>) => setPlace((x) => ({ ...x, ...patch }));
+  const reset = () => { for (const v of [ax, ay, bx, by]) v.set(0); as.set(1); bs.set(1); divider.set(W / 2); setTurn({ a: 0, b: 0 }); setSizes({ a: 1, b: 1 }); };
+  // The buttons: a few points or a degree at a time, on the photo picked (both with Together).
+  const nudge = (dx: number, dy: number, deg: number) => {
+    const on = (k: 'a' | 'b') => together || target === k;
+    if (on('a')) { ax.set(inX(ax.get() + dx, as.get())); ay.set(inY(ay.get() + dy, as.get())); }
+    if (on('b')) { bx.set(inX(bx.get() + dx, bs.get())); by.set(inY(by.get() + dy, bs.get())); }
+    if (deg) setTurn((t) => ({ a: on('a') ? placement({ ...IDENTITY, rotation: t.a + deg }).rotation : t.a, b: on('b') ? placement({ ...IDENTITY, rotation: t.b + deg }).rotation : t.b }));
+  };
 
   const dateOf = (id: string | null) => sessions.find((v) => v.session.id === id)?.date;
   const picker = (current: string | null, set: (id: string) => void, other: string | null, tint: string) => (
@@ -105,24 +154,30 @@ export default function BodyCompare() {
           {picker(bId, setB, aId, colors.lime)}
         </View>
 
-        <GestureDetector gesture={Gesture.Simultaneous(pinch, pan, ...(mode === 'split' ? [drag] : []))}>
+        <GestureDetector gesture={Gesture.Simultaneous(pinch, pan2, pan1)}>
           <View style={[styles.frame, { width: W, height: H }]}>
-            <Animated.View style={[{ width: W, height: H }, view]}>
-              {mode === 'split' && (<>
-                <View style={[StyleSheet.absoluteFill, follow]}>{photo(b)}</View>
-                <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, clip]}>{photo(a)}</Animated.View>
-              </>)}
-              {mode === 'overlay' && (<>
-                <View style={StyleSheet.absoluteFill}>{photo(a)}</View>
-                <View style={[StyleSheet.absoluteFill, follow, { opacity }]}>{photo(b)}</View>
-              </>)}
-              {mode === 'blink' && <View style={[StyleSheet.absoluteFill, blink && follow]}>{photo(blink ? b : a)}</View>}
-            </Animated.View>
-            {mode === 'split' && <Animated.View style={[styles.divider, { height: H }, bar]}><View style={styles.handle}><Icon name="arrow.left.arrow.right" size={14} color={colors.black} /></View></Animated.View>}
-            <View style={[styles.tag, { left: 8, backgroundColor: alpha(colors.cyan, 0.2) }]}><T v="footnote" color={colors.cyan}>{dateOf(aId) ? dayLabel(dateOf(aId)!) : ''}</T></View>
-            <View style={[styles.tag, { right: 8, backgroundColor: alpha(colors.lime, 0.2) }]}><T v="footnote" color={colors.lime}>{dateOf(bId) ? dayLabel(dateOf(bId)!) : ''}</T></View>
+            {/* Each photo moves inside the frame; the cut is made outside the photos, so it stays on the line. */}
+            {mode === 'split' && (<>
+              <Animated.View style={[StyleSheet.absoluteFill, styleB]}>{photo(b)}</Animated.View>
+              <Animated.View style={[styles.cut, { height: H }, clip]}>
+                <Animated.View style={[{ width: W, height: H }, styleA]}>{photo(a)}</Animated.View>
+              </Animated.View>
+            </>)}
+            {mode === 'overlay' && (<>
+              <Animated.View style={[StyleSheet.absoluteFill, styleA]}>{photo(a)}</Animated.View>
+              <Animated.View style={[StyleSheet.absoluteFill, styleB, { opacity }]}>{photo(b)}</Animated.View>
+            </>)}
+            {mode === 'blink' && (blink
+              ? <Animated.View style={[StyleSheet.absoluteFill, styleB]}>{photo(b)}</Animated.View>
+              : <Animated.View style={[StyleSheet.absoluteFill, styleA]}>{photo(a)}</Animated.View>)}
+            {mode === 'split' && <Animated.View style={[styles.divider, { height: H }, bar]} pointerEvents="none"><View style={styles.handle}><Icon name="arrow.left.arrow.right" size={14} color={colors.black} /></View></Animated.View>}
+            <View style={[styles.tag, { left: 8, backgroundColor: alpha(colors.cyan, 0.2) }]} pointerEvents="none"><T v="footnote" color={colors.cyan}>{dateOf(aId) ? dayLabel(dateOf(aId)!) : ''}</T></View>
+            <View style={[styles.tag, { right: 8, backgroundColor: alpha(colors.lime, 0.2) }]} pointerEvents="none"><T v="footnote" color={colors.lime}>{dateOf(bId) ? dayLabel(dateOf(bId)!) : ''}</T></View>
           </View>
         </GestureDetector>
+        <T v="footnote" color={colors.faint} style={{ textAlign: 'center' }}>
+          {mode === 'split' ? 'Pinch or drag on a side to move that photo · drag the line to compare' : `Pinch or drag with two fingers to move the ${together ? 'two photos' : target === 'a' ? 'first photo' : 'second photo'}`}
+        </T>
 
         {mode === 'overlay' && (
           <Row style={{ justifyContent: 'space-between' }}>
@@ -150,17 +205,28 @@ export default function BodyCompare() {
         )}
 
         <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
-          <Chip label={align ? 'Done aligning' : 'Line up the second'} icon="arrow.up.and.down.and.arrow.left.and.right" active={align} onPress={() => setAlign(!align)} />
+          {!split && <Chip label="First" active={!together && target === 'a'} onPress={() => { setTogether(false); setTarget('a'); }} />}
+          {!split && <Chip label="Second" active={!together && target === 'b'} onPress={() => { setTogether(false); setTarget('b'); }} />}
+          <Chip label="Together" icon="link" active={together} onPress={() => setTogether(!together)} />
+          <Chip label={align ? 'Done' : 'Fine-tune'} icon="arrow.up.and.down.and.arrow.left.and.right" active={align} onPress={() => setAlign(!align)} />
           <Chip label="Reset" icon="arrow.counterclockwise" onPress={reset} />
         </Row>
         {align && (
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
-            {([['←', { x: p.x - 4 }], ['→', { x: p.x + 4 }], ['↑', { y: p.y - 4 }], ['↓', { y: p.y + 4 }], ['⟲ 1°', { rotation: p.rotation - 1 }], ['⟳ 1°', { rotation: p.rotation + 1 }]] as const).map(([l, patch]) => (
-              <Chip key={l} label={l} onPress={() => nudge(patch)} />
-            ))}
-            <T v="footnote" color={colors.faint}>Moved and turned only{scaleKnown ? '' : '; no zoom between photos without a known common scale'}.</T>
-          </Row>
+          <View style={{ gap: 6 }}>
+            {split && (
+              <Row gap={6}>
+                <Chip label="First" active={!together && target === 'a'} onPress={() => { setTogether(false); setTarget('a'); }} />
+                <Chip label="Second" active={!together && target === 'b'} onPress={() => { setTogether(false); setTarget('b'); }} />
+              </Row>
+            )}
+            <Row gap={6} style={{ flexWrap: 'wrap' }}>
+              {([['←', -4, 0, 0], ['→', 4, 0, 0], ['↑', 0, -4, 0], ['↓', 0, 4, 0], ['⟲ 1°', 0, 0, -1], ['⟳ 1°', 0, 0, 1]] as const).map(([l, dx, dy, deg]) => (
+                <Chip key={l} label={l} onPress={() => nudge(dx, dy, deg)} />
+              ))}
+            </Row>
+          </View>
         )}
+        {handSized && <T v="footnote" color={colors.amber}>Sizes set by hand: the two photos are zoomed differently, so this is a visual look only, not like for like.</T>}
         {b && Platform.OS !== 'web' && (
           <View style={{ gap: space.sm, paddingTop: space.md }}>
             <T v="caption" color={colors.dim}>Share a copy</T>
@@ -197,6 +263,8 @@ export default function BodyCompare() {
 
 const styles = StyleSheet.create({
   frame: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface },
+  // Solid, so the second photo never shows through around a zoomed-out first photo.
+  cut: { position: 'absolute', top: 0, left: 0, overflow: 'hidden', backgroundColor: colors.surface },
   divider: { position: 'absolute', top: 0, width: 2, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   handle: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   tag: { position: 'absolute', top: 8, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },

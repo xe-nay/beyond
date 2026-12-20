@@ -5,7 +5,7 @@ process.env.TZ = 'Europe/Paris';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assess, keptStandardized, needsReview, startCapture, step, type Capture, type Event, type FrameSignals, type Shot } from './capture.ts';
-import { baselineOf, checkpoints, compareMatch, defaultQueue, filterCheckpoints, NO_FILTER, nextCheck, nextCheckDay, placement, skipCheck, standardized, type ShownView } from './bodyStudio.ts';
+import { baselineOf, checkpoints, compareMatch, defaultQueue, filterCheckpoints, NO_FILTER, nextCheck, nextCheckDay, placement, sizedByHand, skipCheck, standardized, type ShownView } from './bodyStudio.ts';
 import type { BodyEntry, PhotoSession, PhotoView } from './types.ts';
 
 const good: FrameSignals = {
@@ -112,9 +112,13 @@ test('BODY-09: a different lens or an unknown scale means a visual comparison on
   assert.equal(compareMatch(shown(session('s6', 'e6', [view('v6', 'side-relaxed-right')])), shown(side)).items[0].status, 'different', 'left and right sides never match');
 });
 
-test('BODY-08: placements stay rigid; zoom only with a known common scale', () => {
-  assert.deepEqual(placement({ x: 10, y: -4, rotation: 40, scale: 1.3 }, false), { x: 10, y: -4, rotation: 15, scale: 1 });
-  assert.equal(placement({ x: 0, y: 0, rotation: 0, scale: 1.3 }, true).scale, 1.3);
+test('BODY-08: placements stay rigid (one scale, at most 15 degrees); sizes set apart by hand are said when the scale is not known', () => {
+  assert.deepEqual(placement({ x: 10, y: -4, rotation: 40, scale: 1.3 }), { x: 10, y: -4, rotation: 15, scale: 1.3 });
+  assert.equal(placement({ x: 0, y: 0, rotation: 0, scale: 9 }).scale, 4);
+  const one = { x: 0, y: 0, rotation: 0, scale: 1.2 };
+  assert.equal(sizedByHand(one, { ...one, x: 30 }, false), false, 'both zoomed alike: still like for like');
+  assert.equal(sizedByHand(one, { ...one, scale: 1.5 }, false), true);
+  assert.equal(sizedByHand(one, { ...one, scale: 1.5 }, true), false, 'a known common scale');
 });
 
 test('BODY-10: the baseline is the first standardized session; a deleted chosen baseline is reported, not swapped silently', () => {

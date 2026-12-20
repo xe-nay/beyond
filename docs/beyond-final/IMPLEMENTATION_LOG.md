@@ -39,7 +39,7 @@ test; nothing is reported as verified on a device unless the owner reports it.
   counts only. A biometric prompt is a gate in the app, not encryption: photos sit in the app's private
   Documents folder under iOS's default data protection; no extra file encryption is claimed.
 - **Comparison:** split, overlay, blink (hold), shared zoom and pan, the second photo can be moved and turned;
-  zoom between the two only with a known common scale (never, unless entered setups match). Match strip per
+  zoom between the two only with a known common scale (never, unless entered setups match; changed 2026-12-20: each photo zooms by hand, sizes set apart are said). Match strip per
   item (pose, camera, lens, orientation, protocol, framing, scale); anything not "same" means visual only.
 - **Reminder:** chosen weekday, every 1 or 2 weeks from an anchor date, a time, "tomorrow instead"; planned by
   the existing notification scheduler; a day that already has a check moves it to the next.
@@ -60,7 +60,7 @@ test; nothing is reported as verified on a device unless the owner reports it.
 | BODY-05 | auto countdown pauses on lost tracking; manual unaffected (`bodyStudio.test`) | walk out of frame during a countdown |
 | BODY-06 | import marked unstandardized, pose labelled by the person | rotated photo from the library |
 | BODY-07 | commit order, staging cleared at start (`reliability`) | kill the app while saving |
-| BODY-08 | rigid placement, no zoom without scale (`bodyStudio.test`) | split, overlay, blink, zoom, reset |
+| BODY-08 | rigid placement; since 2026-12-20 each photo zooms by hand (0.5 to 4) and sizes set apart are said (`bodyStudio.test`) | split, overlay, blink, zoom, reset |
 | BODY-09 | lens or scale differences → visual only (`bodyStudio.test`) | |
 | BODY-10 | deleting a photo keeps the check; lost baseline reported (`reliability`, `bodyStudio.test`) | |
 | BODY-11 | — | Face ID off/failed, deep link, background, app switcher |
@@ -178,6 +178,7 @@ intake references (PRI/AI) could not be read from an EFSA source here, so none a
 | Save to Photos | Photo viewer: a button saves the photo shown to Photos (add-only access), as a clean copy (upright, no metadata or location), the head pixelated when "Hide my face" is on. Native `saveToPhotos` in the Body Studio camera module, no new dependency; Info.plist `NSPhotoLibraryAddUsageDescription` | device check pending |
 | Face hidden after each photo | Owner request: right after a photo (camera or import), front, side or back, the head is pixelated in the file itself before its checksum. The head is found from Vision's face rectangles and from the body pose (nose, eyes, ears; else above the neck by half the shoulders' width), so sides and backs are covered. On unless turned off in Body Studio settings (owner decision: on by default, and the photo itself is changed, which cannot be undone); earlier photos are not changed. When no head is found, or hiding fails, the save says so. Compare's share toggle starts from the setting | device check pending |
 | Body Studio camera redesign | Owner: too basic, too much writing. Approved render 1: the pose to stand in as an outline (dashed amber, solid lime when the checks pass), the level as the iPhone camera's horizon (two halves, one lime line when straight), one instruction only while something is off, the four checks as icons, poses as a thin track, a large quiet countdown with the shutter's ring emptying, the last photo as the ghost button | device check pending |
+| Compare: each photo its own zoom, the cut on the line | Owner screenshots of 1.0.77: a pinch zoomed both photos, and after a zoom the split's cut drifted off the white line (the cut was made inside the zoomed layer). Now each photo has its own place and zoom: in split, pinch or drag on a side moves that side's photo, a drag starting on the line moves the line; in overlay and blink, the photo picked (First, Second) or Together. The cut is made outside the photos, so it stays on the line. Owner decision: a photo can be zoomed out past the frame (0.5 to 4, blank around it) to match a photo taken from further away, so BODY-08 changed: zoom is no longer only with a known common scale; sizes set apart by hand are said (`sizedByHand`). At least a quarter of a photo stays inside the frame | device check pending |
 
 ### Independent review 5
 Blocked on six major findings, all fixed before the commit:
