@@ -12,9 +12,10 @@ import { Bell } from '../../../src/components/Bell';
 import { shortDate } from '../../../src/components/DayFlash';
 import { DoneCardioCard } from '../../../src/components/DoneCards';
 import { DoneWorkoutCard, Head, PlanCard, Shell } from '../../../src/components/WorkoutCard';
-import { Icon } from '../../../src/components/Icon';
+import { FuelCard, ReadyButton } from '../../../src/components/DayPulse';
+import { Icon, type IconName } from '../../../src/components/Icon';
 import { WeekCalendar } from '../../../src/components/WeekCalendar';
-import { Button, Card, Press, Ring, Row, Screen, Section, T } from '../../../src/components/ui';
+import { Button, Card, Press, Row, Screen, T } from '../../../src/components/ui';
 import { nextCheck } from '../../../src/domain/bodyStudio';
 import { missedSessions, undoable } from '../../../src/domain/reschedule';
 import { dayLabel } from '../../../src/meals';
@@ -23,7 +24,7 @@ import { readiness } from '../../../src/domain/readiness';
 import { confirmRemove } from '../../../src/confirm';
 import { missedProgramDays, plannedFor } from '../../../src/schedule';
 import { eatenOn, today, useStore } from '../../../src/store';
-import { alpha, colors, plural, space, type } from '../../../src/theme';
+import { alpha, colors, plural, radius, space } from '../../../src/theme';
 import { useDaySwipe } from '../../../src/useDaySwipe';
 
 export default function Today() {
@@ -58,15 +59,20 @@ export default function Today() {
   const cardioWeek = s.cardio.filter((c) => c.completed && Date.parse(c.date) >= monday.getTime()).reduce((n, c) => n + c.minutes, 0);
   const cardioToday = plan.cardio[0];
   const doneToday = plan.done;
-  const tone = fatigue.status === 'Ease off' ? colors.amber : fatigue.status === 'Watch' ? colors.amber : fatigue.status === 'Ready' ? colors.lime : colors.dim;
 
   return (
     <View style={{ flex: 1 }}>
     <Screen>
         <Stack.Screen options={{ title: sel === date ? 'Today' : shortDate(sel), headerRight: () => <Bell /> }} />
-        <T v="title" color={colors.dim} style={{ fontWeight: '500', marginTop: -space.sm }}>
-          {greeting()}{s.profile.name ? `, ${s.profile.name}` : ''}
-        </T>
+        {/* The greeting, readiness as a small button beside it (details on its own screen), then the fuel. */}
+        <Row style={{ marginTop: -space.sm, justifyContent: 'space-between' }}>
+          <T v="title" color={colors.dim} style={{ fontWeight: '500', flexShrink: 1 }} numberOfLines={1}>
+            {greeting()}{s.profile.name ? `, ${s.profile.name}` : ''}
+          </T>
+          <ReadyButton ready={ready} status={fatigue.status} checkedIn={checkedIn} onPress={() => router.push('/readiness')} />
+        </Row>
+        <FuelCard kcal={eaten.kcal} kcalGoal={s.targets.kcal} onPress={() => router.navigate('/(tabs)/food')}
+          macros={{ protein: eaten.protein, carbs: eaten.carbs, fat: eaten.fat, goals: s.targets }} />
 
         <WeekCalendar selected={sel} onSelect={setSel} />
 
@@ -98,6 +104,7 @@ export default function Today() {
             s.startSession(planned ? { sessionId: planned.id } : { dayId: plan.programDay!.id });
             router.push('/workout');
           }}
+          coach={advice && !doneToday.length ? `${exercise(todays.exercises[0].exerciseId)?.name}: ${advice.title}` : undefined}
           removeLabel={planned ? 'Remove' : 'Skip today'}
           onRemove={() => (planned
             ? confirmRemove(`Remove ${planned.name}?`, 'It is taken off today. Your logged workouts are not touched.', 'Remove', () => s.removePlanned(planned.id))
@@ -118,7 +125,7 @@ export default function Today() {
           </Card>
         ))}
         {cardioToday && <CardioPlanCard c={cardioToday} canStart={!s.cardioRun} />}
-        {!open && <Button kind="secondary" icon="plus" title={todays || cardioToday ? 'Plan another' : 'Plan a workout'} onPress={() => router.push({ pathname: '/plan-day', params: { date } })} />}
+        {!open && <Button kind={todays || cardioToday ? 'ghost' : 'secondary'} small={!!(todays || cardioToday)} icon="plus" title={todays || cardioToday ? 'Plan another' : 'Plan a workout'} onPress={() => router.push({ pathname: '/plan-day', params: { date } })} />}
 
         {/* A workout whose day passed without it: options, never a debt. */}
         {missedNow.slice(0, 1).map((m) => (
@@ -139,63 +146,11 @@ export default function Today() {
           </Press>
         )}
 
-        {/* Fuel */}
-        <Card onPress={() => router.navigate('/(tabs)/food')}>
-          <Row style={{ justifyContent: 'space-around' }}>
-            <RingStat value={eaten.kcal} target={s.targets.kcal} label="kcal" color={colors.cyan} />
-            <RingStat value={Math.round(eaten.protein)} target={s.targets.protein} label="protein" color={colors.lime} />
-            <RingStat value={Math.round(eaten.carbs)} target={s.targets.carbs} label="carbs" color={colors.steel} />
-          </Row>
-        </Card>
-
-        <Row style={{ alignItems: 'stretch' }}>
-          <Card style={{ flex: 1 }} onPress={() => router.push('/readiness')}>
-            <Icon name="gauge.with.dots.needle.67percent" color={tone} size={22} />
-            <View style={{ gap: 2 }}>
-              <T v="caption" color={colors.faint}>Readiness</T>
-              <T v="headline" color={ready.headline ? colors.amber : tone}>{ready.headline ?? fatigue.status}</T>
-              <T v="label" color={colors.dim} numberOfLines={3}>
-                {checkedIn
-                  ? [fatigue.signals[0]?.label, ...ready.reported].filter(Boolean).slice(0, 3).join(' · ') || 'Checked in, nothing answered'
-                  : fatigue.signals[0]?.label ?? 'Tap to check in'}
-              </T>
-            </View>
-          </Card>
-          <Card style={{ flex: 1 }} onPress={() => router.push('/cardio')}>
-            <Icon name="figure.run" color={colors.cyan} size={22} />
-            <View style={{ gap: 2 }}>
-              <T v="caption" color={colors.faint}>Cardio</T>
-              <T v="headline">{cardioWeek} min</T>
-              <T v="label" color={colors.dim} numberOfLines={2}>{cardioToday ? `${cardioToday.activity} planned` : 'This week'}</T>
-            </View>
-          </Card>
+        {/* Cardio this week and Body Studio, small: the workout is the day's main thing. */}
+        <Row style={{ alignItems: 'stretch' }} gap={space.sm}>
+          <Mini icon="figure.run" title={`${cardioWeek} min`} sub={cardioToday ? `${cardioToday.activity} planned` : 'Cardio this week'} onPress={() => router.push('/cardio')} />
+          <Mini icon="camera.fill" title="Body Studio" sub={bodyDue ? 'Body check today' : 'Photos, measures'} tint={bodyDue} onPress={() => router.push('/body-studio')} />
         </Row>
-
-        {/* Body Studio shortcut: the same screen as Progress › Body. */}
-        <Card onPress={() => router.push('/body-studio')}>
-          <Row>
-            <Icon name="camera.fill" color={bodyDue ? colors.cyan : colors.dim} size={20} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <T v="caption" color={colors.faint}>Body Studio</T>
-              <T v="label" color={bodyDue ? colors.cyan : colors.dim}>{bodyDue ? 'Body check today, when it suits you' : 'Progress photos and measurements'}</T>
-            </View>
-            <Icon name="chevron.right" size={12} color={colors.faint} />
-          </Row>
-        </Card>
-
-        {advice && todays && !doneToday.length && (
-          <Section title="Coach">
-            <Card>
-              <Row style={{ alignItems: 'flex-start' }}>
-                <Icon name={advice.kind === 'increase' ? 'arrow.up.right' : advice.kind === 'reduce' ? 'arrow.down.right' : 'wand.and.stars'} color={advice.kind === 'increase' ? colors.lime : colors.cyan} size={20} />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <T v="headline">{exercise(todays.exercises[0].exerciseId)?.name}: {advice.title}</T>
-                  <T v="label" color={colors.dim}>{advice.basis}</T>
-                </View>
-              </Row>
-            </Card>
-          </Section>
-        )}
         </>
         )}
         </Animated.View>
@@ -205,14 +160,15 @@ export default function Today() {
   );
 }
 
-function RingStat({ value, target, label, color }: { value: number; target: number; label: string; color: string }) {
+function Mini({ icon, title, sub, onPress, tint }: { icon: IconName; title: string; sub: string; onPress: () => void; tint?: boolean }) {
   return (
-    <View style={{ alignItems: 'center', gap: 6 }}>
-      <Ring size={84} stroke={7} progress={target ? value / target : 0} color={color}>
-        <T v="headline" style={type.num}>{value}</T>
-      </Ring>
-      <T v="caption" color={colors.faint}>{label} / {target}</T>
-    </View>
+    <Press onPress={onPress} label={`${title}, ${sub}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: tint ? alpha(colors.cyan, 0.5) : alpha('#FFFFFF', 0.08) }}>
+      <Icon name={icon} size={18} color={tint ? colors.cyan : colors.dim} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T v="headline" numberOfLines={1}>{title}</T>
+        <T v="footnote" color={tint ? colors.cyan : colors.dim} numberOfLines={1}>{sub}</T>
+      </View>
+    </Press>
   );
 }
 

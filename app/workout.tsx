@@ -187,6 +187,7 @@ function WorkoutScreen() {
   // The one suggestion: the working weight for the next set's reps at the program's RIR, live from the
   // latest set rated with an RIR (this session's, warm-ups included, else last time's); see liveAim.
   // During the warm-ups it updates the working weight they ramp to.
+  const rirNext = tgt?.rir ?? p?.rir ?? 2;
   const aim = (() => {
     if (!p || kind === 'bodyweight' || holding) return null;
     const reps = draft.warmup ? workReps : draft.reps;
@@ -194,7 +195,8 @@ function WorkoutScreen() {
     const same = (x: WorkoutSet) => !attach || !x.attachment || x.attachment === attach;
     // Today's rated sets only (drops and rest-pause mini-sets left out): before them the start weight
     // speaks. One set moves the weight at most one step, as RIR calls are about a rep off.
-    const a = liveAim(done.filter((x) => same(x) && !x.technique), [], reps, p.rir);
+    // At the next set's own RIR: a plan can ask set 1 for RIR 2 and set 2 for RIR 1.
+    const a = liveAim(done.filter((x) => same(x) && !x.technique), [], reps, rirNext);
     if (!a) return null;
     const st = stepAt(workingKg || a.kg);
     const kg = Math.min(workingKg + st, Math.max(workingKg - st, snap(a.kg)));
@@ -656,7 +658,7 @@ function WorkoutScreen() {
                   <Row gap={space.sm} style={{ padding: space.md, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.08), borderWidth: 0.5, borderColor: alpha(colors.cyan, 0.3) }}>
                     <Icon name={aim.kg > current ? 'arrow.up.right' : aim.kg < current ? 'arrow.down.right' : 'scope'} size={16} color={aim.kg > current ? colors.lime : colors.cyan} />
                     <View style={{ flex: 1 }}>
-                      <T v="headline">{draft.warmup ? 'Working sets: ' : ''}{formatWeight(aim.kg, unit)} {unit}{draft.implements === 2 && (kind === 'dumbbell' || kind === 'kettlebell') ? ' each' : ''} <T v="footnote" color={colors.dim}>for {aim.reps} reps at RIR {p.rir}</T></T>
+                      <T v="headline">{draft.warmup ? 'Working sets: ' : ''}{formatWeight(aim.kg, unit)} {unit}{draft.implements === 2 && (kind === 'dumbbell' || kind === 'kettlebell') ? ' each' : ''} <T v="footnote" color={colors.dim}>for {aim.reps} reps at RIR {rirNext}</T></T>
                       <T v="footnote" color={colors.faint}>From your {formatWeight(aim.from.loadKg, unit)} × {aim.from.reps} at RIR {rirText} · {source}</T>
                     </View>
                     {aim.kg !== current ? <T v="footnote" color={colors.cyan}>Use</T> : <Icon name="checkmark" size={14} color={colors.lime} />}

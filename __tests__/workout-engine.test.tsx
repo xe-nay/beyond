@@ -249,6 +249,17 @@ test('closed mid-workout and opened again: the same step, the same sets, the sam
   expect(screen.getAllByText(/Log mini-set 1 of 1/).length).toBeGreaterThan(0);
 });
 
+test('the suggestion aims at the RIR of the next set, not of the first', () => {
+  // The row plans set 1 at RIR 2 and set 2 at RIR 1 (an owner report: set 2 was suggested at RIR 2).
+  start('upper');
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 12, rir: 3, warmup: false });
+  tap(/Complete set 1/);
+  tick();
+  expect(screen.getAllByText(/reps at RIR 1$/).length).toBeGreaterThan(0);
+  expect(screen.queryAllByText(/reps at RIR 2$/)).toHaveLength(0);
+});
+
 test('a machine profile: suggested weights only from what it has; other machines not compared', () => {
   start('upper');
   act(() => {

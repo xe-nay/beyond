@@ -516,6 +516,25 @@ export function targetAt(p: Prescription, i: number): SetTarget {
 }
 
 /**
+ * Consecutive sets that ask the same thing, as one run: the same kind, reps (or hold), RIR, rest, tempo,
+ * range of motion and load, with no steps chained to them. "3 × 10–12 · RIR 2 · 1:30" instead of three
+ * lines. A set with steps, or a top set, stands alone.
+ */
+export function setRuns(sets: SetTarget[]): { first: number; count: number; t: SetTarget }[] {
+  const same = (a: SetTarget, b: SetTarget) => a.kind === b.kind && a.kind !== 'topSet' && !a.extensions?.length && !b.extensions?.length
+    && a.minReps === b.minReps && a.maxReps === b.maxReps && a.rir === b.rir && a.restSeconds === b.restSeconds
+    && a.tempo === b.tempo && a.rom === b.rom && a.hold?.minSeconds === b.hold?.minSeconds && a.hold?.maxSeconds === b.hold?.maxSeconds
+    && JSON.stringify(a.load) === JSON.stringify(b.load);
+  const out: { first: number; count: number; t: SetTarget }[] = [];
+  sets.forEach((t, i) => {
+    const last = out[out.length - 1];
+    if (last && same(last.t, t)) last.count += 1;
+    else out.push({ first: i, count: 1, t });
+  });
+  return out;
+}
+
+/**
  * The steps chained to working set `i`: the v2 set's own, or a v1 technique turned into the same
  * steps (on the last set or every set; warm-ups never have any).
  */

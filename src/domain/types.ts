@@ -301,6 +301,8 @@ export interface EquipmentProfile {
   notes?: string;
   /** Out of order or taken: the app says so and offers the alternatives. */
   unavailable?: boolean;
+  /** The exercises done on it (catalog ids). Picking a machine from one of them lists these machines, the rest behind "Other machines". */
+  exercises?: string[];
   createdAt: string;
 }
 

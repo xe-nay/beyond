@@ -74,17 +74,20 @@ test('the file imports as version 2 and replaces the version 1 plan: one workout
   ]);
 });
 
-test('before starting: the planned card shows each set, its type, the 90% back-offs, and the steps connected to their set', () => {
+test('before starting: the planned card shows each set as a tile, its type, the 90% back-offs, and the steps connected to their set', () => {
   const lower = on('2026-12-11')[0];
   render(<PlanCard title={lower.name} label="Planned" plan={lower.plan} unit="kg" />);
-  expect(screen.getAllByText(/Rest-pause · 20 s pause · same weight · up to 6 reps · RIR 1/).length).toBe(1);
-  expect(screen.getAllByText(/Drop set −25% \(75% of the weight before\) · no rest · up to 15 reps · RIR 1/).length).toBe(1);
-  expect(screen.getAllByText(/The rest after a set starts once its steps are done/).length).toBeGreaterThan(0);
+  // Each set is a tile; the steps chained to it are chips under it, which say them in full (tapped or spoken).
+  expect(screen.getAllByLabelText(/^Steps after this set: • Rest-pause · 20 s pause · same weight · up to 6 reps · RIR 1/).length).toBe(1);
+  expect(screen.getAllByLabelText(/^Steps after this set: • Drop set −25% \(75% of the weight before\) · no rest · up to 15 reps · RIR 1/).length).toBe(1);
+  expect(screen.getAllByText('RP').length).toBe(1);
   const upper = on('2026-12-14')[0];
   render(<PlanCard title={upper.name} label="Planned" plan={upper.plan} unit="kg" />);
-  expect(screen.getAllByText('Top set').length).toBe(1);
-  expect(screen.getAllByText('Back-off').length).toBe(2);
-  expect(screen.getAllByText(/90% of the top set/).length).toBe(2);
+  // The top set, then the two back-offs that ask the same thing as one tile ×2 at 90% of it.
+  expect(screen.getAllByText('TOP').length).toBe(1);
+  expect(screen.getAllByLabelText(/^Top set: /).length).toBe(1);
+  expect(screen.getAllByLabelText(/^2 back-offs: .*90% of the top set/).length).toBe(1);
+  expect(screen.getAllByText('×2').length).toBeGreaterThan(0);
 });
 
 test('Lower B on the workout screen: the steps are shown before, run after their set, and the normal rest waits for them', () => {

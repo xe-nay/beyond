@@ -263,6 +263,14 @@ export function regionSets(sessions: Session[], byId: Record<string, Exercise>, 
   return out;
 }
 
+/** Planned working sets per region for one workout: 1 for a direct set, `secondary` for a helping one. */
+export function planRegionSets(plan: { exerciseId: string; attachment?: string; sets: number }[], byId: Record<string, Exercise>, secondary = 0.5) {
+  const out = new Map<Region, number>();
+  for (const p of plan)
+    for (const [r, role] of regionRoles(byId[p.exerciseId], p.attachment)) out.set(r, (out.get(r) ?? 0) + p.sets * (role === 'primary' ? 1 : secondary));
+  return [...out].map(([region, sets]) => ({ region, sets })).sort((a, b) => b.sets - a.sets);
+}
+
 /**
  * Working sets per group of regions (the radar's buckets), each set at most once per group: 1 when it works
  * any of the group's regions directly, else `secondary` when it helps. A leg press set is one Legs set.

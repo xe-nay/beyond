@@ -1,25 +1,26 @@
-// A workout as one card, planned or done. The body (front and back, side by side) shows what it works;
-// the exercises run as a numbered list with every detail: for a plan its sets, reps, RIR, rest and
-// warm-ups; for a finished workout each set as it was done, with its records. A finished card turns
-// over (swipe it sideways) to its records. Swipe an exercise left to open it.
+// A workout as one card, planned or done. The body, front and back, lit by the sets each muscle gets, with
+// the muscles with most sets as bars; then each exercise with its sets as tiles: reps large, RIR, effort
+// marks, sets that ask the same thing stacked ×n, steps (drop, rest-pause...) as chips, rest as one clock;
+// superset members numbered A1, A2 and joined by a rail. Done: each set as done (weight, reps, RIR). A
+// finished card turns over (swipe it sideways) to its records. Swipe an exercise left to open it.
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { byId, exercise } from '../catalog';
 import { repsText } from '../domain/sides';
-import { groupByExercise, personalRecords, REGION_NAMES, sessionLeft, sessionMinutes, setKg, volumeLoad, type PR, straight } from '../domain/calc';
+import { doneRuns, groupByExercise, personalRecords, REGION_NAMES, sessionLeft, sessionMinutes, setKg, volumeLoad, type PR, straight } from '../domain/calc';
 import { ordinal, STEP_LABEL, stepLines } from '../domain/steps';
-import { groupLabel } from '../domain/planV2';
-import { regionsOf } from '../domain/taxonomy';
+import { chainAt, groupLabel, setRuns, targetAt } from '../domain/planV2';
+import { planRegionSets, regionSets } from '../domain/taxonomy';
 import { formatClock } from '../domain/intervals';
 import { formatWeight, toDisplay } from '../domain/plates';
-import type { Prescription, Region, Session, SetTarget, WorkoutSet } from '../domain/types';
+import type { Extension, Prescription, Region, Session, SetTarget, WorkoutSet } from '../domain/types';
 import { today, useStore } from '../store';
 import { innerSwipe, releaseInner } from '../swipeGuard';
 import { alpha, colors, plural, radius, space, type } from '../theme';
@@ -28,13 +29,10 @@ import { menu } from './holdMenu';
 import { Icon } from './Icon';
 import { describePR } from './SummaryCard';
 import { SwipeOpen } from './SwipeOpen';
-import { Button, Row, T } from './ui';
+import { Button, Press, Row, T } from './ui';
 
 const KIND: Record<string, string> = { first: 'First time', weight: 'Heaviest', e1rm: 'Best max', reps: 'Most reps', volume: 'Best set' };
 const settle = () => Platform.OS !== 'web' && Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-
-/** The muscles a list of exercises works: primary first, supporting ones not already primary. */
-const muscles = (ids: string[]) => regionsOf(ids, byId); // the one mapping (taxonomy.regionRoles)
 
 /** A deep navy surface with a soft light from the top corner; lime-edged once done. */
 export function Shell({ done, fill, children }: { done?: boolean; fill?: boolean; children: ReactNode }) {
@@ -48,54 +46,43 @@ export function Shell({ done, fill, children }: { done?: boolean; fill?: boolean
   );
 }
 
-/** Front and back, large and side by side, with the muscles named underneath. */
-function Hero({ primary, secondary }: { primary: Region[]; secondary: Region[] }) {
-  const [w, setW] = useState(0);
-  // Each figure is about 200 × 400 points at scale 1.
-  const scale = w ? Math.min(0.66, (w - space.lg) / 420) : 0;
+/**
+ * What the workout works: the body front and back, each muscle lit by how many sets it gets, and beside it
+ * the muscles with the most sets as bars (a helping set counts half). `done` tints it for a finished workout.
+ */
+function MuscleFocus({ items, done }: { items: { region: Region; sets: number }[]; done?: boolean }) {
+  const top = items.filter((x) => x.sets > 0).slice(0, 5);
+  const max = Math.max(1, ...top.map((x) => x.sets));
+  const heat = Object.fromEntries(items.map((x) => [x.region, x.sets / max])) as Partial<Record<Region, number>>;
+  const tint = done ? colors.lime : colors.cyan;
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ gap: space.md }}>
-      <View style={styles.stage}>
-        <View style={styles.glow} />
-        {scale > 0 && (
-          <Row gap={space.lg} style={{ justifyContent: 'center' }}>
-            <View style={{ alignItems: 'center', gap: 4 }}>
-              <BodyMap primary={primary} secondary={secondary} scale={scale} only="front" />
-              <T v="caption" color={colors.faint}>Front</T>
-            </View>
-            <View style={{ alignItems: 'center', gap: 4 }}>
-              <BodyMap primary={primary} secondary={secondary} scale={scale} only="back" />
-              <T v="caption" color={colors.faint}>Back</T>
-            </View>
-          </Row>
-        )}
+    <Row gap={space.md} style={styles.focus}>
+      <Row gap={2} style={{ alignItems: 'flex-end' }}>
+        <BodyMap heat={heat} scale={0.3} only="front" />
+        <BodyMap heat={heat} scale={0.3} only="back" />
+      </Row>
+      <View style={{ flex: 1, minWidth: 0, gap: 7 }} accessible accessibilityLabel={`Sets per muscle: ${top.map((x) => `${REGION_NAMES[x.region]} ${fmtSets(x.sets)}`).join(', ')}`}>
+        <T v="caption" color={colors.faint}>Sets per muscle</T>
+        {top.map((x) => (
+          <View key={x.region} style={{ gap: 3 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <T v="footnote" numberOfLines={1} style={{ flexShrink: 1 }}>{REGION_NAMES[x.region]}</T>
+              <T v="footnote" color={colors.dim} style={type.num}>{fmtSets(x.sets)}</T>
+            </Row>
+            <View style={styles.track}><View style={[styles.fill, { width: `${(x.sets / max) * 100}%`, backgroundColor: x.sets === max ? tint : alpha(tint, 0.55) }]} /></View>
+          </View>
+        ))}
       </View>
-      {primary.length + secondary.length > 0 && (
-        <Row gap={6} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
-          {primary.map((r) => <Tag key={r} label={REGION_NAMES[r]} strong />)}
-          {secondary.map((r) => <Tag key={r} label={REGION_NAMES[r]} />)}
-        </Row>
-      )}
-    </View>
-  );
-}
-
-function Tag({ label, strong }: { label: string; strong?: boolean }) {
-  return (
-    <Row gap={5} style={[styles.tag, strong && { backgroundColor: alpha(colors.cyan, 0.14), borderColor: alpha(colors.cyan, 0.4) }]}>
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: strong ? colors.cyan : alpha(colors.cyan, 0.4) }} />
-      <T v="footnote" color={strong ? colors.text : colors.dim}>{label}</T>
     </Row>
   );
 }
+/** Superset members: their own colour, apart from the cyan sets and the amber steps. */
+const SUPER = '#B8A2FF';
+const fmtSets = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 
-/** The number in the list, in a ring. */
-function Step({ n, done }: { n: number; done?: boolean }) {
-  return (
-    <View style={[styles.step, done && { borderColor: alpha(colors.lime, 0.6), backgroundColor: alpha(colors.lime, 0.1) }]}>
-      <T v="footnote" color={done ? colors.lime : colors.cyan} style={[type.num, { fontWeight: '700' }]}>{n}</T>
-    </View>
-  );
+/** The number in the list, quiet. */
+function Step({ n, done, tint }: { n: number | string; done?: boolean; tint?: string }) {
+  return <T v="footnote" color={tint ?? (done ? colors.lime : colors.faint)} style={[type.num, { width: 22, fontWeight: '800', marginTop: 1 }]}>{n}</T>;
 }
 
 export function Head({ label, title, sub, tint, hint }: { label: string; title: string; sub: string; tint: string; hint?: string }) {
@@ -114,42 +101,46 @@ export function Head({ label, title, sub, tint, hint }: { label: string; title: 
 }
 
 /**
- * A planned workout (today or ahead): the body it works, then each exercise with its warm-ups, sets,
- * reps, RIR and rest. Start when it is today's.
+ * A planned workout (today or ahead): what it works, then each exercise with its sets, the sets that ask
+ * the same thing on one line ("3 × 10–12 · RIR 2 · 1:30"), and the steps chained to a set under it.
+ * Start when it is today's.
  */
-export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, removeLabel = 'Remove' }: {
-  title: string; label: string; plan: Prescription[]; unit: 'kg' | 'lb'; onStart?: () => void; notes?: string; onRemove?: () => void; removeLabel?: string;
+export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, removeLabel = 'Remove', coach }: {
+  title: string; label: string; plan: Prescription[]; unit: 'kg' | 'lb'; onStart?: () => void; notes?: string; onRemove?: () => void; removeLabel?: string; coach?: string;
 }) {
   const router = useRouter();
   const sets = plan.reduce((n, x) => n + x.sets, 0);
   // Time from each set's own rest and its steps (the same estimate the workout screen counts down).
   const minutes = Math.round(sessionLeft(plan, []) / 60);
-  const { primary, secondary } = muscles(plan.map((x) => x.exerciseId));
   return (
     <Shell>
-      <Head label={label} title={title} sub={`${plural(plan.length, 'exercise')} · ${plural(sets, 'set')} · about ${minutes} min`} tint={colors.cyan} hint="Swipe an exercise left to open it" />
-      <Hero primary={primary} secondary={secondary} />
-      <View style={styles.rule} />
-      <View style={{ gap: space.md }}>
+      <Head label={label} title={title} sub={`${plural(plan.length, 'exercise')} · ${plural(sets, 'set')} · about ${minutes} min`} tint={colors.cyan} />
+      <MuscleFocus items={planRegionSets(plan, byId)} />
+      <View style={{ gap: space.lg }}>
         {plan.map((x, i) => {
           const e = exercise(x.exerciseId);
-          const reps = x.minReps === x.maxReps ? `${x.minReps}` : `${x.minReps}–${x.maxReps}`;
+          const warm = x.warmups?.length ?? x.warmupSets ?? 0;
+          // A superset: its members numbered A1, A2... and joined by a rail, the first one headed "Superset".
+          const sup = x.superset ? groupLabel(plan, x.superset) : null;
+          const k = sup ? plan.slice(0, i + 1).filter((y) => y.superset === x.superset).length : 0;
+          const joined = !!sup && plan[i + 1]?.superset === x.superset;
           return (
             <SwipeOpen key={`${x.exerciseId}-${i}`} onOpen={() => router.push({ pathname: '/exercise/[id]', params: { id: x.exerciseId, plan: JSON.stringify(x), place: String(ordinal(plan, i)) } })}>
-              <Row style={{ alignItems: 'flex-start' }}>
-                <Step n={i + 1} />
-                <View style={{ flex: 1, gap: 6 }}>
-                  <T v="headline">{x.superset ? `${groupLabel(plan, x.superset)} · ` : ''}{e?.name ?? x.exerciseId}</T>
-                  {x.setPlan ? <SetList x={x} unit={unit} /> : (
-                  <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                    {!!x.warmupSets && <Pill text={`${x.warmupSets} warm-up`} muted />}
-                    <Pill text={`${x.sets} × ${reps}`} strong />
-                    <Pill text={`RIR ${x.rir}`} />
-                    <Pill text={`Rest ${formatClock(x.restSeconds)}`} />
-                    {x.loadKg ? <Pill text={`${formatWeight(x.loadKg, unit)} ${unit}`} /> : null}
-                    {x.technique ? <Pill tint={colors.amber} text={`${x.technique.kind === 'drop' ? `${STEP_LABEL.drop.name} ×${x.technique.count} −${x.technique.dropPercent ?? 20}%` : `${STEP_LABEL.restPause.name} ×${x.technique.count}`} · ${x.technique.on === 'all' ? 'every set' : 'last set'}`} /> : null}
+              {sup && k === 1 && (
+                <Row gap={6} style={{ marginBottom: 6 }}>
+                  <View style={[styles.supTag]}><T style={[type.num, { fontSize: 10, fontWeight: '800', color: SUPER }]}>SUPERSET {sup}</T></View>
+                  <T v="footnote" color={colors.faint}>back and forth, rest after the round</T>
+                </Row>
+              )}
+              <Row style={{ alignItems: 'flex-start' }} gap={space.sm}>
+                {sup && <View style={[styles.rail, { top: k === 1 ? 4 : -space.lg, bottom: joined ? -space.lg : 4 }]} />}
+                <Step n={sup ? `${sup}${k}` : i + 1} tint={sup ? SUPER : undefined} />
+                <View style={{ flex: 1, gap: 8 }}>
+                  <Row gap={8} style={{ alignItems: 'flex-start' }}>
+                    <T v="headline" style={{ flex: 1 }}>{e?.name ?? x.exerciseId}{x.unilateral ? <T v="footnote" color={colors.faint}>  L·R</T> : null}</T>
+                    <RestClock seconds={Array.from({ length: x.sets }, (_, k) => targetAt(x, k).restSeconds)} />
                   </Row>
-                  )}
+                  <Runs x={x} warm={warm} />
                 </View>
               </Row>
             </SwipeOpen>
@@ -157,62 +148,128 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
         })}
       </View>
       {!!notes && <T v="footnote" color={colors.dim}>{notes}</T>}
+      {!!coach && (
+        <Row gap={space.sm} style={styles.coach}>
+          <Icon name="wand.and.stars" size={14} color={colors.cyan} />
+          <T v="footnote" color={colors.dim} style={{ flex: 1 }}>{coach}</T>
+        </Row>
+      )}
       {onStart && <Button title="Start workout" icon="play.fill" onPress={onStart} />}
       {onRemove && <Button kind="ghost" small icon="trash" title={removeLabel} onPress={onRemove} />}
     </Shell>
   );
 }
 
-const KIND_NAME: Record<SetTarget['kind'], string> = { topSet: 'Top set', backOff: 'Back-off', working: 'Set' };
+/** Effort as five marks, lit up to 5 − RIR: RIR 0 lights all five, RIR 4 or more one. Not rated: none. */
+function Effort({ rir, color }: { rir: number | null; color: string }) {
+  const lit = rir === null ? 0 : Math.max(1, 5 - Math.min(rir, 4));
+  return (
+    <Row gap={2}>
+      {[0, 1, 2, 3, 4].map((i) => <View key={i} style={{ width: 7, height: 4, borderRadius: 2, backgroundColor: i < lit ? color : alpha('#FFFFFF', 0.14) }} />)}
+    </Row>
+  );
+}
 
 /**
- * A version 2 exercise set by set: its warm-ups, then each working set with its type, target reps (or
- * hold), RIR, weight (fixed, from history, or a share of an earlier set), tempo and rest, and under it,
- * connected, every step chained to it (drop, rest-pause, myo-reps...), each with its pause and target.
+ * The steps chained to a set, as small amber chips: D (drop), RP (rest-pause), M (myo-reps)... ×n when
+ * repeated, dashed when optional. Tap them for each step in full and how the rest waits for them.
  */
-function SetList({ x, unit }: { x: Prescription; unit: 'kg' | 'lb' }) {
-  const sets = x.setPlan!;
+function StepChips({ steps }: { steps: Extension[] }) {
+  const runs: { kind: Extension['kind']; n: number; optional: boolean }[] = [];
+  for (const e of steps) {
+    const last = runs[runs.length - 1];
+    const n = 1;
+    if (last && last.kind === e.kind && last.optional === !!e.optional) last.n += n;
+    else runs.push({ kind: e.kind, n, optional: !!e.optional });
+  }
+  const text = stepLines(steps).map((y) => `• ${y.text}${y.optional ? ' (optional)' : ''}`).join('\n');
+  return (
+    <Press onPress={() => Alert.alert('After this set', `${text}\n\nThe rest after the set starts once its steps are done.`)} hitSlop={8} label={`Steps after this set: ${text}`}>
+      <Row gap={3} style={{ flexWrap: 'wrap', marginTop: 5 }}>
+        {runs.map((r, i) => (
+          <View key={i} style={[styles.chipStep, r.optional && { borderStyle: 'dashed', backgroundColor: 'transparent' }]}>
+            <T style={[type.num, { fontSize: 10, fontWeight: '800', color: colors.amber }]}>{STEP_LABEL[r.kind].short}{r.n > 1 ? `×${r.n}` : ''}</T>
+          </View>
+        ))}
+      </Row>
+    </Press>
+  );
+}
+
+/**
+ * One set, or several the same, as a tile: a big number, a small line under it, the effort marks. Several
+ * the same show as a stack with ×n. `ghost` for warm-ups; steps chained to it as chips underneath.
+ */
+function SetTile({ count = 1, big, small, corner, rir, tint, ghost, steps, label }: {
+  count?: number; big: string; small?: string; corner?: string; rir: number | null; tint: string; ghost?: boolean; steps?: Extension[]; label: string;
+}) {
+  return (
+    <View accessible accessibilityLabel={label} style={{ alignItems: 'flex-start' }}>
+      <View style={{ paddingRight: 4, paddingTop: 4 }}>
+        {count > 2 && <View style={[styles.tile, styles.layer, { top: 0, left: 8, right: 0, bottom: 8, opacity: 0.35 }]} />}
+        {count > 1 && <View style={[styles.tile, styles.layer, { top: 2, left: 4, right: 2, bottom: 4, opacity: 0.6 }]} />}
+        <View style={[styles.tile, ghost && styles.ghost, !ghost && { borderColor: alpha(tint, 0.45) }]}>
+          {!!corner && <T style={[type.num, { fontSize: 10, lineHeight: 12, fontWeight: '700', color: ghost ? colors.faint : alpha(tint, 0.9) }]}>{corner}</T>}
+          <T style={[type.num, { fontSize: 18, fontWeight: '700', color: ghost ? colors.dim : colors.text, letterSpacing: -0.3 }]} numberOfLines={1}>{big}</T>
+          {!!small && <T style={[type.num, { fontSize: 11, color: colors.dim }]} numberOfLines={1}>{small}</T>}
+          {!ghost && <View style={{ marginTop: 4 }}><Effort rir={rir} color={tint} /></View>}
+        </View>
+        {count > 1 && <View style={[styles.count, { backgroundColor: ghost ? colors.surface3 : tint }]}><T style={[type.num, { fontSize: 11, fontWeight: '800', color: ghost ? colors.text : colors.black }]}>×{count}</T></View>}
+      </View>
+      {!!steps?.length && <StepChips steps={steps} />}
+    </View>
+  );
+}
+
+/** The rest between sets of an exercise, as a small clock: one time, or the shortest to the longest. */
+function RestClock({ seconds }: { seconds: number[] }) {
+  const lo = Math.min(...seconds), hi = Math.max(...seconds);
+  if (!Number.isFinite(lo)) return null;
+  return (
+    <View accessible accessibilityLabel={`Rest ${formatClock(lo)}${hi > lo ? ` to ${formatClock(hi)}` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+      <Icon name="timer" size={11} color={colors.faint} />
+      <T style={[type.num, { fontSize: 12, color: colors.faint }]}>{formatClock(lo)}{hi > lo ? `–${formatClock(hi)}` : ''}</T>
+    </View>
+  );
+}
+
+/**
+ * An exercise's sets as tiles: warm-ups faint, then the working sets, the ones that ask the same thing as one
+ * stacked tile ×n. Each shows its reps (or hold), its effort (RIR), a top set or a share of another set in
+ * its corner, and the steps chained to it as chips. Tempo and partials are in the exercise screen.
+ */
+function Runs({ x, warm }: { x: Prescription; warm: number }) {
+  // A plan v1 exercise written out set by set, its technique as steps on the sets it is on.
+  const sets: SetTarget[] = Array.from({ length: x.sets }, (_, i) => ({ ...targetAt(x, i), extensions: chainAt(x, i) }));
   const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
-  const load = (t: SetTarget) => {
-    if (t.load.mode === 'fixedKg') return `${formatWeight(t.load.kg, unit)} ${unit}`;
-    if (t.load.mode === 'relative') {
-      const ref = t.load.ref;
-      const j = sets.findIndex((y) => y.id === ref);
-      return `${t.load.percent}% of ${j >= 0 ? (sets[j].kind === 'topSet' ? 'the top set' : `set ${j + 1}`) : 'an earlier set'}`;
-    }
-    return null;
+  // For the spoken label: what a share refers to, and the kind of set ("2 back-offs").
+  const of = (t: SetTarget) => {
+    if (t.load.mode !== 'relative') return '';
+    const ref = t.load.ref;
+    const j = sets.findIndex((y) => y.id === ref);
+    return `, ${t.load.percent}% of ${j >= 0 ? (sets[j].kind === 'topSet' ? 'the top set' : `set ${j + 1}`) : 'an earlier set'}`;
+  };
+  const kindName = (t: SetTarget, n: number) => { const k = t.kind === 'topSet' ? 'top set' : t.kind === 'backOff' ? 'back-off' : 'set'; return n > 1 ? `${n} ${k}s` : k[0].toUpperCase() + k.slice(1); };
+  const corner = (t: SetTarget) => {
+    if (t.kind === 'topSet') return 'TOP';
+    if (t.load.mode === 'relative') return `${t.load.percent}%`;
+    if (t.rom) return '½';
+    return undefined;
   };
   return (
-    <View style={{ gap: 4 }}>
-      {(x.unilateral || x.warmups?.length || x.warmupSets) ? (
-        <Row gap={6} style={{ flexWrap: 'wrap' }}>
-          {!!(x.warmups?.length || x.warmupSets) && <Pill text={`${x.warmups?.length ?? x.warmupSets} warm-up`} muted />}
-          {x.unilateral && <Pill text={`One side at a time · ${x.unilateral.startSide === 'weaker' ? 'weaker side first' : `${x.unilateral.startSide} first`}${x.unilateral.sideRestSeconds ? ` · ${x.unilateral.sideRestSeconds} s between` : ''}`} />}
-        </Row>
-      ) : null}
-      {sets.map((t, i) => {
-        const steps = stepLines(t.extensions ?? []);
-        const w = load(t);
+    <Row gap={6} style={{ flexWrap: 'wrap', rowGap: 6, alignItems: 'flex-start' }}>
+      {warm > 0 && <SetTile count={warm} big="W" small="warm-up" rir={null} tint={colors.faint} ghost label={plural(warm, 'warm-up')} />}
+      {setRuns(sets).map((r) => {
+        const t = r.t;
+        const reps = t.hold ? `${range(t.hold.minSeconds, t.hold.maxSeconds)}s` : range(t.minReps, t.maxReps);
+        const steps = t.extensions ?? [];
+        const tint = t.kind === 'topSet' ? colors.lime : colors.cyan;
         return (
-          <View key={t.id} accessible accessibilityLabel={`${KIND_NAME[t.kind]} ${i + 1}: ${t.hold ? `hold ${range(t.hold.minSeconds, t.hold.maxSeconds)} seconds` : `${range(t.minReps, t.maxReps)} reps`}, RIR ${t.rir}${w ? `, ${w}` : ''}, rest ${formatClock(t.restSeconds)}${steps.length ? `; then ${steps.map((y) => y.text).join('; then ')}` : ''}`}>
-            <Row gap={8} style={styles.setLine}>
-              <T v="footnote" color={t.kind === 'topSet' ? colors.lime : colors.cyan} style={{ width: 62, fontWeight: '700' }} numberOfLines={1}>{KIND_NAME[t.kind]}{t.kind === 'working' ? ` ${i + 1}` : ''}</T>
-              <T v="footnote" style={[type.num, { flex: 1 }]}>
-                {t.hold ? `Hold ${range(t.hold.minSeconds, t.hold.maxSeconds)} s` : `${range(t.minReps, t.maxReps)} reps`} · RIR {t.rir}{w ? ` · ${w}` : ''}{t.tempo ? ` · tempo ${t.tempo}` : ''}{t.rom ? ' · lengthened partials' : ''}
-              </T>
-              <T v="caption" color={colors.faint} style={[type.num, { textTransform: 'none', letterSpacing: 0 }]}>{formatClock(t.restSeconds)}</T>
-            </Row>
-            {steps.map((y) => (
-              <Row key={y.id} gap={6} style={styles.stepLine}>
-                <Icon name="arrow.turn.down.right" size={11} color={colors.amber} />
-                <T v="footnote" color={colors.amber} style={{ flex: 1 }}>{y.text}{y.optional ? ' · optional' : ''}</T>
-              </Row>
-            ))}
-          </View>
+          <SetTile key={t.id} count={r.count} big={reps} small={`${t.hold ? 'hold · ' : ''}RIR ${t.rir}`} corner={corner(t)} rir={t.rir} tint={tint} steps={steps}
+            label={`${kindName(t, r.count)}: ${reps} ${t.hold ? 'seconds hold' : 'reps'}, RIR ${t.rir}${of(t)}, rest ${formatClock(t.restSeconds)}${steps.length ? `; then ${stepLines(steps).map((y) => y.text).join('; then ')}` : ''}`} />
         );
       })}
-      {sets.some((t) => t.extensions?.length) && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>The rest after a set starts once its steps are done.</T>}
-    </View>
+    </Row>
   );
 }
 
@@ -222,12 +279,6 @@ export function Pill({ text, strong, muted, tint }: { text: string; strong?: boo
       <T v="footnote" color={tint ?? (muted ? colors.faint : strong ? colors.text : colors.dim)} style={type.num}>{text}</T>
     </View>
   );
-}
-
-/** One set as done: "60 × 12" (both dumbbells "2×24"), its RIR, warm-ups faint. */
-function SetChip({ s, unit }: { s: WorkoutSet; unit: 'kg' | 'lb' }) {
-  const w = `${s.implements === 2 ? '2×' : ''}${formatWeight(setKg(s), unit)}`;
-  return <Pill text={`${s.warmup ? 'W ' : ''}${w} × ${repsText(s)}${s.rir !== null && !s.warmup ? ` · ${s.rir}` : ''}`} muted={s.warmup} strong={!s.warmup} />;
 }
 
 /**
@@ -242,7 +293,7 @@ export function DoneWorkoutCard({ x }: { x: Session }) {
   const records = personalRecords(sessions, x);
   const groups = groupByExercise(x.sets).filter((g) => g.sets.some((y) => y.reps > 0));
   const minutes = sessionMinutes(x);
-  const { primary, secondary } = muscles(groups.map((g) => g.exerciseId));
+  const worked = (Object.entries(regionSets([x], byId)) as [Region, number][]).map(([region, sets]) => ({ region, sets })).sort((a, b) => b.sets - a.sets);
   const open = () => menu([
     { label: 'Edit sets', go: () => router.push({ pathname: '/session/[id]', params: { id: x.id, edit: '1' } }) },
     { label: 'See the workout', go: () => router.push({ pathname: '/session/[id]', params: { id: x.id } }) },
@@ -277,27 +328,33 @@ export function DoneWorkoutCard({ x }: { x: Session }) {
           <HoldArea onHold={open}>
             <Shell done>
               <Head label={`✓ ${label}`} title={x.name} sub={`${plural(groups.length, 'exercise')} · swipe for records · hold to edit`} tint={colors.lime} />
-              <Hero primary={primary} secondary={secondary} />
               <Row style={styles.stats}>
                 <Figure label="Time" value={minutes ? `${Math.round(minutes)}` : '—'} unit={minutes ? 'min' : ''} />
                 <Figure label="Sets" value={`${straight(x.sets).length}`} />
                 <Figure label="Volume" value={Math.round(toDisplay(volumeLoad(x.sets), unit)).toLocaleString()} unit={unit} />
                 <Figure label="Records" value={`${records.length}`} tint={records.length ? colors.lime : undefined} />
               </Row>
-              <View style={{ gap: space.md }}>
+              <MuscleFocus items={worked} done />
+              <View style={{ gap: space.lg }}>
                 {groups.map((g, i) => {
                   const pr = records.find((r) => r.exerciseId === g.exerciseId);
+                  const warm = g.sets.filter((y) => y.warmup).length;
                   return (
                     <SwipeOpen key={g.exerciseId} onOpen={() => router.push(`/exercise/${g.exerciseId}`)}>
-                      <Row style={{ alignItems: 'flex-start' }}>
+                      <Row style={{ alignItems: 'flex-start' }} gap={space.sm}>
                         <Step n={i + 1} done />
-                        <View style={{ flex: 1, gap: 6 }}>
+                        <View style={{ flex: 1, gap: 8 }}>
                           <Row gap={8} style={{ alignItems: 'flex-start' }}>
                             <T v="headline" style={{ flex: 1 }}>{exercise(g.exerciseId)?.name ?? g.exerciseId}</T>
                             {pr && <Pill text={pr.kind === 'first' ? 'First' : 'PR'} tint={colors.lime} />}
                           </Row>
-                          <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                            {g.sets.map((s) => <SetChip key={s.id} s={s} unit={unit} />)}
+                          <Row gap={6} style={{ flexWrap: 'wrap', rowGap: 6, alignItems: 'flex-start' }}>
+                            {warm > 0 && <SetTile count={warm} big="W" small="warm-up" rir={null} tint={colors.faint} ghost label={plural(warm, 'warm-up')} />}
+                            {doneRuns(g.sets).map((r) => (
+                              <SetTile key={r.s.id} count={r.count} big={`${r.s.implements === 2 ? '2×' : ''}${formatWeight(setKg(r.s), unit)}`} small={`${unit} × ${repsText(r.s)}`}
+                                corner={r.s.rir !== null ? `RIR ${r.s.rir}` : r.s.technique ? 'STEP' : undefined} rir={r.s.rir} tint={r.s.technique ? colors.amber : colors.lime}
+                                label={doneText(r, unit)} />
+                            ))}
                           </Row>
                         </View>
                       </Row>
@@ -305,7 +362,6 @@ export function DoneWorkoutCard({ x }: { x: Session }) {
                   );
                 })}
               </View>
-              <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>Weight × reps · RIR after the dot · W = warm-up</T>
             </Shell>
           </HoldArea>
         </Animated.View>
@@ -325,6 +381,14 @@ export function DoneWorkoutCard({ x }: { x: Session }) {
       </View>
     </GestureDetector>
   );
+}
+
+/** A run of sets as done: "3 × 12 kg × 15 · RIR 2" (both dumbbells "2×12"). */
+function doneText(r: { count: number; s: WorkoutSet }, unit: 'kg' | 'lb') {
+  const s = r.s;
+  const w = `${s.implements === 2 ? '2×' : ''}${formatWeight(setKg(s), unit)} ${unit}`;
+  const rir = s.rir !== null ? `RIR ${s.rir}` : s.rirUnknown ? 'RIR not assessed' : null;
+  return [`${r.count > 1 ? `${r.count} × ` : ''}${w} × ${repsText(s)}`, rir].filter(Boolean).join(' · ');
 }
 
 function RecordRow({ r, unit }: { r: PR; unit: 'kg' | 'lb' }) {
@@ -366,14 +430,19 @@ function HoldArea({ onHold, fill, children }: { onHold: () => void; fill?: boole
 
 const styles = StyleSheet.create({
   shell: { borderRadius: radius.xl, borderWidth: 1, padding: space.lg, gap: space.lg, overflow: 'hidden' },
-  stage: { borderRadius: radius.lg, paddingVertical: space.md, backgroundColor: alpha('#0F1A2E', 0.6), overflow: 'hidden' },
-  glow: { position: 'absolute', alignSelf: 'center', top: '18%', width: 240, height: 240, borderRadius: 120, backgroundColor: alpha(colors.cyan, 0.07) },
-  tag: { paddingHorizontal: 10, height: 26, borderRadius: 13, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface2 },
+  focus: { padding: space.md, borderRadius: radius.lg, backgroundColor: alpha('#0F1A2E', 0.6), alignItems: 'center' },
+  track: { height: 3, borderRadius: 1.5, backgroundColor: alpha('#FFFFFF', 0.08), overflow: 'hidden' },
+  fill: { height: 3, borderRadius: 1.5 },
+  coach: { padding: space.md, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.06), borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(colors.cyan, 0.25) },
+  rail: { position: 'absolute', left: -9, width: 2.5, borderRadius: 1, backgroundColor: alpha(SUPER, 0.55) },
+  supTag: { paddingHorizontal: 7, height: 18, borderRadius: 9, justifyContent: 'center', backgroundColor: alpha(SUPER, 0.16) },
+  tile: { width: 72, height: 68, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.hairline, backgroundColor: '#121A2A', justifyContent: 'center' },
+  layer: { position: 'absolute', minWidth: 0, height: undefined },
+  ghost: { borderStyle: 'dashed', borderColor: alpha('#FFFFFF', 0.18), backgroundColor: 'transparent' },
+  count: { position: 'absolute', top: -4, right: -6, minWidth: 24, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  chipStep: { paddingHorizontal: 6, height: 17, borderRadius: 8.5, justifyContent: 'center', borderWidth: 1, borderColor: alpha(colors.amber, 0.5), backgroundColor: alpha(colors.amber, 0.14) },
   chip: { paddingHorizontal: 10, height: 24, borderRadius: 12, borderWidth: 1, justifyContent: 'center' },
   step: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: alpha(colors.cyan, 0.5), backgroundColor: alpha(colors.cyan, 0.08), alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   pill: { paddingHorizontal: 9, height: 26, borderRadius: 8, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: alpha('#FFFFFF', 0.04) },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },
-  setLine: { minHeight: 24 },
-  stepLine: { paddingLeft: 14, minHeight: 22, borderLeftWidth: 1.5, borderLeftColor: alpha(colors.amber, 0.4), marginLeft: 6 },
   stats: { paddingVertical: space.md, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.035) },
 });

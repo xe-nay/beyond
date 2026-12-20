@@ -1,6 +1,6 @@
 // The day's nutrition as a card that turns over. Front: one ring for the calories against the goal, split
-// by where they came from, with each macro beside it (share, grams against the goal, calories) and what is
-// left or over. Back: the micronutrients against their daily values, a few per page;
+// by where they came from, what is left (or over) large in its middle, each macro beside it (share, grams
+// against the goal, calories), and what was eaten of the goal under it. Back: the micronutrients against their daily values, a few per page;
 // swipe sideways through the pages. Tap the card to turn it; hold the front to change the goals.
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
@@ -93,12 +93,12 @@ export function NutritionCard({ n, targets, onPress }: { n: Nutrients; targets: 
           <Press onPress={flip} onLongPress={onPress && (() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onPress(); })} haptic={false} label={`${Math.round(n.kcal)} of ${targets.kcal} kcal, ${Math.round(Math.abs(left))} ${left >= 0 ? 'left' : 'over'}. Protein ${Math.round(n.protein)} grams, carbs ${Math.round(n.carbs)}, fat ${Math.round(n.fat)}. Tap for micros${onPress ? ', hold to change your daily goals' : ''}`} style={{ flex: 1 }}>
             <View style={{ gap: space.lg }} onLayout={(e) => setFrontH(e.nativeEvent.layout.height)}>
               <Row gap={space.lg} style={{ alignItems: 'center' }}>
-                <EnergyRing n={n} goal={targets.kcal} size={136} />
+                <EnergyRing n={n} goal={targets.kcal} size={144} />
                 <MacroColumn n={n} targets={targets} />
               </Row>
               <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 4, columnGap: space.sm }}>
                 <T v="footnote" color={colors.dim} style={type.num}>
-                  <T v="headline" style={type.num}>{Math.round(Math.abs(left))}</T> kcal {left >= 0 ? 'left' : 'over'}
+                  <T v="headline" style={type.num}>{Math.round(n.kcal).toLocaleString()}</T> eaten of {targets.kcal.toLocaleString()}
                 </T>
                 <T v="footnote" color={colors.faint}>Tap for micros{onPress ? ' · hold for goals' : ''}</T>
               </Row>

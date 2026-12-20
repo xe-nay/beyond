@@ -223,6 +223,21 @@ export function groupByExercise(sets: WorkoutSet[]) {
   return [...map].map(([exerciseId, list]) => ({ exerciseId, sets: list }));
 }
 
+/**
+ * Consecutive working sets done the same way (weight, reps, RIR and side split), as one run: "3 × 12 kg × 15".
+ * Warm-ups are left out; steps (drops, rest-pause) stay with the set before them as their own runs.
+ */
+export function doneRuns(sets: WorkoutSet[]): { count: number; s: WorkoutSet }[] {
+  const out: { count: number; s: WorkoutSet }[] = [];
+  for (const s of sets.filter((x) => !x.warmup)) {
+    const last = out[out.length - 1];
+    if (last && !s.technique && !last.s.technique && !s.sides && !last.s.sides && setKg(s) === setKg(last.s) && s.reps === last.s.reps
+      && (s.seconds ?? null) === (last.s.seconds ?? null) && s.rir === last.s.rir && !!s.rirUnknown === !!last.s.rirUnknown && (s.implements ?? 1) === (last.s.implements ?? 1)) last.count += 1;
+    else out.push({ count: 1, s });
+  }
+  return out;
+}
+
 export function weekStart(d = new Date()) {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);

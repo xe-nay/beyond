@@ -532,7 +532,9 @@ export const useStore = create<State>((set, get) => ({
     set((s) => {
       const next = { ...s.profileUse };
       if (use) next[exerciseId] = use; else delete next[exerciseId];
-      return { profileUse: next };
+      // A machine picked for an exercise is assigned to it, so it is offered there first next time.
+      const equipmentProfiles = use ? s.equipmentProfiles.map((p) => (p.id === use.profileId && !p.exercises?.includes(exerciseId) ? { ...p, exercises: [...(p.exercises ?? []), exerciseId] } : p)) : s.equipmentProfiles;
+      return { profileUse: next, equipmentProfiles };
     });
   },
   saveBlock(b) { set((s) => ({ blocks: [...s.blocks.filter((x) => x.id !== b.id), b] })); },

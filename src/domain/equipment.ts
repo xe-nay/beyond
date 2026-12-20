@@ -107,6 +107,16 @@ export function profileOf(exerciseId: string, use: Record<string, ProfileUse>, p
   return { use: u, profile: u ? profiles.find((x) => x.id === u.profileId) : undefined };
 }
 
+/**
+ * The machines to offer an exercise: the ones it is assigned to (or uses now) first, by name; the others
+ * apart. With none assigned yet, every machine is offered, so the first pick can be made.
+ */
+export function machinesFor(exerciseId: string, profiles: EquipmentProfile[], use?: ProfileUse) {
+  const byName = [...profiles].sort((a, b) => a.name.localeCompare(b.name));
+  const mine = byName.filter((p) => p.exercises?.includes(exerciseId) || p.id === use?.profileId);
+  return mine.length ? { mine, others: byName.filter((p) => !mine.includes(p)) } : { mine: byName, others: [] };
+}
+
 /** The weights in words, for the profile list: "5–100 kg by 5, + 1.25 / 2.5" or "12 weights, 2–40 kg". */
 export function weightsText(p: Pick<EquipmentProfile, 'weights'>) {
   const w = p.weights;

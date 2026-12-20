@@ -104,7 +104,7 @@ export function MacroLegend({ n, targets }: { n: Nutrients; targets?: { protein:
 /**
  * The day's energy as one ring: a full turn is the goal, or what was eaten when that is more. The filled
  * part is split by the energy of protein, carbs and fat (4 / 4 / 9 kcal per gram); past the goal a tick
- * marks where the goal was reached. The calories eaten sit in the middle.
+ * marks where the goal was reached. In the middle, large, what is left to eat (or how far over).
  */
 export function EnergyRing({ n, goal, size = 140 }: { n: Nutrients; goal: number; size?: number }) {
   const split = macroSplit(n);
@@ -120,7 +120,7 @@ export function EnergyRing({ n, goal, size = 140 }: { n: Nutrients; goal: number
   const tick = (d: number) => ({ x1: o + (r - stroke / 2 - d) * Math.cos(a), y1: o + (r - stroke / 2 - d) * Math.sin(a), x2: o + (r + stroke / 2 + d) * Math.cos(a), y2: o + (r + stroke / 2 + d) * Math.sin(a) });
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
-      accessibilityLabel={`${Math.round(n.kcal)} of ${goal} kcal`}>
+      accessibilityLabel={`${Math.round(Math.abs(goal - n.kcal))} kcal ${over ? 'over' : 'left'}; ${Math.round(n.kcal)} of ${goal} eaten`}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Circle cx={o} cy={o} r={r} stroke={colors.surface3} strokeWidth={stroke} fill="none" />
         {filled > 0 && (
@@ -137,8 +137,8 @@ export function EnergyRing({ n, goal, size = 140 }: { n: Nutrients; goal: number
           </>
         )}
       </Svg>
-      <CountUp value={n.kcal} style={[type.big, { color: colors.text, fontSize: digitSize(n.kcal, size - stroke * 2 - 24), lineHeight: undefined }]} />
-      <T v="caption" color={colors.faint} numberOfLines={1}>of {goal}</T>
+      <CountUp value={Math.abs(goal - n.kcal)} style={[type.big, { color: over ? colors.amber : colors.lime, fontSize: Math.min(40, digitSize(goal - n.kcal, size - stroke * 2 - 20) * 1.15), lineHeight: undefined }]} />
+      <T v="caption" color={over ? colors.amber : colors.dim} numberOfLines={1}>kcal {over ? 'over' : 'left'}</T>
     </View>
   );
 }
