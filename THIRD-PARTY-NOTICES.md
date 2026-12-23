@@ -23,6 +23,10 @@ Timer beeps are synthesised by `scripts/make-sounds.mjs`. The "on pace" line in 
 
 The optional coach voice packs are not part of this repository or the app package. The app downloads them onto the user's own device on request, for personal use, from public soundboards (myinstants.com, Voicemod Tuna).
 
+## Pictures
+
+The weights and the athlete on the workout card were made for Beyond in [Blender](https://www.blender.org). The athlete is posed and dressed from the "Human Base Meshes" by Blender Studio (CC0), lit with studio panoramas from [Poly Haven](https://polyhaven.com) (CC0).
+
 ## Libraries
 
 - [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter), MIT

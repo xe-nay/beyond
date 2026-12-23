@@ -14,9 +14,15 @@ import type { Session } from '../src/domain/types';
 import { restLeft, today, useStore } from '../src/store';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-jest.mock('react-native-reanimated', () => ({ ...require('react-native-reanimated/mock'), cubicBezier: () => 'ease', useReducedMotion: () => true }));
+jest.mock('react-native-reanimated', () => {
+  const { useState } = require('react');
+  const useSharedValue = (first: unknown) => useState(() => ({ value: first, get() { return this.value; }, set(v: unknown) { this.value = v; } }))[0];
+  // A wheel's scroll events reach it, as on the phone.
+  return { ...require('react-native-reanimated/mock'), cubicBezier: () => 'ease', useReducedMotion: () => true, useSharedValue, useAnimatedScrollHandler: (on: (e: unknown) => void) => (e: { nativeEvent: unknown }) => on(e.nativeEvent) };
+});
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useLocalSearchParams: () => ({}) }));
 
+import { Wheel } from '../src/components/deck/Wheel';
 import { syntheticPlan } from '../src/domain/syntheticPlan';
 
 const day = today();
@@ -26,12 +32,14 @@ const entry = (key: string) => session().plan.findIndex((p) => keyOf(p) === key)
 const setsOf = (key: string) => session().sets.filter((x) => (x.instanceId ?? x.exerciseId) === key || (!x.instanceId && session().plan[entry(key)]?.exerciseId === x.exerciseId && entry(key) === session().plan.findIndex((p) => p.exerciseId === x.exerciseId)));
 const draft = (key: string) => session().drafts?.[key];
 const tick = (ms = 800) => act(() => { jest.advanceTimersByTime(ms); });
-const tap = (text: RegExp | string) => { fireEvent.press(screen.getAllByText(text)[0]); };
+/** The rest covers the workout: it is put aside, and goes on. */
+const aside = () => screen.queryAllByLabelText(/^Back to the workout/).forEach((x) => fireEvent.press(x));
+const tap = (text: RegExp | string) => { fireEvent.press(screen.getAllByText(text)[0]); aside(); };
 const enter = (key: string, patch: Record<string, unknown>) => act(() => {
   S().patchSession(session().id, { drafts: { ...session().drafts, [key]: { ...(draft(key) ?? {}), ...patch, auto: undefined } as never } });
 });
 const open = (name: RegExp) => { tap(name); };
-const press = (label: RegExp | string) => { fireEvent.press(screen.getAllByLabelText(label)[0]); };
+const press = (label: RegExp | string) => { fireEvent.press(screen.getAllByLabelText(label)[0]); aside(); };
 const turn = (wheel: RegExp, action: 'increment' | 'decrement') => fireEvent(screen.getAllByLabelText(wheel)[0], 'accessibilityAction', { nativeEvent: { actionName: action } });
 /** The value a wheel stands on. */
 const wheelAt = (wheel: RegExp) => screen.getAllByLabelText(wheel)[0].props.accessibilityValue.text;
@@ -251,6 +259,8 @@ test('closed mid-workout and opened again: the same step, the same sets, the sam
   tick(5000);
   const Workout = require('../app/workout').default;
   render(<Workout />);
+  expect(screen.getByLabelText('Skip rest')).toBeTruthy(); // opened on its rest
+  aside();
   open(/Seated Cable Row/);
   expect(S().rest.endsAt).toBe(deadline);
   expect(Math.round(restLeft())).toBe(15);
@@ -321,6 +331,7 @@ test('superset warm-ups alternate like the sets, and the Lock Screen shows each 
   S().startSession({ sessionId: S().sessions.find((x) => x.date === day)!.id });
   const Workout = require('../app/workout').default;
   render(<Workout />);
+  aside();
   const { liveState } = require('../src/live');
   const lock = () => liveState(S()).state;
   // The curl's warm-up: the screen's numbers are saved on opening, so the Lock Screen has its weight.
@@ -458,4 +469,79 @@ test('last time on the front of the card: the same set with its RIR, and the dif
   tick();
   // On to set 2: last time's set 2, not its first.
   expect(screen.getAllByLabelText(/Last time · Set 2.*45.*10.*0/).length).toBe(1);
+});
+
+test('the rest: over the whole workout with what comes next, paused, put aside and opened again, "Go" when it runs out', () => {
+  start('upper');
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, rir: 2, warmup: false });
+  fireEvent.press(screen.getAllByText(/Complete set 1/)[0]);
+  const total = restLeft();
+  expect(total).toBeGreaterThan(60);
+  // Nothing of the workout can be reached under it.
+  expect(screen.queryAllByText(/Complete set 2/)).toEqual([]);
+  expect(screen.getByLabelText(/^Next: Set 2, .*50.*kg × 8–12\. Change it$/)).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('15 seconds more'));
+  expect(Math.round(restLeft() - total)).toBe(15);
+  fireEvent.press(screen.getByLabelText(/left\. Pause the rest$/));
+  expect(S().rest.paused).not.toBeNull();
+  fireEvent.press(screen.getByLabelText(/Resume the rest$/));
+  expect(S().rest.endsAt).not.toBeNull();
+  // Put aside: the workout, with the rest going on in a button that opens it again.
+  fireEvent.press(screen.getByLabelText(/^Next: /));
+  expect(screen.getAllByText(/Complete set 2/).length).toBeGreaterThan(0);
+  fireEvent.press(screen.getAllByLabelText(/^\d+:\d\d$/)[0]);
+  expect(screen.getByLabelText('Skip rest')).toBeTruthy();
+  // Run out by itself (RestEngine ends it): Go, then the workout.
+  act(() => { jest.advanceTimersByTime(restLeft() * 1000); S().stopRest(); });
+  expect(screen.getByText('Go')).toBeTruthy();
+  tick(4500);
+  expect(screen.queryByText('Go')).toBeNull();
+  expect(screen.getAllByText(/Complete set 2/).length).toBeGreaterThan(0);
+  // Run out while put aside: no Go, neither then nor on the way back. The next rest is in sight again.
+  act(() => { S().startRest(30, 'row', S().activeSession); });
+  fireEvent.press(screen.getByLabelText(/^Next: /));
+  act(() => { jest.advanceTimersByTime(30_000); S().stopRest(); });
+  expect(screen.queryByText('Go')).toBeNull();
+  act(() => { S().startRest(30, 'row', S().activeSession); });
+  expect(screen.getByLabelText('Skip rest')).toBeTruthy();
+  // Paused at its very end: not over.
+  act(() => { jest.advanceTimersByTime(29_950); });
+  fireEvent.press(screen.getByLabelText(/Pause the rest$/));
+  expect(screen.queryByText('Go')).toBeNull();
+  fireEvent.press(screen.getByLabelText('Skip rest'));
+  // Skipped: no Go.
+  fireEvent.press(screen.getAllByText(/Complete set 2/)[0]);
+  expect(S().rest.endsAt).not.toBeNull();
+  fireEvent.press(screen.getByLabelText('Skip rest'));
+  expect(screen.queryByText('Go')).toBeNull();
+});
+
+test('two wheels rolling when the set is logged: both numbers count, on the next set and on a logged one', () => {
+  start('upper');
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, rir: null, warmup: false });
+  const { ScrollView } = require('react-native');
+  const roll = (label: string, by: number) => {
+    const w = screen.UNSAFE_getAllByType(Wheel).find((x) => x.props.label.startsWith(label))!;
+    const list = w.findAllByType(ScrollView)[0], y = (w.props.index + by) * 36;
+    act(() => { list.props.onScrollBeginDrag(); list.props.onScroll({ nativeEvent: { contentOffset: { y } } }); jest.advanceTimersByTime(20); });
+    act(() => { list.props.onScrollEndDrag({ nativeEvent: {} }); list.props.onMomentumScrollBegin({ nativeEvent: {} }); });
+  };
+  roll('Weight', 2); roll('Reps', 3);
+  expect(draft('row')).toMatchObject({ kg: 50, reps: 10 }); // nothing changes while they roll
+  // A finger on the button stops them, before the press counts.
+  fireEvent(screen.getAllByText(/Complete set 1/)[0], 'touchStart');
+  const kg = draft('row')!.kg;
+  expect(kg).toBeGreaterThan(50);
+  expect(draft('row')!.reps).toBe(13);
+  tap(/Complete set 1/);
+  tick();
+  expect(setsOf('row')[0]).toMatchObject({ loadKg: kg, reps: 13 });
+  press(/^Set 1 · .*done: /);
+  roll('Weight', -1); roll('Reps', -2);
+  fireEvent(screen.getAllByText('Save changes')[0], 'touchStart');
+  tap('Save changes');
+  expect(setsOf('row')[0].reps).toBe(11);
+  expect(setsOf('row')[0].loadKg).toBeLessThan(kg);
 });

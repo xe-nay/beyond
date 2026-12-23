@@ -190,6 +190,8 @@ interface Actions {
   updateSet(sessionId: string, setId: string, patch: Partial<WorkoutSet>): void;
   /** Moves sets logged on the wrong exercise to another one (another instance), keeping their time, rest, weight and reps. */
   moveSets(sessionId: string, setIds: string[], exerciseId: string, instanceId?: string): void;
+  /** Says which machine sets were done on (none: no `profileId`); everything else about them stays. */
+  setMachine(setIds: string[], profileId?: string): void;
   saveProfile(p: EquipmentProfile): void;
   deleteProfile(id: string): void;
   /** Sets (or with null clears) the profile an exercise uses. */
@@ -523,9 +525,18 @@ export const useStore = create<State>((set, get) => ({
       return { ...rest, exerciseId, ...(instanceId ? { instanceId } : {}) };
     }) })) }));
   },
+  setMachine(setIds, profileId) {
+    const ids = new Set(setIds);
+    set((s) => ({ sessions: s.sessions.map((x) => (!x.sets.some((y) => ids.has(y.id)) ? x : { ...x, sets: x.sets.map((y) => {
+      if (!ids.has(y.id)) return y;
+      const { profileId: _was, ...rest } = y;
+      return { ...rest, ...(profileId ? { profileId } : {}) };
+    }) })) }));
+  },
   saveProfile(p) { set((s) => ({ equipmentProfiles: [...s.equipmentProfiles.filter((x) => x.id !== p.id), p] })); },
   deleteProfile(id) {
-    // Sets keep the id they were logged with (history is not rewritten); exercises stop using it.
+    // Sets keep the id they were logged with (history is not rewritten) and can be given to another machine
+    // (setMachine); exercises stop using it.
     set((s) => ({ equipmentProfiles: s.equipmentProfiles.filter((x) => x.id !== id), profileUse: Object.fromEntries(Object.entries(s.profileUse).filter(([, u]) => u.profileId !== id)) }));
   },
   useProfile(exerciseId, use) {

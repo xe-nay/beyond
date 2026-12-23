@@ -1,38 +1,20 @@
-// No weight to draw: the body is the load. What the exercise works, large and lit, standing in a ring on the
-// floor that counts: a light for each rep, or each 5 seconds of a hold, the planned range marked. Added weight
-// is what it stands on: its plates lie in the ring, heaviest at the bottom, and lift the body, so nothing covers
-// it. A band is stretched behind. During a rest the ring's lights come back one by one.
-import { LinearGradient } from 'expo-linear-gradient';
-import { memo, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
-import Svg, { Defs, Ellipse, G, LinearGradient as Shade, Path, RadialGradient, Stop } from 'react-native-svg';
+// No weight to draw: the body is the load. The athlete, black chrome with a red visor, does the exercise's movement
+// over a ring on the floor that counts: a light for each rep, or each 5 seconds of a hold, the planned range marked.
+// Added weight hangs from a leather belt on its chain where they hang or dip, and stands beside them otherwise. A
+// band is stretched behind. A hold is held still; with reduced motion so is everything.
+import { Image } from 'expo-image';
+import { memo, useEffect } from 'react';
+import { PixelRatio, StyleSheet, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, FadeInDown, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import Svg, { Defs, Ellipse, G, Path, RadialGradient, Stop } from 'react-native-svg';
 
-import { anatomy } from '../../domain/anatomy';
+import { movementOf } from '../../domain/movement';
 import { addedPlates, type Plate } from '../../domain/plates';
 import type { Exercise, Unit } from '../../domain/types';
-import { AnatomyBody, focusBox } from '../AnatomyBody';
-import { Pressed } from './LoadArt';
+import { Piece, Shadow } from './LoadArt';
+import { MOVES, PIECES, PLATE_PICS } from './pictures';
 
-const RING = { x: 187.5, y: 206, rx: 150, ry: 25 };
-/** The plates lying in the ring, from the floor up: how wide each is, where its top is and how thick it is. */
-function podium(plates: Plate[]) {
-  const thick = plates.map((p) => 10 + 14 * p.thickness), squeeze = Math.min(1, 64 / Math.max(1, thick.reduce((a, b) => a + b, 0)));
-  let y = RING.y;
-  return plates.map((plate, i) => { const t = thick[i] * squeeze, rx = 70 + 56 * plate.height; y -= t; return { plate, t, rx, ry: rx / 6, y }; });
-}
-/** A plate lying flat, its weight on the edge in front. The top one is open in the middle, where the body stands. */
-function Lying({ plate, t, rx, ry, y, top }: ReturnType<typeof podium>[number] & { top: boolean }) {
-  const x = RING.x, wall = `M${x - rx} ${y}V${y + t}A${rx} ${ry} 0 0 0 ${x + rx} ${y + t}V${y}A${rx} ${ry} 0 0 1 ${x - rx} ${y}Z`;
-  return (
-    <G>
-      <Path d={wall} fill={plate.color} /><Path d={wall} fill="url(#round)" />
-      {top ? <Ellipse cx={x} cy={y} rx={rx} ry={ry} fill="url(#open)" /> : <><Ellipse cx={x} cy={y} rx={rx} ry={ry} fill={plate.color} /><Ellipse cx={x} cy={y} rx={rx} ry={ry} fill="#000" fillOpacity={0.3} /></>}
-      <Path d={`M${x - rx} ${y}A${rx} ${ry} 0 0 0 ${x + rx} ${y}`} fill="none" stroke="#fff" strokeOpacity={0.45} strokeWidth={1.2} />
-      <Pressed place={`translate(${x} ${y + ry + t / 2})`} text={String(plate.weight)} size={Math.min(17, t * 0.9)} on={plate.color} />
-    </G>
-  );
-}
+const RING = { x: 187.5, y: 206, rx: 158, ry: 26 };
 /** Light i of n around the ring, from the front; the ones at the front are drawn over the body. */
 function light(i: number, n: number) {
   const gap = n > 1 ? Math.min(0.32, 2.4 / n) : 0.02;
@@ -41,59 +23,86 @@ function light(i: number, n: number) {
   return { d: `M${at(a)}A${RING.rx} ${RING.ry} 0 ${b - a > Math.PI ? 1 : 0} 1 ${at(b)}`, front: Math.sin((a + b) / 2) > 0 };
 }
 
-export const BodyArt = memo(function BodyArt({ e, attachment, sex, w, h, tint, count, lo, hi, per, addedKg, unit, band, fast }: {
-  e: Exercise; attachment?: string; sex: 'male' | 'female'; w: number; h: number; tint: string;
+/** The frames of a movement side by side behind a window as wide as one of them. */
+function Strip({ src, n, frame, w, h }: { src: number; n: number; frame: SharedValue<number>; w: number; h: number }) {
+  const at = useAnimatedStyle(() => ({ transform: [{ translateX: -frame.get() * w }] }));
+  return (
+    <View style={{ position: 'absolute', width: w, height: h, overflow: 'hidden' }}>
+      <Animated.View style={[{ width: w * n, height: h }, at]}><Image source={src} contentFit="fill" transition={0} allowDownscaling={false} style={{ width: w * n, height: h }} /></Animated.View>
+    </View>
+  );
+}
+
+/** Plates on the belt's chain, the heaviest behind, moving with the hips. */
+function Hanging({ plates, unit, at, frame, w, h, s }: { plates: Plate[]; unit: Unit; at: [number, number][]; frame: SharedValue<number>; w: number; h: number; s: number }) {
+  const go = useAnimatedStyle(() => { const [x, y] = at[frame.get()] ?? at[0]; return { transform: [{ translateX: x * w }, { translateY: y * h + 1.6 * s }] }; });
+  const pics = plates.map((p) => PLATE_PICS[unit][p.weight]);
+  return (
+    <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, go]}>
+      {pics.map((p, i) => <Piece key={i} pic={{ ...PIECES.chain, src: p.hang }} x={0.482 * s * pics.slice(i + 1).reduce((t, q) => t + q.t, 0)} y={0} s={s} />)}
+      <Piece pic={PIECES.chain} x={0} y={0} s={s} />
+    </Animated.View>
+  );
+}
+
+export const BodyArt = memo(function BodyArt({ e, w, h, tint, count, lo, hi, per, addedKg, unit, band, hidden }: {
+  e: Exercise; w: number; h: number; tint: string;
   /** What the ring shows now (reps or seconds), the planned range, and how many each light stands for. */
   count: number; lo: number; hi: number; per: 1 | 5;
   addedKg: number; unit: Unit; band: boolean;
-  /** A wheel is spinning past weights: the plates change without coming in. */
-  fast?: boolean;
+  /** Out of sight (the card is turned over, the rest is on top): the movement stops where it is. */
+  hidden?: boolean;
 }) {
-  const still = useReducedMotion();
+  const reduced = useReducedMotion();
   const k = Math.min(w / 375, h / 250);
-  const a = useMemo(() => anatomy(e, attachment), [e, attachment]);
-  const bodyW = 330, bodyH = 238;
-  const focus = useMemo(() => (a ? focusBox(a.parts, sex, bodyW / bodyH) : null), [a, sex]);
+  const { move, hold } = movementOf(e), m = MOVES[move], still = reduced || per === 5 || m.n === 1;
+  // One rep, a rest, and again. The frames already slow down at both ends.
+  const t = useSharedValue(0);
+  useEffect(() => {
+    if (hidden) { cancelAnimation(t); return; }
+    if (still) { t.set(per === 5 ? hold : reduced ? 0.5 : 0); return; }
+    const go = { duration: 72 * m.n, easing: Easing.linear };
+    t.set(0);
+    t.set(withRepeat(withSequence(withDelay(900, withTiming(1, go)), withDelay(220, withTiming(0, go))), -1));
+  }, [hidden, still, per, hold, reduced, m, t]);
+  const last = m.n - 1, frame = useDerivedValue(() => Math.round(t.get() * last));
+
   const n = Math.min(60, Math.max(1, Math.ceil(Math.max(hi, count) / per)));
   const on = Math.min(n, Math.floor(count / per));
   const lights = Array.from({ length: n }, (_, i) => ({ ...light(i, n), on: i < on, aim: i + 1 >= Math.ceil(lo / per) && i + 1 <= Math.ceil(hi / per) }));
   const ring = (front: boolean) => lights.filter((x) => x.front === front).map((x, i) => (
     <Path key={i} d={x.d} fill="none" stroke={x.on ? tint : '#fff'} strokeOpacity={x.on ? 1 : x.aim ? 0.34 : 0.13} strokeWidth={front ? 7 : 4} />
   ));
-  const stand = podium(addedPlates(addedKg, unit).plates), top = stand[stand.length - 1];
-  // Plates put on by hand come in anew; in a fast spin the ones there change.
-  const [landed, setLanded] = useState({ kg: addedKg, key: addedKg });
-  if (landed.kg !== addedKg) setLanded({ kg: addedKg, key: fast ? landed.key : addedKg });
-  const figure = useMemo(() => a && focus && <AnatomyBody parts={a.parts} sex={sex} view={focus.view} box={focus.box} width={bodyW * k} height={bodyH * k} />, [a, focus, sex, k]);
-  // The body's lower end: the floor, or the plates it stands on, where it is drawn as much smaller.
-  const ends = top ? top.y + 10 : bodyH, left = (w - 375 * k) / 2;
+
+  const added = addedPlates(addedKg, unit).plates, belt = added.length > 0 ? m.belt : undefined, beside = added.length > 0 && !belt;
+  // As large as fits: standing in the ring, or hanging over it. Weights beside the athlete take their room on the right.
+  const above = m.floor ?? 1, room = beside ? 262 : 366;
+  const fit = Math.min(room / m.w, (m.floor === null ? 226 : RING.y + 2) / (above * m.h));
+  const pw = PixelRatio.roundToNearestPixel(m.w * fit * k), ph = m.h * fit * k;
+  const left = ((beside ? 150 : RING.x) * k) - pw / 2, top = m.floor === null ? 0 : RING.y * k - above * ph;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left, top: (h - 250 * k) / 2, width: 375 * k, height: 250 * k }}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: (w - 375 * k) / 2, top: (h - 250 * k) / 2, width: 375 * k, height: 250 * k }}>
       <Svg style={StyleSheet.absoluteFill} viewBox="0 0 375 250">
-        <Defs><RadialGradient id="glow"><Stop offset={0} stopColor={tint} stopOpacity={0.34} /><Stop offset={1} stopColor={tint} stopOpacity={0} /></RadialGradient></Defs>
-        <Ellipse cx={RING.x} cy={RING.y} rx={178} ry={42} fill="url(#glow)" />
+        <Defs><RadialGradient id="glow"><Stop offset={0} stopColor={tint} stopOpacity={0.3} /><Stop offset={1} stopColor={tint} stopOpacity={0} /></RadialGradient></Defs>
+        <Ellipse cx={RING.x} cy={RING.y} rx={184} ry={42} fill="url(#glow)" />
         {ring(false)}
-        {top && <Ellipse cx={RING.x} cy={top.y} rx={top.rx} ry={top.ry} fill={top.plate.color} fillOpacity={0.7} />}
         {band && <G fill="none" strokeLinecap="round">
           {([['#000', 0.35, 20], [tint, 0.55, 15], ['#fff', 0.32, 2.6]] as const).map(([c, o, s]) => <Path key={s} d="M-14 138C60 118 118 116 187 116S315 118 389 138" stroke={c} strokeOpacity={o} strokeWidth={s} />)}
         </G>}
       </Svg>
-      {figure && (
-        <View style={{ position: 'absolute', left: ((375 - bodyW) / 2) * k, top: 0, width: bodyW * k, height: bodyH * k, transformOrigin: 'top', transform: [{ scale: ends / bodyH }] }}>
-          {figure}
-        </View>
-      )}
-      {/* The body fades into the floor, well past the card's width so the shade has no sides. */}
-      <LinearGradient colors={['rgba(9,14,25,0)', 'rgba(9,14,25,0.95)', 'rgba(9,14,25,0.95)', 'rgba(9,14,25,0)']} locations={[0, 0.8, 0.86, 1]} style={{ position: 'absolute', left: -left - w, width: 3 * w, top: ends * 0.55 * k, height: ends * 0.56 * k }} />
-      {top && (
-        <Animated.View key={landed.key} entering={still || fast ? undefined : FadeInDown.duration(260)} style={StyleSheet.absoluteFill}>
-          <Svg style={StyleSheet.absoluteFill} viewBox="0 0 375 250">
-            <Defs>
-              <Shade id="round" x1="0" y1="0" x2="1" y2="0"><Stop offset={0} stopColor="#000" stopOpacity={0.7} /><Stop offset={0.3} stopColor="#fff" stopOpacity={0.22} /><Stop offset={0.55} stopColor="#000" stopOpacity={0.05} /><Stop offset={1} stopColor="#000" stopOpacity={0.72} /></Shade>
-              <RadialGradient id="open"><Stop offset={0.35} stopColor={top.plate.color} stopOpacity={0} /><Stop offset={1} stopColor={top.plate.color} stopOpacity={0.95} /></RadialGradient>
-            </Defs>
-            {stand.map((p, n) => <Lying key={n} {...p} top={p === top} />)}
-          </Svg>
+      {m.floor !== null && <Shadow k={k} x={(left + pw / 2) / k} y={RING.y + 4} rx={(pw / k) * 0.46} ry={17} />}
+      <View style={{ position: 'absolute', left, top, width: pw, height: ph }}>
+        <Strip key={move} src={m.src} n={m.n} frame={frame} w={pw} h={ph} />
+        {belt && <Strip src={belt.src} n={m.n} frame={frame} w={pw} h={ph} />}
+        {belt && <Hanging plates={added} unit={unit} at={belt.at} frame={frame} w={pw} h={ph} s={0.2 * fit * k} />}
+      </View>
+      {beside && (
+        <Animated.View key={addedKg} entering={reduced ? undefined : FadeInDown.duration(260)} style={StyleSheet.absoluteFill}>
+          {added.map((p, i) => {
+            const pic = PLATE_PICS[unit][p.weight], s = 36, a = added.slice(0, i).reduce((x, q) => x + PLATE_PICS[unit][q.weight].t, 0) * Math.min(1, 1.6 / added.reduce((x, q) => x + PLATE_PICS[unit][q.weight].t, 0));
+            // Each stands on the floor: a smaller one lower.
+            return <Piece key={i} pic={{ src: pic.src, w: 2.4, h: 2.4 }} x={(312 + a * 0.766 * s) * k} y={(RING.y + 14 - s * p.height + a * 0.1116 * s) * k} s={s * k} />;
+          })}
         </Animated.View>
       )}
       <Svg style={StyleSheet.absoluteFill} viewBox="0 0 375 250">{ring(true)}</Svg>

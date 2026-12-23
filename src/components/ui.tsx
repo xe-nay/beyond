@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { memo, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier, Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withSpring, withTiming, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -14,8 +14,6 @@ const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 export const UI_EASE = cubicBezier(0.23, 1, 0.32, 1);
 const OUTER = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'width', 'height', 'aspectRatio', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'position', 'top', 'left', 'right', 'bottom', 'maxWidth', 'minWidth'] as const;
 export const tap = () => Platform.OS !== 'web' && Haptics.selectionAsync().catch(() => {});
-/** Leaves what it holds as it was drawn while `still`, however often the screen around it is. */
-export const Hold = memo(function Hold({ children }: { still: boolean; children: ReactNode }) { return children; }, (_, next) => next.still);
 export const thud = () => Platform.OS !== 'web' && Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
 export function Screen({ children, style, padded = true, ref }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean; ref?: Ref<ScrollView> }) {

@@ -24,7 +24,9 @@ const FILE = JSON.stringify(require('fs').existsSync(require('path').join(__dirn
 const FILE_ID: string = JSON.parse(FILE).id;
 const S = () => useStore.getState();
 const tick = (ms = 800) => act(() => { jest.advanceTimersByTime(ms); });
-const tap = (text: RegExp | string) => { fireEvent.press(screen.getAllByText(text)[0]); };
+/** The rest covers the workout: it is put aside, and goes on. */
+const aside = () => screen.queryAllByLabelText(/^Back to the workout/).forEach((x) => fireEvent.press(x));
+const tap = (text: RegExp | string) => { fireEvent.press(screen.getAllByText(text)[0]); aside(); };
 const on = (date: string) => S().sessions.filter((x) => x.date === date && !x.finishedAt);
 const active = (): Session => S().sessions.find((x) => x.id === S().activeSession)!;
 const enter = (key: string, patch: Record<string, unknown>) => act(() => {

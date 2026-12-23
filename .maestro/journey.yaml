@@ -84,6 +84,12 @@ name: First run, workout, food, progress and cardio
     text: "Allow"
     optional: true
 - takeScreenshot: 08-rest
+# The rest covers the workout: it is put aside, and goes on.
+- tapOn:
+    text: "Back to the workout.*"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 08b-rest-aside
 - tapOn: "Finish"
 - extendedWaitUntil:
     visible: ".*Save workout.*"

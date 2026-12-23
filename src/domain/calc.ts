@@ -534,6 +534,26 @@ export interface PR {
   was: { kg: number; implements: 1 | 2; reps: number } | null;
 }
 
+/** The better of two sets: more weight moved, then more reps. */
+const better = (a: WorkoutSet, b: WorkoutSet) => (totalLoad(b) > totalLoad(a) || (totalLoad(b) === totalLoad(a) && b.reps > a.reps) ? b : a);
+
+export interface MachineSets { profileId?: string; ids: string[]; count: number; last: string; best: WorkoutSet }
+/** An exercise's logged sets by the machine they were done on (none set: no `profileId`), the latest used first. */
+export function setsByMachine(sessions: Pick<Session, 'date' | 'sets'>[], exerciseId: string): MachineSets[] {
+  const by = new Map<string, MachineSets>();
+  for (const { date, sets } of sessions) for (const x of sets) {
+    if (x.exerciseId !== exerciseId) continue;
+    const g = by.get(x.profileId ?? '');
+    if (!g) { by.set(x.profileId ?? '', { ...(x.profileId ? { profileId: x.profileId } : {}), ids: [x.id], count: x.warmup ? 0 : 1, last: date, best: x }); continue; }
+    g.ids.push(x.id);
+    // A warm-up is the best one only while there is nothing else.
+    g.best = x.warmup && g.count ? g.best : !x.warmup && !g.count ? x : better(g.best, x);
+    if (!x.warmup) g.count += 1;
+    if (date > g.last) g.last = date;
+  }
+  return [...by.values()].sort((a, b) => b.last.localeCompare(a.last));
+}
+
 /**
  * Records a session sets, against every finished session before it (earlier dates, or earlier the same
  * day). Each exercise gets at most one record, the strongest kind it earned:
@@ -551,7 +571,7 @@ export function personalRecords(sessions: Session[], session: Session): PR[] {
     const done = sets.filter((x) => x.reps > 0);
     if (!done.length) return [];
     const before = prior.flatMap((s) => straight(s.sets).filter((x) => x.exerciseId === exerciseId && x.reps > 0));
-    const top = done.reduce((a, b) => (totalLoad(b) > totalLoad(a) || (totalLoad(b) === totalLoad(a) && b.reps > a.reps) ? b : a));
+    const top = done.reduce(better);
     const shown = (x: WorkoutSet) => ({ kg: setKg(x), implements: x.implements ?? 1, reps: x.reps });
     const pr = (kind: PRKind, value: number, previous: number | null, x = top, was?: WorkoutSet): PR[] => [{ exerciseId, kind, value, previous, loadKg: totalLoad(x), ...shown(x), was: was ? shown(was) : null }];
     const best = (of: (x: WorkoutSet) => number, from = before) => from.reduce((a, b) => (of(b) > of(a) ? b : a));

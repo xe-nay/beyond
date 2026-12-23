@@ -1,5 +1,6 @@
-// A wheel spun fast (1.0.81 lagged for seconds: every value passed was handed on and the screen drawn for it).
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+// A wheel spun fast (up to 1.0.82 it lagged on an iPhone: the weight changed on the way, and each change put the
+// wheel back where it had been told of, so it could also stop between two numbers).
+import { act, render, screen } from '@testing-library/react-native';
 import { ScrollView } from 'react-native';
 
 import { stopWheels, Wheel } from '../src/components/deck/Wheel';
@@ -18,53 +19,76 @@ jest.mock('react-native-reanimated', () => {
 });
 
 const STEP = 36;
-const onTurn = jest.fn(), onPick = jest.fn();
+const onPick = jest.fn();
 const items = Array.from({ length: 100 }, (_, i) => String(i * 2.5));
-beforeEach(async () => {
-  jest.useFakeTimers();
-  onTurn.mockClear(); onPick.mockClear();
-  await render(<Wheel label="Weight" heading="kg" items={items} index={0} tint="#40E0F0" height={150} onTurn={onTurn} onPick={onPick} onHold={() => {}} of="set 1" />);
-});
+const at = (index: number, of = 'set 1') => <Wheel label="Weight" heading="kg" items={items} index={index} tint="#40E0F0" height={150} onPick={onPick} onHold={() => {}} of={of} />;
+let view: Awaited<ReturnType<typeof render>>;
+beforeEach(async () => { jest.useFakeTimers(); onPick.mockClear(); view = await render(at(0)); });
 afterEach(() => jest.useRealTimers());
 
 const wheel = () => screen.UNSAFE_getByType(ScrollView);
-/** A finger turns it from value to value, `ms` apart. */
-const spin = async (from: number, to: number, ms: number) => {
-  await act(async () => { wheel().props.onScrollBeginDrag(); });
-  for (let i = from + 1; i <= to; i++) await act(async () => { wheel().props.onScroll({ nativeEvent: { contentOffset: { y: i * STEP } } }); jest.advanceTimersByTime(ms); });
-};
+const to = (y: number) => act(async () => { wheel().props.onScroll({ nativeEvent: { contentOffset: { y } } }); jest.advanceTimersByTime(10); });
+const hold = () => act(async () => { wheel().props.onScrollBeginDrag(); });
+const letGo = (rolls: boolean) => act(async () => { wheel().props.onScrollEndDrag({ nativeEvent: {} }); if (rolls) wheel().props.onMomentumScrollBegin({ nativeEvent: {} }); });
+const stopped = (y: number) => act(async () => { wheel().props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { y } } }); });
+const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 
-test('spun fast it hands on a few values, not each one, and stops on the last', async () => {
-  await spin(0, 60, 10);
-  expect(onTurn.mock.calls.length).toBeGreaterThan(1);
-  expect(onTurn.mock.calls.length).toBeLessThan(8);
-  expect(onTurn.mock.calls.slice(1).every(([, fast]) => fast)).toBe(true);
-  await act(async () => { wheel().props.onMomentumScrollEnd(); jest.advanceTimersByTime(1000); });
+test('nothing is told while it rolls; the value it stops on is, once', async () => {
+  await hold();
+  for (let i = 1; i <= 20; i++) await to(i * STEP);
+  await letGo(true);
+  for (let i = 21; i <= 60; i++) await to(i * STEP);
+  expect(onPick).not.toHaveBeenCalled();
+  await stopped(60 * STEP);
   expect(onPick.mock.calls).toEqual([[60]]);
-  // Nothing still waiting is handed on after the stop.
-  const n = onTurn.mock.calls.length;
-  await act(async () => { jest.advanceTimersByTime(1000); });
-  expect(onTurn).toHaveBeenCalledTimes(n);
+  await wait(3000);
+  expect(onPick).toHaveBeenCalledTimes(1);
   expect(screen.getByText('150')).toBeTruthy();
 });
 
-test('turned a value at a time, each one is handed on', async () => {
-  await spin(0, 5, 300);
-  expect(onTurn.mock.calls).toEqual([[1, false], [2, false], [3, false], [4, false], [5, false]]);
+test('the place given to iOS never changes, whatever the weight becomes: a change moves the wheel mid-roll', async () => {
+  const first = wheel().props.contentOffset;
+  await view.rerender(at(12));
+  expect(wheel().props.contentOffset).toBe(first);
 });
 
-test('a button pressed while it still rolls stops it on the value it shows', async () => {
-  await spin(0, 3, 10);
-  await act(async () => { wheel().props.onScrollEndDrag({ nativeEvent: { velocity: { y: 2 } } }); wheel().props.onMomentumScrollBegin(); });
-  await act(async () => { wheel().props.onScroll({ nativeEvent: { contentOffset: { y: 7 * STEP } } }); jest.advanceTimersByTime(20); });
+test('stopped between two numbers, it goes to the nearest and tells that one', async () => {
+  const scrollTo = wheel().instance.scrollTo as jest.Mock;
+  scrollTo.mockClear();
+  await hold(); await to(30 * STEP); await letGo(true); await to(41 * STEP);
+  await stopped(41.4 * STEP);
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 41 * STEP }));
+  expect(onPick.mock.calls).toEqual([[41]]);
+});
+
+test('caught without a word from iOS, it still ends the turn', async () => {
+  await hold(); await to(3 * STEP); await letGo(false); await wait(400);
+  expect(onPick.mock.calls).toEqual([[3]]);
+  await hold(); await to(8 * STEP); await letGo(true); await to(9 * STEP); await wait(1200);
+  expect(onPick.mock.calls).toEqual([[3], [9]]);
+});
+
+test('a button pressed while it rolls stops it on the value it shows', async () => {
+  await hold(); await to(3 * STEP); await letGo(true); await to(7 * STEP);
   await act(async () => { stopWheels(); });
   expect(onPick.mock.calls).toEqual([[7]]);
-  await act(async () => { wheel().props.onScroll({ nativeEvent: { contentOffset: { y: 8 * STEP } } }); wheel().props.onMomentumScrollEnd(); jest.advanceTimersByTime(1000); });
+  await stopped(7 * STEP); await wait(2000);
   expect(onPick).toHaveBeenCalledTimes(1);
 });
 
-test('let go moving but already on its stop, it still ends the turn', async () => {
-  await spin(0, 3, 10);
-  await act(async () => { wheel().props.onScrollEndDrag({ nativeEvent: { velocity: { y: 0.3 } } }); jest.advanceTimersByTime(400); });
-  expect(onPick.mock.calls).toEqual([[3]]);
+test('another set opened under a finger: let go, the wheel goes to that set’s value, and tells nothing', async () => {
+  const scrollTo = wheel().instance.scrollTo as jest.Mock;
+  await hold(); await to(7 * STEP);
+  await view.rerender(at(4, 'set 2'));
+  scrollTo.mockClear();
+  await letGo(false); await wait(400);
+  expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ y: 4 * STEP }));
+  expect(onPick).not.toHaveBeenCalled();
+});
+
+test('another set opened while it rolls: its value is not given to that one', async () => {
+  await hold(); await to(3 * STEP); await letGo(true); await to(7 * STEP);
+  await view.rerender(at(0, 'set 2'));
+  await stopped(7 * STEP); await wait(2000);
+  expect(onPick).not.toHaveBeenCalled();
 });

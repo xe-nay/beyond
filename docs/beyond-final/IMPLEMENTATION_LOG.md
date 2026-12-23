@@ -277,3 +277,22 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - The rest's line runs down without a light at its end.
 - A button pressed, or the card thrown up, while a wheel still rolls stops it first (`stopWheels`), so the set
   keeps the value that was seen.
+
+### After 1.0.82
+
+- The wheels still lagged on the phone and could stop between two numbers. Nothing is told while a wheel rolls: the
+  value is handed on once, when it stands still, and the wheel lines up exactly on it. The start position no longer
+  changes while it rolls, which made iOS reset the scroll view mid-way (`Wheel.tsx`). Two wheels stopped together
+  both count, and a card thrown up mid-roll logs what the wheels show.
+- The rest has a screen of its own (`RestLevel.tsx`): the colour of the next set drains as it runs, with the time, what
+  comes next and three buttons. Tapping the next set puts it aside; it goes on in a button.
+- A machine made for an exercise with earlier sets takes them as it is made, or later: they are listed by machine with
+  their count, best and last day, and a tap moves them (`calc.setsByMachine`, `store.setMachine`). Before, a new
+  machine was not even selected when another was in use, and sets on another or deleted machine could not move.
+- The drawings on the card are pictures from 3D (`assets/deck`, `deck/pictures.ts`): black metal plates, bars, dumbbells,
+  kettlebells and stacks with every number in chrome, the plate's colour kept as a ring (`LoadArt.tsx`). Every plate's
+  weight is on its edge, read from the bottom up, and on its face. A stack's chosen weights lift off the rest.
+- Body exercises show an athlete in black chrome with a red visor making the exercise's own movement, 38 in all
+  (`domain/movement.ts`, `BodyArt.tsx`), in the ring that counts reps or seconds. Added weight hangs from a leather dip
+  belt on its chain (pull-ups, chin-ups, dips), or stands beside the athlete. The worked muscles are on the card's back.
+  One rep plays, then rests; holds and reduced motion are still.
