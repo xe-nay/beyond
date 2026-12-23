@@ -30,7 +30,7 @@ export default function TimerSettings() {
   const current = pack(t.cue);
   const kept = current.clips.filter((c) => !muted.includes(c.id));
 
-  const toggle = (label: string, value: boolean, key: 'autoStart' | 'sound' | 'haptics') => (
+  const toggle = (label: string, value: boolean, key: 'autoStart' | 'sound' | 'haptics' | 'wheelSounds') => (
     <Row style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
       <T v="headline">{label}</T>
       <Toggle value={value} onChange={(v) => s.setTimer({ [key]: v })} />
@@ -147,6 +147,7 @@ export default function TimerSettings() {
           <Row gap={space.sm}>{[0.25, 0.5, 0.75, 1].map((v) => <Chip key={v} label={`${v * 100}%`} active={t.volume === v} onPress={() => s.setTimer({ volume: v })} />)}</Row>
         </View>
       )}
+      {t.sound && toggle('Wheel sounds in workouts', t.wheelSounds !== false, 'wheelSounds')}
       {toggle('Vibration', t.haptics, 'haptics')}
       <Divider />
       <View style={{ gap: space.sm }}>

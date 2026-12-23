@@ -2,7 +2,7 @@
 // barbells with their weight on them, the machine's own stack with its pin. Every round thing is a circle seen
 // at an angle. A change of weight moves only what changes. During a rest `f` runs from 0 to 1 and the next load
 // puts itself together on the UI thread: plates arrive one after another and the last lands as the rest ends.
-import { memo, useEffect, useRef, type ReactNode, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -24,12 +24,14 @@ export interface Load {
   kind: LoadKind; kg: number; unit: Unit; count: 1 | 2; bar?: BarSetup;
   /** A stack's weights in kg, lightest first. */
   stack?: number[];
+  /** A wheel is spinning past weights: each is drawn as it is, without moving in or out. */
+  fast?: boolean;
 }
 
-/** The metals and lights every piece is painted with. */
-const Paints = memo(function Paints() {
+/** The metals and lights a piece is painted with, by id. */
+const Paints = memo(function Paints({ use }: { use: string }) {
   const grad = (id: string, dir: [string, string, string, string], stops: [number, string, number?][]) => (
-    <LinearGradient id={id} x1={dir[0]} y1={dir[1]} x2={dir[2]} y2={dir[3]}>
+    use.includes(id) && <LinearGradient id={id} x1={dir[0]} y1={dir[1]} x2={dir[2]} y2={dir[3]}>
       {stops.map(([at, c, o]) => <Stop key={at} offset={at} stopColor={c} stopOpacity={o ?? 1} />)}
     </LinearGradient>
   );
@@ -41,14 +43,14 @@ const Paints = memo(function Paints() {
       {grad('chr', down, [[0, '#5b626e'], [0.18, '#f4f7fb'], [0.38, '#a9b1bd'], [0.6, '#59606c'], [0.82, '#2a2e36'], [1, '#7d8592']])}
       {grad('stl', ['0.1', '0', '0.9', '1'], [[0, '#f6f8fb'], [0.45, '#a3abb7'], [0.55, '#d4dae2'], [1, '#5a616d']])}
       {grad('slab', down, [[0, '#6b7380'], [0.16, '#3d434e'], [1, '#22262e']])}
-      <RadialGradient id="shd"><Stop offset={0} stopColor="#000" stopOpacity={0.75} /><Stop offset={1} stopColor="#000" stopOpacity={0} /></RadialGradient>
+      {use.includes('shd') && <RadialGradient id="shd"><Stop offset={0} stopColor="#000" stopOpacity={0.75} /><Stop offset={1} stopColor="#000" stopOpacity={0} /></RadialGradient>}
     </Defs>
   );
 });
 
 /** A drawing covering part of the space, `k` points to the unit. */
-export function Box({ x, y, w, h, k, children }: { x: number; y: number; w: number; h: number; k: number; children: ReactNode }) {
-  return <Svg style={{ position: 'absolute', left: x * k, top: y * k }} width={w * k} height={h * k} viewBox={`${x} ${y} ${w} ${h}`}><Paints />{children}</Svg>;
+function Box({ x, y, w, h, k, use, children }: { x: number; y: number; w: number; h: number; k: number; /** Its paints: "lit wall stl". */ use: string; children: ReactNode }) {
+  return <Svg style={{ position: 'absolute', left: x * k, top: y * k }} width={w * k} height={h * k} viewBox={`${x} ${y} ${w} ${h}`}><Paints use={use} />{children}</Svg>;
 }
 
 const side = (a: number, t: number, r: number) => `M${a} ${-r}H${a + t}A${K * r} ${r} 0 0 1 ${a + t} ${r}H${a}A${K * r} ${r} 0 0 1 ${a} ${-r}Z`;
@@ -71,21 +73,20 @@ function Grip({ a, w, h }: { a: number; w: number; h: number }) {
   return <G><Rect x={a} y={-h / 2} width={w} height={h} fill="url(#chr)" /><Path d={d} stroke="#0c0f14" strokeOpacity={0.38} strokeWidth={0.9} fill="none" /></G>;
 }
 /** Dark ink on the light plates, white on the others. */
-const inkOn = (c: string) => { const n = parseInt(c.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160 ? '#14171D' : '#fff'; };
+export const inkOn = (c: string) => { const n = parseInt(c.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160 ? '#14171D' : '#fff'; };
 
 /** Clear space between the weight on a plate's edge and the edge's borders. */
 const EDGE_ROOM = 3.5;
 /** The thin plates are drawn a little thicker than they are: their weight is on their edge. */
-export const plateSize = (p: Plate) => ({ r: 106 * p.height, t: 10 + 24 * p.thickness });
-/** A plate with its weight on its edge, which the plates in front of it never cover. `turning`: its bolts are in their own layer. */
-export function PlateDisc({ a, plate, r, t, turning }: { a: number; plate: Plate; r: number; t: number; turning?: boolean }) {
+const plateSize = (p: Plate) => ({ r: 106 * p.height, t: 10 + 24 * p.thickness });
+/** A plate with its weight on its edge, which the plates in front of it never cover. Its bolts turn in their own layer. */
+function PlateDisc({ a, plate, r, t }: { a: number; plate: Plate; r: number; t: number }) {
   return (
     <Disc a={a} t={t} r={r} c={plate.color} rim={<EdgeText a={a} t={t} r={r} plate={plate} />}>
       <Circle r={r} fill={plate.color} /><Circle r={r} fill="url(#lit)" />
       <Circle r={r * 0.955} fill="none" stroke="#fff" strokeOpacity={0.4} strokeWidth={1.6} />
       <Circle r={r * 0.86} fill="none" stroke="#000" strokeOpacity={0.28} strokeWidth={r * 0.03} />
       <Circle r={r * 0.37} fill="#000" fillOpacity={0.35} /><Circle r={r * 0.34} fill="url(#stl)" />
-      {!turning && <Bolts r={r} />}
       <Circle r={r * 0.15} fill="#1a1d23" />
     </Disc>
   );
@@ -94,7 +95,7 @@ const Bolts = ({ r }: { r: number }) => <G>{[0, 1, 2, 3, 4, 5].map((i) => <Circl
 /** The weight pressed into the edge that shows: read from the bottom up, in its middle, each figure following its curve. */
 function EdgeText({ a, t, r, plate }: { a: number; t: number; r: number; plate: Plate }) {
   const chars = [...String(plate.weight)], wide = (c: string) => (c === '.' ? 0.3 : 0.64);
-  const size = Math.min(26, (t - 2 * EDGE_ROOM) / 0.72), ink = inkOn(plate.color), white = ink === '#fff';
+  const size = Math.min(26, (t - 2 * EDGE_ROOM) / 0.72);
   let y = (chars.reduce((n, c) => n + wide(c), 0) * size) / 2;
   const at = chars.map((c) => {
     const mid = y - (wide(c) * size) / 2;
@@ -102,10 +103,13 @@ function EdgeText({ a, t, r, plate }: { a: number; t: number; r: number; plate: 
     const across = Math.sqrt(r * r - mid * mid);
     return { c, place: `translate(${a + t / 2 - K * across} ${mid}) rotate(${-90 - (Math.atan((K * mid) / across) * 180) / Math.PI})` };
   });
-  const draw = (fill: string, opacity: number, off: number) => at.map(({ c, place }, i) => (
-    <SvgText key={`${off}-${i}`} transform={place} y={size * 0.355 + off} textAnchor="middle" fontSize={size} fontWeight="800" fontFamily={fonts.rounded} fill={fill} fillOpacity={opacity}>{c}</SvgText>
-  ));
-  return <G>{draw(white ? '#000' : '#fff', 0.45, white ? -0.9 : 0.9)}{draw(ink, 1, 0)}</G>;
+  return <G>{at.map(({ c, place }, i) => <Pressed key={i} place={place} text={c} size={size} on={plate.color} />)}</G>;
+}
+/** Figures pressed into a plate of colour `on`, centred on `place`. */
+export function Pressed({ place, text, size, on }: { place: string; text: string; size: number; on: string }) {
+  const ink = inkOn(on), white = ink === '#fff';
+  const draw = (fill: string, opacity: number, off: number) => <SvgText y={size * 0.355 + off} textAnchor="middle" fontSize={size} fontWeight="800" fontFamily={fonts.rounded} fill={fill} fillOpacity={opacity}>{text}</SvgText>;
+  return <G transform={place}>{draw(white ? '#000' : '#fff', 0.45, white ? -0.9 : 0.9)}{draw(ink, 1, 0)}</G>;
 }
 
 // ---- moving in and out ----
@@ -140,7 +144,7 @@ const turnIn = (deg: number, delay: number) => () => {
 };
 
 /** One plate on the bar: number i of n from the inside. */
-function PlateOnBar({ plate, a, t, r, k, i, n, f, delay, still }: { plate: Plate; a: number; t: number; r: number; k: number; i: number; n: number; f: SharedValue<number>; delay: number; still: boolean }) {
+const PlateOnBar = memo(function PlateOnBar({ plate, a, t, r, k, i, n, f, delay, still }: { plate: Plate; a: number; t: number; r: number; k: number; i: number; n: number; f: SharedValue<number>; delay: number; still: boolean }) {
   // How far this plate has come: it creeps in, then runs home and lands on its turn.
   const at = (v: number) => {
     'worklet';
@@ -152,7 +156,7 @@ function PlateOnBar({ plate, a, t, r, k, i, n, f, delay, still }: { plate: Plate
   return (
     <Animated.View style={StyleSheet.absoluteFill} entering={still ? undefined : land(165 * k, delay)} exiting={still ? undefined : leave(120 * k, 210)}>
       <Animated.View style={[StyleSheet.absoluteFill, go]}>
-        <Box x={a - K * r - 2} y={AXIS - r - 2} w={t + 2 * K * r + 4} h={2 * r + 4} k={k}><G transform={`translate(0 ${AXIS})`}><PlateDisc a={a} plate={plate} r={r} t={t} turning /></G></Box>
+        <Box x={a - K * r - 2} y={AXIS - r - 2} w={t + 2 * K * r + 4} h={2 * r + 4} k={k} use="lit wall stl"><G transform={`translate(0 ${AXIS})`}><PlateDisc a={a} plate={plate} r={r} t={t} /></G></Box>
         {/* The bolts turn on their own layer, squashed as the face is. */}
         <View style={{ position: 'absolute', left: (a + t - r) * k, top: (AXIS - r) * k, width: 2 * r * k, height: 2 * r * k, transform: [{ scaleX: K }] }}>
           <Animated.View style={StyleSheet.absoluteFill} entering={still ? undefined : turnIn(200, delay)}>
@@ -162,7 +166,24 @@ function PlateOnBar({ plate, a, t, r, k, i, n, f, delay, still }: { plate: Plate
       </Animated.View>
     </Animated.View>
   );
-}
+});
+/** The bar itself, the same whatever is on it. */
+const Bar = memo(function Bar({ k }: { k: number }) {
+  return (
+    <Box x={-480} y={AXIS - 24} w={880} h={160} k={k} use="lit wall stl chr shd">
+      <G transform={`translate(0 ${AXIS})`}>
+        <Ellipse cx={200} cy={118} rx={150} ry={13} fill="url(#shd)" />
+        <Grip a={-480} w={580} h={12} />
+        <Steel a={92} t={9} r={21} />
+        <Rect x={100} y={-12} width={235} height={24} fill="url(#chr)" />
+        <Steel a={333} t={3} r={12} />
+      </G>
+    </Box>
+  );
+});
+const Clip = memo(function Clip({ k }: { k: number }) {
+  return <Box x={-12} y={AXIS - 40} w={40} h={68} k={k} use="lit wall stl"><G transform={`translate(0 ${AXIS})`}><Steel a={0} t={13} r={25} /><Rect x={3} y={-37} width={8} height={19} rx={4} fill={colors.cyan} /></G></Box>;
+});
 
 function BarArt({ load, k, f, still }: { load: Load; k: number; f: SharedValue<number>; still: boolean }) {
   const { unit } = load;
@@ -170,14 +191,22 @@ function BarArt({ load, k, f, still }: { load: Load; k: number; f: SharedValue<n
   // Many plates: each a little thinner, so the last still sits on the sleeve.
   const room = Math.min(1, 218 / Math.max(1, perSide.reduce((n, p) => n + plateSize(p).t + 1.5, 0)));
   let a = 102;
-  const seen: Record<number, number> = {};
-  const on: { plate: (typeof perSide)[number]; r: number; t: number; a: number; key: string }[] = [];
-  for (const plate of perSide) {
-    const { r, t } = plateSize(plate);
-    seen[plate.weight] = (seen[plate.weight] ?? 0) + 1;
-    on.push({ plate, r, t: t * room, a, key: `${plate.weight}-${seen[plate.weight]}` });
-    a += t * room + 1.5;
+  // Which drawn plate each place on the bar shows. A plate changed by hand is a new one that slides on; in a fast
+  // spin the ones there change into the next, which costs far less than new ones.
+  const [drawn, setDrawn] = useState<{ is: string; made: number; at: { weight: number; key: number }[] }>({ is: '', made: 0, at: [] });
+  let now = drawn;
+  const is = perSide.map((p) => p.weight).join();
+  if (drawn.is !== is) {
+    let made = drawn.made;
+    now = { is, at: perSide.map(({ weight }, i) => { const x = drawn.at[i]; return { weight, key: x && (x.weight === weight || load.fast) ? x.key : ++made }; }), made };
+    setDrawn(now);
   }
+  const on: { plate: (typeof perSide)[number]; r: number; t: number; a: number; key: number }[] = [];
+  perSide.forEach((plate, i) => {
+    const { r, t } = plateSize(plate);
+    on.push({ plate, r, t: t * room, a, key: now.at[i]?.key ?? -i });
+    a += t * room + 1.5;
+  });
   // The plates that were already on: only the ones after them wait their turn.
   const [was, setWas] = useState({ n: on.length, kept: on.length });
   if (was.n !== on.length) setWas({ n: on.length, kept: Math.min(was.n, on.length) });
@@ -187,18 +216,10 @@ function BarArt({ load, k, f, still }: { load: Load; k: number; f: SharedValue<n
   const clipStyle = useAnimatedStyle(() => ({ opacity: f.get() > 0.985 ? 1 : 0, transform: [{ translateX: clip.get() }] }));
   return (
     <View style={[StyleSheet.absoluteFill, { transformOrigin: [110 * k, AXIS * k, 0], transform: [{ rotate: '-3deg' }] }]}>
-      <Box x={-480} y={AXIS - 24} w={880} h={160} k={k}>
-        <G transform={`translate(0 ${AXIS})`}>
-          <Ellipse cx={200} cy={118} rx={150} ry={13} fill="url(#shd)" />
-          <Grip a={-480} w={580} h={12} />
-          <Steel a={92} t={9} r={21} />
-          <Rect x={100} y={-12} width={235} height={24} fill="url(#chr)" />
-          <Steel a={333} t={3} r={12} />
-        </G>
-      </Box>
+      <Bar k={k} />
       {on.map((p, i) => <PlateOnBar key={p.key} plate={p.plate} a={p.a} t={p.t} r={p.r} k={k} i={i} n={on.length} f={f} delay={Math.max(0, i - kept) * 75} still={still} />)}
       <Animated.View style={[StyleSheet.absoluteFill, clipStyle]}>
-        <Box x={-12} y={AXIS - 40} w={40} h={68} k={k}><G transform={`translate(0 ${AXIS})`}><Steel a={0} t={13} r={25} /><Rect x={3} y={-37} width={8} height={19} rx={4} fill={colors.cyan} /></G></Box>
+        <Clip k={k} />
       </Animated.View>
     </View>
   );
@@ -249,25 +270,26 @@ function Bell({ kind, kg, text }: { kind: LoadKind; kg: number; text: string }) 
   );
 }
 
-function BellArt({ load, k, f, still }: { load: Load; k: number; f: SharedValue<number>; still: boolean }) {
+function BellArt({ load, k, f, still, resting }: { load: Load; k: number; f: SharedValue<number>; still: boolean; resting: boolean }) {
   const { kind, kg, count } = load;
   const text = formatWeight(kg, load.unit);
   // Heavier comes up from below, lighter down from above.
-  const [was, setWas] = useState({ kg, up: true });
+  const [was, setWas] = useState({ kg, up: true, key: text });
   const up = was.kg === kg ? was.up : kg > was.kg;
-  if (was.kg !== kg) setWas({ kg, up });
+  // Spinning past weights the same bell changes; stopped on one, or a step at a time, it is put down for the next.
+  if (was.kg !== kg) setWas({ kg, up, key: load.fast ? was.key : text });
   const v = cap(kg);
   const places: [number, number, number][] = kind === 'barbell' ? [[180, AXIS, Math.min(0.92, 330 / (232 + 2 * (34 + v * 0.35) + 2 * K * (52 + v * 0.5) + 20))]] : count === 1 ? [[188, AXIS + (kind === 'kettlebell' ? 24 : 0), 1.12]] : [[128, 84 + (kind === 'kettlebell' ? 22 : 0), 0.84], [214, 148, 1]];
   // Resting: it fills from the floor up, over its own shadow.
   const fill = useAnimatedStyle(() => ({ height: Math.max(0, f.get() * 0.96 + 0.04) * H * k }));
   const drawn = places.map(([x, y, z], i) => (
-    <Animated.View key={`${text}-${i}`} style={StyleSheet.absoluteFill} entering={still ? undefined : come((up ? 130 : -130) * k, i * 45)} exiting={still ? undefined : leave((up ? -70 : 70) * k, 170)}>
-      <Box x={-40} y={-20} w={W + 80} h={H + 40} k={k}><G transform={`translate(${x} ${y}) scale(${z})`}><Bell kind={kind} kg={kg} text={text} /></G></Box>
+    <Animated.View key={`${was.key}-${i}`} style={StyleSheet.absoluteFill} entering={still ? undefined : come((up ? 130 : -130) * k, i * 45)} exiting={still ? undefined : leave((up ? -70 : 70) * k, 170)}>
+      <Box x={-40} y={-20} w={W + 80} h={H + 40} k={k} use="lit wall stl chr shd"><G transform={`translate(${x} ${y}) scale(${z})`}><Bell kind={kind} kg={kg} text={text} /></G></Box>
     </Animated.View>
   ));
   return (
     <>
-      <View style={[StyleSheet.absoluteFill, { opacity: 0.16 }]}><Box x={-40} y={-20} w={W + 80} h={H + 40} k={k}>{places.map(([x, y, z], i) => <G key={i} transform={`translate(${x} ${y}) scale(${z})`}><Bell kind={kind} kg={kg} text="" /></G>)}</Box></View>
+      {resting && <View style={[StyleSheet.absoluteFill, { opacity: 0.16 }]}><Box x={-40} y={-20} w={W + 80} h={H + 40} k={k} use="lit wall stl chr shd">{places.map(([x, y, z], i) => <G key={i} transform={`translate(${x} ${y}) scale(${z})`}><Bell kind={kind} kg={kg} text="" /></G>)}</Box></View>}
       <Animated.View style={[{ position: 'absolute', left: -40 * k, right: -40 * k, bottom: 0, overflow: 'hidden' }, fill]}>
         <View style={{ position: 'absolute', left: 40 * k, bottom: 0, width: W * k, height: H * k }}>{drawn}</View>
       </Animated.View>
@@ -277,44 +299,48 @@ function BellArt({ load, k, f, still }: { load: Load; k: number; f: SharedValue<
 
 // ---- a machine's stack ----
 const SLABS = 16;
+const NONE: number[] = [];
 function StackArt({ load, k, f, tint, still }: { load: Load; k: number; f: SharedValue<number>; tint: string; still: boolean }) {
-  const all = load.stack ?? [];
+  const all = load.stack ?? NONE, { unit } = load;
   let at = 0;
   all.forEach((x, i) => { if (x <= load.kg + 0.001) at = i; });
   const from = Math.max(0, Math.min(all.length - SLABS, at - 10));
-  const shown = all.slice(from, from + SLABS);
+  const shown = useMemo(() => all.slice(from, from + SLABS), [all, from]);
   const n = Math.max(1, shown.length), h = 212 / n - 1.5, idx = at - from + 1;
   const pin = useSharedValue(idx);
   useEffect(() => { pin.set(still ? idx : withTiming(idx, { duration: 260, easing: OUT })); }, [idx, still, pin]);
   // The slabs over the pin light up; resting, one by one.
   const lit = useAnimatedStyle(() => { const v = f.get(); return { height: (v >= 1 ? pin.get() : Math.floor(v * idx + 0.001)) * (h + 1.5) * k }; });
   const pinStyle = useAnimatedStyle(() => ({ opacity: f.get() > 0.96 ? 1 : 0.25, transform: [{ translateY: (30 + (pin.get() - 1) * (h + 1.5) + h / 2) * k }] }));
+  const slabs = useMemo(() => (
+    <Box x={90} y={0} w={196} h={H} k={k} use="slab chr stl">
+      <Rect x={146} y={6} width={8} height={242} rx={3} fill="url(#chr)" /><Rect x={221} y={6} width={8} height={242} rx={3} fill="url(#chr)" />
+      <Rect x={185.5} y={2} width={4} height={16} fill="#0c0e12" stroke="#59606c" /><Rect x={172} y={14} width={31} height={14} rx={4} fill="url(#stl)" />
+      {shown.map((x, i) => { const y = 30 + i * (h + 1.5); return (
+        <G key={x}>
+          <Rect x={92} y={y} width={191} height={h} rx={3} fill="url(#slab)" />
+          <SvgText x={103} y={y + h / 2 + Math.min(13, h * 0.85) * 0.34} fontSize={Math.min(13, h * 0.85)} fontWeight="600" fontFamily={fonts.rounded} fill="#c9d0da">{formatWeight(x, unit)}</SvgText>
+          <Circle cx={187.5} cy={y + h / 2} r={2.8} fill="#0b0d11" />
+        </G>
+      ); })}
+    </Box>
+  ), [shown, h, k, unit]);
   return (
     <>
-      <Box x={90} y={-20} w={196} h={H + 40} k={k}>
-        <Rect x={146} y={-20} width={8} height={275} fill="url(#chr)" /><Rect x={221} y={-20} width={8} height={275} fill="url(#chr)" />
-        <Rect x={185.5} y={-20} width={4} height={40} fill="#0c0e12" stroke="#59606c" /><Rect x={172} y={14} width={31} height={14} rx={4} fill="url(#stl)" />
-        {shown.map((x, i) => { const y = 30 + i * (h + 1.5); return (
-          <G key={x}>
-            <Rect x={92} y={y} width={191} height={h} rx={3} fill="url(#slab)" />
-            <SvgText x={103} y={y + h / 2 + Math.min(13, h * 0.85) * 0.34} fontSize={Math.min(13, h * 0.85)} fontWeight="600" fontFamily={fonts.rounded} fill="#c9d0da">{formatWeight(x, load.unit)}</SvgText>
-            <Circle cx={187.5} cy={y + h / 2} r={2.8} fill="#0b0d11" />
-          </G>
-        ); })}
-      </Box>
+      {slabs}
       <Animated.View style={[{ position: 'absolute', left: 92 * k, top: 30 * k, width: 191 * k, overflow: 'hidden' }, lit]}>
         {shown.map((x, i) => <View key={x} style={{ position: 'absolute', left: 0, right: 0, top: i * (h + 1.5) * k, height: h * k, borderRadius: 3 * k, backgroundColor: tint, opacity: 0.36 }} />)}
       </Animated.View>
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: W * k, height: 0 }, pinStyle]}>
-        <Box x={180} y={-10} w={124} h={20} k={k}><Rect x={187} y={-3} width={76} height={6} rx={3} fill="url(#chr)" /><Rect x={250} y={-8} width={42} height={16} rx={8} fill={colors.cyan} /></Box>
+        <Box x={180} y={-10} w={124} h={20} k={k} use="chr"><Rect x={187} y={-3} width={76} height={6} rx={3} fill="url(#chr)" /><Rect x={250} y={-8} width={42} height={16} rx={8} fill={colors.cyan} /></Box>
       </Animated.View>
     </>
   );
 }
 
 /** The load in a box of `w` × `h` points, as large as fits. `f` is how much of it is put together, 0 to 1. */
-export const LoadArt = memo(function LoadArt({ load, w, h, f, tint }: { load: Load; w: number; h: number; f: SharedValue<number>; tint: string }) {
-  const still = useReducedMotion();
+export const LoadArt = memo(function LoadArt({ load, w, h, f, tint, resting }: { load: Load; w: number; h: number; f: SharedValue<number>; tint: string; resting: boolean }) {
+  const calm = useReducedMotion(), still = calm || !!load.fast;
   const k = Math.min(w / W, h / H);
   const plates = load.kind === 'barbell' && !!load.bar && !load.bar.fixed;
   // Heard once, as the new load comes to rest; a wheel still turning keeps putting it off.
@@ -326,7 +352,8 @@ export const LoadArt = memo(function LoadArt({ load, w, h, f, tint }: { load: Lo
   }, [load.kg]);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: (w - W * k) / 2, top: (h - H * k) / 2, width: W * k, height: H * k }}>
-      {plates ? <BarArt load={load} k={k} f={f} still={still} /> : load.kind === 'stack' ? <StackArt load={load} k={k} f={f} tint={tint} still={still} /> : <BellArt load={load} k={k} f={f} still={still} />}
+      {plates ? <BarArt load={load} k={k} f={f} still={still} /> : load.kind === 'stack' ? <StackArt load={load} k={k} f={f} tint={tint} still={still} /> : <BellArt load={load} k={k} f={f} still={still} resting={resting} />}
     </View>
   );
-});
+}, (a, b) => a.w === b.w && a.h === b.h && a.f === b.f && a.tint === b.tint && a.resting === b.resting
+  && (['kind', 'kg', 'unit', 'count', 'bar', 'stack', 'fast'] as const).every((x) => a.load[x] === b.load[x]));

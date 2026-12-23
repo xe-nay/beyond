@@ -1,6 +1,6 @@
 // The sets of the exercise as a row of tiles over the deck: warm-ups, working sets and the steps chained to
 // them, done, now and still to do. Tap a done one to change it. The row keeps the current one in sight.
-import { memo, useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
 
@@ -16,7 +16,9 @@ export interface TileView {
 
 const TILE = 84;
 
-export const Tile = memo(function Tile({ t, height = 72, width = TILE }: { t: TileView; height?: number; width?: number }) {
+/** Drawn again only when what it shows changes; its press goes through `press`, which always has the latest. */
+const SHOWN = ['id', 'state', 'editing', 'step', 'tint', 'head', 'big', 'small', 'rir', 'label'] as const;
+export const Tile = memo(function Tile({ t, press, height = 72, width = TILE }: { t: TileView; press?: (id: string) => void; height?: number; width?: number }) {
   const todo = t.state === 'todo';
   const body = (
     <View style={[styles.tile, { height, width, borderColor: t.editing ? colors.text : todo ? alpha('#FFFFFF', 0.18) : alpha(t.tint, t.state === 'now' ? 1 : 0.5) },
@@ -27,10 +29,17 @@ export const Tile = memo(function Tile({ t, height = 72, width = TILE }: { t: Ti
       {height > 60 && <View style={{ marginTop: 4 }}><Effort rir={t.rir} color={todo ? alpha(t.tint, 0.55) : t.tint} /></View>}
     </View>
   );
-  return t.onPress ? <Press onPress={t.onPress} label={t.label}>{body}</Press> : <View accessible accessibilityLabel={t.label}>{body}</View>;
-});
+  return t.onPress ? <Press onPress={press ? () => press(t.id) : t.onPress} label={t.label}>{body}</Press> : <View accessible accessibilityLabel={t.label}>{body}</View>;
+}, (a, b) => a.height === b.height && a.width === b.width && a.press === b.press && !!b.press && !a.t.onPress === !b.t.onPress && SHOWN.every((x) => a.t[x] === b.t[x]));
+/** A press for the tiles that stays the same while what each does may change. */
+function useTilePress(tiles: TileView[]) {
+  const now = useRef(tiles);
+  useEffect(() => { now.current = tiles; });
+  return useCallback((id: string) => now.current.find((t) => t.id === id)?.onPress?.(), []);
+}
 
 export function SetTiles({ tiles, height, onAdd, onAll, at }: { tiles: TileView[]; height: number; onAdd: () => void; onAll: () => void; /** Told where the current tile is, for the card that flies to it. */ at?: (x: number) => void }) {
+  const press = useTilePress(tiles);
   const row = useRef<ScrollView>(null);
   const reduced = useReducedMotion();
   const focus = tiles.findIndex((t) => t.editing || t.state === 'now');
@@ -38,7 +47,7 @@ export function SetTiles({ tiles, height, onAdd, onAll, at }: { tiles: TileView[
   useEffect(() => { row.current?.scrollTo({ x, animated: !reduced }); at?.(Math.min((focus < 0 ? tiles.length - 1 : focus) * (TILE + gap), 130) + TILE / 2); }, [x, reduced]);
   return (
     <ScrollView ref={row} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap, paddingHorizontal: space.lg }}>
-      {tiles.map((t) => <Animated.View key={`${t.id}-${t.state === 'done'}`} entering={reduced || t.state !== 'done' ? undefined : ZoomIn.duration(260)}><Tile t={t} height={height} /></Animated.View>)}
+      {tiles.map((t) => <Animated.View key={`${t.id}-${t.state === 'done'}`} entering={reduced || t.state !== 'done' ? undefined : ZoomIn.duration(260)}><Tile t={t} press={press} height={height} /></Animated.View>)}
       <Press onPress={onAdd} label="Add a set"><View style={[styles.more, { height }]}><T v="footnote" color={colors.cyan} style={{ fontWeight: '600' }}>+ Set</T></View></Press>
       <Press onPress={onAll} label="All sets"><View style={[styles.more, { height }]}><T v="footnote" color={colors.dim} style={{ fontWeight: '600' }}>All sets</T></View></Press>
     </ScrollView>

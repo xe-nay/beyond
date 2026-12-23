@@ -74,6 +74,12 @@ export function loadBarbell(total: number, unit: Unit, bar = BARS[unit], availab
   return { bar, perSide, loaded: Math.max(loaded, bar), missing: Math.max(0, roundTo(total - loaded, 0.01)) };
 }
 
+/** The plates that make up a weight carried on the body, in kg, and what no plate makes up (in `unit`). */
+export function addedPlates(kg: number, unit: Unit): { plates: Plate[]; rest: number } {
+  const l = loadBarbell(2 * toDisplay(kg, unit), unit, 0);
+  return { plates: l.perSide, rest: roundTo(l.missing / 2, 0.01) };
+}
+
 /** Typical fixed dumbbell steps in each unit, used to snap a dumbbell weight. */
 export function dumbbellStep(unit: Unit, value: number) {
   if (unit === 'lb') return value < 25 ? 2.5 : 5;

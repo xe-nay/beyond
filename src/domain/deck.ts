@@ -4,7 +4,7 @@
 import { straight } from './calc.ts';
 import { formatClock } from './intervals.ts';
 import { chainAt, plannedLoad, targetAt } from './planV2.ts';
-import { formatWeight, loadBarbell, toDisplay } from './plates.ts';
+import { addedPlates, formatWeight, loadBarbell, toDisplay, type Plate } from './plates.ts';
 import { chainsOf, STEP_LABEL, stepWeight } from './steps.ts';
 import type { BarSetup, Extension, Prescription, SetTarget, StepKind, Unit, WorkoutSet } from './types.ts';
 
@@ -168,25 +168,44 @@ export function against(now: { kg: number; reps: number }, last: { kg: number; r
   return { kg, reps, beats: kg >= 0 && reps >= 0 && (kg > 0 || reps > 0) };
 }
 
-/** How a weight is made up, in a few words: the plates on each side, one bell or two, the plate of the stack, the body weight moved. */
-export function loadLine(o: {
+/** How a weight is made up: `words` says it, the rest is what the card draws of it, in this order. */
+export interface LoadParts {
+  words: string;
+  /** "96% of 84.7 kg", "22 + 22", "Empty bar". */
+  lead?: string; plates: Plate[];
+  /** After the plates: "each side". */
+  after?: string;
+  /** What it comes to: "101.3 kg". */
+  total?: string;
+  /** What the plates cannot make: "1 kg won't load". */
+  short?: string;
+}
+/** The plates on each side, one bell or two, the body weight moved and what is carried on top. */
+export function loadParts(o: {
   kind: 'barbell' | 'dumbbell' | 'kettlebell' | 'stack' | 'bodyweight'; kg: number; unit: Unit; count: 1 | 2; bar?: BarSetup; band?: boolean;
   /** Body weight exercises: the share of body weight moved, and the body weight in kg. */
   share?: number | null; weighed?: number | null;
-}): string {
+}): LoadParts {
   const { kg, unit } = o;
-  const w = (v: number) => `${formatWeight(v, unit)} ${unit}`;
+  const n = (v: number) => formatWeight(v, unit), w = (v: number) => `${n(v)} ${unit}`;
+  const only = (words: string): LoadParts => ({ words, lead: words, plates: [] });
   if (o.kind === 'barbell') {
-    if (!o.bar || o.bar.fixed) return 'Fixed barbell';
+    if (!o.bar || o.bar.fixed) return only('Fixed barbell');
     const l = loadBarbell(toDisplay(kg, unit), unit, Math.round(toDisplay(o.bar.kg, unit) * 10) / 10);
-    return `${l.perSide.length ? `${l.perSide.map((x) => x.weight).join(' + ')} each side` : 'Empty bar'}${l.missing > 0 ? ` · ${l.missing} ${unit} won't load` : ''}`;
+    const short = l.missing > 0 ? `${l.missing} ${unit} won't load` : undefined;
+    const on = l.perSide.length ? `${l.perSide.map((x) => x.weight).join(' + ')} each side` : 'Empty bar';
+    return { words: [on, short].filter(Boolean).join(' · '), plates: l.perSide, ...(l.perSide.length ? { after: 'each side' } : { lead: on }), short };
   }
-  if (o.kind === 'dumbbell' || o.kind === 'kettlebell') return o.count === 2 ? `Two, ${w(kg * 2)} in all` : `One ${o.kind}`;
-  if (o.kind === 'stack') return '';
-  const added = kg > 0 ? ` + ${w(kg)}` : '';
-  if (o.band) return `Band${added}`;
-  if (!o.share) return `Body weight${added}`;
-  return o.weighed ? `${Math.round(o.share * 100)}% of ${w(o.weighed)}${added} = ${w(Math.round((o.share * o.weighed + kg) * 10) / 10)} moved` : `Moves ${Math.round(o.share * 100)}% of your body weight${added}`;
+  if (o.kind === 'dumbbell' || o.kind === 'kettlebell') return o.count === 2 ? { words: `Two, ${w(kg * 2)} in all`, lead: `${n(kg)} + ${n(kg)}`, plates: [], total: w(kg * 2) } : only(`One ${o.kind}`);
+  if (o.kind === 'stack') return { words: '', plates: [] };
+  const added = kg > 0 ? ` + ${w(kg)}` : '', carried = addedPlates(kg, unit);
+  const on = { plates: carried.plates, ...(carried.rest > 0 ? { after: `+ ${carried.rest}` } : {}) };
+  if (o.band) return { words: `Band${added}`, lead: 'Band', ...on };
+  if (!o.share) return { words: `Body weight${added}`, lead: 'Body weight', ...on };
+  const percent = `${Math.round(o.share * 100)}%`;
+  if (!o.weighed) return { words: `Moves ${percent} of your body weight${added}`, lead: `${percent} of body weight`, ...on };
+  const total = w(Math.round((o.share * o.weighed + kg) * 10) / 10);
+  return { words: `${percent} of ${w(o.weighed)}${added} = ${total} moved`, lead: `${percent} of ${w(o.weighed)}`, ...on, total };
 }
 
 /** The plan of an exercise on one line: "3 × 8–12 · RIR 2 · rest 2:00", or for sets written out one by one

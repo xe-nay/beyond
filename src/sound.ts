@@ -58,7 +58,7 @@ export async function prepareAudio() {
 // music without lowering it, and never over a beep or the voice. Several players of each in turn, each rewound
 // once it has sounded, so the next one starts at once.
 const FX = {
-  click: { file: require('../assets/sounds/click.wav'), players: 6, gap: 40, ms: 60 },
+  click: { file: require('../assets/sounds/click.wav'), players: 6, gap: 90, ms: 60 },
   clank: { file: require('../assets/sounds/clank.wav'), players: 3, gap: 200, ms: 420 },
 };
 const fx = new Map<keyof typeof FX, { players: AudioPlayer[]; n: number; at: number }>();
@@ -68,12 +68,14 @@ function loadFx() {
     for (const name of ['click', 'clank'] as const) fx.set(name, { players: Array.from({ length: FX[name].players }, () => createAudioPlayer(FX[name].file, { keepAudioSessionActive: true })), n: 0, at: 0 });
   } catch {}
 }
-/** A wheel passed a value (`click`), or the load settled (`clank`). Follows the Sound switch and its volume. */
+/** A wheel passed a value (`click`), or the load settled (`clank`). Follows the Sound switch, its volume and
+ *  its own switch. Each play makes iOS open the audio session again and holds the app meanwhile, so `gap` keeps
+ *  a fast spin from asking for one after another. */
 export function touch(name: keyof typeof FX) {
-  const { sound, volume } = useStore.getState().timer;
+  const { sound, volume, wheelSounds } = useStore.getState().timer;
   const own = fx.get(name), now = Date.now();
   // Only while the keep-awake loop holds the audio open to share: otherwise one click would dip the music.
-  if (!own || !sound || volume <= 0 || !keeper || ducked || switching || current || speaking > 0 || now - own.at < FX[name].gap) return;
+  if (!own || !sound || wheelSounds === false || volume <= 0 || !keeper || ducked || switching || current || speaking > 0 || now - own.at < FX[name].gap) return;
   const p = own.players[own.n++ % own.players.length];
   own.at = now;
   try {

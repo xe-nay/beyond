@@ -70,6 +70,7 @@ export interface TimerSettings {
   defaultRest?: number; // seconds, for exercises added outside a program
   muted?: string[]; // voice clips the user removed from rotation
   pauseMusic?: boolean; // pause other audio during voice clips instead of lowering it
+  wheelSounds?: boolean; // the click of the workout's wheels and the clank of its weights; default on
   voiceCoach?: boolean; // cardio: spoken phases, rounds left and pace; default on
   voiceId?: string; // the English voice the coach speaks with; default the best male one
 }

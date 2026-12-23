@@ -264,3 +264,16 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
   `countdownTo` makes both ready a second ahead and starts on the second; begun late, it starts inside the file.
   Adding 15 seconds during a countdown stops its beeps, and the deck's clock turns exactly on each second.
 - The weights on the plates' edges read from the bottom up, in the middle of the edge and clear of its borders.
+- Weight carried on the body is what the body stands on: its plates lie in the ring, all of them, and nothing covers
+  the muscles. The card's drawings have their box to themselves: the suggestion stands beside what the set asks for,
+  what is particular to the set under it, and `loadParts` (`src/domain/deck.ts`) gives the line under the drawing
+  its plates as tokens and the total. A first time takes no strip, only two words.
+- Last time is on the front as a tile for each of its sets, with its effort, the one to beat now lit.
+- A fast spin of a wheel lagged by seconds: every value passed redrew the whole screen, built new plates with their
+  movements, and opened iOS's audio session for a click. The wheel now hands on a value at most each 140 ms, the
+  parts that do not change are left alone (`Hold`), what is drawn changes in place, and clicks keep 90 ms apart.
+  Measured on an optimised web build slowed 4 times: 4 to 8 frames a second before, 30 to 42 after.
+- The wheels' sounds have their own switch, in the card's options and with the timer's sounds.
+- The rest's line runs down without a light at its end.
+- A button pressed, or the card thrown up, while a wheel still rolls stops it first (`stopWheels`), so the set
+  keeps the value that was seen.

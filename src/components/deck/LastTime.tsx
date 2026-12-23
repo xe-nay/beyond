@@ -1,60 +1,67 @@
-// Last time, under the load and right over the wheels: what this same set was then, its weight over the weight
-// wheel, its reps over the reps, its reps in reserve over the RIR, and how what the wheels show now compares.
-// It only shows; nothing is copied into the set. Tapping it turns the card to all of last time's sets.
+// Last time, right over the wheels: each set of it as a small tile, what was lifted over how hard it was, the one
+// to beat now lit; and how what the wheels show compares with it. It only shows; nothing is copied into the set.
+// Tapping it turns the card to all of last time's sets.
 import { StyleSheet, View } from 'react-native';
 
 import { alpha, colors, type } from '../../theme';
 import { Effort } from '../WorkoutCard';
 import { Press, Row, T } from '../ui';
 
-export interface LastColumn { text: string; /** Now against then: "+2.5", "=", "−1"; null where nothing compares. */ diff?: string | null; flex?: number }
+/** A set of last time: "80 × 10" and its reps in reserve. */
+export interface LastSet { id: string; text: string; rir: number | null; now: boolean }
+export interface LastPart { text: string; /** Now against then, with its unit: "+2.5 kg", "−1 rep"; "=" where it is the same. */ diff: string }
 
-export function LastTime({ title, columns, rir, rirText, beats, note, small, onPress }: {
+/** Tiles that fit side by side, and the room their row has on the narrowest iPhone. */
+const FIT = 4, ROOM = 313;
+/** One size for every tile, so the longest of them ("2×17.5 × 10") still fits beside the others. */
+const sizeFor = (sets: LastSet[]) => Math.min(14, ((ROOM - 6 * (sets.length - 1)) / sets.length - 8) / (0.54 * Math.max(...sets.map((x) => x.text.length))));
+export function LastTime({ title, sets, parts, rir, rirText, beats, note, small, onPress }: {
   /** "Last time · Set 2 · 16 Dec" */
-  title: string; columns: LastColumn[]; rir: number | null; rirText: string; beats: boolean;
-  /** Instead of the columns when there is nothing to compare with. */
+  title: string; sets: LastSet[]; parts: LastPart[]; rir: number | null; rirText: string; beats: boolean;
+  /** Instead of the numbers when that set was not done then. */
   note?: string; small?: boolean; onPress: () => void;
 }) {
-  const spoken = note ?? `${columns.map((c) => `${c.text}${c.diff && c.diff !== '=' ? ` (now ${c.diff})` : ''}`).join(' by ')}, reps in reserve ${rirText}`;
-  if (note || small) return (
-    <Press onPress={onPress} haptic={false} label={`${title}: ${spoken}`}>
-      <Row gap={8} style={[styles.strip, { height: 30, alignItems: 'center', paddingHorizontal: 15 }]}>
-        <T v="footnote" color={colors.dim} numberOfLines={1} style={{ flex: 1, fontSize: 12 }}>{title}</T>
-        <T v="footnote" color={note ? colors.dim : colors.text} numberOfLines={1} style={[type.num, { fontWeight: '700' }]}>{note ?? `${columns.map((c) => c.text).join(' × ')} · RIR ${rirText}`}</T>
-        {!note && beats && <T v="footnote" color={colors.lime} style={{ fontWeight: '700' }}>▲</T>}
-      </Row>
-    </Press>
+  const moved = parts.filter((c) => c.diff !== '=');
+  const spoken = note ?? `${parts.map((c) => `${c.text}${c.diff !== '=' ? ` (now ${c.diff})` : ''}`).join(' by ')}, reps in reserve ${rirText}`;
+  const at = sets.findIndex((x) => x.now), from = Math.max(0, Math.min(at - 1, sets.length - FIT)), seen = sets.slice(from, from + FIT);
+  const then = <T numberOfLines={1} style={[styles.then, { flexShrink: 1 }]}>{parts.map((c) => c.text).join(' × ')}</T>;
+  const now = note ? null : (
+    <Row gap={8}>
+      {moved.length ? moved.map((c) => <T key={c.diff} style={[styles.diff, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>) : <T style={[styles.diff, { color: colors.faint }]}>same</T>}
+      {beats && <T style={[styles.diff, { color: colors.lime }]}>▲</T>}
+    </Row>
   );
   return (
     <Press onPress={onPress} haptic={false} label={`${title}: ${spoken}`}>
-      <View style={[styles.strip, { height: 54, paddingTop: 5 }]}>
-        <Row gap={6} style={{ paddingHorizontal: 15 }}>
-          <T numberOfLines={1} style={styles.title}>{title}</T>
-          {beats && <T style={[styles.title, { color: colors.lime, flex: 0 }]}>more than last time</T>}
+      {note || small ? (
+        <Row gap={8} style={[styles.strip, { height: 34, alignItems: 'center' }]}>
+          <T numberOfLines={1} style={[styles.title, { flex: 1 }]}>{note ? `${title} · ${note}` : title}</T>
+          {!note && then}
+          {now}
         </Row>
-        <Row gap={8} style={{ alignItems: 'center', flex: 1 }}>
-          {columns.map((c, i) => {
-            const up = c.diff?.startsWith('+'), down = c.diff?.startsWith('−');
-            return (
-              <Row key={i} gap={5} style={{ flex: c.flex ?? 1, justifyContent: 'center', alignItems: 'baseline' }}>
-                <T numberOfLines={1} style={[styles.big, c.text.length > 5 && { fontSize: 16 }]}>{c.text}</T>
-                {!!c.diff && <T style={[styles.diff, { color: up ? colors.lime : down ? colors.amber : colors.faint }]}>{c.diff}</T>}
-              </Row>
-            );
-          })}
-          <Row gap={6} style={{ flex: 1, justifyContent: 'center' }}>
-            <T style={styles.big}>{rirText}</T>
-            {rir !== null && <Effort rir={rir} color={colors.steel} />}
+      ) : (
+        <View style={[styles.strip, { paddingTop: 8, paddingBottom: 12, gap: 6 }]}>
+          <Row gap={8}><T numberOfLines={1} style={[styles.title, { flex: 1 }]}>{title} · RIR {rirText}</T>{now}</Row>
+          <Row gap={6}>
+            {seen.map((x) => (
+              <View key={x.id} style={[styles.set, x.now && styles.lit]}>
+                <T fit style={[styles.did, { fontSize: sizeFor(seen) }, x.now && { color: colors.text, fontWeight: '700' }]}>{x.text}</T>
+                <Effort rir={x.rir} color={x.now ? colors.steel : alpha(colors.steel, 0.45)} />
+              </View>
+            ))}
           </Row>
-        </Row>
-      </View>
+        </View>
+      )}
     </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  strip: { backgroundColor: alpha('#FFFFFF', 0.055), borderTopWidth: StyleSheet.hairlineWidth, borderColor: alpha('#FFFFFF', 0.12) },
-  title: { ...type.num, flex: 1, fontSize: 11, lineHeight: 14, fontWeight: '600', color: colors.dim },
-  big: { ...type.num, fontSize: 20, lineHeight: 26, fontWeight: '700', color: '#DCE2EE', letterSpacing: -0.4 },
-  diff: { ...type.num, fontSize: 12, fontWeight: '700' },
+  set: { height: 36, flexGrow: 1, flexShrink: 1, flexBasis: 60, maxWidth: 108, borderRadius: 11, paddingHorizontal: 4, gap: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha('#FFFFFF', 0.035) },
+  lit: { backgroundColor: alpha('#FFFFFF', 0.1), borderWidth: 1, borderColor: alpha('#FFFFFF', 0.22) },
+  did: { ...type.num, fontSize: 14, lineHeight: 17, fontWeight: '600', color: colors.dim, letterSpacing: -0.2 },
+  strip: { marginHorizontal: 15, borderTopWidth: StyleSheet.hairlineWidth, borderColor: alpha('#FFFFFF', 0.14) },
+  title: { ...type.num, fontSize: 12, lineHeight: 15, color: colors.dim },
+  then: { ...type.num, fontSize: 16, lineHeight: 20, fontWeight: '700', color: '#DCE2EE', letterSpacing: -0.2 },
+  diff: { ...type.num, fontSize: 13, lineHeight: 18, fontWeight: '700' },
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { previousInstance } from './calc.ts';
-import { against, deckOf, lastFor, loadLine, planLine, setLine } from './deck.ts';
+import { against, deckOf, lastFor, loadParts, planLine, setLine } from './deck.ts';
 import { typedWeight, weightChoices } from './equipment.ts';
 import type { Prescription, Session, WorkoutSet } from './types.ts';
 
@@ -89,10 +89,14 @@ test('the wheel offers what the equipment has, and always the weight that is set
 });
 
 test('the words: how a weight is made up, a planned set, a plan on one line', () => {
-  assert.equal(loadLine({ kind: 'barbell', kg: 64, unit: 'kg', count: 1, bar: { fixed: false, kg: 9 } }), '25 + 2.5 each side');
-  assert.equal(loadLine({ kind: 'barbell', kg: 20, unit: 'kg', count: 1, bar: { fixed: false, kg: 20 } }), 'Empty bar');
-  assert.equal(loadLine({ kind: 'dumbbell', kg: 22, unit: 'kg', count: 2 }), 'Two, 44 kg in all');
-  assert.equal(loadLine({ kind: 'bodyweight', kg: 10, unit: 'kg', count: 1, share: 0.95, weighed: 80 }), '95% of 80 kg + 10 kg = 86 kg moved');
+  assert.equal(loadParts({ kind: 'barbell', kg: 64, unit: 'kg', count: 1, bar: { fixed: false, kg: 9 } }).words, '25 + 2.5 each side');
+  assert.equal(loadParts({ kind: 'barbell', kg: 20, unit: 'kg', count: 1, bar: { fixed: false, kg: 20 } }).words, 'Empty bar');
+  assert.equal(loadParts({ kind: 'dumbbell', kg: 22, unit: 'kg', count: 2 }).words, 'Two, 44 kg in all');
+  assert.equal(loadParts({ kind: 'bodyweight', kg: 10, unit: 'kg', count: 1, share: 0.95, weighed: 80 }).words, '95% of 80 kg + 10 kg = 86 kg moved');
+  // What is carried on the body comes as plates, and what no plate makes is still said.
+  const carried = loadParts({ kind: 'bodyweight', kg: 22.7, unit: 'kg', count: 1, share: 0.95, weighed: 80 });
+  assert.deepEqual([carried.lead, carried.plates.map((x) => x.weight), carried.after, carried.total], ['95% of 80 kg', [20, 2.5], '+ 0.2', '98.7 kg']);
+  assert.deepEqual(loadParts({ kind: 'barbell', kg: 71, unit: 'kg', count: 1, bar: { fixed: false, kg: 20 } }).short, undefined);
   const x = p({ sets: 3, setPlan: [
     { id: 'a', kind: 'topSet', minReps: 6, maxReps: 8, rir: 1, restSeconds: 180, load: { mode: 'auto' } },
     ...['b', 'c'].map((id) => ({ id, kind: 'backOff' as const, minReps: 8, maxReps: 12, rir: 2, restSeconds: 120, load: { mode: 'relative' as const, ref: 'a', percent: 90 } })),

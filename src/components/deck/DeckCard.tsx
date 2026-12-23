@@ -11,6 +11,7 @@ import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { formatClock } from '../../domain/intervals';
+import type { LoadParts } from '../../domain/deck';
 import type { Exercise, Unit } from '../../domain/types';
 import { useStore } from '../../store';
 import { innerSwipe, releaseInner } from '../../swipeGuard';
@@ -22,7 +23,9 @@ import { SUPER } from '../WorkoutCard';
 import { BodyArt } from './BodyArt';
 import { LastTime } from './LastTime';
 import { LoadArt, type Load } from './LoadArt';
+import { Makeup } from './Makeup';
 import { useRestClock } from './restClock';
+import { stopWheels } from './Wheel';
 
 const OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
@@ -33,12 +36,16 @@ export interface CardView {
   spoken: string;
   /** The superset it is in and its round; tapped, the next exercise of it. */
   group?: { text: string; label: string; onPress: () => void };
-  facts: string; loadLine: string;
-  art: { load: Load } | { body: { e: Exercise; attachment?: string; sex: 'male' | 'female'; count: number; lo: number; hi: number; per: 1 | 5; addedKg: number; unit: Unit; band: boolean } };
-  /** The weight suggested, on the card: "42.5 kg", "for 12 reps at RIR 1"; `brief` ("× 12 · RIR 1") beside the clock. */
-  tip?: { icon: IconName; big: string; text: string; brief?: string; use: boolean; onUse: () => void; onWhy: () => void };
+  /** What is particular to this set, under what it asks for: which side first, the tempo, the steps after it. */
+  facts: string;
+  /** What the weight is made of, and the machine it is on. */
+  load: { parts: LoadParts; machine: string };
+  art: { load: Load } | { body: { e: Exercise; attachment?: string; sex: 'male' | 'female'; count: number; lo: number; hi: number; per: 1 | 5; addedKg: number; unit: Unit; band: boolean; fast?: boolean } };
+  /** The weight suggested, beside what the set asks for: "42.5 kg", "× 12 · RIR 1"; `spoken` in full. */
+  tip?: { icon: IconName; big: string; text: string; spoken: string; use: boolean; onUse: () => void; onWhy: () => void };
   pills: { text: string; label?: string; icon?: IconName; tint?: string; onPress: () => void }[];
-  last: Omit<Parameters<typeof LastTime>[0], 'onPress' | 'small'>;
+  /** Left out where there is nothing to compare with. */
+  last?: Omit<Parameters<typeof LastTime>[0], 'onPress' | 'small'>;
   /** Seconds held so far, while the hold timer runs. */
   held: number | null;
 }
@@ -69,38 +76,19 @@ const ROLL = 60;
 
 const APath = Animated.createAnimatedComponent(Path);
 const R = 26;
-/** The card's edge as one line from the top middle around, draining as the rest runs, with a light at its end. */
+/** The card's edge as one line from the top middle around, draining as the rest runs. */
 function Edge({ w, h, f, color }: { w: number; h: number; f: SharedValue<number>; color: string }) {
   const x1 = w - 2, y1 = h - 2, m = w / 2;
   const d = `M${m} 2H${x1 - R}A${R} ${R} 0 0 1 ${x1} ${2 + R}V${y1 - R}A${R} ${R} 0 0 1 ${x1 - R} ${y1}H${2 + R}A${R} ${R} 0 0 1 2 ${y1 - R}V${2 + R}A${R} ${R} 0 0 1 ${2 + R} 2Z`;
   const arc = (Math.PI / 2) * R, flat = m - 2 - R, up = h - 4 - 2 * R, wide = w - 4 - 2 * R;
   const L = 2 * flat + 2 * up + wide + 4 * arc;
   const line = useAnimatedProps(() => ({ strokeDashoffset: L * f.get() }));
-  const dot = useAnimatedStyle(() => {
-    let s = L * (1 - f.get());
-    const turn = (cx: number, cy: number, from: number) => { const a = from + s / R; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
-    let p = [m, 2];
-    const legs = [flat, arc, up, arc, wide, arc, up, arc, flat];
-    let i = 0;
-    while (i < 8 && s > legs[i]) { s -= legs[i]; i++; }
-    if (i === 0) p = [m + s, 2];
-    else if (i === 1) p = turn(x1 - R, 2 + R, -Math.PI / 2);
-    else if (i === 2) p = [x1, 2 + R + s];
-    else if (i === 3) p = turn(x1 - R, y1 - R, 0);
-    else if (i === 4) p = [x1 - R - s, y1];
-    else if (i === 5) p = turn(2 + R, y1 - R, Math.PI / 2);
-    else if (i === 6) p = [2, y1 - R - s];
-    else if (i === 7) p = turn(2 + R, 2 + R, Math.PI);
-    else p = [2 + R + s, 2];
-    return { transform: [{ translateX: p[0] - 11 }, { translateY: p[1] - 11 }] };
-  });
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg width={w} height={h}>
         <Path d={d} stroke={alpha('#FFFFFF', 0.1)} strokeWidth={4} fill="none" />
         <APath d={d} stroke={color} strokeWidth={4} strokeLinecap="round" fill="none" strokeDasharray={`${L} ${L}`} animatedProps={line} />
       </Svg>
-      <Animated.View style={[styles.head, { backgroundColor: alpha(color, 0.3) }, dot]}><View style={styles.headDot} /></Animated.View>
     </View>
   );
 }
@@ -148,6 +136,7 @@ export function DeckCard({ view, finished, quiet, behind, logged, flyTo, turned,
     .onFinalize(() => scheduleOnRN(releaseInner));
   // ---- throwing it up logs the set ----
   const throwUp = Gesture.Pan().enabled(!!onLog && !turned).activeOffsetY(-14).failOffsetX([-14, 14])
+    .onStart(() => { scheduleOnRN(stopWheels); })
     .onUpdate((e) => lift.set(e.translationY < 0 ? e.translationY : e.translationY * 0.16))
     .onEnd((e) => {
       const go = e.velocityY < -450 || e.translationY < -100;
@@ -186,20 +175,18 @@ export function DeckCard({ view, finished, quiet, behind, logged, flyTo, turned,
   const clock = rest.active || view?.held !== null && view?.held !== undefined;
   const near = useSharedValue(clock ? 1 : 0);
   useEffect(() => { near.set(reduced ? (clock ? 1 : 0) : withTiming(clock ? 1 : 0, { duration: 400, easing: OUT })); }, [clock, reduced, near]);
-  // The drawing's room: a little past its own box at the bottom, lower under a suggestion, and under the clock.
-  const drawn = art.h + 22, top = view?.tip && !clock ? 16 : 0;
-  const under = Math.max(0.35, (art.h + 34 - ROLL) / Math.max(1, drawn));
-  const place = useAnimatedStyle(() => { const p = near.get(); return { transform: [{ translateY: top * (1 - p) + (ROLL - 4 - (drawn * (1 - under)) / 2) * p }, { scale: 1 - (1 - under) * p }] }; });
+  // The drawing has its box to itself: no words over it, and the clock above it.
+  const under = Math.max(0.35, (art.h + 4 - ROLL) / Math.max(1, art.h)), down = art.h;
+  const place = useAnimatedStyle(() => { const p = near.get(); return { transform: [{ translateY: (ROLL - 4 - (down * (1 - under)) / 2) * p }, { scale: 1 - (1 - under) * p }] }; });
   const edge = rest.final ? colors.lime : tint;
   const body = view && 'body' in view.art ? view.art.body : null;
-  // A body and a stack stand in the middle down to the bottom row, so its words keep to the left of them
-  // (on one line each where the card is low).
-  const tall = !small && (!!body || (!!view && 'load' in view.art && view.art.load.kind === 'stack'));
-  // The weight suggested. During a rest, when the next weight is put on, it stands on the line above the clock.
+  const breathe = rest.active && rest.short && !rest.paused;
+  const made = !!view && (!!view.load.parts.words || !!view.load.machine);
+  const groupLine = view?.group && <Press onPress={view.group.onPress} label={view.group.label} hitSlop={8} style={{ flexShrink: 1 }}><T v="footnote" numberOfLines={1} color={SUPER} style={{ fontWeight: '600' }}>{view.group.text}</T></Press>;
   const tip = view?.tip && (
-    <Row gap={6} style={styles.tip}>
-      <Press onPress={view.tip.onWhy} haptic={false} label={`Why ${view.tip.big} ${view.tip.text}`} style={{ flexShrink: 1 }}>
-        <Row gap={5}><Icon name={view.tip.icon} size={11} color={view.tip.use ? colors.cyan : colors.lime} />{!!view.tip.big && <T numberOfLines={1} style={{ ...type.num, fontSize: 13, fontWeight: '700', flexShrink: 0 }}>{view.tip.big}</T>}<T numberOfLines={1} style={{ ...type.num, fontSize: 13, color: colors.dim, flexShrink: 1 }}>{(rest.active && view.tip.brief) || view.tip.text}</T></Row>
+    <Row gap={8} style={{ flexShrink: 1 }}>
+      <Press onPress={view.tip.onWhy} haptic={false} hitSlop={8} label={`Why ${view.tip.spoken}`} style={{ flexShrink: 1 }}>
+        <Row gap={5}><Icon name={view.tip.icon} size={11} color={view.tip.use ? colors.cyan : colors.lime} />{!!view.tip.big && <T numberOfLines={1} style={{ ...type.num, fontSize: 13, fontWeight: '700', flexShrink: 0 }}>{view.tip.big}</T>}<T numberOfLines={1} style={{ ...type.num, fontSize: 13, color: colors.dim, flexShrink: 1 }}>{view.tip.text}</T></Row>
       </Press>
       {view.tip.use && <Press onPress={view.tip.onUse} label="Use the suggested weight" hitSlop={10}><T style={{ fontSize: 13, fontWeight: '700', color: colors.cyan }}>Use</T></Press>}
     </Row>
@@ -221,16 +208,18 @@ export function DeckCard({ view, finished, quiet, behind, logged, flyTo, turned,
                 </Row>
                 {view && (
                   <Row gap={8} style={{ justifyContent: 'space-between' }}>
-                    <View accessible accessibilityLabel={view.spoken}><T numberOfLines={1} style={{ ...type.num, fontSize: 15, fontWeight: '600' }}>{view.ask}</T></View>
-                    {rest.active && tip ? <View style={{ flexShrink: 1 }}>{tip}</View> : view.group && <Press onPress={view.group.onPress} label={view.group.label} hitSlop={8} style={{ flexShrink: 1 }}><T v="footnote" numberOfLines={1} color={SUPER} style={{ fontWeight: '600' }}>{view.group.text}</T></Press>}
+                    <View accessible accessibilityLabel={view.spoken} style={{ maxWidth: '65%' }}><T numberOfLines={1} style={{ ...type.num, fontSize: 15, fontWeight: '600' }}>{view.ask}</T></View>
+                    {tip ?? groupLine}
                   </Row>
                 )}
+                {tip && groupLine}
+                {!!view?.facts && <T numberOfLines={small ? 1 : 2} style={{ ...type.num, fontSize: 13, lineHeight: 17, color: colors.dim }}>{view.facts}</T>}
               </View>
               <View style={{ flex: 1, minHeight: 60 }} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setArt((s) => (s.w === width && s.h === height ? s : { w: width, h: height })); }}>
                 {view && art.h > 0 && (
-                  <Animated.View style={[{ position: 'absolute', left: body && !view.pills.length ? 30 : 0, top: 0, width: art.w, height: drawn }, place]} pointerEvents="none">
-                    {body ? <BodyArt {...body} w={art.w} h={drawn} tint={edge} count={view.held ?? (rest.active ? Math.floor(rest.share * body.count) : body.count)} />
-                      : 'load' in view.art && <LoadArt load={view.art.load} w={art.w} h={drawn} f={rest.f} tint={tint} />}
+                  <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: art.w, height: art.h }, place]} pointerEvents="none">
+                    {body ? <BodyArt {...body} w={art.w} h={art.h} tint={edge} count={view.held ?? (rest.active ? Math.floor(rest.share * body.count) : body.count)} />
+                      : 'load' in view.art && <LoadArt load={view.art.load} w={art.w} h={art.h} f={rest.f} tint={tint} resting={rest.active} />}
                   </Animated.View>
                 )}
                 {!view && !rest.active && (
@@ -250,22 +239,19 @@ export function DeckCard({ view, finished, quiet, behind, logged, flyTo, turned,
                   </Row>
                 ) : view?.held !== null && view?.held !== undefined ? (
                   <View style={{ paddingHorizontal: 15 }}><Rolling text={formatClock(view.held)} color={view.held >= (body?.lo ?? 0) ? colors.lime : colors.text} beat={false} /></View>
-                ) : tip && <View style={{ marginLeft: 13, marginTop: 6, maxWidth: '94%', alignSelf: 'flex-start' }}>{tip}</View>}
+                ) : null}
               </View>
-              {view && (
-                <Row gap={6} style={{ paddingHorizontal: 15, paddingVertical: 7, minHeight: 40 }}>
-                  <View style={{ flex: 1, minWidth: 0 }}><View style={tall ? { maxWidth: 116 } : null}>
-                    {!!view.facts && <T numberOfLines={small && !tall ? 1 : 2} style={{ ...type.num, fontSize: 12, lineHeight: 15, fontWeight: '600' }}>{view.facts}</T>}
-                    <T numberOfLines={view.facts && !tall ? 1 : 2} style={{ ...type.num, fontSize: 12, lineHeight: 15, color: colors.dim }}>{rest.active && rest.short && !rest.paused ? (Math.floor(rest.left / 4) % 2 ? 'Breathe in' : 'Breathe out') : view.loadLine}</T>
-                  </View></View>
+              {view && (made || breathe || view.pills.length > 0) && (
+                <Row gap={8} style={{ paddingHorizontal: 15, paddingTop: 4, paddingBottom: view.last ? 8 : 13, minHeight: 32, justifyContent: 'space-between' }}>
+                  {breathe ? <T style={{ ...type.num, fontSize: 13, lineHeight: 18, color: colors.dim }}>{Math.floor(rest.left / 4) % 2 ? 'Breathe in' : 'Breathe out'}</T> : <Makeup parts={view.load.parts} more={view.load.machine} />}
                   {view.pills.slice(0, 2).map((p) => (
-                    <Press key={p.text} onPress={p.onPress} label={p.label} hitSlop={4} style={{ maxWidth: view.pills.length > 1 ? 150 : 210 }}>
+                    <Press key={p.text} onPress={p.onPress} label={p.label} hitSlop={4} style={{ maxWidth: view.pills.length > 1 ? 110 : 210 }}>
                       <View style={[styles.pill, p.tint ? { borderColor: alpha(p.tint, 0.5) } : null]}>{p.icon && <Icon name={p.icon} size={11} color={p.tint ?? colors.dim} />}<T numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.tint ?? colors.text, flexShrink: 1 }}>{p.text}</T></View>
                     </Press>
                   ))}
                 </Row>
               )}
-              {view && <LastTime {...view.last} small={small} onPress={() => onTurn(true)} />}
+              {view?.last && <LastTime {...view.last} small={size.h < 330} onPress={() => onTurn(true)} />}
               {rest.active && size.w > 0 && <Edge w={size.w - 1} h={size.h - 1} f={rest.f} color={edge} />}
             </Shell>
           </Animated.View>
@@ -290,8 +276,5 @@ const styles = StyleSheet.create({
   digit: { ...type.num, fontSize: 58, lineHeight: ROLL, height: ROLL, fontWeight: '700', letterSpacing: -1.5, textAlign: 'center' },
   rest: { width: 42, height: 42, borderRadius: 21, backgroundColor: alpha('#FFFFFF', 0.12), alignItems: 'center', justifyContent: 'center' },
   restText: { ...type.num, fontSize: 14, fontWeight: '700' },
-  head: { position: 'absolute', left: 0, top: 0, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  headDot: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: '#FFFFFF' },
-  tip: { height: 28, paddingHorizontal: 11, borderRadius: 14, backgroundColor: alpha('#0D1A2E', 0.92), borderWidth: 1, borderColor: alpha(colors.cyan, 0.3) },
   pill: { height: 28, paddingHorizontal: 10, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#1A2536', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
 });

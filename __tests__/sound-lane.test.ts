@@ -167,20 +167,24 @@ test('a wheel clicks at each value, over the music and never over a beep, and no
   const clicks = () => players.slice(0, 6).reduce((n, p) => n + p.play.mock.calls.length, 0);
   const now = jest.spyOn(Date, 'now');
   let at = 1e12;
-  const turn = (ms = 50) => { now.mockReturnValue(at += ms); sound.touch('click'); };
+  const turn = (ms = 100) => { now.mockReturnValue(at += ms); sound.touch('click'); };
   sound.touch('click'); // no workout open: nothing is loaded
   expect(players).toHaveLength(0);
   await sound.keepAlive(true); // six clicks, three clanks, and the workout's silent loop
   expect(players).toHaveLength(10);
   for (let i = 0; i < 8; i++) turn();
   expect(clicks()).toBe(8);
-  turn(5); // faster than an ear can part
+  turn(50); // a fast spin: each play holds the app while iOS opens the audio again, so not every value clicks
   expect(clicks()).toBe(8);
   expect(require('expo-audio').setAudioModeAsync).toHaveBeenLastCalledWith(expect.objectContaining({ interruptionMode: 'mixWithOthers' }));
   useStore.getState().setTimer({ sound: false });
   turn();
   expect(clicks()).toBe(8);
-  useStore.getState().setTimer({ sound: true });
+  // The wheels muted on their own: they are silent, the beeps are not.
+  useStore.getState().setTimer({ sound: true, wheelSounds: false });
+  turn();
+  expect(clicks()).toBe(8);
+  useStore.getState().setTimer({ wheelSounds: true });
   sound.play('end');
   turn();
   expect(clicks()).toBe(8);
