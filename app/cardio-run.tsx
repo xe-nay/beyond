@@ -101,6 +101,7 @@ export default function CardioRun() {
   const final = pos.phase && run.plan.countdown > 0 && pos.remaining <= run.plan.countdown;
 
   const finish = (save: boolean) => {
+    stopCue();
     cancelEnd();
     stopGps();
     const s = useStore.getState();

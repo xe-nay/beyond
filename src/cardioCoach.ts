@@ -7,7 +7,7 @@ import { usesGps } from './domain/machines';
 import { announce, elapsed, position, spokenTime, timeline, upNext } from './domain/intervals';
 import { paceVerdict, rollingPace, spokenPace, tracksDistance } from './domain/track';
 import { gps } from './gps';
-import { lineSeconds, play, playCountdown, say } from './sound';
+import { COUNTDOWN_READY, countdownTo, lineSeconds, play, say } from './sound';
 import { useStore } from './store';
 
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -27,22 +27,24 @@ function coach(runId: string) {
   return () => {
     const s = useStore.getState();
     const run = s.cardioRun;
-    if (!run || run.id !== runId || run.resumedAt === null) return;
+    if (!run || run.id !== runId) return;
+    // Paused: the countdown was cut, and is given again for the time left.
+    if (run.resumedAt === null) { beeped = false; return; }
     const phases = timeline(run.plan);
     const pos = position(phases, elapsed(run));
     const now = Date.now();
 
     // One countdown file per change (ticks and the change tone, or the closing tone at the very end),
-    // started N seconds before it so music under it dips once.
+    // falling exactly on the seconds before it; music under it dips once.
     if (pos.index !== beepIndex) {
       if (beepIndex >= 0 && !pos.phase && !beeped) play('end');
       beepIndex = pos.index;
       beeped = false;
     }
     const lead = run.plan.countdown;
-    if (pos.phase && !beeped && pos.remaining <= Math.max(lead, 0.3) + 0.1) {
+    if (pos.phase && !beeped && pos.remaining <= lead + COUNTDOWN_READY) {
       beeped = true;
-      playCountdown(Math.min(lead, Math.round(pos.remaining)), phases[pos.index + 1] ? 'phase' : 'end');
+      countdownTo(now + pos.remaining * 1000, lead, phases[pos.index + 1] ? 'phase' : 'end');
     }
 
     if (s.timer.voiceCoach === false) return;

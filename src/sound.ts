@@ -212,32 +212,36 @@ async function openSession() {
 
 /** Both quiet: the music comes back up. */
 function release() {
-  if (speaking > 0 || current) return;
+  if (speaking > 0 || current || waiting) return;
   if (keeper) duck(false);
   else startNow('silence', S.silence);
 }
 
-/**
- * `retime`: for a sound tied to a moment (a countdown ending on time), what to play instead if it had to
- * wait for a line: a shorter countdown, the closing tone alone, or nothing (a tick whose second is past).
- */
-type Retime = () => [string, number | string] | null;
-function start(key: string, source: number | string, seconds?: number, full = false, retime?: Retime) {
+interface Play {
+  /** A clip of known length is cut there. */
+  seconds?: number;
+  /** At full volume, whatever the setting. */
+  full?: boolean;
+  /** When its first moment should be heard; begun later, it starts as far in as it is late, `most` seconds at most. */
+  from?: number; most?: number;
+  /** Held up by a line: whether it is still worth playing then. */
+  still?: () => boolean;
+}
+function start(key: string, source: number | string, how: Play = {}) {
   const { sound, volume } = useStore.getState().timer;
   if (!sound || volume <= 0) return;
   if (speaking > 0) {
     const g = gen;
     lane = lane.then(() => {
       if (g !== gen) return;
-      const r = retime ? retime() : [key, source] as [string, number | string];
-      if (r) startNow(r[0], r[1], seconds, full);
+      if (!how.still || how.still()) startNow(key, source, how);
     });
     return;
   }
-  startNow(key, source, seconds, full);
+  startNow(key, source, how);
 }
 
-function startNow(key: string, source: number | string, seconds?: number, full = false) {
+function startNow(key: string, source: number | string, { seconds, full, from, most = 0 }: Play = {}) {
   const { volume } = useStore.getState().timer;
   try {
     current?.pause();
@@ -256,7 +260,7 @@ function startNow(key: string, source: number | string, seconds?: number, full =
       sub.remove();
       subs.delete(p);
       if (current === p) current = null;
-      if (kept && !current && speaking === 0) duck(false);
+      if (kept) release();
     });
     subs.set(p, sub);
     whenLoaded(p, () => {
@@ -264,7 +268,10 @@ function startNow(key: string, source: number | string, seconds?: number, full =
       const go = () => {
         if (current !== p) return;
         const id = ++starts;
-        p.seekTo(0).then(() => p.play()).catch(() => p.play());
+        const late = from === undefined ? 0 : Math.min(most, (Date.now() - from) / 1000);
+        // Made ready before (countdownTo): nothing left to wait for.
+        if (from !== undefined && late < 0.04 && (p.currentTime || 0) < 0.01) p.play();
+        else p.seekTo(Math.max(0, late), 0, 0).then(() => p.play()).catch(() => p.play());
         // A clip that never starts (a voice clip offline) must not hold up the voice or keep music low;
         // only this start is checked, not a later restart of the same player.
         setTimeout(() => { if (current === p && starts === id && !p.playing) { current = null; release(); } }, 2500);
@@ -278,6 +285,7 @@ function startNow(key: string, source: number | string, seconds?: number, full =
 /** Stops whatever cue or line is playing, and anything waiting (pausing or skipping a rest); the music comes back up. */
 export function stopCue() {
   gen++;
+  if (waiting) { clearTimeout(waiting); waiting = null; }
   try { Speech.stop(); } catch {}
   try {
     current?.pause();
@@ -297,7 +305,7 @@ export function play(name: Sound) {
   buzz(name === 'tick' ? 'tick' : 'end');
   const at = Date.now();
   // A tick held up by a line more than a second is not played late; other sounds are.
-  start(name, S[name], undefined, false, () => (name === 'tick' && Date.now() - at > 1000 ? null : [name, S[name]]));
+  start(name, S[name], { still: () => name !== 'tick' || Date.now() - at <= 1000 });
 }
 
 // English male iPhone voices, most natural first. The novelty voices (Grandpa, Rocko...) are left out.
@@ -376,15 +384,35 @@ export function say(text: string, opts: { latest?: boolean } = {}): Promise<void
 export const lineSeconds = (text: string) => text.split(/\s+/).length * 0.42 + 0.8;
 
 /** One file holding N ticks and the closing tone; N is rounded down to an available length. */
+const countdownFile = (seconds: number, ending: 'end' | 'phase') => {
+  const n = [15, 10, 5, 3].find((x) => x <= seconds) ?? 0;
+  const key = (n ? `count${n}-${ending}` : ending) as Sound;
+  return { n, key, source: S[key] };
+};
+/** Plays a countdown now (a sample, or the closing tone alone). */
 export function playCountdown(seconds: number, ending: 'end' | 'phase') {
-  const pick = (left: number): [string, number] => {
-    const n = [15, 10, 5, 3].find((x) => x <= left);
-    return n ? [`count${n}-${ending}`, S[`count${n}-${ending}` as Sound]] : [ending, S[ending]];
-  };
-  const [key, source] = pick(seconds);
-  // Held up by a line: the countdown still ends on time, shorter (or the closing tone alone).
-  const due = Date.now() + seconds * 1000;
-  start(key, source, undefined, false, () => pick(Math.max(0, Math.floor((due - Date.now()) / 1000))));
+  const { key, source } = countdownFile(seconds, ending);
+  start(key, source);
+}
+
+/** How long before its first beep `countdownTo` should be asked for. */
+export const COUNTDOWN_READY = 1;
+let waiting: ReturnType<typeof setTimeout> | null = null;
+/**
+ * A countdown whose closing tone falls exactly at `at`. Loading the file and lowering the music take a moment on
+ * the phone (done at the first beep, they made every beep late), so both are done as soon as this is called and
+ * only `play` is left for the first beep. Begun late all the same (held up by a line, or little time left), it
+ * starts inside the file, so each beep still falls on its second.
+ */
+export function countdownTo(at: number, seconds: number, ending: 'end' | 'phase') {
+  const { sound, volume } = useStore.getState().timer;
+  if (!sound || volume <= 0) return;
+  if (waiting) clearTimeout(waiting);
+  const { n, key, source } = countdownFile(seconds, ending);
+  const from = at - n * 1000;
+  try { const p = player(key, source); if (current !== p) p.seekTo(0).catch(() => {}); } catch {}
+  waiting = setTimeout(() => { waiting = null; start(key, source, { from, most: n }); release(); }, Math.max(0, from - Date.now()));
+  if (keeper) duck(true);
 }
 
 /** Clips of a pack the user kept in rotation (all of them when every clip was removed). */
@@ -412,7 +440,7 @@ async function playClipNow(cue: Cue, clip: Clip) {
       setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'duckOthers', shouldPlayInBackground: true }).catch(() => {});
     }, ((clip.seconds ?? 4) + 0.5) * 1000);
   }
-  start(key, source, clip.seconds, true);
+  start(key, source, { seconds: clip.seconds, full: true });
 }
 
 /** Loads the kept clips of a pack ahead of time, so the one picked plays the moment it is due. */

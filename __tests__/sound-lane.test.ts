@@ -79,16 +79,51 @@ test('say resolves when the line is said in full; stopCue drops what was waiting
   expect(said()).toEqual(['First', 'Second']);
 });
 
-test('a countdown held up by a line still ends on time: shorter, or the closing tone alone', async () => {
+// Every beep was late: the file was loaded and the music lowered only when the first one was due.
+test('a countdown is made ready ahead and starts exactly on its second, alongside music', async () => {
+  jest.useFakeTimers({ now: new Date('2030-01-01T10:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+  const audio = require('expo-audio');
+  await sound.keepAlive(true);
+  const before = players.length;
+  sound.countdownTo(Date.now() + 6000, 5, 'end'); // asked for one second before the first beep
+  await flush();
+  const file = players[before];
+  expect(file.source).toBe(require('../assets/sounds/count5-end.m4a'));
+  expect(audio.setAudioModeAsync).toHaveBeenLastCalledWith(expect.objectContaining({ interruptionMode: 'duckOthers' })); // the music is already down
+  jest.advanceTimersByTime(999);
+  await flush();
+  expect(file.play).not.toHaveBeenCalled();
+  (file as any).seekTo.mockClear();
+  jest.advanceTimersByTime(1);
+  expect(file.play).toHaveBeenCalledTimes(0); // the session is already open: only the queue's turn is left
+  await flush();
+  expect(file.play).toHaveBeenCalledTimes(1);
+  expect((file as any).seekTo).not.toHaveBeenCalled(); // from its start, with nothing to wait for
+  jest.useRealTimers();
+});
+
+test('a countdown stopped or moved before its first beep is never heard', async () => {
+  jest.useFakeTimers({ now: new Date('2030-01-01T10:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+  sound.countdownTo(Date.now() + 6000, 5, 'end');
+  sound.stopCue();
+  jest.advanceTimersByTime(8000);
+  await flush();
+  expect(played()).toHaveLength(0);
+  jest.useRealTimers();
+});
+
+test('a countdown held up by a line still falls on its seconds: it starts as far in as it is late', async () => {
   jest.useFakeTimers({ now: new Date('2030-01-01T10:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
   sound.say('Recover. Two minutes, easy jog.');
   await flush();
-  sound.playCountdown(5, 'phase');
+  sound.countdownTo(Date.now() + 5000, 5, 'phase');
+  jest.advanceTimersByTime(0);
   jest.setSystemTime(new Date('2030-01-01T10:00:03.200Z')); // the line took 3.2 s: 1.8 s of the countdown left
   finishLine(0);
   await flush();
-  const first = played()[0];
-  expect(first.source).toBe(require('../assets/sounds/phase.wav')); // not the 5-second file, now late
+  const first = played()[0] as any;
+  expect(first.source).toBe(require('../assets/sounds/count5-phase.m4a'));
+  expect(first.seekTo.mock.calls.at(-1)[0]).toBeCloseTo(3.2, 2);
   jest.useRealTimers();
 });
 

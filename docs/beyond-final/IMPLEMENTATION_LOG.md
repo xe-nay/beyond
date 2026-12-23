@@ -260,3 +260,7 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
   are drawn a little thicker for it.
 - The deck's wheels vibrated but were silent: they click at each value, and the load clanks once when it settles
   (`touch` in `src/sound.ts`; it mixes with other apps' music and follows the Sound switch and volume).
+- The countdown's beeps were late: the file was loaded and the music lowered only when the first beep was due.
+  `countdownTo` makes both ready a second ahead and starts on the second; begun late, it starts inside the file.
+  Adding 15 seconds during a countdown stops its beeps, and the deck's clock turns exactly on each second.
+- The weights on the plates' edges read from the bottom up, in the middle of the edge and clear of its borders.

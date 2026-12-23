@@ -73,8 +73,10 @@ function Grip({ a, w, h }: { a: number; w: number; h: number }) {
 /** Dark ink on the light plates, white on the others. */
 const inkOn = (c: string) => { const n = parseInt(c.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160 ? '#14171D' : '#fff'; };
 
+/** Clear space between the weight on a plate's edge and the edge's borders. */
+const EDGE_ROOM = 3.5;
 /** The thin plates are drawn a little thicker than they are: their weight is on their edge. */
-export const plateSize = (p: Plate) => ({ r: 106 * p.height, t: 8 + 24 * p.thickness });
+export const plateSize = (p: Plate) => ({ r: 106 * p.height, t: 10 + 24 * p.thickness });
 /** A plate with its weight on its edge, which the plates in front of it never cover. `turning`: its bolts are in their own layer. */
 export function PlateDisc({ a, plate, r, t, turning }: { a: number; plate: Plate; r: number; t: number; turning?: boolean }) {
   return (
@@ -89,18 +91,21 @@ export function PlateDisc({ a, plate, r, t, turning }: { a: number; plate: Plate
   );
 }
 const Bolts = ({ r }: { r: number }) => <G>{[0, 1, 2, 3, 4, 5].map((i) => <Circle key={i} cx={Math.cos(i * 1.047) * r * 0.25} cy={Math.sin(i * 1.047) * r * 0.25} r={r * 0.025} fill="#3b414b" />)}</G>;
-/** The weight on the edge that shows, just above the bar: upright where it fits, else along the edge. */
+/** The weight pressed into the edge that shows: read from the bottom up, in its middle, each figure following its curve. */
 function EdgeText({ a, t, r, plate }: { a: number; t: number; r: number; plate: Plate }) {
-  const text = String(plate.weight);
-  // Its width for a letter size of 1: a digit 0.6, the point 0.28.
-  const wide = [...text].reduce((n, c) => n + (c === '.' ? 0.28 : 0.6), 0);
-  const upright = Math.min(24, (t * 0.84) / wide), along = Math.min(22, t * 1.16), up = upright >= 14;
-  const size = up ? upright : along, y = -r * 0.2;
-  return (
-    <G transform={`translate(${a + t / 2 - K * Math.sqrt(r * r - y * y)} ${y}) rotate(${up ? 0 : -90})`}>
-      <SvgText y={size * 0.355} textAnchor="middle" fontSize={size} fontWeight="800" fontFamily={fonts.rounded} fill={inkOn(plate.color)}>{text}</SvgText>
-    </G>
-  );
+  const chars = [...String(plate.weight)], wide = (c: string) => (c === '.' ? 0.3 : 0.64);
+  const size = Math.min(26, (t - 2 * EDGE_ROOM) / 0.72), ink = inkOn(plate.color), white = ink === '#fff';
+  let y = (chars.reduce((n, c) => n + wide(c), 0) * size) / 2;
+  const at = chars.map((c) => {
+    const mid = y - (wide(c) * size) / 2;
+    y -= wide(c) * size;
+    const across = Math.sqrt(r * r - mid * mid);
+    return { c, place: `translate(${a + t / 2 - K * across} ${mid}) rotate(${-90 - (Math.atan((K * mid) / across) * 180) / Math.PI})` };
+  });
+  const draw = (fill: string, opacity: number, off: number) => at.map(({ c, place }, i) => (
+    <SvgText key={`${off}-${i}`} transform={place} y={size * 0.355 + off} textAnchor="middle" fontSize={size} fontWeight="800" fontFamily={fonts.rounded} fill={fill} fillOpacity={opacity}>{c}</SvgText>
+  ));
+  return <G>{draw(white ? '#000' : '#fff', 0.45, white ? -0.9 : 0.9)}{draw(ink, 1, 0)}</G>;
 }
 
 // ---- moving in and out ----

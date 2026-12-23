@@ -16,8 +16,11 @@ export function useRestClock(quiet = false) {
   const left = rest.endsAt !== null ? restLeft() : (rest.paused ?? 0) / 1000;
   useEffect(() => {
     if (rest.endsAt === null) return;
-    const id = setInterval(() => tick((n) => n + 1), 250);
-    return () => clearInterval(id);
+    // Drawn again the moment a second passes, so the clock and the beeps change together.
+    let id: ReturnType<typeof setTimeout>;
+    const next = () => { id = setTimeout(() => { tick((n) => n + 1); next(); }, Math.min(250, (restLeft() * 1000) % 1000 || 250) + 3); };
+    next();
+    return () => clearTimeout(id);
   }, [rest.endsAt]);
   useEffect(() => {
     cancelAnimation(f);
