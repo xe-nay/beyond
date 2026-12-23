@@ -38,8 +38,10 @@ export interface CaptureSettings {
    * (the 'spoken' event), so the beeps never talk over the voice.
    */
   waitForVoice: boolean;
+  /** A plain timer for every pose: one press starts it, then each photo follows its countdown, whatever the voice or the checks say. */
+  timed: boolean;
 }
-const CAPTURE_DEFAULTS: CaptureSettings = { auto: false, countdownSeconds: 10, holdMs: 1500, maxRollDegrees: 3, minConfidence: 0.5, margin: 0.03, waitForVoice: false };
+const CAPTURE_DEFAULTS: CaptureSettings = { auto: false, countdownSeconds: 10, holdMs: 1500, maxRollDegrees: 3, minConfidence: 0.5, margin: 0.03, waitForVoice: false, timed: false };
 
 export type Issue = 'noBody' | 'people' | 'stepBack' | 'stepIn' | 'level' | 'dark' | 'bright' | 'unsure';
 export const ISSUE_TEXT: Record<Issue, string> = {
@@ -146,7 +148,8 @@ export type Event =
   | { type: 'captured'; uri: string; at: number; mirrored: boolean }
   | { type: 'captureFailed'; message: string }
   | { type: 'interrupted'; reason: string } // camera interrupted, app sent to the background, overheating
-  | { type: 'skip' } // leave this pose out (a partial session)
+  | { type: 'skip'; at?: number } // leave this pose out (a partial session)
+  | { type: 'settings'; patch: Partial<Pick<CaptureSettings, 'countdownSeconds' | 'timed' | 'waitForVoice'>> } // changed on the camera itself
   | { type: 'stop' } // end the sequence now and review what was taken
   | { type: 'retake'; pose: PoseId }
   | { type: 'accept'; pose: PoseId; accepted: boolean }
@@ -158,19 +161,23 @@ export function startCapture(queue: PoseId[], settings: Partial<CaptureSettings>
 }
 
 const say = (text: string): Cue => ({ kind: 'say', text });
+/** Whether a countdown waits for its announcement: never with the plain timer. */
+const waits = (c: Capture) => c.settings.waitForVoice && !c.settings.timed;
 const live = (p: Phase) => p.kind === 'preview' || p.kind === 'countdown';
 export const currentPose = (c: Capture) => c.queue[c.index];
 /** The seconds a countdown shows: all of them while its announcement is still being said. */
 export const secondsLeft = (c: Capture, now: number) => (c.phase.kind !== 'countdown' ? 0
-  : c.settings.waitForVoice && !c.phase.voiced ? c.settings.countdownSeconds
+  : waits(c) && !c.phase.voiced ? c.settings.countdownSeconds
   : Math.max(0, Math.ceil((c.phase.endsAt - now) / 1000)));
 
 /** After a photo or a skip: the next pose in the queue not yet taken or skipped, or the final review. */
-function advance(c: Capture, cues: Cue[]): { state: Capture; cues: Cue[] } {
+function advance(c: Capture, cues: Cue[], at?: number): { state: Capture; cues: Cue[] } {
   const open = (p: PoseId) => !c.shots.some((x) => x.pose === p) && !c.skipped.includes(p);
   const next = c.queue.findIndex((p, i) => i > c.index && open(p));
   if (next < 0) return { state: { ...c, held: false, phase: { kind: 'final' } }, cues: [...cues, say('All done. Check your photos.')] };
-  return { state: { ...c, index: next, held: false, phase: { kind: 'preview', steadySince: null } }, cues: [...cues, say(`Next: ${POSE_SPOKEN[c.queue[next]]}`)] };
+  // The plain timer goes straight on to the next pose's countdown (unless the person stopped it).
+  const phase: Phase = c.settings.timed && !c.held && at !== undefined ? { kind: 'countdown', endsAt: at + c.settings.countdownSeconds * 1000, auto: false, beeped: null } : { kind: 'preview', steadySince: null };
+  return { state: { ...c, index: next, held: false, phase }, cues: [...cues, say(`Next: ${POSE_SPOKEN[c.queue[next]]}`)] };
 }
 
 const POSE_SPOKEN: Record<PoseId, string> = {
@@ -195,7 +202,7 @@ export function step(c: Capture, e: Event): { state: Capture; cues: Cue[] } {
       const a = assess(e.signals, c.settings);
       const base = { ...c, last: e.signals, issues: a.issues };
       if (c.phase.kind === 'preview') {
-        if (!c.settings.auto || c.held) return { state: base, cues: [] };
+        if (!c.settings.auto || c.settings.timed || c.held) return { state: base, cues: [] };
         if (!a.ready) return { state: { ...base, phase: { kind: 'preview', steadySince: null } }, cues: [] };
         const since = c.phase.steadySince ?? e.at;
         if (e.at - since < c.settings.holdMs) return { state: { ...base, phase: { kind: 'preview', steadySince: since } }, cues: [] };
@@ -211,7 +218,7 @@ export function step(c: Capture, e: Event): { state: Capture; cues: Cue[] } {
     case 'shutter':
       if (c.phase.kind === 'preview') {
         if (c.settings.countdownSeconds <= 0) return { state: { ...c, phase: { kind: 'capturing' } }, cues: [{ kind: 'shutter' }] };
-        return { state: { ...c, phase: { kind: 'countdown', endsAt: e.at + c.settings.countdownSeconds * 1000, auto: false, beeped: null } }, cues: [say(`${c.settings.countdownSeconds} seconds.`)] };
+        return { state: { ...c, held: c.settings.timed ? false : c.held, phase: { kind: 'countdown', endsAt: e.at + c.settings.countdownSeconds * 1000, auto: false, beeped: null } }, cues: [say(`${c.settings.countdownSeconds} seconds.`)] };
       }
       // Pressed during a countdown: take it now.
       if (c.phase.kind === 'countdown') return { state: { ...c, phase: { kind: 'capturing' } }, cues: [{ kind: 'shutter' }] };
@@ -219,7 +226,7 @@ export function step(c: Capture, e: Event): { state: Capture; cues: Cue[] } {
 
     case 'cancel':
       // Stopped by the person: hands-free waits for the shutter (or the next pose) instead of starting again.
-      return c.phase.kind === 'countdown' ? { state: { ...c, held: c.settings.auto, phase: { kind: 'preview', steadySince: null } }, cues: [say(c.settings.auto ? 'Countdown stopped. Press the shutter when ready.' : 'Countdown stopped.')] } : same;
+      return c.phase.kind === 'countdown' ? { state: { ...c, held: c.settings.auto || c.settings.timed, phase: { kind: 'preview', steadySince: null } }, cues: [say(c.settings.auto ? 'Countdown stopped. Press the shutter when ready.' : 'Countdown stopped.')] } : same;
 
     case 'spoken': {
       // The countdown's own announcement is over (not an older line): it counts from now.
@@ -230,7 +237,7 @@ export function step(c: Capture, e: Event): { state: Capture; cues: Cue[] } {
 
     case 'tick': {
       if (c.phase.kind !== 'countdown') return same;
-      if (c.settings.waitForVoice && !c.phase.voiced) return same; // still announcing
+      if (waits(c) && !c.phase.voiced) return same; // still announcing
       const left = Math.ceil((c.phase.endsAt - e.at) / 1000);
       if (left <= 0) return { state: { ...c, phase: { kind: 'capturing' } }, cues: [{ kind: 'shutter' }] };
       // One beep per second in the last three, however often the clock ticks.
@@ -243,7 +250,7 @@ export function step(c: Capture, e: Event): { state: Capture; cues: Cue[] } {
       const pose = currentPose(c);
       const shot: Shot = { pose, uri: e.uri, capturedAt: new Date(e.at).toISOString(), quality: qualityOf(c.last, c.settings), mirrored: e.mirrored, accepted: null };
       const next = { ...c, shots: [...c.shots.filter((x) => x.pose !== pose), shot] };
-      return advance(next, [{ kind: 'beep', final: true }, { kind: 'haptic', style: 'success' }]);
+      return advance(next, [{ kind: 'beep', final: true }, { kind: 'haptic', style: 'success' }], e.at);
     }
 
     case 'captureFailed':
@@ -254,7 +261,10 @@ export function step(c: Capture, e: Event): { state: Capture; cues: Cue[] } {
       return { state: { ...c, phase: { kind: 'preview', steadySince: null }, error: e.reason }, cues: c.phase.kind === 'countdown' ? [say('Paused.')] : [] };
 
     case 'skip':
-      return live(c.phase) ? advance({ ...c, skipped: [...c.skipped, currentPose(c)], phase: { kind: 'preview', steadySince: null } }, []) : same;
+      return live(c.phase) ? advance({ ...c, skipped: [...c.skipped, currentPose(c)], held: c.phase.kind !== 'countdown', phase: { kind: 'preview', steadySince: null } }, [], e.at) : same;
+
+    case 'settings':
+      return { state: { ...c, settings: { ...c.settings, ...e.patch } }, cues: [] };
 
     case 'stop':
       return live(c.phase) || c.phase.kind === 'prepare' ? { state: { ...c, phase: { kind: 'final' } }, cues: [] } : same;

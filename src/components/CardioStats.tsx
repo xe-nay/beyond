@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { sessionMinutes } from '../domain/calc';
 import { averagePace, fitness, guidelineMinutes, insights, kcal, loadReport, sessionLoad } from '../domain/cardioStats';
+import { DAY } from '../domain/dates';
 import { formatClock } from '../domain/intervals';
 import { formatPace } from '../domain/track';
 import { latestWeight, useStore } from '../store';
@@ -10,7 +11,6 @@ import { BarChart } from './Charts';
 import { Icon } from './Icon';
 import { Card, Row, Section, Stat, T } from './ui';
 
-const DAY = 86400000;
 
 /**
  * Cardio in Stats: the period's totals, the week against the WHO guideline, pace and fitness, training

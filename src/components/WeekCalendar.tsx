@@ -2,6 +2,7 @@
 // day in the centre; a double tap on the strip or the month brings today back to the middle.
 // Tapping a day opens it: what was done, or what is planned.
 import * as Haptics from 'expo-haptics';
+import { DAY } from '../domain/dates';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Platform, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -60,7 +61,7 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
   // Keeps the chosen day in view when it changes by a swipe of the page.
   useEffect(() => {
     if (!selected || !cell) return;
-    const d = Math.round((Date.parse(`${selected}T12:00:00`) - base.getTime()) / 86400000);
+    const d = Math.round((Date.parse(`${selected}T12:00:00`) - base.getTime()) / DAY);
     if (Math.abs(d - offset) <= MID - 1) return;
     jumping.current = Date.now();
     list.current?.scrollToOffset({ offset: (d - MID + BACK) * cell, animated: true });

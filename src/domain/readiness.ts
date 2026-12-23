@@ -2,7 +2,7 @@
 // and a decision to make at the warm-up. Never a readiness percentage or a muscle recovery time. No
 // check-in means unknown, not "fine". Soreness is not pain; new, sharp or worsening pain means stopping the
 // movement that provokes it: no diagnosis, never "push through".
-import { addDays } from './dates.ts';
+import { addDays, daysBetween } from './dates.ts';
 import type { RecoveryCheck, Session } from './types.ts';
 
 /**
@@ -58,7 +58,7 @@ export function readiness(checks: RecoveryCheck[], sessions: Session[], today: s
   }
   const last = sessions.filter((s) => s.finishedAt && s.date < today).sort((a, b) => b.date.localeCompare(a.date))[0];
   if (last) {
-    const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${last.date}T12:00:00Z`)) / 86400000);
+    const days = daysBetween(last.date, today);
     observed.push(`Last workout ${days === 1 ? 'yesterday' : `${days} days ago`} (${last.name})`);
     if (last.sessionRpe != null) observed.push(`It felt ${last.sessionRpe}/10`);
   } else unknown.push('No recent workout logged');

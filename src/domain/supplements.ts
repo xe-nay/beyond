@@ -1,11 +1,11 @@
 // Daily supplements: what a dose holds, how it reads, and when to remind. Pure functions.
+import { dayOf as day } from './dates.ts';
 import { fromGrams, MICRO, MICROS, microsFromOff } from './micros.ts';
+import { num } from './nutrition.ts';
 import type { DoseUnit, Intake, Micro, Nutrients, Supplement } from './types.ts';
 
 export const UNITS: DoseUnit[] = ['g', 'mg', 'ml', 'capsule', 'tablet', 'scoop', 'drop'];
 const COUNTED: DoseUnit[] = ['capsule', 'tablet', 'scoop', 'drop'];
-
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : null);
 
 /** What the label tells us about a scanned supplement. Unlike food, it may have no energy value at all. */
 export function supplementFromOff(p: any): Pick<Supplement, 'name' | 'brand' | 'image' | 'barcode' | 'per100' | 'servingG' | 'micros' | 'serving'> & { servingLabel: string | null; pack: { total: number; unit: DoseUnit } | null } | null {
@@ -98,7 +98,6 @@ export function formatDose(x: Pick<Supplement, 'dose' | 'unit'>) {
   return COUNTED.includes(x.unit) ? `${n} ${x.unit}${n === 1 ? '' : 's'}` : `${n} ${x.unit}`;
 }
 
-const day = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export interface Reminder { id: string; at: Date; title: string; body: string }
 
@@ -171,6 +170,11 @@ export function daysLeft(x: Supplement, intakes: Intake[]) {
 }
 
 export const LOW_DAYS = 3;
+/** Taken at the moment and nearly finished: what the bell and the notices warn about. */
+export function runningLow(x: Supplement, intakes: Intake[]) {
+  const d = x.paused ? null : daysLeft(x, intakes);
+  return d !== null && d <= LOW_DAYS;
+}
 
 /**
  * When to say "buy it again": 10:00 on the day the pack has three days left. Before that time when it

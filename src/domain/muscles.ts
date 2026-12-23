@@ -15,11 +15,11 @@
 // by their working sets in the last 4 weeks. Only lifts done in both periods count. It says how the
 // exercises moved, not how much the muscle grew or how strong it is.
 import { estimateOf, REGIONS, straight, working } from './calc.ts';
+import { DAY } from './dates.ts';
 import { regionRoles } from './taxonomy.ts';
 import type { Exercise, Region, Session, WorkoutSet } from './types.ts';
 
 const HOUR = 3600000;
-const DAY = 24 * HOUR;
 
 export type Readiness = 'fatigued' | 'recovering' | 'fresh';
 export interface MuscleFatigue {

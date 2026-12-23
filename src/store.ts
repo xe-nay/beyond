@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { byId } from './catalog';
+import { dayOf } from './domain/dates';
 import { bodyKg, fillBodyKg, refillBodyKg } from './domain/bodyweight';
 import { scale, sum } from './domain/nutrition';
 import { completeDays } from './domain/energy';
@@ -15,17 +16,14 @@ import { applyOption, undoable, type Option } from './domain/reschedule';
 import { programDaySession } from './domain/program';
 import type { DecisionPreview, GroupKey } from './domain/decision';
 import type {
-  EquipmentProfile, ProfileUse, TrainingBlock,
+  BarSetup, EquipmentProfile, ProfileUse, TrainingBlock,
   BodyEntry, BodyPrefs, CardioSession, NutritionPrefs, Food, FoodEntry, Intake, InboxItem, IntervalPlan, Meal, MealItem, SavedCardio, SavedMeal, NutritionTargets, PhotoAsset, PhotoSession, Prescription, Profile, Program,
   RecoveryCheck, Session, SiteReading, Supplement, TimerSettings, WorkoutSet,
 } from './domain/types';
 import type { PatchPreview, PlanFile } from './domain/planV2';
 import { clearStaging, deleteAllPhotos, deletePhoto, loadJson, movePhotosToPrivate, saveJson, saveJsonOnce, unlinkedPhotos } from './storage';
 
-export const today = (d = new Date()) => {
-  const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-  return x.toISOString().slice(0, 10);
-};
+export const today = (d = new Date()) => dayOf(d);
 /** Local time as "HH:MM". */
 export const clock = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 /** A food entry set later than now is a planned meal: shown, reminded, not yet counted. */
@@ -70,6 +68,8 @@ interface Data {
   planFiles: Record<string, PlanFile>;
   /** Your setup per exercise (seat, pad, pulley, angle...), shown each time you train it. */
   setups: Record<string, string>;
+  /** The bar per exercise (equipment.barKey), when set by hand; else equipment.barOf decides. */
+  bars?: Record<string, BarSetup>;
   /** Machines and equipment with the weights they can be set to (domain/equipment.ts). */
   equipmentProfiles: EquipmentProfile[];
   /** Which profile each exercise uses, by exercise id. */

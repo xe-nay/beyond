@@ -8,7 +8,7 @@ import { ScrollView, View } from 'react-native';
 
 import { byId } from '../catalog';
 import { REGION_NAMES, sessionMinutes, straight, volumeLoad } from '../domain/calc';
-import { addDays } from '../domain/dates';
+import { addDays, daysBetween, mondayOf as monday } from '../domain/dates';
 import { toDisplay } from '../domain/plates';
 import { regionSets } from '../domain/taxonomy';
 import type { CardioSession, Region, Session } from '../domain/types';
@@ -25,9 +25,7 @@ const MIN_BACK = 16; // weeks shown before this one, at least
 const AHEAD = 8; // weeks shown after this one, with what is planned
 const DAYS = ['M', '', 'W', '', 'F', '', 'S'];
 
-/** Monday of the week of `date` (yyyy-mm-dd). */
-const monday = (date: string) => addDays(date, -((new Date(`${date}T12:00:00`).getDay() + 6) % 7));
-const weeksBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / (7 * 86400000));
+const weeksBetween = (a: string, b: string) => Math.round(daysBetween(a, b) / 7);
 
 export function HistoryMap({ sessions, cardio, today, unit }: { sessions: Session[]; cardio: CardioSession[]; today: string; unit: 'kg' | 'lb' }) {
   const router = useRouter();

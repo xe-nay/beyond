@@ -8,6 +8,7 @@ import { Icon, type IconName } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
 import { Card, Chip, Press, Row, Screen, Segmented, T } from '../src/components/ui';
 import { allViews, baselineOf, checkpoints, filterCheckpoints, NO_FILTER, POSES, poseName, standardized, tracks, type Checkpoint, type TimelineFilter } from '../src/domain/bodyStudio';
+import { DAY } from '../src/domain/dates';
 import { formatWeight } from '../src/domain/plates';
 import { dayLabel } from '../src/meals';
 import { photoExists, photoUri } from '../src/storage';
@@ -15,7 +16,6 @@ import { today, useStore } from '../src/store';
 import { alpha, colors, plural, radius, space } from '../src/theme';
 
 const WEEKS = 12;
-const DAY = 86400000;
 const dayNum = (d: string) => Date.parse(`${d}T12:00:00Z`) / DAY;
 
 /** Weight, waist and photos on one 12-week axis; a gap is drawn as a gap, the baseline as a line. */
@@ -117,6 +117,9 @@ export default function BodyStudio() {
   const list = useMemo(() => checkpoints(s.body, s.photoSessions), [s.body, s.photoSessions]);
   const latest = list.find((c) => c.sessions.some((x) => x.source !== 'legacy'));
   const latestViews = latest ? allViews([latest.entry], latest.sessions, s.photoAssets).reverse() : [];
+  // The photo's own shape, head to feet; one or two photos are no wider than three.
+  const across = Math.max(3, Math.min(5, latestViews.length));
+  const thumbW = (width - space.lg * 4 - 6 * (across - 1)) / across;
   const showPhotos = !s.bodyPrefs.hide.photos;
   const shown = filterCheckpoints(list, filter);
   const nextPose = (p: TimelineFilter['pose']) => {
@@ -166,8 +169,8 @@ export default function BodyStudio() {
               </Row>
               {latest && showPhotos ? (
                 <Row gap={6}>{latestViews.slice(0, 5).map((v) => (
-                  <Press key={v.view.id} style={{ flex: 1 }} onPress={() => router.push({ pathname: '/photo-viewer', params: { view: v.view.id } })} label={`${poseName(v.view.pose)}. Tap to see it full screen.`}>
-                    <Image source={photoUri(v.asset.path)} style={[styles.thumb, { width: '100%', height: 110 }]} contentFit="cover" />
+                  <Press key={v.view.id} style={{ width: thumbW }} onPress={() => router.push({ pathname: '/photo-viewer', params: { view: v.view.id } })} label={`${poseName(v.view.pose)}. Tap to see it full screen.`}>
+                    <Image source={photoUri(v.asset.path)} style={[styles.thumb, { width: thumbW, height: thumbW / 0.75 }]} contentFit="cover" />
                     <T v="footnote" color={colors.faint} numberOfLines={1}>{POSES.find((p) => p.id === v.view.pose)!.short}</T>
                   </Press>
                 ))}</Row>
@@ -175,7 +178,7 @@ export default function BodyStudio() {
                 <T v="footnote" color={colors.dim}>Five photos in under five minutes: front, side and back relaxed, and both double-biceps poses. The phone guides you hands-free; photos stay on this iPhone.</T>
               ) : <T v="footnote" color={colors.dim}>Photos hidden (Body Studio settings).</T>}
             </Card>
-            <Row gap={space.sm}>
+            <Row gap={space.sm} style={{ alignItems: 'stretch' }}>
               <Action icon="camera.fill" title="Photos" detail="Guided session" tint onPress={() => router.push('/photo-session')} />
               <Action icon="ruler.fill" title="Measure" detail="Optional" onPress={() => router.push('/measure')} />
               <Action icon="arrow.left.arrow.right" title="Compare" detail="Any two dates" onPress={() => router.push('/body-compare')} />

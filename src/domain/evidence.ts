@@ -8,6 +8,7 @@
 import { changeOf, type SiteChange } from './body.ts';
 import { standardized } from './bodyStudio.ts';
 import { estimateOf, straight } from './calc.ts';
+import { daysBetween } from './dates.ts';
 import { comparable } from './equipment.ts';
 import { regionRoles } from './taxonomy.ts';
 import type { BodyEntry, BodySite, Exercise, PhotoSession, ProfileUse, Region, Session } from './types.ts';
@@ -40,7 +41,7 @@ export interface RegionEvidence {
   reading: 'agree' | 'mixed' | 'insufficient';
 }
 
-const days = (from: string, to: string) => Math.max(1, Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000) + 1);
+const days = (from: string, to: string) => Math.max(1, daysBetween(from, to) + 1);
 
 /** Direct working sets on the region per week, each set once even when it loads two of the region's parts. */
 export function exposure(sessions: Session[], byId: Record<string, Exercise>, trains: Region[], from: string, to: string): number | null {

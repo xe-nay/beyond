@@ -306,6 +306,9 @@ export interface EquipmentProfile {
   createdAt: string;
 }
 
+/** The bar an exercise is done with: plates on a bar of this weight (kg), or a fixed barbell off the rack. */
+export interface BarSetup { fixed: boolean; kg: number }
+
 /** Which profile an exercise uses, and whether the sets logged before it was set were on it. */
 export interface ProfileUse { profileId: string; includesEarlier: boolean }
 
@@ -572,6 +575,8 @@ export interface BodyPrefs {
   auto: boolean; // hands-free: the countdown starts once the camera's checks hold
   countdownSeconds: number;
   voice: boolean;
+  /** A plain timer for every pose: one press, then photo after photo, without the voice or the checks. */
+  timed?: boolean;
   haptics: boolean;
   /** The front (selfie) camera, so the screen faces the person; the back camera is sharper. */
   front?: boolean;

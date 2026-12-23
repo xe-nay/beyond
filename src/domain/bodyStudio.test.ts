@@ -4,7 +4,7 @@
 process.env.TZ = 'Europe/Paris';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assess, keptStandardized, needsReview, startCapture, step, type Capture, type Event, type FrameSignals, type Shot } from './capture.ts';
+import { assess, keptStandardized, needsReview, startCapture, step, type Capture, type Event, type FrameSignals, type Shot, secondsLeft, currentPose } from './capture.ts';
 import { baselineOf, checkpoints, compareMatch, defaultQueue, filterCheckpoints, NO_FILTER, nextCheck, nextCheckDay, placement, sizedByHand, skipCheck, standardized, type ShownView } from './bodyStudio.ts';
 import type { BodyEntry, PhotoSession, PhotoView } from './types.ts';
 
@@ -119,6 +119,9 @@ test('BODY-08: placements stay rigid (one scale, at most 15 degrees); sizes set 
   assert.equal(sizedByHand(one, { ...one, x: 30 }, false), false, 'both zoomed alike: still like for like');
   assert.equal(sizedByHand(one, { ...one, scale: 1.5 }, false), true);
   assert.equal(sizedByHand(one, { ...one, scale: 1.5 }, true), false, 'a known common scale');
+  assert.equal(placement({ ...one, tilt: 40 }).tilt, 25);
+  assert.equal(sizedByHand(one, { ...one, tilt: 6 }, true), true, 'leaned differently');
+  assert.equal(sizedByHand({ ...one, tilt: 6 }, { ...one, tilt: 6 }, true), false, 'leaned alike');
 });
 
 test('BODY-10: the baseline is the first standardized session; a deleted chosen baseline is reported, not swapped silently', () => {
@@ -200,4 +203,32 @@ test('with the voice on, a countdown counts only once its announcement is said i
   assert.ok(cues.some((x) => x.kind === 'beep'), 'the beeps start after the voice');
   ({ state, cues } = run(state, [{ type: 'tick', at: 8000 }]));
   assert.ok(cues.some((x) => x.kind === 'shutter'));
+});
+
+test('BODY-13: the plain timer goes from pose to pose by itself, whatever the voice or the checks say; stopping it holds', () => {
+  let c = startCapture(['front-relaxed', 'back-relaxed', 'side-relaxed-right'], { countdownSeconds: 5, waitForVoice: true, auto: true, timed: true });
+  const go = (e: Parameters<typeof step>[1]) => { const r = step(c, e); c = r.state; return r.cues; };
+  const phase = (): string => c.phase.kind;
+  go({ type: 'permission', status: 'granted' });
+  assert.equal(phase(), 'preview', 'nothing starts before the first press');
+  go({ type: 'shutter', at: 1000 });
+  assert.equal(secondsLeft(c, 1000), 5);
+  assert.equal(secondsLeft(c, 3000), 3, 'counts at once, no line awaited');
+  assert.ok(go({ type: 'tick', at: 6000 }).some((x) => x.kind === 'shutter'));
+  go({ type: 'captured', uri: 'a', at: 6300, mirrored: false });
+  assert.equal(phase(), 'countdown', 'the next pose counts by itself');
+  assert.equal(currentPose(c), 'back-relaxed');
+  assert.equal(secondsLeft(c, 6300), 5);
+  // The checks never stop it; the person does, and then it waits for the shutter.
+  go({ type: 'frame', at: 6400, signals: { people: 0, confidence: null, points: {}, rollDegrees: 9, pitchDegrees: null, brightness: null, sharpness: null } as never });
+  assert.equal(phase(), 'countdown');
+  go({ type: 'cancel' });
+  assert.equal(phase(), 'preview');
+  go({ type: 'shutter', at: 9000 });
+  go({ type: 'tick', at: 14000 });
+  go({ type: 'captured', uri: 'b', at: 14200, mirrored: false });
+  assert.equal(phase(), 'countdown', 'and on from there');
+  go({ type: 'settings', patch: { timed: false } });
+  go({ type: 'tick', at: 19200 });
+  assert.equal(phase(), 'countdown', 'without the timer the announcement is waited for again');
 });

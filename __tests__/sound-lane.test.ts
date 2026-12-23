@@ -9,6 +9,8 @@ let stop: jest.Mock;
 const said = () => speak.mock.calls.map((c) => c[0]);
 const finishLine = (i: number) => speak.mock.calls[i][1].onDone();
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+/** Past the moment expo-audio closes the audio session after a sound ends (sound.ts, openSession). */
+const settle = async () => { await new Promise((r) => setTimeout(r, 340)); await flush(); };
 const played = () => players.filter((p) => p.play.mock.calls.length > 0);
 
 let sound: typeof import('../src/sound');
@@ -25,6 +27,7 @@ beforeEach(() => {
     players.push(p);
     return p;
   });
+  require('expo-audio').setIsAudioActiveAsync = jest.fn(() => Promise.resolve());
   sound = require('../src/sound');
 });
 
@@ -50,7 +53,7 @@ test('the next line waits for the beep to finish, and for the line before it', a
   await flush();
   expect(said()).toEqual([]); // the beep is still playing
   beep.listeners.forEach((f) => f({ didJustFinish: true }));
-  await flush();
+  await settle();
   expect(said()).toEqual(['Next: back relaxed']);
   finishLine(0);
   await flush();
@@ -69,7 +72,7 @@ test('say resolves when the line is said in full; stopCue drops what was waiting
   expect(done).toBe(true);
   sound.say('Second');
   sound.say('Third');
-  await flush();
+  await settle();
   sound.stopCue();
   speak.mock.calls[1][1].onStopped();
   await flush();
@@ -99,4 +102,26 @@ test('lines that only describe the moment: one overtaken before its turn is drop
   await flush();
   expect(said()).toEqual(['Hold still. 10 seconds.', 'Hold still. 10 seconds.']);
   expect(stop).not.toHaveBeenCalled();
+});
+
+// The photo camera: only the first line was heard. expo-audio closes the audio session 0.1 s after a sound ends,
+// so the line right after the shutter beep was silenced with it.
+test('a line after a beep waits for the session to be closed, opens it again, and only then is said', async () => {
+  const active = require('expo-audio').setIsAudioActiveAsync as jest.Mock;
+  sound.say('First: front, relaxed.');
+  await settle();
+  finishLine(0);
+  await settle();
+  sound.play('end');
+  await flush();
+  sound.say('Next: back, relaxed.');
+  const beep = players[players.length - 1]; // the shutter beep, made last
+  active.mockClear();
+  beep.listeners.forEach((f) => f({ didJustFinish: true }));
+  await flush();
+  expect(said()).toEqual(['First: front, relaxed.']); // not in the moment the session closes
+  await settle();
+  expect(said()).toEqual(['First: front, relaxed.', 'Next: back, relaxed.']);
+  expect(active).toHaveBeenLastCalledWith(true);
+  expect(active.mock.invocationCallOrder.at(-1)!).toBeLessThan(speak.mock.invocationCallOrder.at(-1)!);
 });

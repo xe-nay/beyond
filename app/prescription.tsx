@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -11,23 +11,16 @@ import { Icon } from '../src/components/Icon';
 import { Button, Chip, Press, Row, Stepper, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
 import { formatClock } from '../src/domain/intervals';
-import type { Prescription } from '../src/domain/types';
-import { useStore } from '../src/store';
+import { usePlanned } from '../src/planned';
 import { colors, space } from '../src/theme';
 
 /** Edit sets, reps, effort, rest, warm-ups and superset group — for a session or a program day. */
 export default function PrescriptionSheet() {
-  const { session: sessionId, index, program, day } = useLocalSearchParams<{ session?: string; index: string; program?: string; day?: string }>();
   const router = useRouter();
-  const s = useStore();
+  const { planned: p, patch } = usePlanned();
   const [howTo, setHowTo] = useState(false);
-  const i = Number(index);
-  const p = sessionId
-    ? s.sessions.find((x) => x.id === sessionId)?.plan[i]
-    : s.programs.find((x) => x.id === program)?.days.find((d) => d.id === day)?.exercises[i];
   if (!p) return null;
   const e = exercise(p.exerciseId);
-  const patch = (x: Partial<Prescription> | null) => (sessionId ? s.patchPlan(sessionId, i, x) : s.updatePrescription(program!, day!, i, x));
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xl }}>

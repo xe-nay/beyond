@@ -7,7 +7,7 @@ import { parseTrainingFile } from './importer.ts';
 import { chainAt, groupLabel, readPatch, writeSet } from './planV2.ts';
 import { belongs, dropFromPlan, keyOf, movePlan, newKey, ordinal, sameInstance, setsOf, stepLines, stepWeight, stopsAfter } from './steps.ts';
 import { above, comparable, readList, snapTo, stepFrom, weightsOf } from './equipment.ts';
-import { liveAim, previousInstanceSets, startWeight, sessionLeft, straight, warmupAhead } from './calc.ts';
+import { liveAim, previousInstance, startWeight, sessionLeft, straight, warmupAhead } from './calc.ts';
 import { metricsOf, suggest } from './rules.ts';
 import { adjust, applyBlock, blockEnd, newBlock, releaseBlock, weekIndex } from './mesocycle.ts';
 import { buildCoachExport, planSnapshot } from './coachExport.ts';
@@ -129,7 +129,7 @@ test('instances: each place of an exercise keeps its own sets; sets logged befor
   // Last time's sets of the same instance: by key, else by place among the exercise's entries.
   const last = done('2030-01-01', [{ ...p[0], occurrence: 'a' }, { ...p[2], occurrence: 'b' }], [set('x', 5, 95, { instanceId: 'a' }), set('x', 14, 65, { instanceId: 'b' })]);
   assert.deepEqual(sameInstance(last, p[2], 1).map((x) => x.loadKg), [65]);
-  assert.deepEqual(previousInstanceSets([last], p[0], 0).map((x) => x.loadKg), [95]);
+  assert.deepEqual(previousInstance([last], p[0], 0)!.sets.map((x) => x.loadKg), [95]);
   // Start weights from each instance's own history: the light one never borrows the heavy one's.
   const heavy = startWeight(p[0], [last], 2.5, false, undefined, { pick: (x) => sameInstance(x, p[0], 0) });
   const light = startWeight(p[2], [last], 2.5, false, undefined, { pick: (x) => sameInstance(x, p[2], 1) });

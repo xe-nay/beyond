@@ -4,6 +4,7 @@ import { Alert, Platform, ScrollView, View } from 'react-native';
 
 import { Icon } from '../src/components/Icon';
 import { Button, Chip, Press, Row, T } from '../src/components/ui';
+import { addDays, mondayOf } from '../src/domain/dates';
 import { TEMPLATES } from '../src/domain/program';
 import { dayLabel } from '../src/meals';
 import { today, useStore, type Period } from '../src/store';
@@ -11,18 +12,12 @@ import { alpha, colors, radius, space } from '../src/theme';
 
 const LENGTHS = [{ weeks: 4, label: '4 weeks' }, { weeks: 6, label: '6 weeks' }, { weeks: 8, label: '8 weeks' }, { weeks: 12, label: '12 weeks' }, { weeks: 0, label: 'Ongoing' }];
 
-const addDays = (date: string, n: number) => {
-  const d = new Date(`${date}T12:00:00`);
-  d.setDate(d.getDate() + n);
-  return today(d);
-};
-
 /** Pick a program and the period it plans. Workouts already planned in that period are replaced only after asking. */
 export default function Templates() {
   const router = useRouter();
   const s = useStore();
   const now = today();
-  const monday = addDays(now, (7 - ((new Date(`${now}T12:00:00`).getDay() + 6) % 7)) % 7 || 7);
+  const monday = addDays(mondayOf(now), 7);
   const [start, setStart] = useState(now);
   const [weeks, setWeeks] = useState(8);
   const period: Period = { from: start, until: weeks ? addDays(start, weeks * 7 - 1) : null };

@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { DAY } from '../src/domain/dates';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -25,7 +26,7 @@ export default function Export() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const to = today();
-  const from = days ? today(new Date(Date.now() - (days - 1) * 86400000)) : '0000-01-01';
+  const from = days ? today(new Date(Date.now() - (days - 1) * DAY)) : '0000-01-01';
   const pages = useMemo(() => buildReport(s, from, to), [s.sessions, s.cardio, s.entries, s.intakes, s.body, from, to]);
 
   const W = width;

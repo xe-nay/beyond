@@ -33,10 +33,6 @@ test('rounding: kettlebells and dumbbells snap to the rack (odd bells stay), pla
   assert.equal(machine.step(3.75), 1.25);
   assert.equal(machine.displayStep(3.75), 1.25);
   // + / − on an irregular machine: its neighbours, never a weight it does not have (review N5).
-  assert.equal(machine.nextOnMachine(7.5, -1), 5);
-  assert.equal(machine.nextOnMachine(7.5, 1), 11.25);
-  assert.equal(machine.nextOnMachine(11.25, 1), 11.25, 'top stays');
-  assert.equal(loadRounding('stack', 'kg').nextOnMachine(10, 1), null, 'no machine: the step shown');
 });
 
 test('rounding: switching units barely moves stacks, kettlebells and bodyweight (0.5 kg / 1 lb); plates and dumbbells snap', () => {

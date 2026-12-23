@@ -4,12 +4,11 @@
 // - A program without a period (older ones) stays hidden while an imported plan covers the dates,
 //   and takes over after the plan's last date.
 // - A rest day from an imported plan has no program workout.
-import { addDays } from './domain/dates';
+import { addDays, weekdayOf } from './domain/dates';
 import type { Session } from './domain/types';
 import { programDayId, programDaySession } from './domain/program';
 import { activeProgram, type State } from './store';
 
-const weekdayOf = (date: string) => (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
 
 /** Last date an imported plan covers, or null when nothing is imported ahead. */
 export function importedUntil(s: State) {

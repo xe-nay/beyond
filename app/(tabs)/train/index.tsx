@@ -5,7 +5,7 @@ import { exercise } from '../../../src/catalog';
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { HistoryMap } from '../../../src/components/HistoryMap';
 import { PlanRibbon } from '../../../src/components/PlanRibbon';
-import { Button, Card, Empty, Press, Row, Screen, Section, T } from '../../../src/components/ui';
+import { Button, Card, Empty, Press, Row, Shortcut, Screen, Section, T } from '../../../src/components/ui';
 import { formatClock, totalSeconds } from '../../../src/domain/intervals';
 import { dayLabel } from '../../../src/meals';
 import { importedUntil, planActive } from '../../../src/schedule';
@@ -88,8 +88,8 @@ export default function Train() {
 
       {/* Weeks with their own sets, effort and deload; the machines the weights come from, each with its exercises. */}
       <Row gap={space.sm}>
-        <Tile icon="calendar.badge.clock" title="Blocks" sub="Weeks, deload" onPress={() => router.push('/blocks')} />
-        <Tile icon="gearshape" title="Machines" sub={s.equipmentProfiles.length ? plural(s.equipmentProfiles.length, 'machine') : 'Weights, settings'} onPress={() => router.push('/equipment')} />
+        <Shortcut icon="calendar.badge.clock" title="Blocks" sub="Weeks, deload" onPress={() => router.push('/blocks')} />
+        <Shortcut icon="gearshape" title="Machines" sub={s.equipmentProfiles.length ? plural(s.equipmentProfiles.length, 'machine') : 'Weights, settings'} onPress={() => router.push('/equipment')} />
       </Row>
 
       <Section title="Next two weeks" action={<Press onPress={() => router.push({ pathname: '/plan-day', params: { date: now } })}><T v="label" color={colors.cyan}>Plan a day</T></Press>}>
@@ -100,18 +100,6 @@ export default function Train() {
         <HistoryMap sessions={s.sessions} cardio={s.cardio} today={now} unit={s.profile.unit} />
       </Section>
     </Screen>
-  );
-}
-
-function Tile({ icon, title, sub, onPress }: { icon: IconName; title: string; sub: string; onPress: () => void }) {
-  return (
-    <Press onPress={onPress} label={title} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.hairline }}>
-      <Icon name={icon} size={17} color={colors.cyan} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <T v="headline" numberOfLines={1}>{title}</T>
-        <T v="footnote" color={colors.dim} numberOfLines={1}>{sub}</T>
-      </View>
-    </Press>
   );
 }
 

@@ -10,9 +10,10 @@ import { Icon } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
 import { Button, Card, Chip, Press, Row, Screen, Segmented, Stepper, T, Toggle } from '../src/components/ui';
 import { defaultQueue, POSES } from '../src/domain/bodyStudio';
-import type { CaptureSetup, PhotoAsset, PhotoSession, PoseId } from '../src/domain/types';
-import { commitPhoto, photoUri, stagePhoto, uncommitPhoto } from '../src/storage';
-import { today, uid, useStore } from '../src/store';
+import type { CaptureSetup, PoseId } from '../src/domain/types';
+import { savePhotos } from '../src/savePhotos';
+import { stagePhoto } from '../src/storage';
+import { uid, useStore } from '../src/store';
 import { colors, radius, space } from '../src/theme';
 
 // What the person enters; the camera, lens and orientation are filled in from the camera itself when photos are taken.
@@ -49,7 +50,6 @@ function SetupDrawing({ setup, width }: { setup: CaptureSetup; width: number }) 
 
 /** Imported photos wait here until each has a pose (or stays unlabelled), then save as one unstandardized session. */
 function ImportPhotos({ onDone }: { onDone: () => void }) {
-  const s = useStore();
   const [items, setItems] = useState<{ id: string; uri: string; pose: PoseId }[]>([]);
   const busy = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,29 +62,14 @@ function ImportPhotos({ onDone }: { onDone: () => void }) {
   const save = async () => {
     if (busy.current) return; // one save, however fast the taps
     busy.current = true;
-    const committed: string[] = [];
     try {
-      const entryId = s.bodyCheckFor(today());
-      const at = new Date().toISOString();
-      const assets: PhotoAsset[] = [];
-      let unhidden = 0; // photos where no head was found (or hiding failed): said after the save
-      for (const it of items) {
-        const path = commitPhoto(it.id);
-        committed.push(it.id);
-        // The head pixelated in the photo itself before its checksum, when chosen (Body Studio settings).
-        if (s.bodyPrefs.hideFace !== false) { const n = await bodyCamera.hideFace(photoUri(path)).catch(() => -1); if (n === 0 || n === -1) unhidden += 1; }
-        const [sha256, size] = await Promise.all([bodyCamera.sha256(photoUri(path)).catch(() => null), bodyCamera.imageSize(photoUri(path)).catch(() => null)]);
-        assets.push({ id: it.id, path, sha256, width: size?.width ?? null, height: size?.height ?? null, createdAt: at });
-      }
-      const session: PhotoSession = {
-        id: uid(), entryId, protocol: 'unknown', source: 'import', capturedAt: null, setup: null,
-        views: items.map((it) => ({ id: `${it.id}-v`, pose: it.pose, assetId: it.id, capturedAt: null, standardized: false, mirrored: false, quality: null })),
-      };
-      s.savePhotoSession(session, assets);
-      if (unhidden) Alert.alert('Face not hidden', `No head was found in ${unhidden === 1 ? 'one photo' : `${unhidden} photos`}, so the face may show. Check before you share.`);
+      const facesShow = await savePhotos(
+        items.map((it) => ({ id: it.id, view: { pose: it.pose, capturedAt: null, standardized: false, mirrored: false, quality: null } })),
+        { protocol: 'unknown', source: 'import', capturedAt: null, setup: null },
+      );
+      if (facesShow) Alert.alert('Face not hidden', facesShow);
       onDone();
     } catch (e) {
-      for (const id of committed) uncommitPhoto(id); // back to staging: a retry finds them
       busy.current = false;
       setError(`Not saved: ${String((e as Error)?.message ?? e)}`);
     }
@@ -173,6 +158,10 @@ export default function PhotoSessionSetup() {
           <Row style={{ justifyContent: 'space-between', minHeight: 44 }}>
             <View style={{ flex: 1 }}><T v="label">Start the countdown by itself</T><T v="footnote" color={colors.dim}>Once you stand still inside the guide for a moment. Stops if it loses you.</T></View>
             <Toggle value={p.auto} onChange={(auto) => s.setBodyPrefs({ auto })} />
+          </Row>
+          <Row style={{ justifyContent: 'space-between', minHeight: 44 }}>
+            <View style={{ flex: 1 }}><T v="label">Timer for every pose</T><T v="footnote" color={colors.dim}>One press starts it. Each photo follows its countdown, without waiting for the voice or for you to line up.</T></View>
+            <Toggle value={!!p.timed} onChange={(timed) => s.setBodyPrefs({ timed })} />
           </Row>
           <Row style={{ justifyContent: 'space-between', minHeight: 44 }}><T v="label">Countdown</T><Stepper value={p.countdownSeconds} onChange={(countdownSeconds) => s.setBodyPrefs({ countdownSeconds })} step={1} min={3} max={20} format={(x) => `${x} s`} /></Row>
           <Row style={{ justifyContent: 'space-between', minHeight: 44 }}><T v="label">Spoken guidance</T><Toggle value={p.voice} onChange={(voice) => s.setBodyPrefs({ voice })} /></Row>

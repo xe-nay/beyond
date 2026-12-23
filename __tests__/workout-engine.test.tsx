@@ -30,6 +30,10 @@ const enter = (key: string, patch: Record<string, unknown>) => act(() => {
   S().patchSession(session().id, { drafts: { ...session().drafts, [key]: { ...(draft(key) ?? {}), ...patch, auto: undefined } as never } });
 });
 const open = (name: RegExp) => { tap(name); };
+const press = (label: RegExp | string) => { fireEvent.press(screen.getAllByLabelText(label)[0]); };
+const turn = (wheel: RegExp, action: 'increment' | 'decrement') => fireEvent(screen.getAllByLabelText(wheel)[0], 'accessibilityAction', { nativeEvent: { actionName: action } });
+/** The value a wheel stands on. */
+const wheelAt = (wheel: RegExp) => screen.getAllByLabelText(wheel)[0].props.accessibilityValue.text;
 
 function start(entryId: string) {
   const file = syntheticPlan(day);
@@ -92,14 +96,15 @@ test('rest-pause, cluster, myo-reps with their stop rule, mechanical drop, drops
   tap(/Complete set 1/);
   tick();
   enter('row', { kg: 50, reps: 10, rir: 1 });
+  // The card says what follows the set: its step, then the normal rest.
+  expect(screen.getAllByLabelText(/then Rest-pause, then 2:00 rest/).length).toBe(1);
   tap(/Complete set 2/);
   expect(draft('row')!.technique).toBe('restPause');
   expect(Math.round(restLeft())).toBe(20);
   // The step as a tile in the chain, live now: same weight, its pause, its cap, and the rest after the chain.
   expect(screen.getAllByText(/^RP1$/).length).toBeGreaterThan(0);
   expect(screen.getAllByText(/^Rest-pause/).length).toBeGreaterThan(0);
-  expect(screen.getAllByText('20s').length).toBeGreaterThan(0);
-  expect(screen.getAllByLabelText(/then Rest-pause, then 2:00 rest/).length).toBeGreaterThan(0); // the chain map
+  expect(screen.getAllByLabelText(/^Rest-pause 1: 50 kg, up to 6 reps, RIR 0, same weight, after 20 s, optional, now$/).length).toBe(1);
   enter('row', { reps: 4 });
   tick();
   tap(/Log mini-set 1 of 1/);
@@ -198,7 +203,10 @@ test('unknown RIR is logged as not assessed, never as the plan’s RIR', () => {
   start('upper');
   open(/Seated Cable Row/);
   enter('row', { kg: 50, reps: 10, warmup: false });
-  tap('?');
+  press('Type the numbers');
+  press(/^RIR –$/);
+  press('Not assessed');
+  press('Close');
   expect(draft('row')!.rirUnknown).toBe(true);
   tap(/Complete set 1/);
   const x = setsOf('row')[0];
@@ -219,7 +227,7 @@ test('timed hold and one side at a time', () => {
   expect([h.seconds, h.reps, h.target?.holdSeconds]).toEqual([41, 0, [30, 45]]);
   tick();
   open(/Bulgarian Split Squat/);
-  expect(screen.getAllByText(/Start with your left side · 30s between sides/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/^Start with your left side/).length).toBeGreaterThan(0);
   tap(/Rest between sides · 30s/);
   expect(Math.round(restLeft())).toBe(30);
 });
@@ -256,8 +264,10 @@ test('the suggestion aims at the RIR of the next set, not of the first', () => {
   enter('row', { kg: 50, reps: 12, rir: 3, warmup: false });
   tap(/Complete set 1/);
   tick();
-  expect(screen.getAllByText(/reps at RIR 1$/).length).toBeGreaterThan(0);
-  expect(screen.queryAllByText(/reps at RIR 2$/)).toHaveLength(0);
+  // It stays on the card during the rest, when the next weight is put on.
+  expect(screen.getAllByLabelText(/^Why .* kg for \d+ reps at RIR 1$/).length).toBe(1);
+  expect(screen.getAllByText(/^× \d+ · RIR 1$/).length).toBe(1);
+  expect(screen.queryAllByLabelText(/^Why .* at RIR 2$/)).toHaveLength(0);
 });
 
 test('a machine profile: suggested weights only from what it has; other machines not compared', () => {
@@ -276,6 +286,8 @@ test('a machine profile: suggested weights only from what it has; other machines
 test('exercises can be moved and removed during the workout; the open one is kept for the Lock Screen', () => {
   start('upper');
   const plan0 = session().plan.map(keyOf);
+  // The same exercise twice is told apart by VoiceOver too.
+  expect(screen.getAllByLabelText(/^Incline Dumbbell Press #2, 0 of /).length).toBe(1);
   // Opening an exercise is kept with the session.
   open(/Incline Dumbbell Curl/);
   expect(session().current).toBe('curl');
@@ -337,7 +349,108 @@ test('numbers saved on opening stay automatic: a swap recalculates them, a numbe
   expect(draft('curl')!.auto).toBe(true);
   expect(draft('curl')!.kg).not.toBe(before);
   // A number you set makes them yours: no longer recalculated.
-  fireEvent.press(screen.getAllByLabelText('3 reps in reserve')[0]);
+  press('Type the numbers');
+  press(/^RIR –$/);
+  press('3 reps in reserve');
   expect(draft('curl')!.auto).toBeUndefined();
   expect(draft('curl')!.rir).toBe(3);
+});
+
+test('the wheels change the next set, on the Lock Screen too; a logged set is changed apart from it', () => {
+  start('upper');
+  const { liveState } = require('../src/live');
+  const lock = () => liveState(S()).state;
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, rir: null, warmup: false });
+  expect([wheelAt(/^Weight, kg/), wheelAt(/^Reps$/), wheelAt(/^Reps in reserve$/)]).toEqual(['50 kg', '10', 'not rated']);
+  turn(/^Weight, kg/, 'increment');
+  turn(/^Reps$/, 'decrement');
+  const next = draft('row')!;
+  expect(next.kg).toBeGreaterThan(50);
+  expect([next.reps, next.rir]).toEqual([9, null]); // effort is never filled in
+  expect(lock().setLoad).toBe(String(next.kg));
+  tap(/Complete set 1/);
+  tick();
+  const [first] = setsOf('row');
+  expect([first.loadKg, first.reps, first.rir]).toEqual([next.kg, 9, null]);
+
+  // The logged set opened from its tile: its own numbers, and the Lock Screen still on the next set and its rest.
+  const before = JSON.stringify(lock());
+  const waiting = JSON.stringify(draft('row'));
+  press(/^Set 1 · .*done: .* Tap to change it$/);
+  expect(wheelAt(/^Reps$/)).toBe('9');
+  turn(/^Reps$/, 'increment');
+  turn(/^Reps$/, 'increment');
+  expect(setsOf('row')[0].reps).toBe(9); // nothing changes before it is saved
+  expect(JSON.stringify(draft('row'))).toBe(waiting);
+  expect(JSON.stringify(lock())).toBe(before);
+  tap('Cancel');
+  expect(setsOf('row')[0].reps).toBe(9);
+  press(/^Set 1 · .*done: /);
+  turn(/^Reps$/, 'increment');
+  tap('Save changes');
+  tick();
+  expect(setsOf('row').map((x) => [x.id, x.reps, x.loadKg])).toEqual([[first.id, 10, next.kg]]);
+  expect(screen.getAllByText(/Complete set 2/).length).toBe(1);
+});
+
+test('typing the numbers: any weight, the reps and the RIR, then the set logged from the pad', () => {
+  start('upper');
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, rir: null, warmup: false });
+  press('Type the numbers');
+  ['4', '7', 'Point', '5'].forEach((k) => press(k === 'Point' ? k : new RegExp(`^${k}$`)));
+  expect(draft('row')!.kg).toBe(47.5);
+  press('Next number');
+  press(/^1$/); press(/^3$/);
+  expect(draft('row')!.reps).toBe(13);
+  press('Next number');
+  press('1 reps in reserve');
+  const buttons = screen.getAllByText(/Complete set 1/);
+  fireEvent.press(buttons[buttons.length - 1]);
+  expect(setsOf('row').map((x) => [x.loadKg, x.reps, x.rir])).toEqual([[47.5, 13, 1]]);
+  expect(screen.queryAllByLabelText('Close the number pad')).toHaveLength(0);
+});
+
+test('a weight typed far too heavy is held at the most there is, and one already saved still opens', () => {
+  start('upper');
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, rir: null, warmup: false });
+  press('Type the numbers');
+  ['1', '0', '0', '0'].forEach((k) => press(new RegExp(`^${k}$`)));
+  expect(draft('row')!.kg).toBe(600);
+  press('Close');
+  enter('row', { kg: 5000 });
+  expect(wheelAt(/^Weight, kg/)).toBe('5000 kg');
+  turn(/^Weight, kg/, 'decrement');
+  expect(draft('row')!.kg).toBeLessThan(5000);
+});
+
+test('from a warm-up to a working set: its RIR is not carried over, by the tile or by the options', () => {
+  start('upper');
+  const key = keyOf(session().plan[0]);
+  expect([draft(key)!.warmup, draft(key)!.rir]).toEqual([true, 5]);
+  press(/^Top set/);
+  expect([draft(key)!.warmup, draft(key)!.rir]).toEqual([false, null]);
+  expect(wheelAt(/^Reps in reserve$/)).toBe('not rated');
+  enter(key, { warmup: true, rir: 5 });
+  press('More options');
+  tap('Make it a working set');
+  expect([draft(key)!.warmup, draft(key)!.rir]).toEqual([false, null]);
+});
+
+test('last time on the front of the card: the same set with its RIR, and the difference with what is entered', () => {
+  start('upper');
+  const now = session();
+  const old = { ...now, id: 'old', date: '2020-01-06', current: undefined, drafts: undefined, startedAt: '2020-01-06T10:00:00Z', finishedAt: '2020-01-06T11:00:00Z',
+    sets: [[50, 12, 2], [45, 10, 0]].map(([loadKg, reps, rir], i) => ({ id: `o${i}`, exerciseId: 'seated-cable-row', instanceId: 'row', loadKg, reps, rir, warmup: false, completedAt: '2020-01-06T10:10:00Z', restSeconds: null })) } as Session;
+  act(() => { S().set({ sessions: [old, ...S().sessions] } as never); });
+  open(/Seated Cable Row/);
+  enter('row', { kg: 55, reps: 11, rir: null, warmup: false });
+  expect(screen.getAllByText(/^Last time · Set 1 · /).length).toBe(1);
+  expect(screen.getAllByLabelText(/Last time · Set 1.*50.*12.*2/).length).toBe(1);
+  tap(/Complete set 1/);
+  tick();
+  // On to set 2: last time's set 2, not its first.
+  expect(screen.getAllByLabelText(/Last time · Set 2.*45.*10.*0/).length).toBe(1);
 });

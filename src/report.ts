@@ -1,6 +1,7 @@
 // The export: everything logged, laid out on A4 pages. One page model feeds the in-app preview, the
 // PDF (as HTML for expo-print) and a plain-text copy, so the preview shows exactly what is exported.
 import { byId, exercise } from './catalog';
+import { DAY } from './domain/dates';
 import { repsText } from './domain/sides';
 import { regionSets } from './domain/taxonomy';
 import { straight, effortSummary, fatigueReport, groupByExercise, personalRecords, REGION_NAMES, restBefore, sessionMinutes, setKg, liftTrend, totalReps, volumeLoad, weekStart } from './domain/calc';
@@ -61,7 +62,6 @@ export function buildReport(s: State, from: string, to: string): Page[] {
 
   // Progress over the period, as on the Progress tab: strength, sets per muscle, weekly volume, effort,
   // cardio fitness and body weight.
-  const DAY = 86400000;
   const start = sessions.length || cardio.length ? Math.min(...[...sessions.map((x) => Date.parse(`${x.date}T12:00:00`)), ...cardio.map((c) => Date.parse(`${c.date}T12:00:00`))]) : Date.parse(`${from}T12:00:00`);
   const end = Math.min(Date.parse(`${to}T12:00:00`), Date.now());
   const weeks = Math.max(1, Math.ceil((end - Math.max(start, Date.parse(`${from}T12:00:00`) || start) + DAY) / (7 * DAY)));

@@ -8,13 +8,13 @@
 import { AppState } from 'react-native';
 
 import { endIntake, intakeSlots, onIntakeAnswer, planIntakes, takeIntakeAnswers } from '../modules/live-activity';
+import { DAY } from './domain/dates';
 import { activeSupplements, answered, formatDose } from './domain/supplements';
 import type { Intake, Supplement } from './domain/types';
 import { answerSlot } from './intakeActions';
 import { soon as replanReminders } from './reminders';
 import { today, useStore } from './store';
 
-const DAY = 86400000;
 
 /**
  * Every reminder time from now to 24 hours ahead with something unanswered, and today's earlier times

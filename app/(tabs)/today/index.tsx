@@ -5,7 +5,7 @@ import Animated from 'react-native-reanimated';
 import { View } from 'react-native';
 
 import { exercise, loadKind } from '../../../src/catalog';
-import { profileOf } from '../../../src/domain/equipment';
+import { barOf, profileOf } from '../../../src/domain/equipment';
 import { CardioPlanCard } from '../../../src/components/CardioPlanCard';
 import { DayDetail, longDate, relative } from '../../../src/components/DayDetail';
 import { Bell } from '../../../src/components/Bell';
@@ -13,9 +13,9 @@ import { shortDate } from '../../../src/components/DayFlash';
 import { DoneCardioCard } from '../../../src/components/DoneCards';
 import { DoneWorkoutCard, Head, PlanCard, Shell } from '../../../src/components/WorkoutCard';
 import { FuelCard, ReadyButton } from '../../../src/components/DayPulse';
-import { Icon, type IconName } from '../../../src/components/Icon';
+import { Icon } from '../../../src/components/Icon';
 import { WeekCalendar } from '../../../src/components/WeekCalendar';
-import { Button, Card, Press, Row, Screen, T } from '../../../src/components/ui';
+import { Button, Card, Press, Row, Shortcut, Screen, T } from '../../../src/components/ui';
 import { nextCheck } from '../../../src/domain/bodyStudio';
 import { missedSessions, undoable } from '../../../src/domain/reschedule';
 import { dayLabel } from '../../../src/meals';
@@ -24,7 +24,7 @@ import { readiness } from '../../../src/domain/readiness';
 import { confirmRemove } from '../../../src/confirm';
 import { missedProgramDays, plannedFor } from '../../../src/schedule';
 import { eatenOn, today, useStore } from '../../../src/store';
-import { alpha, colors, plural, radius, space } from '../../../src/theme';
+import { alpha, colors, plural, space } from '../../../src/theme';
 import { useDaySwipe } from '../../../src/useDaySwipe';
 
 export default function Today() {
@@ -55,7 +55,7 @@ export default function Today() {
   const checkedIn = s.checks.some((c) => c.date === date);
   // The same start weight as the workout screen (calc.startFor): the equipment's steps and machine profile.
   const first = todays?.exercises[0];
-  const advice = first ? startFor(done, first, { kind: loadKind(exercise(first.exerciseId)), unit: s.profile.unit, ...profileOf(first.exerciseId, s.profileUse, s.equipmentProfiles), place: 0 }).advice : null;
+  const advice = first ? startFor(done, first, { kind: loadKind(exercise(first.exerciseId)), unit: s.profile.unit, ...profileOf(first.exerciseId, s.profileUse, s.equipmentProfiles), bar: barOf(exercise(first.exerciseId), s.bars, s.profile.unit), place: 0 }).advice : null;
   const cardioWeek = s.cardio.filter((c) => c.completed && Date.parse(c.date) >= monday.getTime()).reduce((n, c) => n + c.minutes, 0);
   const cardioToday = plan.cardio[0];
   const doneToday = plan.done;
@@ -148,8 +148,8 @@ export default function Today() {
 
         {/* Cardio this week and Body Studio, small: the workout is the day's main thing. */}
         <Row style={{ alignItems: 'stretch' }} gap={space.sm}>
-          <Mini icon="figure.run" title={`${cardioWeek} min`} sub={cardioToday ? `${cardioToday.activity} planned` : 'Cardio this week'} onPress={() => router.push('/cardio')} />
-          <Mini icon="camera.fill" title="Body Studio" sub={bodyDue ? 'Body check today' : 'Photos, measures'} tint={bodyDue} onPress={() => router.push('/body-studio')} />
+          <Shortcut quiet icon="figure.run" title={`${cardioWeek} min`} sub={cardioToday ? `${cardioToday.activity} planned` : 'Cardio this week'} onPress={() => router.push('/cardio')} />
+          <Shortcut quiet icon="camera.fill" title="Body Studio" sub={bodyDue ? 'Body check today' : 'Photos, measures'} tint={bodyDue} onPress={() => router.push('/body-studio')} />
         </Row>
         </>
         )}
@@ -157,18 +157,6 @@ export default function Today() {
         </GestureDetector>
     </Screen>
     </View>
-  );
-}
-
-function Mini({ icon, title, sub, onPress, tint }: { icon: IconName; title: string; sub: string; onPress: () => void; tint?: boolean }) {
-  return (
-    <Press onPress={onPress} label={`${title}, ${sub}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: tint ? alpha(colors.cyan, 0.5) : alpha('#FFFFFF', 0.08) }}>
-      <Icon name={icon} size={18} color={tint ? colors.cyan : colors.dim} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <T v="headline" numberOfLines={1}>{title}</T>
-        <T v="footnote" color={tint ? colors.cyan : colors.dim} numberOfLines={1}>{sub}</T>
-      </View>
-    </Press>
   );
 }
 

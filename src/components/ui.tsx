@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier, Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withSpring, withTiming, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -16,11 +16,14 @@ const OUTER = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'widt
 export const tap = () => Platform.OS !== 'web' && Haptics.selectionAsync().catch(() => {});
 export const thud = () => Platform.OS !== 'web' && Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
-export function Screen({ children, style, padded = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
+export function Screen({ children, style, padded = true, ref }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean; ref?: Ref<ScrollView> }) {
   // Room for the tab bar, and for the live session dock above it while a session is open.
   const live = useStore((s) => !!s.cardioRun || s.sessions.some((x) => x.id === s.activeSession && !x.finishedAt));
   return (
     <ScrollView
+      ref={ref}
+      // iOS does not count the title bar in the scroll range, and would stop with the page's top behind it.
+      scrollToOverflowEnabled={!!ref}
       style={{ flex: 1, backgroundColor: colors.black }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[padded && { padding: space.lg, paddingBottom: live ? 190 : 120, gap: space.lg }, style]}
@@ -32,8 +35,8 @@ export function Screen({ children, style, padded = true }: { children: ReactNode
   );
 }
 
-export function T({ children, style, v = 'body', color, numberOfLines }: { children: ReactNode; style?: StyleProp<TextStyle>; v?: keyof typeof type; color?: string; numberOfLines?: number }) {
-  return <Text numberOfLines={numberOfLines} style={[{ color: color ?? colors.text }, type[v] as TextStyle, style]}>{children}</Text>;
+export function T({ children, style, v = 'body', color, numberOfLines, fit }: { children: ReactNode; style?: StyleProp<TextStyle>; v?: keyof typeof type; color?: string; numberOfLines?: number; /** One line, a little smaller where it would not fit. */ fit?: boolean }) {
+  return <Text numberOfLines={fit ? 1 : numberOfLines} adjustsFontSizeToFit={fit} minimumFontScale={fit ? 0.75 : undefined} style={[{ color: color ?? colors.text }, type[v] as TextStyle, style]}>{children}</Text>;
 }
 
 /** Scales to 0.97 on press-in (120 ms, ease-out), the press commits on release. */
@@ -92,7 +95,20 @@ export function Button({ title, icon, onPress, kind = 'primary', style, disabled
     // Read as its title alone (VoiceOver, and the walkthrough), not the icon's name and the title together.
     <Press onPress={onPress} disabled={disabled} label={title} style={[styles.button, small && styles.small, { backgroundColor: bg }, !title && { paddingHorizontal: 0, width: small ? 40 : 52 }, style]}>
       {icon && <Icon name={icon} color={fg} size={small ? 15 : 18} />}
-      {title && <T v="headline" color={fg} style={small && { fontSize: 14 }}>{title}</T>}
+      {title && <T v="headline" color={fg} fit style={[{ flexShrink: 1 }, small && { fontSize: 14 }]}>{title}</T>}
+    </Press>
+  );
+}
+
+/** A small shortcut with an icon, a title and one line under it. `tint`: the line lit too, when something is due. */
+export function Shortcut({ icon, title, sub, onPress, quiet, tint }: { icon: IconName; title: string; sub: string; onPress: () => void; /** The icon grey instead of cyan. */ quiet?: boolean; tint?: boolean }) {
+  return (
+    <Press onPress={onPress} label={`${title}, ${sub}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: tint ? alpha(colors.cyan, 0.5) : alpha('#FFFFFF', 0.08) }}>
+      <Icon name={icon} size={18} color={quiet && !tint ? colors.dim : colors.cyan} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T v="headline" numberOfLines={1}>{title}</T>
+        <T v="footnote" color={tint ? colors.cyan : colors.dim} numberOfLines={1}>{sub}</T>
+      </View>
     </Press>
   );
 }

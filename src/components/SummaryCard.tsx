@@ -1,9 +1,8 @@
 // The end-of-workout card. Front: exercises with set counts, PRs and total weight. Swipe (or tap)
 // and it turns over like a real card to show the muscles trained and the PRs.
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -16,6 +15,7 @@ import { formatWeight, toDisplay } from '../domain/plates';
 import type { Region, Session, Unit } from '../domain/types';
 import { alpha, colors, plural, radius, space, type } from '../theme';
 import { BodyMap } from './BodyMap';
+import { faceAfter, settle } from './cardTurn';
 import { Icon } from './Icon';
 import { Row, T } from './ui';
 
@@ -24,14 +24,20 @@ export type { PR };
 const KIND: Record<PRKind, string> = { first: 'First', weight: 'Heaviest', e1rm: 'Best max', reps: 'Most reps', volume: 'Best set' };
 /** What a record says, in the units the user reads. */
 export function describePR(p: PR, unit: Unit) {
-  const w = (kg: number) => `${formatWeight(kg, unit)} ${unit}`;
-  if (p.kind === 'reps') return `${p.reps} reps · ${w(p.loadKg)}`;
-  if (p.kind === 'e1rm') return `≈${w(p.value)} max`;
-  if (p.kind === 'volume') return `${w(p.loadKg)} × ${p.reps}`;
-  return `${w(p.loadKg)} × ${p.reps}`;
+  if (p.kind === 'reps') return `${p.reps} reps · ${held(p.kg, p.implements, unit)}`;
+  if (p.kind === 'e1rm') return `≈${held(p.value / p.implements, p.implements, unit)} max`;
+  return `${held(p.kg, p.implements, unit)} × ${p.reps}`;
+}
+/** A weight as the set tiles show it: "49 kg", and two dumbbells as "2×8 kg", never added together. */
+const held = (kg: number, n: 1 | 2, unit: Unit) => `${n === 2 ? '2×' : ''}${formatWeight(kg, unit)} ${unit}`;
+/** What the record beats, in the record's own measure: reps for most reps, a weight for heaviest, a set for best set. */
+export function describeBefore(p: PR, unit: Unit) {
+  if (!p.was) return null;
+  if (p.kind === 'reps') return `before ${p.was.reps} reps`;
+  if (p.kind === 'e1rm') return `before ≈${held((p.previous ?? 0) / p.was.implements, p.was.implements, unit)}`;
+  return `before ${held(p.was.kg, p.was.implements, unit)}${p.kind === 'volume' ? ` × ${p.was.reps}` : ''}`;
 }
 
-const settle = () => Platform.OS !== 'web' && Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
 export function SummaryCard({ session, prs, unit, width }: { session: Session; prs: PR[]; unit: Unit; width: number }) {
   const reduced = useReducedMotion();
@@ -49,9 +55,8 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
     .onBegin(() => start.set(turn.get()))
     .onUpdate((e) => turn.set(Math.max(-0.15, Math.min(1.15, start.get() - e.translationX / (width * 0.9)))))
     .onEnd((e) => {
-      // Any clear swipe turns the card to its other face; a small drag falls back.
       const from = start.get() > 0.5 ? 1 : 0;
-      const to = Math.abs(e.translationX) > 40 || Math.abs(e.velocityX) > 500 ? 1 - from : from;
+      const to = faceAfter(start.get(), e);
       flipTo(to, Math.min(4, Math.abs(e.velocityX) / (width * 0.9)) * (to > from ? 1 : -1));
       scheduleOnRN(settle);
     });

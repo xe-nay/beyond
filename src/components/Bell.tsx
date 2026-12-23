@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
-import { daysLeft, dueNow, LOW_DAYS } from '../domain/supplements';
+import { dueNow, runningLow } from '../domain/supplements';
 import { clock, today, useStore } from '../store';
 import { colors } from '../theme';
 import { Icon } from './Icon';
@@ -13,7 +13,7 @@ export function Bell() {
   const s = useStore();
   const waiting = s.inbox.some((i) => !i.read)
     || dueNow(s.supplements, s.intakes, s.skipped, today(), clock()).length > 0
-    || s.supplements.some((x) => { if (x.paused) return false; const d = daysLeft(x, s.intakes); return d !== null && d <= LOW_DAYS; });
+    || s.supplements.some((x) => runningLow(x, s.intakes));
   return (
     <Press onPress={() => router.push('/inbox')} hitSlop={10} label="Notifications">
       <View style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>

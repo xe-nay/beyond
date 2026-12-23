@@ -21,6 +21,7 @@
 // modelling choice (Pelland et al. 2026), not a measured individual effect.
 import { anatomy, type Part } from './anatomy.ts';
 import { REGIONS, straight } from './calc.ts';
+import { weekdayOf as weekday } from './dates.ts';
 import type { CardioSession, Exercise, Region, Session, WorkoutSet } from './types.ts';
 
 export const TAXONOMY_VERSION = 'beyond-muscles-2';
@@ -313,7 +314,6 @@ export interface Coverage {
 }
 
 const zero = (): Count => ({ direct: 0, secondary: 0, extensions: 0, stabilizer: 0 });
-const weekday = (date: string) => (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
 
 /**
  * What counts in a range and mode, set by set (or planned exercise by exercise): working sets `n`, steps

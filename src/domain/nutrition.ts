@@ -5,7 +5,8 @@ import type { Food, FoodEntry, MealItem, Nutrients, NutritionTargets, Profile } 
 const UA = 'Beyond/1.0 (personal iPhone app)';
 const FIELDS = 'code,product_name,product_name_en,generic_name,brands,image_front_url,image_front_small_url,nutriments,serving_size,serving_quantity,nutriscore_grade,nova_group,product_quantity_unit,quantity';
 
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : null);
+/** A number from a product label, given as a number or as text; null when it is neither. */
+export const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : null);
 
 export function fromOff(p: any): Food | null {
   const n = p?.nutriments ?? {};

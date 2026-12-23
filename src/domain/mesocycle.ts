@@ -6,10 +6,10 @@
 // plan as imported (Session.base) and a block is always applied to that, never to an already adjusted
 // plan, so applying again (or a changed block) gives the same result instead of stacking changes.
 // Nothing increases by itself week after week unless the block's weeks say so.
+import { DAY } from './dates.ts';
 import { keyOf } from './steps.ts';
 import type { BlockWeek, Prescription, Session, SetTarget, TrainingBlock } from './types.ts';
 
-const DAY = 86400000;
 const at = (date: string) => Date.parse(`${date}T12:00:00Z`);
 
 /** The block's week a date falls in (0-based), or null outside the block. */

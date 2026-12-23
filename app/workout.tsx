@@ -1,36 +1,50 @@
+// The workout: the exercises along the top, the open one's sets as tiles, the set now as a card with its load
+// drawn and last time's same set on it, and its numbers on wheels under it. Everything else (options, the whole
+// workout, setup, numbers, tips) opens from the card. What is asked for and logged is decided here; the pieces
+// that draw it are in src/components/deck.
 import { useRouter } from 'expo-router';
 import { useScreenOn } from '../src/keepAwake';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition, ZoomIn, useReducedMotion } from 'react-native-reanimated';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { defaultImplements, exercise, loadKind } from '../src/catalog';
-import { ExerciseImage } from '../src/components/ExerciseImage';
-import { ExerciseStrip } from '../src/components/ExerciseStrip';
-import { Icon } from '../src/components/Icon';
 import { AttachmentPicker } from '../src/components/AttachmentPicker';
-import { motionFor, WeightControl } from '../src/components/LoadVisual';
-import { MusclePanel } from '../src/components/MusclePeek';
+import { shortDate } from '../src/components/DayFlash';
+import { CardBack } from '../src/components/deck/CardBack';
+import { DeckCard, type CardView } from '../src/components/deck/DeckCard';
+import { NumberPad, type PadField } from '../src/components/deck/NumberPad';
+import { Numbers } from '../src/components/deck/Numbers';
+import { Group, Option } from '../src/components/deck/Options';
+import { Overview } from '../src/components/deck/Overview';
+import { SetTiles, Tile, type TileView } from '../src/components/deck/SetTiles';
+import { Sheet } from '../src/components/deck/Sheet';
+import { Wheel, type WheelProps } from '../src/components/deck/Wheel';
+import { ExerciseStrip } from '../src/components/ExerciseStrip';
+import { menu } from '../src/components/holdMenu';
+import { Icon } from '../src/components/Icon';
 import { SessionVolume } from '../src/components/SessionVolume';
-import { RestBar } from '../src/components/RestBar';
-import { Button, Card, Divider, Press, Row, Segmented, Stepper, T, thud } from '../src/components/ui';
-import { defaultAttachment, takesAttachment } from '../src/domain/attachments';
-import { bodyKg, bodyShare } from '../src/domain/bodyweight';
-import { e1rmWithRir, estimateOf, fatigueIndex, liveAim, previousInstanceSets, repDrop, rirToRpe, sessionLeft, setKg, startFor, straight, totalLoad, volumeLoad, warmupAhead } from '../src/domain/calc';
-import { comparable, profileOf } from '../src/domain/equipment';
-import { dropFromPlan, keyOf, movePlan, ordinal, setsOf, STEP_LABEL, stepRowName, stepWeight, stopsAfter } from '../src/domain/steps';
+import { Button, Press, Row, Segmented, Stepper, T, thud } from '../src/components/ui';
 import { currentExercise } from '../src/components/WorkoutDock';
+import { confirmRemove } from '../src/confirm';
+import { attachment, defaultAttachment, takesAttachment } from '../src/domain/attachments';
+import { bodyKg, bodyShare } from '../src/domain/bodyweight';
+import { liveAim, previousInstance, sessionLeft, setKg, startFor, straight, volumeLoad, warmupAhead } from '../src/domain/calc';
+import { against, askOf, deckOf, lastFor, loadLine, planLine, setExtras, setLine, stepExtras, type DeckCard as Card } from '../src/domain/deck';
+import { barKey, barOf, comparable, loadRounding, profileOf, typedWeight, weightChoices } from '../src/domain/equipment';
 import { formatClock } from '../src/domain/intervals';
 import { chainAt, groupLabel, plannedLoad, roundRest, targetAt } from '../src/domain/planV2';
+import { formatWeight, toDisplay, toKg } from '../src/domain/plates';
 import { appSuggestion, metricsOf, suggest, type Suggestion } from '../src/domain/rules';
-import { confirmRemove } from '../src/confirm';
 import { eachSide, fromSides, repsText } from '../src/domain/sides';
-import { formatWeight, toDisplay } from '../src/domain/plates';
+import { dropFromPlan, keyOf, movePlan, ordinal, setsOf, STEP_LABEL, stepWeight, stopsAfter } from '../src/domain/steps';
 import type { StepKind, WorkoutSet } from '../src/domain/types';
 import { prepareAudio } from '../src/sound';
 import { latestWeight, nowMs, restLeft, secondsSince, useStore } from '../src/store';
 import { alpha, colors, radius, space, type } from '../src/theme';
+
+type SheetName = 'options' | 'overview' | 'handle' | 'numbers' | 'setup' | 'move' | 'bar' | 'why' | 'tips';
 
 // One-sided exercises: kg and reps are the left side's; repsR / kgR the right side's when they differ
 // (kgR set means each side has its own weight, and `side` is the one the weight control is setting).
@@ -62,7 +76,6 @@ function WorkoutScreen() {
   useScreenOn('workout');
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const reduced = useReducedMotion();
   const s = useStore();
   // Shown only while the workout is open (Workout above).
   const session = s.sessions.find((x) => x.id === s.activeSession)!;
@@ -72,19 +85,23 @@ function WorkoutScreen() {
     const x = useStore.getState().sessions.find((y) => y.id === useStore.getState().activeSession);
     return Math.max(0, x ? currentExercise(x)?.index ?? 0 : 0);
   });
-  const [editing, setEditing] = useState<string | null>(null);
-  // Moving sets logged on the wrong exercise: the one being edited, or all of this exercise's.
-  const [moving, setMoving] = useState<null | 'one' | 'all'>(null);
+  // A logged set being changed: its numbers are kept here, apart from the next set's, so leaving it changes nothing.
+  const [edit, setEdit] = useState<{ id: string; key: string; draft: Draft } | null>(null);
+  // What a wheel shows while it turns: saved with the set once it stops (and logged as seen, if logged first).
+  const [turning, setTurning] = useState<{ of: string; patch: Partial<Draft> } | null>(null);
+  const [sheet, setSheet] = useState<SheetName | null>(null);
+  const [pad, setPad] = useState<string | null>(null);
+  const [turned, setTurned] = useState(false);
   const [pulse, setPulse] = useState(0);
   // A coach rule's suggestion after a set (plan v2 rules): taken or dismissed, never applied by itself.
   const [advice2, setAdvice2] = useState<(Suggestion & { exerciseId: string; source?: 'plan' | 'app' }) | null>(null);
   // One log per tap: a second tap within a moment (or a double tap) is ignored.
   const lastLog = useRef(0);
   const [, tick] = useState(0);
-  const scroll = useRef<ScrollView>(null);
-  const { width: screenW } = useWindowDimensions();
-  // The exercise picture is square; the body beside it takes the rest of the row.
-  const hero = Math.min(210, Math.round((screenW - space.lg * 2) * 0.54));
+  const reduced = useReducedMotion();
+  const tileX = useRef(0);
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const short = screenH - insets.top - insets.bottom < 700;
 
   useEffect(() => {
     prepareAudio();
@@ -118,20 +135,23 @@ function WorkoutScreen() {
   const kgText = (kg: number) => (kind === 'bodyweight' && kg <= 0 ? (ex?.equipment === 'band' ? 'Band' : 'BW') : formatWeight(kg, unit));
   // A logged set's weight: "12", or "12|14" when the two sides had their own weights.
   const weightText = (x: WorkoutSet) => (x.sides && x.sides.l.kg !== x.sides.r.kg ? `${kgText(x.sides.l.kg + (x.bodyKg ?? 0))}|${kgText(x.sides.r.kg + (x.bodyKg ?? 0))}` : kgText(setKg(x)));
-  const done = p ? setsOf(session, idx) : [];
+  const done = useMemo(() => (session.plan[idx] ? setsOf(session, idx) : []), [session, idx]);
+  const editing = edit && edit.key === key && done.some((x) => x.id === edit.id) ? edit.id : null;
   const doneWork = straight(done);
   // The next working set's own target (plan v2 writes each set out; otherwise the exercise's one target).
   const tgt = p ? targetAt(p, Math.min(doneWork.length, Math.max(0, p.sets - 1))) : null;
   // The machine or equipment profile this exercise uses: its weights, and only sets on it are compared.
   const { use, profile } = p ? profileOf(p.exerciseId, s.profileUse, s.equipmentProfiles) : { use: undefined, profile: undefined };
-  const onSame = (x: WorkoutSet) => comparable(x, profile ? use : undefined);
-  const prev = p ? previousInstanceSets(history, p, place, session.id, onSame) : [];
+  // The bar it is done with: a 9 kg Smith bar, a fixed barbell for curls, or as set by hand.
+  const bar = useMemo(() => barOf(ex, s.bars, unit), [ex, s.bars, unit]);
+  const last = useMemo(() => (p ? previousInstance(history, p, place, session.id, (x) => comparable(x, profile ? use : undefined)) : null), [history, p, place, session.id, profile, use]);
+  const prev = straight(last?.sets ?? []);
   // Last sessions' rule: only before today's first working set; after it, the live suggestion speaks.
   // The equipment's step at a weight, in kg (the profile's weights, else plates and dumbbell steps), and a weight snapped to it.
 
   // Start weight, its reason and the warm-up ramp: the one path (calc.startFor) with this instance's own
   // history on the same equipment, stepping and snapping as the equipment allows.
-  const start = p ? startFor(history, p, { kind, unit, use, profile, place }) : null;
+  const start = useMemo(() => (p ? startFor(history, p, { kind, unit, use, profile, place, bar, today: done.map((x) => x.loadKg) }) : null), [history, p, kind, unit, use, profile, place, bar, done]);
   const stepAt = start?.step ?? (() => 0);
   const snap = start?.snap ?? ((kg: number) => kg);
   const advice = start && !doneWork.length ? start.advice : null;
@@ -146,8 +166,8 @@ function WorkoutScreen() {
     // A set planned as a share of an earlier one (back-off), or at a fixed weight: as planned.
     const own = plannedLoad(p, Math.min(doneWork.length, p.sets - 1), doneWork, null);
     if (own.kg !== null && (p.setPlan?.[doneWork.length]?.load.mode ?? 'auto') !== 'auto') return snap(own.kg);
-    const last = doneWork[doneWork.length - 1];
-    if (last) return last.loadKg;
+    const before = doneWork[doneWork.length - 1];
+    if (before) return before.loadKg;
     if (planned?.workKg) return planned.workKg;
     if (advice?.kind === 'increase' && advice.nextKg) return advice.nextKg;
     if (prevAt(0)) return prevAt(0).loadKg;
@@ -174,12 +194,18 @@ function WorkoutScreen() {
   // saved, marked automatic, so the Lock Screen and the dock show them; while automatic they follow the
   // plan, a swap or a machine change, and the first number you change makes them yours.
   const savedDraft = p ? drafts[key] : undefined;
-  const draft: Draft = savedDraft && !savedDraft.auto ? savedDraft : computedDraft;
-  const holding = !!tgt?.hold && !draft.warmup && !draft.technique;
+  const saved: Draft = savedDraft && !savedDraft.auto ? savedDraft : computedDraft;
+  // What the wheels belong to: a set logged, skipped or opened for a change is another one, and they let go.
+  const of = [key, done.length, editing ?? '', saved.warmup, saved.technique ?? '', saved.step ?? ''].join('|');
+  const live = turning?.of === of ? turning.patch : undefined;
+  const draft: Draft = editing || !live ? saved : { ...saved, ...live };
+  // What is on screen: the logged set being changed, else the next one.
+  const shown: Draft = editing ? { ...edit!.draft, ...live } : draft;
+  const holding = editing ? shown.seconds !== undefined : !!tgt?.hold && !draft.warmup && !draft.technique;
   // The working weight, also while a warm-up is being entered; the warm-ups ramp up to it.
   // Cable pulldowns and rows: the bar or handle, as last used for this exercise unless changed.
   const attach = takesAttachment(ex)
-    ? draft.attachment ?? [...[...done].reverse(), ...[...prev].reverse()].find((x) => x.attachment)?.attachment ?? p?.attachment ?? defaultAttachment(ex)
+    ? shown.attachment ?? [...[...done].reverse(), ...[...prev].reverse()].find((x) => x.attachment)?.attachment ?? p?.attachment ?? defaultAttachment(ex)
     : undefined;
   const workingKg = draft.warmup ? draft.workKg ?? baseKg : draft.kg;
   const ramp = (planned?.warmups ?? []).map((w) => ({ ...w, kg: snap(workingKg * w.share) }));
@@ -189,7 +215,7 @@ function WorkoutScreen() {
   // During the warm-ups it updates the working weight they ramp to.
   const rirNext = tgt?.rir ?? p?.rir ?? 2;
   const aim = (() => {
-    if (!p || kind === 'bodyweight' || holding) return null;
+    if (!p || kind === 'bodyweight' || holding || editing) return null;
     const reps = draft.warmup ? workReps : draft.reps;
     // Loads compare only with the same attachment (sets logged before attachments were kept count too).
     const same = (x: WorkoutSet) => !attach || !x.attachment || x.attachment === attach;
@@ -204,7 +230,18 @@ function WorkoutScreen() {
     if (a.floor && kg <= workingKg) return null;
     return { ...a, kg, reps };
   })();
-  const setDraft = (patch: Partial<Draft>) => p && s.patchSession(session.id, { drafts: { ...useStore.getState().sessions.find((x) => x.id === session.id)?.drafts, [key]: { ...draft, ...patch, auto: undefined } } });
+  const setDraft = (patch: Partial<Draft>) => {
+    if (!p) return;
+    setTurning(null);
+    s.patchSession(session.id, { drafts: { ...useStore.getState().sessions.find((x) => x.id === session.id)?.drafts, [key]: { ...draft, ...patch, auto: undefined } } });
+  };
+  // A number of the set on screen: the next one's, or the logged one's being changed.
+  const change = (patch: Partial<Draft>) => {
+    if (!editing) return setDraft(patch);
+    setTurning(null);
+    setEdit({ ...edit!, draft: { ...shown, ...patch } });
+  };
+  const turnTo = (patch: Partial<Draft>) => setTurning((x) => ({ of, patch: { ...(x?.of === of ? x.patch : {}), ...patch } }));
   // The computed numbers saved as automatic (see draft above): the Lock Screen and the dock read the saved
   // ones, and before this a warm-up showed there without its weight.
   const autoText = p && (!savedDraft || savedDraft.auto) ? JSON.stringify({ ...computedDraft, auto: true }) : null;
@@ -215,13 +252,13 @@ function WorkoutScreen() {
     s.patchSession(session.id, { drafts: { ...now.drafts, [key]: JSON.parse(autoText) } });
   }, [autoText, key]);
   // Left and right as entered (one-sided exercises); the set keeps both, its load and reps the weaker side's.
-  const split = draft.kgR !== undefined;
-  const left = { kg: draft.kg, reps: draft.reps };
-  const right = { kg: draft.kgR ?? draft.kg, reps: draft.repsR ?? draft.reps };
-  const entered = oneSide ? fromSides(left, right) : { loadKg: draft.kg, reps: draft.reps };
-  const settingRight = split && draft.side === 'r';
+  const split = shown.kgR !== undefined;
+  const left = { kg: shown.kg, reps: shown.reps };
+  const right = { kg: shown.kgR ?? shown.kg, reps: shown.repsR ?? shown.reps };
+  const entered = oneSide ? fromSides(left, right) : { loadKg: shown.kg, reps: shown.reps };
+  const settingRight = split && shown.side === 'r';
 
-  const elapsed = session.startedAt ? (Date.now() - Date.parse(session.startedAt)) / 1000 : 0;
+  const elapsed = session.startedAt ? secondsSince(Date.parse(session.startedAt)) : 0;
   // Progress by time: time spent against time spent plus the time the rest of the plan should take.
   const toGo = sessionLeft(plan, session.sets);
   const timeShare = elapsed + toGo > 0 ? elapsed / (elapsed + toGo) : 0;
@@ -289,11 +326,11 @@ function WorkoutScreen() {
     lastLog.current = 1;
     setTimeout(() => { lastLog.current = 0; }, 700);
     // A hold is its seconds (a hold timer still running is stopped at now).
-    const held = holding ? Math.max(0, draft.holdFrom ? secondsSince(draft.holdFrom) : draft.seconds ?? 0) : undefined;
-    const effort = { rir: draft.rir, ...(draft.rir === null && draft.rirUnknown ? { rirUnknown: true as const } : {}) };
+    const held = holding ? Math.max(0, shown.holdFrom ? secondsSince(shown.holdFrom) : shown.seconds ?? 0) : undefined;
+    const effort = { rir: shown.rir, ...(shown.rir === null && shown.rirUnknown ? { rirUnknown: true as const } : {}) };
     if (editing) {
-      s.updateSet(session.id, editing, { ...entered, ...(attach ? { attachment: attach } : {}), ...effort, ...(draft.rir !== null || !draft.rirUnknown ? { rirUnknown: undefined } : {}), warmup: draft.warmup, implements: draft.implements, ...(held !== undefined ? { seconds: held, reps: 0 } : {}) });
-      setEditing(null);
+      s.updateSet(session.id, editing, { ...entered, ...(attach ? { attachment: attach } : {}), ...effort, ...(shown.rir !== null || !shown.rirUnknown ? { rirUnknown: undefined } : {}), warmup: shown.warmup, implements: shown.implements, ...(held !== undefined ? { seconds: held, reps: 0 } : {}) });
+      setEdit(null);
       return;
     }
     // What the plan asked of this set, kept with it whatever the plan becomes.
@@ -368,14 +405,14 @@ function WorkoutScreen() {
   // when there is one, else 20% lighter twice, or three mini-sets after 15 s.
   const startDrop = (kindOf: 'drop' | 'restPause') => {
     if (!p) return;
-    const last = doneWork[doneWork.length - 1];
-    if (!last) return;
+    const from = doneWork[doneWork.length - 1];
+    if (!from) return;
     const t = p.technique?.kind === kindOf ? p.technique : undefined;
     s.stopRest();
     if (kindOf === 'restPause') s.startRest(t?.restSeconds ?? 15, p.exerciseId, session.id);
     const pct = t?.dropPercent ?? 20;
-    setDraft({ technique: kindOf, step: 1, count: t?.count ?? (kindOf === 'drop' ? 2 : 3), pct, pause: t?.restSeconds ?? 15, workKg: last.loadKg, chainOf: undefined,
-      kg: kindOf === 'drop' ? dropFrom(last.loadKg, 100 - pct) ?? last.loadKg : last.loadKg, reps: kindOf === 'drop' ? last.reps : Math.max(3, Math.round(last.reps / 3)), rir: null, warmup: false });
+    setDraft({ technique: kindOf, step: 1, count: t?.count ?? (kindOf === 'drop' ? 2 : 3), pct, pause: t?.restSeconds ?? 15, workKg: from.loadKg, chainOf: undefined,
+      kg: kindOf === 'drop' ? dropFrom(from.loadKg, 100 - pct) ?? from.loadKg : from.loadKg, reps: kindOf === 'drop' ? from.reps : Math.max(3, Math.round(from.reps / 3)), rir: null, warmup: false });
   };
 
   // After a working set (or the end of its chain): rest, then groups and the next exercise. In a group
@@ -436,710 +473,490 @@ function WorkoutScreen() {
   })();
   // Starts or stops the hold timer; stopping keeps the seconds held.
   const toggleHold = () => {
-    if (draft.holdFrom) setDraft({ seconds: secondsSince(draft.holdFrom), holdFrom: undefined });
-    else setDraft({ holdFrom: nowMs() });
+    if (shown.holdFrom) change({ seconds: secondsSince(shown.holdFrom), holdFrom: undefined });
+    else change({ holdFrom: nowMs() });
   };
 
-  const editSet = (set: WorkoutSet) => {
-    setEditing(set.id);
+  /** Opens a logged set to change it: its own numbers on the wheels, the next set's kept as they are. */
+  const editSet = (set: WorkoutSet, of = key) => {
     const sd = set.sides;
-    s.patchSession(session.id, { drafts: { ...drafts, [key]: sd
-      ? { kg: sd.l.kg, reps: sd.l.reps, repsR: sd.r.reps, kgR: sd.r.kg !== sd.l.kg ? sd.r.kg : undefined, rir: set.rir, rirUnknown: set.rirUnknown, warmup: set.warmup, implements: set.implements ?? 1, attachment: set.attachment }
-      : { kg: set.loadKg, reps: set.reps, rir: set.rir, rirUnknown: set.rirUnknown, warmup: set.warmup, implements: set.implements ?? 1, attachment: set.attachment, ...(set.seconds !== undefined ? { seconds: set.seconds } : {}) } } });
+    const base = { rir: set.rir, rirUnknown: set.rirUnknown, warmup: set.warmup, implements: set.implements ?? 1, attachment: set.attachment };
+    setTurned(false);
+    setTurning(null);
+    setEdit({ id: set.id, key: of, draft: sd
+      ? { ...base, kg: sd.l.kg, reps: sd.l.reps, repsR: sd.r.reps, kgR: sd.r.kg !== sd.l.kg ? sd.r.kg : undefined }
+      : { ...base, kg: set.loadKg, reps: set.reps, ...(set.seconds !== undefined ? { seconds: set.seconds } : {}) } });
   };
 
-  const rows = Array.from({ length: Math.max(p?.sets ?? 0, doneWork.length) }, (_, i) => doneWork[i] ?? null);
-  // Drops and rest-pause mini-sets under the working set they followed.
-  const chains: Record<string, WorkoutSet[]> = {};
-  { let owner: string | null = null; for (const x of done) { if (x.warmup) continue; if (!x.technique) owner = x.id; else if (owner) (chains[owner] ??= []).push(x); } }
-  const lastStraight = doneWork[doneWork.length - 1];
-  const warmups = done.filter((x) => x.warmup);
+
+  // ---- the cards ----
+  const skipped = new Set((session.skipped ?? []).map((x) => x.id));
+  const cards = p ? deckOf(p, done, draft, { ramp, workKg: workingKg, snap, stepAt, skipped }) : [];
+  const now = cards.find((c) => c.state === 'now');
+  const card = editing ? cards.find((c) => c.set?.id === editing) : now;
+  const paired = kind === 'dumbbell' || kind === 'kettlebell';
+  const tintOf = (c: Card) => (c.kind === 'set' ? (c.target?.kind === 'topSet' ? colors.lime : colors.cyan) : colors.amber);
+  const rirText = (r: number | null, unknown?: boolean) => (r === null ? (unknown ? '?' : '–') : r >= 5 ? '5+' : String(r));
+  const doneText = (x: WorkoutSet) => `${x.implements === 2 ? '2×' : ''}${weightText(x)} × ${x.seconds !== undefined ? `${x.seconds}s` : repsText(x)}`;
+  /** From the warm-ups to the working sets. A warm-up's RIR 5 stays behind: a working set's is never filled in. */
+  const toWorking = (): Partial<Draft> => ({ warmup: false, kg: draft.workKg ?? draft.kg, reps: workReps, rir: null, rirUnknown: undefined, workKg: undefined });
+  /** Where a tap on a warm-up or set still to do goes: into the warm-ups, or on to the working sets. */
+  const goTo = (c: Card) => {
+    if (draft.technique) return undefined;
+    if (c.kind === 'warmup') return () => { setEdit(null); setDraft({ warmup: true, workKg: draft.warmup ? draft.workKg : draft.kg, kg: c.kg, reps: +c.ask }); };
+    if (c.kind === 'set' && draft.warmup && c.at === doneWork.length) return () => { setEdit(null); setDraft(toWorking()); };
+    return undefined;
+  };
+  const tiles: TileView[] = cards.map((c) => {
+    const x = c.set, on = c === now;
+    const weight = kgText(c.kg + bodyNow), unitText = weight === 'BW' || weight === 'Band' ? '' : ` ${unit}`;
+    const words = c.kind === 'warmup' ? `${c.tag}, warm-up` : c.kind === 'step' ? c.name : setLine(p!, c.at, doneWork);
+    const asks = c.kind === 'step' && c.step ? `${weight}${unitText}, up to ${c.step.maxReps} reps, RIR ${c.step.rir}, ${stepExtras(c.step).join(', ')}` : `${weight}${unitText}`;
+    return {
+      id: c.id, state: c.state, editing: !!x && x.id === editing, step: c.kind === 'step', tint: x && c.kind === 'set' ? colors.lime : tintOf(c), head: c.kind === 'set' && /^\d/.test(c.tag) ? `Set ${c.tag}` : c.tag,
+      big: x ? weightText(x) : `${c.provisional ? '≈' : ''}${weight}`,
+      small: x ? `${x.implements === 2 ? '2 ' : ''}× ${x.seconds !== undefined ? `${x.seconds}s` : repsText(x)}` : c.kind === 'step' && c.step?.restBeforeSeconds ? `${c.ask} · ${c.step.restBeforeSeconds}s` : c.ask ? `× ${c.ask}` : '',
+      rir: x ? x.rir : c.rir,
+      label: x ? `${words}, done: ${weightText(x)} ${unit} × ${x.seconds !== undefined ? `${x.seconds} seconds` : `${x.reps} reps`}, RIR ${x.rir ?? (x.rirUnknown ? 'not assessed' : 'not rated')}. Tap to change it` : `${words}: ${asks}${c.provisional ? ', provisional' : ''}${on ? ', now' : ', to do'}`,
+      onPress: x ? () => (editing === x.id ? setEdit(null) : editSet(x)) : on ? (editing ? () => setEdit(null) : undefined) : goTo(c),
+    };
+  });
+
+  // ---- last time's same set, over the wheels ----
+  const then = card && last ? lastFor(card, last.sets) : null;
+  const compare = (n: number) => (n === 0 ? '=' : n > 0 ? `+${n}` : `−${-n}`);
+  const lastView: CardView['last'] = (() => {
+    if (!then || !last) return { title: 'Last time', columns: [], rir: null, rirText: '', beats: false, note: !last ? 'First time' : card?.kind === 'warmup' ? 'No warm-up like this' : 'Not done' };
+    const x = then.set;
+    const nowReps = holding ? (shown.holdFrom ? secondsSince(shown.holdFrom) : shown.seconds ?? 0) : entered.reps;
+    const vs = against({ kg: entered.loadKg, reps: nowReps }, { kg: x.loadKg, reps: x.seconds ?? x.reps });
+    const kgDiff = Math.round((toDisplay(entered.loadKg, unit) - toDisplay(x.loadKg, unit)) * 100) / 100;
+    const reps = x.sides ?? { l: { reps: x.reps }, r: { reps: x.reps } };
+    return {
+      title: `Last time · ${then.name} · ${shortDate(last.date)}`, rir: x.rir, rirText: rirText(x.rir, x.rirUnknown), beats: vs.beats,
+      columns: [
+        { text: kind === 'bodyweight' && x.loadKg > 0 ? `+${formatWeight(x.loadKg, unit)}` : `${x.implements === 2 ? '2×' : ''}${kind === 'bodyweight' ? kgText(0) : weightText(x)}`, diff: compare(kgDiff), flex: 1.15 },
+        ...(oneSide && !holding ? [{ text: String(reps.l.reps), diff: compare(left.reps - reps.l.reps) }, { text: String(reps.r.reps), diff: compare(right.reps - reps.r.reps) }]
+          : [{ text: x.seconds !== undefined ? `${x.seconds}s` : String(x.reps), diff: compare(vs.reps) }]),
+      ],
+    };
+  })();
+
+  // ---- the wheels ----
+  const machine = start?.machine ?? profile;
+  const kgOn = settingRight ? right.kg : left.kg;
+  // The weights to choose from stay the same while the set does, so nothing moves under a finger.
+  const listOf = JSON.stringify([key, kind, unit, machine?.weights ?? null, bar ?? null]);
+  const [list, setList] = useState<{ of: string; now: number; kg: number[] }>({ of: '', now: 0, kg: [] });
+  const near = (all: number[]) => all.findIndex((x) => Math.abs(x - kgOn) < 0.02);
+  // A list made for this very weight always fits, so it is never made twice in a row.
+  const fits = list.of === listOf && (Object.is(list.now, kgOn) || (near(list.kg) >= 0 && (!!machine || near(list.kg) < list.kg.length - 2)));
+  const choices = fits ? list.kg : weightChoices(kind, unit, { profile: machine, bar, now: kgOn });
+  if (!fits) setList({ of: listOf, now: kgOn, kg: choices });
+  const kgAt = Math.max(0, near(choices));
+  const kgItems = useMemo(() => choices.map((x) => (kind === 'bodyweight' ? (x <= 0 ? (ex?.equipment === 'band' ? 'Band' : 'BW') : `+${formatWeight(x, unit)}`) : formatWeight(x, unit))), [choices, kind, unit, ex]);
+  const setWeight = (kg: number): Partial<Draft> => (settingRight ? { kgR: kg } : { kg });
+  const setLeft = (n: number): Partial<Draft> => (oneSide ? { reps: n, repsR: shown.repsR ?? shown.reps } : { reps: n });
+  const setRir = (i: number): Partial<Draft> => (i >= 1 && i <= 6 ? { rir: i - 1, rirUnknown: undefined } : { rir: null, rirUnknown: i === 7 ? true : undefined });
+  const rirAt = shown.rir !== null ? Math.min(shown.rir, 5) + 1 : shown.rirUnknown ? 7 : 0;
+  const tint = card ? tintOf(card) : colors.lime;
+  const wheelH = short ? 126 : 150;
+  const kgHead = kind === 'bodyweight' ? `added ${unit}` : split ? `${unit} · ${settingRight ? 'right' : 'left'}` : `${unit}${paired && shown.implements === 2 ? ' each' : ''}`;
+  const wheel = (id: string, w: Omit<WheelProps, 'tint' | 'height' | 'of' | 'onTurn' | 'onPick' | 'onHold'>, to: (i: number) => Partial<Draft>) => (
+    <Wheel key={id} {...w} tint={tint} height={wheelH} of={`${of}|${id === 'kg' ? shown.side ?? '' : ''}`} onTurn={(i) => turnTo(to(i))} onPick={(i) => change(to(i))} onHold={() => setPad(id)} />
+  );
+  const heldNow = shown.holdFrom ? secondsSince(shown.holdFrom) : shown.seconds ?? 0;
+  const wheels = (
+    <Row gap={8} style={{ paddingHorizontal: space.lg }}>
+      {wheel('kg', { label: `Weight, ${kgHead}`, heading: kgHead, items: kgItems, index: kgAt, spoken: `${kgItems[kgAt]} ${unit}`, flex: 1.15, ...(split ? { onHeading: () => change({ side: settingRight ? 'l' : 'r' }) } : {}) }, (i) => setWeight(choices[i]))}
+      {holding ? wheel('seconds', { label: 'Seconds held', heading: 'seconds', items: SECONDS, index: Math.min(600, heldNow) }, (i) => ({ seconds: i, holdFrom: undefined }))
+        : wheel('reps', { label: oneSide ? 'Reps, left side' : 'Reps', heading: oneSide ? 'left' : 'reps', items: REPS, index: Math.min(100, left.reps) }, setLeft)}
+      {oneSide && !holding && wheel('repsR', { label: 'Reps, right side', heading: 'right', items: REPS, index: Math.min(100, right.reps) }, (i) => ({ repsR: i }))}
+      {wheel('rir', { label: 'Reps in reserve', heading: 'RIR', items: RIRS, index: rirAt, spoken: ['not rated', '0', '1', '2', '3', '4', '5 or more', 'not assessed'][rirAt] }, setRir)}
+    </Row>
+  );
+
+  // ---- typing instead ----
+  const lo = card?.target?.minReps ?? Math.max(1, left.reps - 2), hi = card?.target?.maxReps ?? left.reps + 2;
+  const quickReps = [...new Set(Array.from({ length: 5 }, (_, i) => (hi - lo < 4 ? Math.max(1, hi - 3) + i : Math.round(lo + ((hi - lo) * i) / 4))))].map((v) => ({ value: v, text: String(v) }));
+  const quickFrom = Math.max(0, Math.min(choices.length - 5, kgAt - 2));
+  const h0 = tgt?.hold?.minSeconds ?? 20;
+  const fields: PadField[] = [
+    { key: 'kg', name: kgHead, text: kgItems[kgAt], decimals: true, on: toDisplay(kgOn, unit), quick: choices.slice(quickFrom, quickFrom + 5).map((v, i) => ({ value: toDisplay(v, unit), text: kgItems[quickFrom + i] })) },
+    ...(holding ? [{ key: 'seconds', name: 'seconds', text: String(heldNow), on: heldNow, quick: [0, 10, 20, 30, 40].map((d) => ({ value: h0 + d, text: `${h0 + d}s` })) }]
+      : [{ key: 'reps', name: oneSide ? 'left' : 'reps', text: String(left.reps), on: left.reps, quick: quickReps }, ...(oneSide ? [{ key: 'repsR', name: 'right', text: String(right.reps), on: right.reps, quick: quickReps }] : [])]),
+  ];
+  const typed = (k: string, v: number) => change(k === 'kg' ? setWeight(typedWeight(v, unit)) : k === 'seconds' ? { seconds: Math.min(600, Math.round(v)), holdFrom: undefined } : k === 'repsR' ? { repsR: Math.min(100, Math.round(v)) } : setLeft(Math.min(100, Math.round(v))));
+  const stepBy = (k: string, d: 1 | -1) => (k === 'kg' ? change(setWeight(choices[Math.max(0, Math.min(choices.length - 1, kgAt + d))])) : typed(k, Math.max(0, k === 'seconds' ? heldNow + d : (k === 'repsR' ? right.reps : left.reps) + d)));
+
+  // ---- the suggestion, a coach tip, the group ----
+  const current = draft.warmup ? workingKg : draft.kg;
+  const takeAim = (kg: number) => setDraft(draft.warmup ? { workKg: kg } : { kg });
+  const tip: CardView['tip'] = editing || !now ? undefined : aim
+    ? { icon: aim.kg > current ? 'arrow.up.right' : aim.kg < current ? 'arrow.down.right' : 'checkmark', big: `${draft.warmup ? 'Working sets ' : ''}${formatWeight(aim.kg, unit)} ${unit}`, text: `for ${aim.reps} reps at RIR ${rirNext}`, brief: `× ${aim.reps} · RIR ${rirNext}`, use: aim.kg !== current, onUse: () => takeAim(aim.kg), onWhy: () => setSheet('why') }
+    : advice ? { icon: advice.kind === 'increase' ? 'arrow.up.right' : advice.kind === 'confirm' ? 'questionmark.circle' : 'wand.and.stars', big: '', text: advice.title, use: advice.kind === 'confirm' && advice.nextKg !== null && draft.kg !== advice.nextKg, onUse: () => takeAim(advice.nextKg!), onWhy: () => setSheet('why') } : undefined;
+  const coach = advice2 && p && (advice2.exerciseId === p.exerciseId || advice2.exerciseId === key) ? advice2 : null;
+  const coachChange = !coach || !p || !ex ? '' : coach.action === 'skipOptionalExtensions'
+    ? `Skips on ${ex.name}: ${Array.from({ length: Math.max(0, p.sets - doneWork.length) }, (_, k) => chainAt(p, doneWork.length + k).filter((x) => x.optional).map((x) => `${STEP_LABEL[x.kind].one} on set ${doneWork.length + k + 1}`)).flat().filter((x, i, a) => a.indexOf(x) === i).join(', ') || 'nothing optional is left'}. Required steps stay; other exercises are not touched.`
+    : coach.action === 'addRestSeconds' ? `Adds ${coach.amount} s to ${draft.technique ? 'the normal rest after this chain (never to its pause)' : 'this rest only'}.`
+    : `Next set: ${formatWeight(draft.kg, unit)} → ${formatWeight(snap(draft.kg * (1 + (coach.amount ?? 0) / 100)), unit)} ${unit}, this exercise only.`;
+  // A superset, giant set or circuit: its round, the short transition between its exercises and the rest after the round.
+  const group = (() => {
+    if (!p?.superset) return null;
+    const g = session.groups?.find((x) => x.id === p.superset);
+    const members = plan.map((x, i) => ({ x, i })).filter(({ x }) => x.superset === p.superset);
+    if (members.length < 2) return null;
+    const doneOf = (i: number) => straight(setsOf(session, i)).length;
+    const rounds = g?.rounds ?? Math.max(...members.map(({ x }) => x.sets));
+    const round = Math.min(rounds, Math.min(...members.map(({ i }) => doneOf(i))) + 1);
+    // The rest the timer runs after the round (planV2.roundRest, as afterSet): the member that finishes
+    // this round is the last one that still has a set in it.
+    const finisher = [...members].reverse().find(({ x }) => x.sets >= round) ?? members[members.length - 1];
+    const letter = groupLabel(plan, p.superset);
+    const to = members[(members.findIndex(({ i }) => i === idx) + 1) % members.length];
+    return {
+      text: `${g?.type === 'giant' ? 'Giant set' : g?.type === 'circuit' ? 'Circuit' : 'Superset'} ${letter} · round ${round} of ${rounds}`,
+      rests: `${g?.transitionSeconds ? `${g.transitionSeconds} s between · ` : ''}${formatClock(roundRest(g, plan[finisher.i], round - 1))} after the round`,
+      label: `${members.map(({ x, i }, k) => `${letter}${k + 1}: ${exercise(x.exerciseId)?.name ?? x.exerciseId}${doneOf(i) >= round ? ', done this round' : i === idx ? ', now' : ''}`).join('; ')}. Tap for the next one`,
+      onPress: () => open(to.i),
+    };
+  })();
+
+  // ---- the card ----
+  const setup = p ? [p.setup?.benchAngleDeg !== undefined ? `Bench ${p.setup.benchAngleDeg}°` : null, p.setup?.grip, p.setup?.equipmentProfileId, p.notes].filter((x): x is string => !!x) : [];
+  const side = startSide ? `Start with your ${startSide} side` : null;
+  const startWith = side && `${side}${p!.unilateral!.sideRestSeconds ? ` · ${p!.unilateral!.sideRestSeconds}s between sides` : ''}`;
+  const mySetup = p ? s.setups[p.exerciseId] ?? '' : '';
+  const view: CardView | null = !p || !ex || !card ? null : (() => {
+    const t = card.target;
+    const chain = card.kind === 'set' ? chainAt(p, card.at).filter((e, k, a) => !e.series || k === 0 || a[k - 1].series?.id !== e.series.id) : [];
+    const nothingLighter = !editing && card.kind === 'step' && card.stepKind === 'drop' && (done[done.length - 1]?.loadKg ?? Infinity) <= draft.kg;
+    const facts = [
+      ...(nothingLighter ? ['Nothing lighter here: set a weight or skip'] : []),
+      ...(card.kind === 'warmup' && workingKg > 0 && !editing ? [`${Math.round((shown.kg / workingKg) * 100)}% of ${formatWeight(workingKg, unit)} ${unit}`] : []),
+      ...(t ? setExtras(p, t, doneWork) : []), ...(card.step ? stepExtras(card.step) : []),
+      ...(chain.length ? [`then ${chain.map((e) => STEP_LABEL[e.kind].name).join(', ')}`] : []),
+    ];
+    const lines = [side, facts.join(' · '), group?.rests].filter((x): x is string => !!x);
+    const machineText = profile ? [profile.name, profile.gym, ...Object.entries(profile.settings ?? {}).slice(0, 2).map(([k, v]) => `${k} ${v}`)].filter(Boolean).join(' · ') : '';
+    const pills: CardView['pills'] = [];
+    const restLeftNow = editing ? restLeft() : 0;
+    if (restLeftNow > 0) pills.push({ text: `Rest ${formatClock(restLeftNow)}`, icon: 'timer', tint: colors.cyan, label: 'Back to the rest', onPress: () => setEdit(null) });
+    if (draft.technique && !editing) pills.push({ text: 'Skip step', icon: 'forward.end', onPress: skipStep }, { text: 'End chain', icon: 'xmark', onPress: () => endChain(draft, true) });
+    if (profile?.unavailable) pills.push({ text: 'Machine unavailable', tint: colors.amber, icon: 'exclamationmark.triangle.fill', label: `${profile.name} is unavailable: swap the exercise or pick another machine`, onPress: () => goMachine() });
+    if (p.unilateral?.sideRestSeconds) pills.push({ text: `Rest between sides · ${p.unilateral.sideRestSeconds}s`, icon: 'timer', tint: colors.cyan, onPress: () => s.startRest(p.unilateral!.sideRestSeconds, p.exerciseId, session.id) });
+    if (attach) pills.push({ text: attachment(attach)?.name ?? attach, label: `Handle: ${attachment(attach)?.full ?? attach}. Change it`, onPress: () => setSheet('handle') });
+    if (mySetup || setup.length) pills.push({ text: mySetup || setup[0], icon: 'slider.horizontal.3', label: `Setup: ${[mySetup, ...setup].filter(Boolean).join(', ')}`, onPress: () => setSheet('setup') });
+    else if (kind === 'stack' && !profile) pills.push({ text: 'Set the machine', icon: 'gearshape', label: 'Machine or equipment profile: set its weights', onPress: () => goMachine() });
+    const range = holding && tgt?.hold ? [tgt.hold.minSeconds, tgt.hold.maxSeconds] : t ? [t.minReps, t.maxReps] : [shown.reps, shown.reps];
+    return {
+      chip: editing ? `Changing ${card.name[0].toLowerCase()}${card.name.slice(1)}` : card.name, name: `${ex.name}${repeated ? ` #${place + 1}` : ''}`, tint,
+      ask: t ? `${t.hold ? `Hold ${askOf(t)}` : `${askOf(t)} reps`} · RIR ${t.rir}` : card.step ? `Up to ${card.step.maxReps} reps · RIR ${card.step.rir}` : card.kind === 'warmup' ? `${card.ask} reps · easy` : 'As many as you can',
+      spoken: `${card.kind === 'set' ? setLine(p, card.at, doneWork) : card.name}${chain.length ? `. Set ${card.at + 1}, then ${chain.map((e) => STEP_LABEL[e.kind].name).join(', ')}, then ${formatClock(t!.restSeconds)} rest` : ''}`,
+      group: group ?? undefined, facts: lines.join('\n'),
+      loadLine: [loadLine({ kind, kg: kgOn, unit, count: shown.implements, bar, band: ex.equipment === 'band', share: share?.share, weighed }), machineText].filter(Boolean).join(' · '),
+      art: kind === 'bodyweight'
+        ? { body: { e: ex, attachment: attach, sex: s.profile.sex === 'female' ? 'female' : 'male', count: holding ? heldNow : shown.reps, lo: range[0], hi: range[1], per: holding ? 5 : 1, addedKg: kgOn, unit, band: ex.equipment === 'band' } }
+        : { load: { kind, kg: kgOn, unit, count: paired ? shown.implements : 1, bar, stack: kind === 'stack' ? choices : undefined } },
+      tip, pills, last: lastView, held: shown.holdFrom ? heldNow : null,
+    };
+  })();
+
+  // ---- moving about ----
+  const open = (i: number) => { setIndex(i); setEdit(null); setTurned(false); };
+  const goMachine = () => { setSheet(null); router.push({ pathname: '/equipment', params: { exercise: p.exerciseId } }); };
+  const goSwap = (i: number) => { setSheet(null); router.push({ pathname: '/swap', params: { session: session.id, index: i } }); };
+  const goSets = () => { setSheet(null); router.push({ pathname: '/prescription', params: { session: session.id, index } }); };
+  const addExercise = () => { setSheet(null); router.push({ pathname: '/library', params: { pick: 'session' } }); };
+  const addSet = () => s.patchPlan(session.id, idx, { sets: p.sets + 1 });
+  const move = (from: number, to: number) => {
+    const x = useStore.getState().sessions.find((y) => y.id === session.id);
+    if (!x) return;
+    const openNow = plan[idx] ? keyOf(plan[idx]) : undefined;
+    const next = movePlan(x, from, to);
+    // The open exercise stays open wherever it moved (kept in the same update, so the Lock Screen never shows another).
+    s.patchSession(session.id, { ...next, ...(openNow ? { current: openNow } : {}) });
+    const at = next.plan.findIndex((q) => keyOf(q) === openNow);
+    if (at >= 0) setIndex(at);
+  };
+  const remove = (i: number) => {
+    const x = plan[i];
+    const n = setsOf(session, i).length;
+    confirmRemove(`Remove ${exercise(x.exerciseId)?.name ?? x.exerciseId}?`, n ? `Its ${n} logged set${n === 1 ? '' : 's'} today are deleted with it.` : 'It is taken out of this workout only; the plan for other days is not changed.', 'Remove', () => {
+      const y = useStore.getState().sessions.find((z) => z.id === session.id);
+      if (!y) return;
+      const openNow = plan[idx] ? keyOf(plan[idx]) : undefined;
+      const next = dropFromPlan(y, i);
+      const at = next.plan.findIndex((q) => keyOf(q) === openNow);
+      const to = at >= 0 ? at : Math.min(i, Math.max(0, next.plan.length - 1));
+      s.patchSession(session.id, { ...next, current: next.plan[to] ? keyOf(next.plan[to]) : undefined, skipped: [...(y.skipped ?? []), { id: keyOf(x), at: new Date().toISOString(), reason: 'removed during the workout' }] });
+      setEdit(null);
+      setIndex(to);
+    });
+  };
+  // Short on time: the plan's optional exercises not started yet can be left out, with the time saved.
+  const optional = plan.filter((x, i) => x.priority === 'optional' && !setsOf(session, i).length);
+  const saves = optional.length ? Math.round(sessionLeft(optional, []) / 60) : 0;
+  const leaveOut = () => confirmRemove(`Leave out ${optional.length} optional exercise${optional.length === 1 ? '' : 's'}?`, `${optional.map((x) => exercise(x.exerciseId)?.name ?? x.exerciseId).join(', ')}. About ${saves} min less. The plan marks them optional; they are kept in the record as skipped.`, 'Leave out', () => {
+    const at = new Date().toISOString();
+    s.patchSession(session.id, { plan: plan.filter((x) => !optional.includes(x)), skipped: [...(session.skipped ?? []), ...optional.map((x) => ({ id: keyOf(x), at, reason: 'short on time' }))] });
+    setSheet(null);
+    open(0);
+  });
+  const deleteEdited = () => { if (editing) s.deleteSet(session.id, editing); setEdit(null); setSheet(null); setPad(null); };
+  // The next exercise with something left, after this one or before it; -1 when the whole workout is done.
+  const nextUp = (() => { const has = (i: number) => straight(setsOf(session, i)).length < plan[i].sets; const order = [...plan.keys()].map((i) => (i + idx + 1) % plan.length); return order.find(has) ?? -1; })();
+  const resting = s.rest.endsAt !== null || s.rest.paused !== null;
+  const title = editing ? 'Save changes' : draft.technique ? `Log ${STEP_LABEL[draft.technique].one} ${draft.step ?? 1} of ${draft.count ?? 1}` : draft.warmup ? 'Log warm-up' : `${holding ? 'Complete hold' : 'Complete set'} ${doneWork.length + 1}`;
+  const canChain = !!doneWork.length && !draft.technique && !editing;
+  /** The tiles of any exercise, for the whole workout at once: its logged sets and what is still asked. */
+  const tilesOf = (i: number) => {
+    const q = plan[i], own = setsOf(session, i), qe = exercise(q.exerciseId), body = loadKind(qe) === 'bodyweight';
+    return deckOf(q, own, i === idx ? draft : (drafts[keyOf(q)] as Draft | undefined) ?? { kg: 0, warmup: false }, { ramp: i === idx ? ramp : [], workKg: 0, snap: (kg) => kg, stepAt: () => 0, skipped }).map((c) => {
+      const x = c.set;
+      return <Tile key={c.id} height={58} width={70} t={{ id: c.id, state: x ? 'done' : 'todo', editing: false, step: c.kind === 'step', tint: x && c.kind === 'set' ? colors.lime : tintOf(c), head: c.tag, rir: null,
+        big: x ? (body && !setKg(x) ? 'BW' : formatWeight(setKg(x), unit)) : c.ask, small: x ? `× ${x.seconds !== undefined ? `${x.seconds}s` : repsText(x)}` : c.rir !== null ? `RIR ${c.rir}` : 'reps',
+        label: `${c.name}${x ? ', done: tap to change it' : ', to do'}`, onPress: x ? () => { setIndex(i); editSet(x, keyOf(q)); setSheet(null); } : undefined }} />;
+    });
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.black, paddingTop: insets.top }}>
-      {/* Header */}
-      <Row style={{ paddingHorizontal: space.lg, paddingVertical: space.sm, justifyContent: 'space-between' }}>
+      <Row style={{ paddingHorizontal: space.lg, paddingVertical: 6, justifyContent: 'space-between' }}>
         <Press onPress={() => router.back()} style={styles.round} hitSlop={8} label="Close the workout"><Icon name="chevron.down" size={18} /></Press>
         {/* Takes only the room between the two buttons, so a long name is cut short and Finish stays on screen. */}
         <View style={{ alignItems: 'center', flex: 1, minWidth: 0, paddingHorizontal: space.sm }}>
           <T v="headline" numberOfLines={1} style={{ textAlign: 'center', alignSelf: 'stretch' }}>{session.name}</T>
           {/* The clock and the weight lifted so far, side by side. */}
           <Row gap={6} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
-            <T v="footnote" color={colors.cyan} style={[type.num, { fontWeight: "600" }]}>{formatClock(elapsed)}</T>
+            <T v="footnote" color={colors.cyan} style={[type.num, { fontWeight: '600' }]}>{formatClock(elapsed)}</T>
             <T v="footnote" color={colors.faint}>·</T>
             <SessionVolume kg={volumeLoad(session.sets)} unit={unit} />
-            {toGo > 0 && <T v="footnote" color={colors.faint}>· ≈ {Math.max(1, Math.round(toGo / 60))} min left</T>}
           </Row>
         </View>
         <Button small kind="lime" title="Finish" style={{ flexShrink: 0 }} onPress={() => router.push('/finish')} />
       </Row>
-
-      {/* Short on time: the plan's optional exercises not started yet can be left out, with the time saved. */}
-      {(() => {
-        const optional = plan.filter((x, i) => x.priority === 'optional' && !setsOf(session, i).length);
-        if (!optional.length) return null;
-        const saves = Math.round(sessionLeft(optional, []) / 60);
-        return (
-          <Press haptic={false} onPress={() => confirmRemove(`Leave out ${optional.length} optional exercise${optional.length === 1 ? '' : 's'}?`, `${optional.map((x) => exercise(x.exerciseId)?.name ?? x.exerciseId).join(', ')}. About ${saves} min less. The plan marks them optional; they are kept in the record as skipped.`, 'Leave out', () => {
-            const at = new Date().toISOString();
-            const keep = plan.filter((x) => !optional.includes(x));
-            s.patchSession(session.id, { plan: keep, skipped: [...(session.skipped ?? []), ...optional.map((x) => ({ id: keyOf(x), at, reason: 'short on time' }))] });
-            setIndex(0);
-          })} style={{ paddingHorizontal: space.lg, paddingBottom: space.xs }}>
-            <T v="footnote" color={colors.cyan}>Short on time? Leave out {optional.length} optional · ≈{saves} min</T>
-          </Press>
-        );
-      })()}
-
-      {/* Progress across the whole session */}
-      <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
-        <View style={styles.progressTrack}>
+      {optional.length > 0 && !short && (
+        <Press haptic={false} onPress={leaveOut} style={{ paddingHorizontal: space.lg, paddingBottom: space.xs }}>
+          <T v="footnote" color={colors.cyan}>Short on time? Leave out {optional.length} optional · ≈{saves} min</T>
+        </Press>
+      )}
+      {/* Progress across the whole session, and the time it should still take. */}
+      <Row gap={space.sm} style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+        <View style={[styles.progressTrack, { flex: 1 }]}>
           <View style={[styles.progressFill, { width: `${Math.min(100, timeShare * 100)}%`, transitionProperty: 'width', transitionDuration: 400 } as any]} />
         </View>
-      </View>
-
-      {/* Exercise strip: tap to open, hold for remove and move, or hold and drag to reorder. */}
-      <ExerciseStrip session={session} index={index}
-        onSelect={(i) => { setIndex(i); setEditing(null); setMoving(null); }}
-        onMove={(from, to) => {
-          const x = useStore.getState().sessions.find((y) => y.id === session.id);
-          if (!x) return;
-          const openNow = plan[idx] ? keyOf(plan[idx]) : undefined;
-          const next = movePlan(x, from, to);
-          // The open exercise stays open wherever it moved (kept in the same update, so the Lock Screen never shows another).
-          s.patchSession(session.id, { ...next, ...(openNow ? { current: openNow } : {}) });
-          const at = next.plan.findIndex((q) => keyOf(q) === openNow);
-          if (at >= 0) setIndex(at);
-        }}
-        onRemove={(i) => {
-          const x = plan[i];
-          const n = setsOf(session, i).length;
-          confirmRemove(`Remove ${exercise(x.exerciseId)?.name ?? x.exerciseId}?`, n ? `Its ${n} logged set${n === 1 ? '' : 's'} today are deleted with it.` : 'It is taken out of this workout only; the plan for other days is not changed.', 'Remove', () => {
-            const y = useStore.getState().sessions.find((z) => z.id === session.id);
-            if (!y) return;
-            const openNow = plan[idx] ? keyOf(plan[idx]) : undefined;
-            const next = dropFromPlan(y, i);
-            const stay = next.plan.findIndex((q) => keyOf(q) === openNow);
-            const open = next.plan[stay >= 0 ? stay : Math.min(i, next.plan.length - 1)];
-            s.patchSession(session.id, { ...next, current: open ? keyOf(open) : undefined, skipped: [...(y.skipped ?? []), { id: keyOf(x), at: new Date().toISOString(), reason: 'removed during the workout' }] });
-            setEditing(null);
-            setMoving(null);
-            const at = next.plan.findIndex((q) => keyOf(q) === openNow);
-            setIndex(at >= 0 ? at : Math.min(i, Math.max(0, next.plan.length - 1)));
-          });
-        }}
-        onAdd={() => router.push({ pathname: '/library', params: { pick: 'session' } })} />
+        {toGo > 0 && <T v="footnote" color={colors.faint} style={[type.num, { fontSize: 12, lineHeight: 14 }]}>≈ {Math.max(1, Math.round(toGo / 60))} min left</T>}
+      </Row>
+      {/* Tap to open, hold for remove and move, or hold and drag to reorder. */}
+      <ExerciseStrip session={session} index={index} onSelect={open} onMove={move} onRemove={remove} onAdd={addExercise} />
 
       {!p || !ex ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md }}>
           <T v="title">Add an exercise</T>
-          <Button title="Browse exercises" icon="plus" onPress={() => router.push({ pathname: '/library', params: { pick: 'session' } })} />
+          <Button title="Browse exercises" icon="plus" onPress={addExercise} />
         </View>
       ) : (
-        <ScrollView ref={scroll} contentContainerStyle={{ padding: space.lg, paddingTop: 0, gap: space.lg, paddingBottom: 280 + insets.bottom }} keyboardShouldPersistTaps="handled">
-          <Animated.View key={key + index} entering={reduced ? undefined : FadeIn.duration(180)} style={{ gap: space.lg }}>
-            {/* A superset, giant set or circuit: its members side by side in order, this round's progress, and
-                the short transition between them and the rest after the round. Tap a member to go to it. */}
-            {p.superset && (() => {
-              const g = session.groups?.find((x) => x.id === p.superset);
-              const members = plan.map((x, i) => ({ x, i })).filter(({ x }) => x.superset === p.superset);
-              if (members.length < 2) return null;
-              const doneOf = (i: number) => straight(setsOf(session, i)).length;
-              const rounds = g?.rounds ?? Math.max(...members.map(({ x }) => x.sets));
-              const round = Math.min(rounds, Math.min(...members.map(({ i }) => doneOf(i))) + 1);
-              const name = g?.type === 'giant' ? 'Giant set' : g?.type === 'circuit' ? 'Circuit' : 'Superset';
-              // The rest the timer runs after the round (planV2.roundRest, as afterSet): the member that
-              // finishes this round is the last one that still has a set in it.
-              const finisher = [...members].reverse().find(({ x }) => x.sets >= round) ?? members[members.length - 1];
-              const afterRound = roundRest(g, plan[finisher.i], round - 1);
-              return (
-                <View style={styles.group}>
-                  {/* Name and round on one line, the rests under it: side by side they ran past the box. */}
-                  <View style={{ gap: 1 }}>
-                    <T v="caption" color={colors.lime} style={{ fontWeight: '700' }}>{name} {groupLabel(plan, p.superset!)} · round {round} of {rounds}</T>
-                    <T v="footnote" color={colors.faint}>{g?.transitionSeconds ? `${g.transitionSeconds} s between · ` : ''}{formatClock(afterRound)} after the round</T>
-                  </View>
-                  <Row gap={4} style={{ alignItems: 'center' }}>
-                    {members.map(({ x, i }, k) => {
-                      const doneRound = doneOf(i) >= round;
-                      const here = i === index;
-                      const tint = here ? colors.cyan : doneRound ? colors.lime : colors.faint;
-                      return (
-                        <Row key={i} gap={4} style={{ flex: 1, alignItems: 'center' }}>
-                          {k > 0 && <Icon name="chevron.right" size={10} color={colors.faint} />}
-                          <Press haptic={false} onPress={() => setIndex(i)} label={`${groupLabel(plan, x.superset!)}${k + 1}: ${exercise(x.exerciseId)?.name ?? x.exerciseId}${doneRound ? ', done this round' : here ? ', now' : ''}`}
-                            style={[styles.member, { borderColor: alpha(tint, here ? 0.9 : 0.3), backgroundColor: alpha(tint, here ? 0.12 : 0.04) }]}>
-                            <Row gap={4} style={{ alignItems: 'center' }}>
-                              <T v="caption" color={tint} style={{ fontWeight: '700', fontSize: 11 }}>{groupLabel(plan, x.superset!)}{k + 1}</T>
-                              {doneRound && <Icon name="checkmark" size={10} color={colors.lime} />}
-                            </Row>
-                            <T v="footnote" color={here ? colors.text : colors.dim} numberOfLines={1}>{exercise(x.exerciseId)?.name ?? x.exerciseId}</T>
-                          </Press>
-                        </Row>
-                      );
-                    })}
-                  </Row>
-                </View>
-              );
-            })()}
-            {/* Exercise hero */}
-            <View>
-              {/* The movement, square as the pictures are, and beside it the body it works. */}
-              <Row gap={space.sm}>
-                <ExerciseImage exercise={ex} style={{ width: hero, height: hero }} />
-                <MusclePanel e={ex} attachment={attach} width={screenW - space.lg * 2 - space.sm - hero} height={hero} />
-              </Row>
-              <Row style={styles.heroBar}>
-                <View style={{ flex: 1 }}>
-                  <T v="title" numberOfLines={2}>{ex.name}{repeated ? <T v="headline" color={colors.faint}>  #{place + 1}</T> : null}</T>
-                  <T v="label" color={colors.dim}>
-                    {planLine(p)}
-                  </T>
-                  {(p.setup || p.notes || startSide) && (
-                    <T v="footnote" color={colors.faint} numberOfLines={3}>{[startSide ? `Start with your ${startSide} side${p.unilateral!.sideRestSeconds ? ` · ${p.unilateral!.sideRestSeconds}s between sides` : ''}` : null, p.setup?.benchAngleDeg !== undefined ? `Bench ${p.setup.benchAngleDeg}°` : null, p.setup?.grip, p.setup?.equipmentProfileId, p.notes].filter(Boolean).join(' · ')}</T>
-                  )}
-                </View>
-                <Press onPress={() => router.push({ pathname: '/prescription', params: { session: session.id, index } })} style={styles.round} hitSlop={4} label="Edit the sets"><Icon name="pencil" size={15} /></Press>
-                <Press onPress={() => router.push({ pathname: '/swap', params: { session: session.id, index } })} style={styles.round} hitSlop={4} label="Swap the exercise"><Icon name="arrow.left.arrow.right" size={15} /></Press>
-                <Press onPress={() => router.push(`/exercise/${ex.id}`)} style={styles.round} hitSlop={4} label="About the exercise"><Icon name="info.circle" size={16} /></Press>
-              </Row>
-            </View>
-
-            {/* Your setup for this exercise (seat, pad, pulley, angle), kept for next time. */}
-            {/* The machine it is done on: its weights set the steps, and only sets on it are compared. */}
-            <Press haptic={false} onPress={() => router.push({ pathname: '/equipment', params: { exercise: p.exerciseId } })} label="Machine or equipment profile" style={{ marginTop: -space.sm }}>
-              <Row gap={space.sm} style={[styles.machine, profile?.unavailable && { borderColor: alpha(colors.amber, 0.5) }]}>
-                <Icon name="gearshape" size={13} color={profile ? (profile.unavailable ? colors.amber : colors.cyan) : colors.faint} />
-                <T v="footnote" color={profile ? colors.text : colors.faint} style={{ flex: 1 }} numberOfLines={1}>
-                  {profile ? `${profile.name}${profile.gym ? ` · ${profile.gym}` : ''}${profile.unavailable ? ' · unavailable: swap or pick another' : ''}` : 'Machine or equipment · set its weights'}
-                </T>
-                {profile && !profile.unavailable && <T v="caption" color={colors.faint} style={{ textTransform: 'none' }}>{Object.entries(profile.settings ?? {}).slice(0, 2).map(([k, v]) => `${k} ${v}`).join(' · ')}</T>}
-                <Icon name="chevron.right" size={11} color={colors.faint} />
-              </Row>
-            </Press>
-
-            <TextInput
-              key={`setup-${p.exerciseId}`}
-              placeholder="Your setup · seat, pad, pulley, angle"
-              placeholderTextColor={colors.faint}
-              defaultValue={s.setups[p.exerciseId] ?? ''}
-              onEndEditing={(e) => s.set({ setups: { ...s.setups, [p.exerciseId]: e.nativeEvent.text.trim() } })}
-              style={styles.setupNote}
-            />
-
-            {/* A coach rule from the plan: take it or leave it; either way it is kept with the session. */}
-            {advice2 && (advice2.exerciseId === p.exerciseId || advice2.exerciseId === key) && (
-              <Card style={{ gap: space.sm, borderColor: alpha(colors.cyan, 0.4) }}>
-                <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{advice2.source === 'app' ? 'App suggestion' : `Rule from your plan · ${advice2.rule}`}</T>
-                <Row gap={space.sm}><Icon name="lightbulb" size={15} color={colors.cyan} /><T v="headline" style={{ flex: 1 }}>{advice2.text}</T></Row>
-                <T v="footnote" color={colors.dim}>Because {advice2.why}.</T>
+        <>
+          <SetTiles key={key} tiles={tiles} height={short ? 60 : 72} onAdd={addSet} onAll={() => setSheet('overview')} at={(x) => { tileX.current = x; }} />
+          <View style={{ flex: 1, minHeight: 200, paddingHorizontal: space.lg, paddingTop: 8, paddingBottom: 12 }}>
+            <DeckCard key={key + index} view={view} quiet={!!editing} logged={pulse} flyTo={() => tileX.current - space.lg} turned={turned} onTurn={setTurned}
+              finished={{ name: `${ex.name}${repeated ? ` #${place + 1}` : ''}`, text: `All ${doneWork.length} sets logged. Tap one above to change it.` }}
+              behind={cards.filter((c) => c.state === 'todo').map(tintOf)} onLog={view && !pad && !sheet ? complete : undefined} onMore={() => setSheet('options')}
+              back={<CardBack e={ex} attachment={attach} name={`${ex.name}${repeated ? ` #${place + 1}` : ''}`} plan={planLine(p)} width={screenW - space.lg * 2} onTurn={() => setTurned(false)}
+                actions={[{ icon: 'pencil', label: 'Edit the sets', onPress: goSets }, { icon: 'arrow.left.arrow.right', label: 'Swap the exercise', onPress: () => goSwap(idx) }, { icon: 'info.circle', label: 'About the exercise', onPress: () => router.push(`/exercise/${ex.id}`) }]}
+                last={last && { date: shortDate(last.date), rows: lastRows(last.sets).map(({ x, tag, tone }) => ({ id: x.id, tag, tint: tone, text: `${doneText(x)}${x.variant ? ` · ${x.variant}` : ''}`, rir: x.rir, now: then?.set.id === x.id })) }}
+                lines={[...(startWith ? [startWith] : []), ...(mySetup ? [`Your setup: ${mySetup}`] : []), ...(setup.length ? [setup.join(' · ')] : [])]} />} />
+            {/* A coach rule from the plan, or the app's own: take it or leave it; either way it is kept with the session. */}
+            {coach && (
+              <Animated.View entering={reduced ? undefined : FadeInDown.duration(260)} style={styles.coach}>
+                <T v="footnote" color={colors.dim}>{coach.source === 'app' ? 'App suggestion' : `Rule from your plan · ${coach.rule}`}</T>
+                <Row gap={space.sm}><Icon name="lightbulb" size={15} color={colors.cyan} /><T v="headline" style={{ flex: 1 }}>{coach.text}</T></Row>
+                <T v="footnote" color={colors.dim}>Because {coach.why}.</T>
                 {/* Exactly what changes if you take it. */}
-                <T v="footnote" color={colors.text}>
-                  {advice2.action === 'skipOptionalExtensions'
-                    ? `Skips on ${ex.name}: ${Array.from({ length: Math.max(0, p.sets - doneWork.length) }, (_, k) => chainAt(p, doneWork.length + k).filter((x) => x.optional).map((x) => `${STEP_LABEL[x.kind].one} on set ${doneWork.length + k + 1}`)).flat().filter((x, i, a) => a.indexOf(x) === i).join(', ') || 'nothing optional is left'}. Required steps stay; other exercises are not touched.`
-                    : advice2.action === 'addRestSeconds'
-                      ? `Adds ${advice2.amount} s to ${draft.technique ? 'the normal rest after this chain (never to its pause)' : 'this rest only'}.`
-                      : `Next set: ${formatWeight(draft.kg, unit)} → ${formatWeight(snap(draft.kg * (1 + (advice2.amount ?? 0) / 100)), unit)} ${unit}, this exercise only.`}
-                </T>
+                <T v="footnote" color={colors.text}>{coachChange}</T>
                 <Row gap={space.sm}>
-                  <Button small kind="secondary" title="Not now" style={{ flex: 1 }} onPress={() => { answer(advice2, false); }} />
-                  <Button small kind="primary" title="Do it" style={{ flex: 1 }} onPress={() => { answer(advice2, true); }} />
+                  <Button small kind="secondary" title="Not now" style={{ flex: 1 }} onPress={() => answer(coach, false)} />
+                  <Button small kind="primary" title="Do it" style={{ flex: 1 }} onPress={() => answer(coach, true)} />
                 </Row>
-              </Card>
+              </Animated.View>
             )}
-
-            {/* One suggestion: live from the latest rated set when there is one, else the double-progression rule. */}
-            {aim ? (() => {
-              const current = draft.warmup ? workingKg : draft.kg;
-              const rirText = aim.from.rir! >= 5 ? '5+' : String(aim.from.rir);
-              const source = aim.when === 'last' ? 'last time' : aim.from.warmup ? 'warm-up, just now' : 'just now';
-              return (
-                <Press onPress={() => setDraft(draft.warmup ? { workKg: aim.kg } : { kg: aim.kg })} haptic={aim.kg !== current} label="Use the suggested weight">
-                  <Row gap={space.sm} style={{ padding: space.md, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.08), borderWidth: 0.5, borderColor: alpha(colors.cyan, 0.3) }}>
-                    <Icon name={aim.kg > current ? 'arrow.up.right' : aim.kg < current ? 'arrow.down.right' : 'scope'} size={16} color={aim.kg > current ? colors.lime : colors.cyan} />
-                    <View style={{ flex: 1 }}>
-                      <T v="headline">{draft.warmup ? 'Working sets: ' : ''}{formatWeight(aim.kg, unit)} {unit}{draft.implements === 2 && (kind === 'dumbbell' || kind === 'kettlebell') ? ' each' : ''} <T v="footnote" color={colors.dim}>for {aim.reps} reps at RIR {rirNext}</T></T>
-                      <T v="footnote" color={colors.faint}>From your {formatWeight(aim.from.loadKg, unit)} × {aim.from.reps} at RIR {rirText} · {source}</T>
-                    </View>
-                    {aim.kg !== current ? <T v="footnote" color={colors.cyan}>Use</T> : <Icon name="checkmark" size={14} color={colors.lime} />}
-                  </Row>
-                </Press>
-              );
-            })() : advice && (
-              <Row gap={space.sm}>
-                <Icon name={advice.kind === 'increase' ? 'arrow.up.right' : advice.kind === 'confirm' ? 'questionmark.circle' : 'wand.and.stars'} size={15} color={advice.kind === 'increase' ? colors.lime : advice.kind === 'confirm' ? colors.amber : colors.cyan} />
-                <View style={{ flex: 1 }}>
-                  <T v="label" color={colors.dim}>{advice.title}</T>
-                  {/* Why this weight: last time's sets, reps and RIR, and the rule applied. */}
-                  <T v="footnote" color={colors.faint}>{advice.basis}</T>
-                </View>
-                {/* A step bigger than the cap is only taken when you choose it. */}
-                {advice.kind === 'confirm' && advice.nextKg !== null && draft.kg !== advice.nextKg && (
-                  <Button small kind="secondary" title={`Use ${formatWeight(advice.nextKg, unit)}`} onPress={() => setDraft(draft.warmup ? { workKg: advice.nextKg! } : { kg: advice.nextKg! })} />
-                )}
-              </Row>
+          </View>
+          {view ? wheels : (
+            // Every set is logged: one more, or a chain on the last one.
+            <Row gap={8} style={{ paddingHorizontal: space.lg, height: wheelH }}>
+              <Extra icon="plus" title="Set" label="One more set" onPress={addSet} />
+              {canChain && kind !== 'bodyweight' && <Extra icon="arrow.down.right" title={STEP_LABEL.drop.name} onPress={() => startDrop('drop')} />}
+              {canChain && <Extra icon="pause.circle" title={STEP_LABEL.restPause.name} onPress={() => startDrop('restPause')} />}
+              <Extra icon="chart.bar.fill" title="Numbers" onPress={() => setSheet('numbers')} />
+            </Row>
+          )}
+          <Row gap={8} style={{ paddingHorizontal: space.lg, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12) }}>
+            {editing ? (
+              <>
+                <Square icon="trash" label="Delete this set" tint={colors.red} onPress={deleteEdited} />
+                <Button kind="secondary" title="Cancel" onPress={() => setEdit(null)} />
+              </>
+            ) : (
+              <>
+                {view && <Square icon="keyboard" label="Type the numbers" onPress={() => setPad('kg')} />}
+                {holding && view ? <Button kind={draft.holdFrom ? 'lime' : 'secondary'} icon={draft.holdFrom ? 'stop.fill' : 'play.fill'} title={draft.holdFrom ? 'Stop' : 'Start hold'} onPress={toggleHold} />
+                  : resting && <Button kind="secondary" title="Skip rest" onPress={() => s.stopRest()} />}
+              </>
             )}
+            {view || editing ? <Button style={{ flex: 1, paddingHorizontal: 8 }} title={title} icon={view && !editing && (holding || resting) ? undefined : 'checkmark'} onPress={complete} />
+              : <Button style={{ flex: 1 }} kind="secondary" title={nextUp >= 0 ? 'Next exercise' : 'Finish the workout'} icon={nextUp >= 0 ? 'chevron.right' : 'checkmark'} onPress={() => (nextUp >= 0 ? open(nextUp) : router.push('/finish'))} />}
+          </Row>
+          {holding && view && resting && !editing && <Press onPress={() => s.stopRest()} style={{ alignSelf: 'center', paddingBottom: space.sm }}><T v="label" color={colors.cyan}>Skip rest</T></Press>}
 
-            {/* Sets */}
-            <Card style={{ padding: 0, gap: 0 }}>
-              <Row style={styles.setHead}>
-                <T v="caption" color={colors.faint} style={{ width: 28 }}>Set</T>
-                <T v="caption" color={colors.faint} style={{ flex: 1 }}>Previous</T>
-                <T v="caption" color={colors.faint} style={{ width: 92, textAlign: 'right' }}>{unit} × reps</T>
-                <T v="caption" color={colors.faint} style={{ width: 40, textAlign: 'right' }}>RIR</T>
-                <View style={{ width: 34 }} />
-              </Row>
-              {warmups.map((w, wi) => (
-                <Press key={w.id} onPress={() => editSet(w)} haptic={false}>
-                  <Row style={[styles.setRow, editing === w.id && styles.setEditing]}>
-                    <T v="label" color={colors.amber} style={{ width: 28, fontWeight: '700' }}>W{wi + 1}</T>
-                    <T v="label" color={colors.faint} style={{ flex: 1 }}>Warm-up</T>
-                    <T v="headline" style={[type.num, { width: 92, textAlign: 'right' }]}>{w.implements === 2 ? '2×' : ''}{weightText(w)} × {repsText(w)}</T>
-                    <T v="label" color={colors.dim} style={[type.num, { width: 40, textAlign: 'right' }]}>{w.rir === null ? '' : w.rir >= 5 ? '5+' : w.rir}</T>
-                    <Press onPress={() => s.deleteSet(session.id, w.id)} style={{ width: 34, alignItems: 'flex-end' }}><Icon name="xmark" size={12} color={colors.faint} /></Press>
-                  </Row>
-                </Press>
+          {pad && view && (
+            <NumberPad title={editing ? view.chip : resting ? `Next: ${card!.name}` : card!.name} sub={view.name} fields={fields} start={pad} rir={shown.rir} unknown={!!shown.rirUnknown} tint={tint} action={title}
+              onSet={typed} onStep={stepBy} onRir={(rir, unknown) => change({ rir, rirUnknown: unknown || undefined })} onDone={() => { setPad(null); complete(); }} onClose={() => setPad(null)} />
+          )}
+          {sheet === 'options' && (
+            <Sheet title={ex.name} sub={planLine(p)} onClose={() => setSheet(null)}>
+              <Group title={editing ? 'The set you are changing' : 'This set'}>
+                <Option icon="keyboard" title="Type the numbers" onPress={() => { setSheet(null); setPad('kg'); }} />
+                {canChain && kind !== 'bodyweight' && <Option icon="arrow.down.right" title={STEP_LABEL.drop.name} value={`after set ${doneWork.length}`} onPress={() => { startDrop('drop'); setSheet(null); }} />}
+                {canChain && <Option icon="pause.circle" title={STEP_LABEL.restPause.name} value={`after set ${doneWork.length}`} onPress={() => { startDrop('restPause'); setSheet(null); }} />}
+                {!!draft.technique && !editing && <Option icon="forward.end" title="Skip this step" onPress={() => { skipStep(); setSheet(null); }} />}
+                {!!draft.technique && !editing && <Option icon="xmark" title="End the chain here" onPress={() => { endChain(draft, true); setSheet(null); }} />}
+                {!draft.technique && <Option icon="flame.fill" tint={colors.amber} title={shown.warmup ? 'Make it a working set' : 'Make it a warm-up set'} onPress={() => {
+                  if (editing) change(shown.warmup ? { warmup: false, rir: null, rirUnknown: undefined } : { warmup: true });
+                  else setDraft(draft.warmup ? toWorking() : { warmup: true, workKg: draft.kg, kg: ramp[warmLogged]?.kg ?? snap(draft.kg * 0.5), reps: ramp[warmLogged]?.reps ?? 8 });
+                  setSheet(null);
+                }} />}
+                {paired && <Option icon="dumbbell.fill" title={kind === 'dumbbell' ? 'Dumbbells' : 'Kettlebells'} right={<Segmented<1 | 2> value={shown.implements} options={[{ value: 1, label: 'One' }, { value: 2, label: 'Two' }]} onChange={(n) => change({ implements: n })} />} />}
+                {oneSide && !holding && <Option icon="arrow.left.arrow.right" title="Sides" right={<Segmented<'same' | 'own'> value={split ? 'own' : 'same'} options={[{ value: 'same', label: 'Same weight' }, { value: 'own', label: 'Each its own' }]} onChange={(v) => change(v === 'own' ? { kgR: shown.kg, side: 'r' } : { kgR: undefined, side: undefined })} />} />}
+                {!!p.unilateral?.sideRestSeconds && <Option icon="timer" title="Rest between sides" value={`${p.unilateral.sideRestSeconds}s`} onPress={() => { s.startRest(p.unilateral!.sideRestSeconds, p.exerciseId, session.id); setSheet(null); }} />}
+                {!!editing && plan.length > 1 && <Option icon="arrow.turn.down.right" title="Move this set to another exercise" onPress={() => setSheet('move')} />}
+                {!!editing && <Option icon="trash" tint={colors.red} title="Delete this set" onPress={deleteEdited} />}
+              </Group>
+              <Group title="This exercise">
+                <Option icon="plus" title="Add a set" value={`${p.sets} now`} onPress={addSet} />
+                {p.sets > 1 && p.sets > doneWork.length && <Option icon="minus" title="Remove a set" onPress={() => s.patchPlan(session.id, idx, { sets: p.sets - 1 })} />}
+                <Option icon="pencil" title="Edit the sets" value="reps, RIR, rests, steps" onPress={goSets} />
+                <Option icon="arrow.left.arrow.right" title="Swap the exercise" onPress={() => goSwap(idx)} />
+                <Option icon="gearshape" tint={profile?.unavailable ? colors.amber : colors.cyan} title="Machine or equipment" value={profile ? `${profile.name}${profile.unavailable ? ' · unavailable' : ''}` : 'set its weights'} onPress={goMachine} />
+                {attach && <Option icon="slider.horizontal.3" title="Handle" value={attachment(attach)?.name} onPress={() => setSheet('handle')} />}
+                {kind === 'barbell' && bar && <Option icon="slider.horizontal.3" title="The bar" value={bar.fixed ? 'fixed barbell' : `${formatWeight(bar.kg, unit)} ${unit}`} label="Change the bar" onPress={() => setSheet('bar')} />}
+                <Option icon="doc.on.clipboard" title="Setup and notes" value={mySetup || 'seat, pad, pulley, angle'} onPress={() => setSheet('setup')} />
+                {!editing && (aim || advice) && <Option icon="scope" title="Why this weight" onPress={() => setSheet('why')} />}
+                <Option icon="chart.bar.fill" title="Numbers" value="e1RM, volume, fatigue" onPress={() => setSheet('numbers')} />
+                <Option icon="info.circle" title="How it is done" onPress={() => { setSheet(null); router.push(`/exercise/${ex.id}`); }} />
+                {done.length > 0 && plan.length > 1 && !editing && <Option icon="arrow.turn.down.right" title="Move its sets to another exercise" onPress={() => setSheet('move')} />}
+                <Option icon="trash" tint={colors.red} title="Remove from this workout" onPress={() => { setSheet(null); remove(idx); }} />
+              </Group>
+              <Group title="The whole workout">
+                <Option icon="list.bullet" title="All exercises and sets" onPress={() => setSheet('overview')} />
+                <Option icon="plus" title="Add an exercise" onPress={addExercise} />
+                <Option icon="lightbulb" title="Tips today" value={String((session.adjustments ?? []).length + (coach ? 1 : 0))} onPress={() => setSheet('tips')} />
+                <Option icon="timer" title="Start a rest" value={formatClock(targetAt(p, Math.min(doneWork.length, p.sets - 1)).restSeconds)} onPress={() => { s.startRest(targetAt(p, Math.min(doneWork.length, p.sets - 1)).restSeconds, p.exerciseId, session.id); setSheet(null); }} />
+                {optional.length > 0 && <Option icon="clock" title="Short on time" value={`leave out ${optional.length} optional · ≈${saves} min`} onPress={leaveOut} />}
+                <Option icon="scalemass.fill" title="Units" right={<Segmented<'kg' | 'lb'> value={unit} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} onChange={(to) => {
+                  // The same weight, at the nearest one the equipment has in the other unit.
+                  if (to !== unit) { change(setWeight(loadRounding(kind, to, machine, bar && !bar.fixed ? bar.kg : undefined).unitSwitch(kgOn))); s.setProfile({ unit: to }); }
+                }} />} />
+              </Group>
+            </Sheet>
+          )}
+          {sheet === 'overview' && (
+            <Sheet title="This workout" sub={`${session.sets.filter((x) => !x.warmup && !x.technique).length} of ${plan.reduce((n, x) => n + x.sets, 0)} sets logged · hold an exercise to move it`} scroll={false} onClose={() => setSheet(null)}>
+              <Overview session={session} index={idx} tiles={tilesOf} onSelect={(i) => { open(i); setSheet(null); }} onMove={move} onRemove={remove} onAdd={addExercise}
+                onMenu={(i) => menu([
+                  { label: 'Swap', go: () => goSwap(i) },
+                  ...(i > 0 ? [{ label: 'Move earlier', go: () => move(i, i - 1) }] : []), ...(i < plan.length - 1 ? [{ label: 'Move later', go: () => move(i, i + 1) }] : []),
+                  { label: 'Remove from this workout', go: () => remove(i) },
+                ])} />
+            </Sheet>
+          )}
+          {sheet === 'handle' && attach && <Sheet title="Handle" sub="Weights are compared only on the same handle" onClose={() => setSheet(null)}><AttachmentPicker value={attach} onChange={(id) => change({ attachment: id })} /></Sheet>}
+          {sheet === 'numbers' && <Sheet title="Numbers" sub={ex.name} onClose={() => setSheet(null)}><Numbers sets={doneWork} draft={shown} unit={unit} body={bodyKg(ex, weighed)} bodyweight={!!share} holding={holding} /></Sheet>}
+          {sheet === 'bar' && bar && (
+            <Sheet title="The bar" sub={ex.equipment === 'smith' ? 'Every Smith machine exercise uses it' : ex.name} onClose={() => setSheet(null)}>
+              {ex.equipment !== 'smith' && <Segmented options={[{ value: 'fixed', label: 'Fixed barbell' }, { value: 'plates', label: 'Bar and plates' }]} value={bar.fixed ? 'fixed' : 'plates'} onChange={(v) => s.set({ bars: { ...s.bars, [barKey(ex)]: { ...bar, fixed: v === 'fixed' } } })} />}
+              {!bar.fixed && <Stepper label={`Bar weight, ${unit}`} value={Math.round(toDisplay(bar.kg, unit) * 10) / 10} onChange={(v) => s.set({ bars: { ...s.bars, [barKey(ex)]: { ...bar, kg: toKg(v, unit) } } })} min={0} max={unit === 'kg' ? 40 : 90} step={unit === 'kg' ? 0.5 : 1} />}
+            </Sheet>
+          )}
+          {sheet === 'setup' && (
+            <Sheet title="Setup and notes" sub={ex.name} onClose={() => setSheet(null)}>
+              <TextInput key={`setup-${p.exerciseId}`} placeholder="Your setup · seat, pad, pulley, angle" placeholderTextColor={colors.faint} defaultValue={mySetup}
+                onEndEditing={(e) => s.set({ setups: { ...s.setups, [p.exerciseId]: e.nativeEvent.text.trim() } })} style={styles.input} />
+              {setup.length > 0 && <T v="footnote" color={colors.dim}>From your plan: {setup.join(' · ')}</T>}
+              <TextInput placeholder="Notes" placeholderTextColor={colors.faint} defaultValue={session.notes} onEndEditing={(e) => s.patchSession(session.id, { notes: e.nativeEvent.text })} multiline style={[styles.input, { minHeight: 90 }]} />
+              <T v="footnote" color={colors.faint}>The setup is kept for this exercise next time; the notes belong to this workout.</T>
+            </Sheet>
+          )}
+          {sheet === 'why' && (
+            <Sheet title="Why this weight" sub={ex.name} onClose={() => setSheet(null)}
+              footer={tip?.use ? <Button title={`Use ${formatWeight(aim?.kg ?? advice?.nextKg ?? 0, unit)} ${unit}`} onPress={() => { tip.onUse(); setSheet(null); }} /> : undefined}>
+              {aim ? <>
+                <T v="title">{formatWeight(aim.kg, unit)} {unit}{draft.implements === 2 && paired ? ' each' : ''} for {aim.reps} reps at RIR {rirNext}</T>
+                <T v="label" color={colors.dim}>From your {formatWeight(aim.from.loadKg, unit)} × {aim.from.reps} at RIR {rirText(aim.from.rir)} · {aim.when === 'last' ? 'last time' : aim.from.warmup ? 'warm-up, just now' : 'just now'}</T>
+              </> : advice ? <><T v="title">{advice.title}</T><T v="label" color={colors.dim}>{advice.basis}</T></> : <T v="label" color={colors.dim}>No suggestion for this set.</T>}
+            </Sheet>
+          )}
+          {sheet === 'tips' && (
+            <Sheet title="Tips today" onClose={() => setSheet(null)}>
+              {coach && <T v="label" color={colors.cyan}>Waiting on the card: {coach.text}</T>}
+              {(session.adjustments ?? []).map((x, i) => (
+                <Row key={i} gap={space.md} style={{ alignItems: 'flex-start' }}>
+                  <Icon name={x.accepted ? 'checkmark.circle.fill' : 'xmark.circle.fill'} size={18} color={x.accepted ? colors.lime : colors.faint} />
+                  <View style={{ flex: 1 }}><T v="label">{x.text}</T><T v="footnote" color={colors.dim}>{exercise(x.exerciseId)?.name ?? x.exerciseId} · {x.accepted ? 'done' : 'not now'}</T></View>
+                </Row>
               ))}
-              {ramp.slice(warmLogged).map((w, k) => {
-                const on = k === 0 && draft.warmup;
-                return (
-                  <Press key={`pw${warmLogged + k}`} haptic={false} onPress={() => setDraft({ warmup: true, workKg: draft.warmup ? draft.workKg : draft.kg, kg: w.kg, reps: w.reps })}>
-                    <Row style={[styles.setRow, on && { backgroundColor: alpha(colors.amber, 0.08) }]}>
-                      <T v="label" color={colors.amber} style={{ width: 28, fontWeight: '700' }}>W{warmLogged + k + 1}</T>
-                      <T v="label" color={colors.faint} style={{ flex: 1 }}>Warm-up · {Math.round(w.share * 100)}%</T>
-                      <T v="headline" color={on ? colors.text : colors.faint} style={[type.num, { width: 92, textAlign: 'right' }]}>{formatWeight(w.kg, unit)} × {w.reps}</T>
-                      <View style={{ width: 40 }} />
-                      <View style={{ width: 34, alignItems: 'flex-end' }}>
-                        <View style={[styles.check, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: on ? colors.amber : colors.hairlineStrong }]} />
-                      </View>
-                    </Row>
-                  </Press>
-                );
-              })}
-              {rows.map((set, i) => {
-                const pv = prev[i];
-                const next = !set && i === doneWork.length && !draft.warmup;
-                // Plan v2 sets each have their own target: shown above the set when they differ.
-                const t = p.setPlan?.[i];
-                const varied = !!p.setPlan && p.setPlan.some((x) => x.kind !== 'working' || x.minReps !== p.setPlan![0].minReps || x.maxReps !== p.setPlan![0].maxReps || x.rir !== p.setPlan![0].rir || x.load.mode === 'relative' || !!x.extensions?.length || !!x.tempo || !!x.hold || !!x.rom);
-                const rowKg = !set && !next && t && t.load.mode !== 'auto' ? plannedLoad(p, i, doneWork, null).kg : null;
-                return (
-                  <Animated.View key={set?.id ?? `p${i}`} layout={reduced ? undefined : LinearTransition.duration(200)}>
-                    {varied && t && (
-                      <T v="caption" color={next ? colors.cyan : colors.faint} style={{ paddingLeft: space.lg, paddingTop: 6, textTransform: 'none', letterSpacing: 0 }}>
-                        {t.kind === 'topSet' ? 'Top set' : t.kind === 'backOff' ? `Back-off ${p.setPlan!.slice(0, i + 1).filter((x) => x.kind === 'backOff').length}` : `Set ${i + 1}`} · {t.hold ? `hold ${t.hold.minSeconds === t.hold.maxSeconds ? t.hold.minSeconds : `${t.hold.minSeconds}–${t.hold.maxSeconds}`} s` : `${t.minReps === t.maxReps ? t.minReps : `${t.minReps}–${t.maxReps}`} reps`} · target RIR {t.rir}{t.tempo ? ` · tempo ${t.tempo}` : ''}{t.rom ? ' · lengthened partials' : ''}{t.load.mode === 'relative' ? (() => { const j = p.setPlan!.findIndex((x) => x.id === (t.load as { ref: string }).ref); return ` · ${t.load.percent}% of ${p.setPlan![j]?.kind === 'topSet' ? 'the top set' : `set ${j + 1}`}${doneWork[j] ? '' : ' (provisional)'}`; })() : ''}
-                      </T>
-                    )}
-                    <Press onPress={() => set && editSet(set)} haptic={false} disabled={!set}
-                      label={`Set ${i + 1}${t ? `, ${t.kind === 'topSet' ? 'top set' : t.kind === 'backOff' ? 'back-off' : 'working'}` : ''}${set ? `, done: ${weightText(set)} ${unit} × ${set.seconds !== undefined ? `${set.seconds} seconds` : `${set.reps} reps`}, RIR ${set.rir ?? (set.rirUnknown ? 'not assessed' : 'not rated')}` : next ? ', next' : ', to do'}`}>
-                      <Row style={[styles.setRow, next && styles.setNext, editing === set?.id && styles.setEditing]}>
-                        {/* TOP and BO1, BO2 for top and back-off sets; the set's number otherwise. */}
-                        <T v="label" color={t?.kind === 'topSet' ? colors.lime : next ? colors.cyan : colors.dim} style={{ width: 36, fontWeight: '700' }} numberOfLines={1}>{t?.kind === 'topSet' ? 'TOP' : t?.kind === 'backOff' ? `BO${p.setPlan!.slice(0, i + 1).filter((x) => x.kind === 'backOff').length}` : i + 1}</T>
-                        <T v="label" color={colors.faint} style={[type.num, { flex: 1 }]}>{pv ? `${weightText(pv)}×${repsText(pv)}` : '—'}</T>
-                        <T v="headline" color={set ? colors.text : colors.faint} style={[type.num, { width: 92, textAlign: 'right' }]}>
-                          {set ? `${set.implements === 2 ? '2×' : ''}${weightText(set)} × ${set.seconds !== undefined ? `${set.seconds}s` : repsText(set)}` : `${draft.implements === 2 && (kind === 'dumbbell' || kind === 'kettlebell') ? '2×' : ''}${kgText((rowKg !== null ? snap(rowKg) : workingKg) + bodyNow)}${next && split ? `|${kgText(right.kg + bodyNow)}` : ''} × ${t?.hold ? `${next ? draft.seconds ?? t.hold.minSeconds : t.hold.minSeconds}s` : next ? (oneSide ? `${left.reps}|${right.reps}` : draft.reps) : pv ? repsText(pv) : p.maxReps}`}
-                        </T>
-                        <T v="label" color={colors.dim} style={[type.num, { width: 40, textAlign: 'right' }]}>{set ? set.rir ?? (set.rirUnknown ? '?' : '—') : ''}</T>
-                        <View style={{ width: 34, alignItems: 'flex-end' }}>
-                          {set ? (
-                            <Animated.View entering={reduced ? undefined : ZoomIn.duration(220)} style={styles.check}><Icon name="checkmark" size={12} color={colors.black} /></Animated.View>
-                          ) : (
-                            <View style={[styles.check, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: next ? colors.cyan : colors.hairlineStrong }]} />
-                          )}
-                        </View>
-                      </Row>
-                    </Press>
-                    {/* The chain after this set: each drop lighter, each mini-set after a short pause. */}
-                    {set && (chains[set.id] ?? []).map((c, k) => (
-                      <Press key={c.id} onPress={() => editSet(c)} haptic={false}>
-                        <Row style={[styles.setRow, styles.chainRow, editing === c.id && styles.setEditing, { paddingLeft: space.md + 10 * (k + 1) }]}>
-                          <Icon name="arrow.turn.down.right" size={12} color={colors.amber} />
-                          <T v="label" color={colors.dim} style={{ flex: 1 }} numberOfLines={1}>{stepRowName(c.technique, k + 1)}{c.variant ? ` · ${c.variant}` : ''}</T>
-                          <T v="headline" style={[type.num, { width: 92, textAlign: 'right' }]}>{c.implements === 2 ? '2×' : ''}{weightText(c)} × {repsText(c)}</T>
-                          <T v="label" color={colors.dim} style={[type.num, { width: 40, textAlign: 'right' }]}>{c.rir ?? '—'}</T>
-                          <Press onPress={() => s.deleteSet(session.id, c.id)} style={{ width: 34, alignItems: 'flex-end' }}><Icon name="xmark" size={12} color={colors.faint} /></Press>
-                        </Row>
-                      </Press>
-                    ))}
-                    {/* The steps still to come on this set, as connected cards: visible from the start, locked until
-                        the set is done, then the next one is live. Weights follow the set (provisional until it is done). */}
-                    {(() => {
-                      const plan = chainAt(p, i);
-                      if (!plan.length) return null; // shown during warm-ups too: what the set holds is clear before it starts
-                      const logged = set ? chains[set.id]?.length ?? 0 : 0;
-                      const live = !!set && set.id === lastStraight?.id && !!draft.technique && !editing && (draft.chainOf ?? i) === i;
-                      const from = live ? (draft.step ?? 1) - 1 : logged;
-                      // Skipped steps of this set (a skip, a stop rule) are not shown as still to come.
-                      const skippedIds = new Set((session.skipped ?? []).map((x) => x.id));
-                      const left = plan.slice(from).filter((e, k) => !(k > 0 || !live ? skippedIds.has(e.id) : false));
-                      if (!left.length || (set && !live && set.id !== lastStraight?.id)) return null;
-                      if (set && !live && logged >= plan.length) return null;
-                      // The weight each step starts from: the set's (done, else as it stands), then step by step.
-                      let w = live ? draft.kg : set ? (chains[set.id]?.slice(-1)[0]?.loadKg ?? set.loadKg) : rowKg !== null ? snap(rowKg) : next ? draft.kg : workingKg;
-                      const lastDone = done[done.length - 1]?.loadKg ?? Infinity;
-                      const w0 = w;
-                      const cards: { e: (typeof plan)[number]; kg: number; n: number; state: 'live' | 'locked' | 'next' }[] = [];
-                      left.forEach((e, k) => {
-                        if (!(live && k === 0)) w = stepWeight(w, e, snap, stepAt(w)) ?? w;
-                        cards.push({ e, kg: w, n: from + k + 1, state: live && k === 0 ? 'live' : set ? 'next' : 'locked' });
-                      });
-                      // A written series (myo-reps, cluster bouts) shows as one card with its count.
-                      const shown = cards.filter((c, k) => !c.e.series || k === 0 || cards[k - 1].e.series?.id !== c.e.series.id);
-                      // The chain, read at a glance: a map of the whole set (the set, each step, the rest after),
-                      // then one slim card per step still to do: its badge, its weight with a bar against the
-                      // set's weight (a drop reads as a staircase), and three stat tiles: reps, RIR, pause.
-                      const setKgNow = set ? set.loadKg : w0;
-                      const nothingLighter = cards[0]?.state === 'live' && cards[0].e.kind === 'drop' && lastDone <= draft.kg;
-                      const tintOf = (state: 'live' | 'locked' | 'next') => (state === 'live' ? colors.cyan : state === 'next' ? colors.amber : colors.steel);
-                      const nodes = plan.filter((e, k) => !e.series || k === 0 || plan[k - 1].series?.id !== e.series.id);
-                      return (
-                        <View style={styles.chainWrap}>
-                          <View style={styles.chainMap} accessible accessibilityLabel={`Set ${i + 1}, then ${nodes.map((e) => STEP_LABEL[e.kind].name).join(', ')}, then ${formatClock(targetAt(p, i).restSeconds)} rest`}>
-                            <View style={[styles.mapDot, { backgroundColor: set ? colors.lime : 'transparent', borderColor: set ? colors.lime : colors.hairlineStrong }]}>
-                              <T v="caption" color={set ? colors.black : colors.dim} style={styles.mapText}>{i + 1}</T>
-                            </View>
-                            {nodes.map((e) => {
-                              const k = plan.indexOf(e);
-                              // A written series (myo-reps, cluster bouts) is one dot over all its mini-sets.
-                              const end = e.series ? k + plan.filter((x) => x.series?.id === e.series!.id).length - 1 : k;
-                              const doneStep = end < from;
-                              const now = live && from >= k && from <= end;
-                              const c = now ? colors.cyan : doneStep ? colors.lime : set ? colors.amber : colors.steel;
-                              return (
-                                <Row key={e.id} style={{ alignItems: 'center', flex: 1 }}>
-                                  <View style={[styles.mapLine, { backgroundColor: doneStep || now ? c : set ? alpha(colors.amber, 0.5) : colors.hairlineStrong }]} />
-                                  <View style={[styles.mapDot, { borderColor: c, backgroundColor: doneStep ? c : now ? alpha(c, 0.25) : 'transparent' }, e.optional && !doneStep && styles.dashed]}>
-                                    <T v="caption" color={doneStep ? colors.black : c} style={styles.mapText}>{STEP_LABEL[e.kind].short}{k + 1}{end > k ? `–${end + 1}` : ''}</T>
-                                  </View>
-                                </Row>
-                              );
-                            })}
-                            <View style={[styles.mapLine, { backgroundColor: colors.hairlineStrong }]} />
-                            <Row gap={3} style={styles.mapRest}>
-                              <Icon name="timer" size={11} color={colors.dim} />
-                              <T v="caption" color={colors.dim} style={[styles.mapText, type.num]}>{formatClock(targetAt(p, i).restSeconds)}</T>
-                            </Row>
-                          </View>
-                          {shown.map((c) => {
-                            const e = c.e;
-                            const count = e.series ? cards.filter((x) => x.e.series?.id === e.series!.id).length : 1;
-                            const tint = tintOf(c.state);
-                            const pct = setKgNow > 0 ? Math.max(8, Math.min(100, Math.round((c.kg / setKgNow) * 100))) : 100;
-                            const change = e.loadPercent !== undefined && e.loadPercent < 100 ? `−${100 - e.loadPercent}%` : 'same';
-                            return (
-                              <View key={e.id} style={{ flexDirection: 'row', alignItems: 'stretch' }} accessible accessibilityLabel={`${STEP_LABEL[e.kind].name}${count > 1 ? ` times ${count}` : ''}: ${formatWeight(c.kg, unit)} ${unit}, up to ${e.maxReps} reps, RIR ${e.rir}, ${e.restBeforeSeconds ? `${e.restBeforeSeconds} seconds pause before` : 'no rest before'}${e.optional ? ', optional' : ''}${c.state === 'locked' ? ', after the set' : c.state === 'live' ? ', now' : ''}`}>
-                                <View style={[styles.connector, { borderColor: alpha(tint, 0.6) }]} />
-                                <View style={[styles.stepCard, { borderColor: alpha(tint, c.state === 'live' ? 0.95 : 0.35), backgroundColor: alpha(tint, c.state === 'live' ? 0.12 : 0.04) }, e.optional && c.state !== 'live' && styles.dashed]}>
-                                  <View style={[styles.badge, { backgroundColor: alpha(tint, c.state === 'live' ? 0.3 : 0.14) }]}>
-                                    <T v="caption" color={c.state === 'live' ? colors.text : tint} style={{ fontWeight: '800', fontSize: 12, letterSpacing: 0 }}>{STEP_LABEL[e.kind].short}{e.series ? `${c.n}${count > 1 ? `–${c.n + count - 1}` : ''}` : c.n}</T>
-                                  </View>
-                                  <View style={{ flex: 1, gap: 4 }}>
-                                    <Row gap={6} style={{ alignItems: 'center' }}>
-                                      <T v="headline" style={[type.num, c.state === 'locked' && { color: colors.dim }]} numberOfLines={1}>{e.kind === 'mechanicalDrop' && e.variant ? `${e.variant[0].toUpperCase()}${e.variant.slice(1)} · ` : ''}{kgText(c.kg + bodyNow)}{kind === 'bodyweight' && c.kg + bodyNow <= 0 ? '' : ` ${unit}`}</T>
-                                      <View style={[styles.delta, { backgroundColor: alpha(tint, 0.14) }]}>
-                                        {change !== 'same' && <Icon name="arrow.down.right" size={9} color={tint} />}
-                                        <T v="caption" color={tint} style={{ fontSize: 10, letterSpacing: 0 }}>{change}</T>
-                                      </View>
-                                      {c.state === 'live' ? <T v="caption" color={colors.cyan} style={{ fontSize: 10 }}>● Now</T> : c.state === 'locked' ? <Icon name="lock" size={10} color={colors.faint} /> : null}
-                                    </Row>
-                                    <View style={styles.weightTrack}><View style={{ width: `${pct}%`, height: '100%', borderRadius: 2, backgroundColor: alpha(tint, c.state === 'locked' ? 0.4 : 0.85) }} /></View>
-                                    <T v="caption" color={colors.faint} style={{ fontSize: 10, textTransform: 'none', letterSpacing: 0 }} numberOfLines={1}>
-                                      {STEP_LABEL[e.kind].name}{count > 1 ? ` × ${count}` : ''}{e.optional ? ' · optional' : ''}{c.state === 'locked' ? ' · provisional' : ''}
-                                    </T>
-                                  </View>
-                                  {[[`≤${e.maxReps}`, count > 1 ? 'reps each' : 'reps'], [String(e.rir), 'RIR'], [e.restBeforeSeconds ? `${e.restBeforeSeconds}s` : '0s', 'pause']].map(([v, l]) => (
-                                    <View key={l} style={styles.stat}>
-                                      <T v="headline" style={[type.num, { fontSize: 15 }, c.state === 'locked' && { color: colors.dim }]}>{v}</T>
-                                      <T v="caption" color={colors.faint} style={{ fontSize: 9, letterSpacing: 0.2 }}>{l}</T>
-                                    </View>
-                                  ))}
-                                </View>
-                              </View>
-                            );
-                          })}
-                          {nothingLighter && <T v="footnote" color={colors.amber} style={{ paddingLeft: 20 }}>Nothing lighter here: set a weight or skip</T>}
-                        </View>
-                      );
-                    })()}
-                  </Animated.View>
-                );
-              })}
-              {/* Wraps to a second line on a narrow screen or a long row, never past the card's edge. */}
-              <Row style={{ justifyContent: 'center', padding: space.sm, flexWrap: 'wrap', rowGap: space.sm, columnGap: space.lg }}>
-                <Press onPress={() => s.patchPlan(session.id, idx, { sets: p.sets + 1 })} haptic hitSlop={12} label="Add a set"><Row gap={4}><Icon name="plus" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>Set</T></Row></Press>
-                {p.sets > 1 && p.sets > doneWork.length && (
-                  <Press onPress={() => s.patchPlan(session.id, idx, { sets: p.sets - 1 })} hitSlop={12} label="Remove a set"><Row gap={4}><Icon name="minus" size={13} color={colors.dim} /><T v="label" color={colors.dim}>Set</T></Row></Press>
-                )}
-                {editing && (
-                  <Press onPress={() => { s.deleteSet(session.id, editing); setEditing(null); }}><Row gap={4}><Icon name="trash" size={13} color={colors.red} /><T v="label" color={colors.red}>Delete</T></Row></Press>
-                )}
-                {lastStraight && !draft.technique && !editing && kind !== 'bodyweight' && (
-                  <Press onPress={() => startDrop('drop')} hitSlop={12}><Row gap={4}><Icon name="arrow.down.right" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>{STEP_LABEL.drop.name}</T></Row></Press>
-                )}
-                {lastStraight && !draft.technique && !editing && (
-                  <Press onPress={() => startDrop('restPause')} hitSlop={12}><Row gap={4}><Icon name="pause.circle" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>{STEP_LABEL.restPause.name}</T></Row></Press>
-                )}
-                {draft.technique && !editing && (
-                  <Press onPress={skipStep} hitSlop={12}>
-                    <Row gap={4}><Icon name="forward.end" size={13} color={colors.dim} /><T v="label" color={colors.dim}>Skip step</T></Row>
-                  </Press>
-                )}
-                {draft.technique && !editing && (
-                  <Press onPress={() => endChain(draft, true)} hitSlop={12}>
-                    <Row gap={4}><Icon name="xmark" size={13} color={colors.dim} /><T v="label" color={colors.dim}>End chain</T></Row>
-                  </Press>
-                )}
-                {done.length > 0 && plan.length > 1 && (
-                  <Press onPress={() => setMoving(moving ? null : editing ? 'one' : 'all')}>
-                    <Row gap={4}><Icon name="arrow.turn.down.right" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>{editing ? 'Move set' : 'Move sets'}</T></Row>
-                  </Press>
-                )}
-              </Row>
-              {/* Logged on the wrong exercise: pick the right one; times, rests, weights and reps go along. */}
-              {moving && (
-                <Animated.View entering={reduced ? undefined : FadeIn.duration(160)} style={{ padding: space.md, paddingTop: 0, gap: space.sm }}>
-                  <T v="footnote" color={colors.dim}>
-                    {moving === 'one' ? 'Move this set to:' : `Move all ${done.length} sets of ${ex.name} (warm-ups included) to:`}
-                  </T>
-                  {plan.map((x, i) => ({ x, i })).filter(({ i }) => i !== idx).map(({ x, i }) => (
-                    <Press key={`${keyOf(x)}-${i}`} onPress={() => {
-                      s.moveSets(session.id, moving === 'one' && editing ? [editing] : done.map((y) => y.id), x.exerciseId, x.occurrence);
-                      setMoving(null);
-                      setEditing(null);
-                      setIndex(i);
-                    }} style={styles.moveTo}>
-                      <Row gap={space.sm}>
-                        <Icon name="arrow.right" size={12} color={colors.cyan} />
-                        <T v="label" style={{ flex: 1 }} numberOfLines={1}>{exercise(x.exerciseId)?.name ?? x.exerciseId}{ordinal(plan, i) ? ` #${ordinal(plan, i) + 1}` : ''}</T>
-                        <T v="caption" color={colors.faint}>{straight(setsOf(session, i)).length}/{x.sets}</T>
-                      </Row>
-                    </Press>
-                  ))}
-                  <T v="footnote" color={colors.faint}>Not in the list? Add the exercise with + Add at the top, then move.</T>
-                </Animated.View>
-              )}
-            </Card>
-
-            {/* Load + reps + effort */}
-            <Card style={{ gap: space.xl }}>
-              {attach && <AttachmentPicker value={attach} onChange={(id) => setDraft({ attachment: id })} />}
-              <WeightControl kg={settingRight ? right.kg : draft.kg} onChange={(kg) => setDraft(settingRight ? { kgR: kg } : { kg })} unit={unit} onUnit={(u) => s.setProfile({ unit: u })} kind={kind} pulse={pulse}
-                body={kind === 'bodyweight' ? { share: share?.share ?? null, weightKg: weighed, band: ex.equipment === 'band' } : undefined}
-                count={draft.implements} onCount={(n) => setDraft({ implements: n })} motion={motionFor(ex.name, ex.group)} profile={profile} />
-              <Divider />
-              {holding ? (
-                // A timed hold: start and stop the timer, or set the seconds by hand.
-                <Row gap={space.md} style={{ alignItems: 'center' }}>
-                  <Stepper label="Seconds" value={draft.holdFrom ? secondsSince(draft.holdFrom) : draft.seconds ?? 0} onChange={(seconds) => setDraft({ seconds, holdFrom: undefined })} min={0} max={600} big />
-                  <Button small kind={draft.holdFrom ? 'lime' : 'secondary'} icon={draft.holdFrom ? 'stop.fill' : 'play.fill'} title={draft.holdFrom ? 'Stop' : 'Start hold'} onPress={toggleHold} />
-                </Row>
-              ) : (
-                <Row>
-                  {!oneSide && <Stepper label="Reps" value={draft.reps} onChange={(reps) => setDraft({ reps })} min={0} max={100} big />}
-                </Row>
-              )}
-              {oneSide && (
-                // One side at a time: reps for each; the same weight for both, or each its own (tap a side,
-                // then set its weight above).
-                <View style={{ gap: space.sm }}>
-                  <Row style={{ justifyContent: 'space-between' }}>
-                    <T v="caption" color={colors.faint}>Each side</T>
-                    <Segmented<'same' | 'own'> style={{ width: 210 }} value={split ? 'own' : 'same'}
-                      options={[{ value: 'same', label: 'Same weight' }, { value: 'own', label: 'Each its own' }]}
-                      onChange={(v) => setDraft(v === 'own' ? { kgR: draft.kg, side: 'r' } : { kgR: undefined, side: undefined })} />
-                  </Row>
-                  <Row gap={space.sm} style={{ alignItems: 'stretch' }}>
-                    {(['l', 'r'] as const).map((k) => {
-                      const on = split && (draft.side ?? 'l') === k;
-                      const v = k === 'l' ? left : right;
-                      return (
-                        <View key={k} style={[styles.side, on && styles.sideOn]}>
-                          {/* The side's name and weight: tapped, the weight control above sets this side. */}
-                          <Press onPress={() => split && setDraft({ side: k })} haptic={split} label={k === 'l' ? 'Left side' : 'Right side'} hitSlop={6}>
-                            <Row style={{ justifyContent: 'space-between' }}>
-                              <T v="caption" color={on ? colors.cyan : colors.faint}>{k === 'l' ? 'Left' : 'Right'}</T>
-                              <T v="label" color={on ? colors.cyan : colors.dim} style={type.num}>{kgText(v.kg + bodyNow)}{kind === 'bodyweight' && v.kg + bodyNow <= 0 ? '' : ` ${unit}`}</T>
-                            </Row>
-                          </Press>
-                          <Stepper label="Reps" value={v.reps} min={0} max={100}
-                            onChange={(n) => setDraft(k === 'l' ? { reps: n, repsR: draft.repsR ?? draft.reps } : { repsR: n })} />
-                        </View>
-                      );
-                    })}
-                  </Row>
-                  {split && <T v="footnote" color={colors.faint}>Tap Left or Right, then set the weight for that side above.</T>}
-                  {/* The plan's rest between sides, on the same timer as any rest. */}
-                  {!!p.unilateral?.sideRestSeconds && (
-                    <Press onPress={() => s.startRest(p.unilateral!.sideRestSeconds, p.exerciseId, session.id)} hitSlop={10} label="Start the rest between sides">
-                      <Row gap={4}><Icon name="timer" size={13} color={colors.cyan} /><T v="label" color={colors.cyan}>Rest between sides · {p.unilateral.sideRestSeconds}s</T></Row>
-                    </Press>
-                  )}
-                </View>
-              )}
-              <View style={{ gap: space.sm }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <T v="caption" color={colors.faint}>Reps in reserve</T>
-                  <T v="caption" color={colors.cyan}>{draft.rir === null ? (draft.rirUnknown ? 'Not assessed' : 'Not rated') : `RPE ${rirToRpe(draft.rir) ?? '≤5'}`}</T>
-                </Row>
-                {/* What was left in reserve, as you judge it; "?" logs it as not assessed. The plan's RIR is never filled in for you. */}
-                <Row gap={6}>
-                  {[0, 1, 2, 3, 4, 5].map((r) => (
-                    <Press key={r} onPress={() => setDraft({ rir: draft.rir === r ? null : r, rirUnknown: undefined })} style={[styles.rir, draft.rir === r && styles.rirOn]} label={`${r === 5 ? '5 or more' : r} reps in reserve`}>
-                      <T v="headline" color={draft.rir === r ? colors.black : colors.text}>{r === 5 ? '5+' : r}</T>
-                    </Press>
-                  ))}
-                  <Press onPress={() => setDraft({ rir: null, rirUnknown: !draft.rirUnknown })} style={[styles.rir, draft.rirUnknown && draft.rir === null && styles.rirUnknown]} label="Not assessed">
-                    <T v="headline" color={draft.rirUnknown && draft.rir === null ? colors.text : colors.dim}>?</T>
-                  </Press>
-                </Row>
-              </View>
-              <Row>
-                <Press onPress={() => (draft.warmup
-                  ? setDraft({ warmup: false, kg: draft.workKg ?? draft.kg, reps: workReps, workKg: undefined })
-                  : setDraft({ warmup: true, workKg: draft.kg, kg: ramp[warmLogged]?.kg ?? snap(draft.kg * 0.5), reps: ramp[warmLogged]?.reps ?? 8 }))} style={[styles.toggle, draft.warmup && { borderColor: colors.amber, backgroundColor: alpha(colors.amber, 0.12) }]}>
-                  <T v="label" color={draft.warmup ? colors.amber : colors.dim}>Warm-up set</T>
-                </Press>
-              </Row>
-            </Card>
-
-            <EffortNumbers sets={doneWork} draft={draft} unit={unit} body={bodyKg(ex, weighed)} bodyweight={!!bodyShare(ex)} holding={holding} />
-
-            <TextInput
-              placeholder="Notes"
-              placeholderTextColor={colors.faint}
-              defaultValue={session.notes}
-              onEndEditing={(e) => s.patchSession(session.id, { notes: e.nativeEvent.text })}
-              multiline
-              style={styles.notes}
-            />
-          </Animated.View>
-        </ScrollView>
-      )}
-
-      {/* Dock: rest timer + main action */}
-      {p && (
-        <View style={[styles.dock, { paddingBottom: insets.bottom + space.sm }]}>
-          <RestBar />
-          <Button
-            title={editing ? 'Save changes' : draft.technique ? `Log ${STEP_LABEL[draft.technique].one} ${draft.step ?? 1} of ${draft.count ?? 1}` : draft.warmup ? 'Log warm-up' : `${holding ? 'Complete hold' : 'Complete set'} ${Math.min(doneWork.length + 1, Math.max(p.sets, doneWork.length + 1))}`}
-            icon="checkmark"
-            kind={doneWork.length >= p.sets && !editing ? 'secondary' : 'primary'}
-            onPress={complete}
-          />
-        </View>
+              {!coach && !(session.adjustments ?? []).length && <T v="label" color={colors.dim}>None yet. A tip comes up on the card after a set, and you choose.</T>}
+            </Sheet>
+          )}
+          {sheet === 'move' && (
+            // Logged on the wrong exercise: pick the right one; times, rests, weights and reps go along.
+            <Sheet title={editing ? 'Move this set to' : `Move all ${done.length} sets to`} sub={`${ex.name}${editing ? '' : ', warm-ups included'}`} onClose={() => setSheet(null)}>
+              <Group title="Exercises in this workout">
+                {plan.map((x, i) => ({ x, i })).filter(({ i }) => i !== idx).map(({ x, i }) => (
+                  <Option key={`${keyOf(x)}-${i}`} icon="arrow.right" title={`${exercise(x.exerciseId)?.name ?? x.exerciseId}${ordinal(plan, i) ? ` #${ordinal(plan, i) + 1}` : ''}`} value={`${straight(setsOf(session, i)).length}/${x.sets}`} onPress={() => {
+                    s.moveSets(session.id, editing ? [editing] : done.map((y) => y.id), x.exerciseId, x.occurrence);
+                    setSheet(null);
+                    open(i);
+                  }} />
+                ))}
+              </Group>
+              <T v="footnote" color={colors.faint}>Not in the list? Add the exercise with + Add at the top, then move.</T>
+            </Sheet>
+          )}
+        </>
       )}
     </View>
   );
 }
 
-/** The calculations behind the set, shown plainly. */
-function EffortNumbers({ sets, draft, unit, body, bodyweight, holding }: { sets: WorkoutSet[]; draft: Draft; unit: 'kg' | 'lb'; body: number | null; bodyweight: boolean; holding: boolean }) {
-  const [open, setOpen] = useState(false);
-  // The set as it would be logged (both dumbbells, the body weight a bodyweight exercise moves), so the
-  // estimate here is the one every other screen shows (calc.estimateOf).
-  // A warm-up, a step or a hold gets no estimate, as when logged.
-  const set: WorkoutSet = { id: 'draft', exerciseId: '', reps: draft.reps, loadKg: draft.kg, implements: draft.implements, ...(body !== null ? { bodyKg: body } : {}), rir: draft.rir, warmup: draft.warmup, ...(draft.technique ? { technique: draft.technique } : {}), ...(holding ? { seconds: draft.seconds ?? 0 } : {}), completedAt: '', restSeconds: null };
-  const est = estimateOf(set);
-  // The effort-adjusted figure only where the estimate itself applies (not for warm-ups, steps or holds).
-  const estRir = est === null ? null : e1rmWithRir(totalLoad(set), draft.reps, draft.rir);
-  const drop = repDrop(sets);
-  const fi = fatigueIndex(sets);
-  const vol = volumeLoad(sets);
-  const rests = sets.map((x) => x.restSeconds).filter((x): x is number => x !== null);
-  const items: [string, string, string?][] = [
-    ['e1RM', est ? `${formatWeight(est, unit)} ${unit}` : '—', draft.warmup || draft.technique || holding ? 'No estimate for warm-ups, steps or holds' : body !== null ? 'Epley on the body weight moved plus any added load, up to 10 reps' : bodyweight ? 'No body weight logged: the added load only' : draft.implements === 2 ? 'Epley on the total of both dumbbells' : 'Epley: load × (1 + reps/30), up to 10 reps'],
-    ['e1RM with RIR', estRir ? `${formatWeight(estRir, unit)} ${unit}` : '—', 'Uses reps + reps in reserve'],
-    ['RPE', draft.rir === null ? '—' : String(rirToRpe(draft.rir) ?? '≤5'), 'RPE = 10 − RIR'],
-    ['Volume', `${Math.round(toDisplay(vol, unit)).toLocaleString()} ${unit}`, 'Working sets: total load × reps (both dumbbells counted)'],
-    ['Rep drop', drop ? `${Math.round(drop.percent)}%` : '—', 'First to last set at the same load'],
-    ['Fatigue index', fi === null ? '—' : `${Math.round(fi)}%`, 'Best set volume to last set volume'],
-    ['Avg rest', rests.length ? formatClock(rests.reduce((a, b) => a + b, 0) / rests.length) : '—', 'Measured between logged sets'],
-  ];
-  return (
-    <Card style={{ gap: space.sm }}>
-      <Press onPress={() => setOpen(!open)} haptic={false}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Row gap={space.sm}><Icon name="chart.bar.fill" size={15} color={colors.cyan} /><T v="headline">Numbers</T></Row>
-          <Row gap={space.md}>
-            <T v="label" color={colors.dim} style={type.num}>{est ? `e1RM ${formatWeight(est, unit)}` : ''}{drop ? ` · ${Math.round(drop.percent)}%` : ''}</T>
-            <Icon name="chevron.down" size={13} color={colors.faint} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
-          </Row>
-        </Row>
-      </Press>
-      {open && (
-        <Animated.View entering={FadeIn.duration(180)} style={{ gap: 2 }}>
-          {items.map(([k, v, why]) => (
-            <Row key={k} style={{ paddingVertical: 7, alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}>
-                <T v="label">{k}</T>
-                {why && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0, fontWeight: '400' }}>{why}</T>}
-              </View>
-              <T v="headline" color={colors.cyan} style={type.num}>{v}</T>
-            </Row>
-          ))}
-        </Animated.View>
-      )}
-    </Card>
-  );
+const SECONDS = Array.from({ length: 601 }, (_, i) => `${i}`);
+const REPS = Array.from({ length: 101 }, (_, i) => `${i}`);
+const RIRS = ['–', '0', '1', '2', '3', '4', '5+', '?'];
+
+/** Last time's sets in the order they were done, each with its tag and colour. */
+function lastRows(sets: WorkoutSet[]) {
+  let w = 0, n = 0, k = 0;
+  return sets.map((x) => {
+    if (x.warmup) return { x, tag: `W${++w}`, tone: colors.amber };
+    if (x.technique) return { x, tag: `${STEP_LABEL[x.technique].short}${++k}`, tone: colors.amber };
+    k = 0;
+    return { x, tag: `${++n}`, tone: colors.cyan };
+  });
 }
 
-/** The plan line under an exercise: "3 × 8–12 · RIR 2 · rest 2:00", or for sets written out one by one
- * "Top 6–8 @1 · 2 back-off 8–12 @2 · rest 3:00". */
-function planLine(p: import('../src/domain/types').Prescription) {
-  const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
-  const first = p.setPlan?.[0];
-  if (first?.hold && p.setPlan!.every((x) => x.hold && x.hold.minSeconds === first.hold!.minSeconds && x.hold.maxSeconds === first.hold!.maxSeconds))
-    return `${p.sets} × ${range(first.hold.minSeconds, first.hold.maxSeconds)} s hold · rest ${formatClock(p.restSeconds)}`;
-  if (!p.setPlan || p.setPlan.every((x) => x.kind === 'working' && !x.hold && x.minReps === p.minReps && x.maxReps === p.maxReps && x.rir === p.rir && x.load.mode !== 'relative'))
-    return `${p.sets} × ${range(p.minReps, p.maxReps)} · RIR ${p.rir}${first?.tempo && p.setPlan!.every((x) => x.tempo === first.tempo) ? ` · tempo ${first.tempo}` : ''} · rest ${formatClock(p.restSeconds)}`;
-  const parts: string[] = [];
-  for (const t of p.setPlan) {
-    const label = t.kind === 'topSet' ? 'top' : t.kind === 'backOff' ? 'back-off' : 'set';
-    const text = `${range(t.minReps, t.maxReps)} @${t.rir}`;
-    const last = parts[parts.length - 1];
-    const m = last?.match(/^(\d+) (.*)$/);
-    if (m && m[2] === `${label} ${text}`) parts[parts.length - 1] = `${+m[1] + 1} ${label} ${text}`;
-    else if (last === `${label} ${text}`) parts[parts.length - 1] = `2 ${label} ${text}`;
-    else parts.push(`${label} ${text}`);
-  }
-  return `${parts.join(' · ')} · rest ${formatClock(p.restSeconds)}`.replace(/^./, (c) => c.toUpperCase());
+function Square({ icon, label, tint = colors.text, onPress }: { icon: React.ComponentProps<typeof Icon>['name']; label: string; tint?: string; onPress: () => void }) {
+  return <Press onPress={onPress} label={label} style={styles.square}><Icon name={icon} size={19} color={tint} /></Press>;
+}
+function Extra({ icon, title, label, onPress }: { icon: React.ComponentProps<typeof Icon>['name']; title: string; label?: string; onPress: () => void }) {
+  return <Press onPress={onPress} label={label} style={styles.extra}><Icon name={icon} size={24} color={colors.cyan} /><T v="footnote" style={{ fontWeight: '600', textAlign: 'center' }}>{title}</T></Press>;
 }
 
 const styles = StyleSheet.create({
   round: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  chainRow: { paddingVertical: 8, gap: 6, backgroundColor: alpha(colors.cyan, 0.03) },
-  group: { gap: 6, padding: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: alpha(colors.lime, 0.3), backgroundColor: alpha(colors.lime, 0.04) },
-  member: { flex: 1, gap: 1, paddingVertical: 5, paddingHorizontal: 8, borderRadius: radius.sm, borderWidth: 1 },
-  chainWrap: { paddingLeft: space.md, paddingRight: space.md, paddingBottom: space.sm, gap: 6 },
-  chainMap: { flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingVertical: 2 },
-  mapDot: { minWidth: 26, height: 20, paddingHorizontal: 5, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  mapText: { fontSize: 10, fontWeight: '800', letterSpacing: 0, textTransform: 'none' },
-  mapLine: { flex: 1, height: 2, minWidth: 10, borderRadius: 1 },
-  mapRest: { alignItems: 'center', paddingHorizontal: 6, height: 20, borderRadius: 10, backgroundColor: colors.surface2 },
-  stepCard: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.md, borderWidth: 1 },
-  connector: { width: 12, height: 27, marginLeft: 14, alignSelf: 'flex-start', borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderBottomLeftRadius: 8 },
-  dashed: { borderStyle: 'dashed' },
-  badge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  delta: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 6 },
-  weightTrack: { height: 4, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
-  stat: { width: 40, alignItems: 'center' },
-  moveTo: { padding: space.sm, borderRadius: radius.sm, backgroundColor: colors.surface2 },
   progressTrack: { height: 3, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
   progressFill: { height: 3, borderRadius: 2, backgroundColor: colors.lime },
-  heroBar: { marginTop: space.md, gap: space.sm, alignItems: 'center' },
-  setHead: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
-  setRow: { paddingHorizontal: space.lg, height: 48 },
-  setNext: { backgroundColor: alpha(colors.cyan, 0.06) },
-  setEditing: { backgroundColor: alpha(colors.amber, 0.1) },
-  check: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  rir: { flex: 1, height: 44, borderRadius: radius.sm, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  rirOn: { backgroundColor: colors.cyan },
-  rirUnknown: { borderWidth: 1, borderColor: colors.dim },
-  machine: { paddingVertical: 9, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: 'transparent' },
-  side: { flex: 1, gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'transparent' },
-  sideOn: { borderColor: colors.cyan, backgroundColor: alpha(colors.cyan, 0.08) },
-  toggle: { paddingHorizontal: space.lg, height: 36, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.hairline, justifyContent: 'center' },
-  setupNote: { paddingVertical: 9, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 14, marginTop: -space.sm },
-  notes: { minHeight: 70, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, padding: space.md, fontSize: 15 },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm, backgroundColor: alpha('#000000', 0.88) },
+  square: { width: 54, height: 52, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  extra: { flex: 1, height: 104, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  input: { paddingVertical: 11, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 15 },
+  coach: { position: 'absolute', left: space.lg + 8, right: space.lg + 8, bottom: 20, zIndex: 30, gap: space.sm, padding: space.md, borderRadius: 22, backgroundColor: '#12233C', borderWidth: 1, borderColor: alpha(colors.cyan, 0.5) },
 });

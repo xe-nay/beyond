@@ -1,6 +1,7 @@
 // Everyday foods without a barcode, built by scripts/build-basic-foods.py from USDA FoodData Central
 // SR Legacy (public domain). Available offline.
 import raw from './data/basic-foods.json';
+import { wordsOf } from './domain/text';
 import type { Food } from './domain/types';
 
 interface Basic { id: string; name: string; per100: Food['per100']; serving: number | null; servingLabel: string | null }
@@ -21,9 +22,8 @@ export const basicFoods: Food[] = (raw as unknown as Basic[]).map((b) => ({
   lastUsed: '',
 }));
 
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ' ');
 export function searchBasics(q: string) {
-  const words = norm(q).split(/\s+/).filter(Boolean);
+  const words = wordsOf(q);
   if (!words.length) return [];
-  return basicFoods.filter((f) => words.every((w) => norm(f.name).split(/\s+/).some((n) => n.startsWith(w))));
+  return basicFoods.filter((f) => words.every((w) => wordsOf(f.name).some((n) => n.startsWith(w))));
 }

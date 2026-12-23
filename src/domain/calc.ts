@@ -1,7 +1,8 @@
 // Training calculations. Each one is deterministic and states its assumptions in the UI.
-import { above, comparable, loadRounding } from './equipment.ts';
+import { DAY } from './dates.ts';
+import { above, comparable, learnedWeights, loadRounding } from './equipment.ts';
 import { belongs, sameInstance, setsOf } from './steps.ts';
-import type { EquipmentProfile, Exercise, Prescription, ProfileUse, RecoveryCheck, Region, Session, Unit, WorkoutSet } from './types.ts';
+import type { BarSetup, EquipmentProfile, Exercise, Prescription, ProfileUse, RecoveryCheck, Region, Session, Unit, WorkoutSet } from './types.ts';
 import { sleepOf } from './readiness.ts';
 
 export const REGIONS: Region[] = [
@@ -138,7 +139,6 @@ export function sessionLoad(s: Session) {
   return m && s.sessionRpe ? m * s.sessionRpe : null;
 }
 
-const DAY = 86400000;
 const within = (s: Session, from: number, to: number) => {
   const t = Date.parse(s.finishedAt ?? '');
   return t >= from && t < to;
@@ -335,17 +335,18 @@ export function bestSet(sessions: Session[], exerciseId: string, before?: string
 
 
 /**
- * Sets of the most recent finished session that had this instance of the exercise (see steps.ts:
- * the same plan key, else the same place among that exercise's entries), optionally only those that
- * pass `same` (the same machine profile, the same attachment).
+ * The most recent finished session that had working sets of this instance of the exercise (see steps.ts:
+ * the same plan key, else the same place among that exercise's entries), optionally only sets that pass
+ * `same` (the same machine profile, the same attachment): its date and every set of it, warm-ups and
+ * steps included.
  */
-export function previousInstanceSets(sessions: Session[], p: Prescription, place: number, excludeId?: string, same: (x: WorkoutSet) => boolean = () => true) {
+export function previousInstance(sessions: Session[], p: Prescription, place: number, excludeId?: string, same: (x: WorkoutSet) => boolean = () => true): { date: string; sets: WorkoutSet[] } | null {
   const sorted = sessions.filter((s) => s.finishedAt && s.id !== excludeId).sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!));
   for (const s of sorted) {
-    const mine = straight(sameInstance(s, p, place)).filter(same);
-    if (mine.length) return mine;
+    const mine = sameInstance(s, p, place).filter(same);
+    if (straight(mine).length) return { date: s.date, sets: mine };
   }
-  return [];
+  return null;
 }
 
 export interface Advice { kind: 'increase' | 'reps' | 'hold' | 'reduce' | 'start' | 'confirm'; title: string; basis: string; nextKg: number | null; reps?: number }
@@ -496,26 +497,42 @@ export function startFor(history: Session[], p: Prescription, o: {
   use?: ProfileUse; profile?: EquipmentProfile;
   /** Which occurrence of the exercise in its workout (steps.ordinal): the same exercise twice keeps two histories. */
   place?: number;
+  /** The bar it is done with (equipment.barOf): its weight is where the plates start from. */
+  bar?: BarSetup;
+  /** Weights already logged in the workout under way: real positions of the stack too. */
+  today?: number[];
 }) {
-  const r = loadRounding(o.kind, o.unit, o.profile);
   // This instance's own sets, on the same equipment only (a machine's weights do not compare with another's).
   const pick = (s: Session) => sameInstance(s, p, o.place ?? 0).filter((x) => comparable(x, o.profile ? o.use : undefined));
+  // A stack without a profile: the weights logged on it, when they show the usual steps are not its own.
+  const machine = o.profile ?? (o.kind === 'stack' ? learnedWeights([...[...history].sort((a, b) => a.date.localeCompare(b.date)).map((s) => pick(s).map((x) => x.loadKg)), o.today ?? []], o.unit) : undefined);
+  const r = loadRounding(o.kind, o.unit, machine, o.bar && !o.bar.fixed ? o.bar.kg : undefined);
   const last = history
     .filter((s) => s.finishedAt)
     .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))
     .map((s) => straight(pick(s)).find((x) => x.loadKg > 0))
     .find(Boolean);
   const step = r.step(last?.loadKg ?? p.loadKg ?? 20);
-  const opts: StartOptions = { pick, ...(o.profile ? { up: (kg: number) => above(o.profile!, kg) } : {}) };
+  const opts: StartOptions = { pick, ...(machine ? { up: (kg: number) => above(machine, kg) } : o.kind === 'barbell' && o.bar && !o.bar.fixed ? { up: (kg: number) => r.snap(kg + r.step(kg)) } : {}) };
   return {
     step: r.step, snap: r.snap,
+    /** The weights it can be set to, when known: its machine profile, or learned from what was logged. */
+    machine,
     advice: progression(history, p, step, o.kind === 'bodyweight', r.snap, opts),
     planned: planSets(p, history, r.snap, step, opts),
   };
 }
 
 export type PRKind = 'first' | 'weight' | 'e1rm' | 'reps' | 'volume';
-export interface PR { exerciseId: string; kind: PRKind; value: number; previous: number | null; reps: number; loadKg: number }
+export interface PR {
+  exerciseId: string; kind: PRKind; value: number; previous: number | null; reps: number;
+  /** All the weight moved (both dumbbells); records compare this. */
+  loadKg: number;
+  /** The weight as it is shown on a set: per dumbbell, with how many were held. */
+  kg: number; implements: 1 | 2;
+  /** The set the record beats, shown the same way (none for a first time). */
+  was: { kg: number; implements: 1 | 2; reps: number } | null;
+}
 
 /**
  * Records a session sets, against every finished session before it (earlier dates, or earlier the same
@@ -535,25 +552,28 @@ export function personalRecords(sessions: Session[], session: Session): PR[] {
     if (!done.length) return [];
     const before = prior.flatMap((s) => straight(s.sets).filter((x) => x.exerciseId === exerciseId && x.reps > 0));
     const top = done.reduce((a, b) => (totalLoad(b) > totalLoad(a) || (totalLoad(b) === totalLoad(a) && b.reps > a.reps) ? b : a));
-    const pr = (kind: PRKind, value: number, previous: number | null, x = top): PR[] => [{ exerciseId, kind, value, previous, reps: x.reps, loadKg: totalLoad(x) }];
+    const shown = (x: WorkoutSet) => ({ kg: setKg(x), implements: x.implements ?? 1, reps: x.reps });
+    const pr = (kind: PRKind, value: number, previous: number | null, x = top, was?: WorkoutSet): PR[] => [{ exerciseId, kind, value, previous, loadKg: totalLoad(x), ...shown(x), was: was ? shown(was) : null }];
+    const best = (of: (x: WorkoutSet) => number, from = before) => from.reduce((a, b) => (of(b) > of(a) ? b : a));
     if (!before.length) return pr('first', totalLoad(top), null);
 
     const heaviest = Math.max(...before.map(totalLoad));
-    if (totalLoad(top) > heaviest + 0.01) return pr('weight', totalLoad(top), heaviest);
+    if (totalLoad(top) > heaviest + 0.01) return pr('weight', totalLoad(top), heaviest, top, best(totalLoad));
 
     // The same estimate as everywhere else (estimateOf: 10 reps or fewer).
     const est = (x: WorkoutSet) => estimateOf(x) ?? 0;
     const bestE = Math.max(...before.map(est));
     const e = done.reduce((a, b) => (est(b) > est(a) ? b : a));
-    if (est(e) > bestE + 0.01) return pr('e1rm', est(e), bestE || null, e);
+    if (est(e) > bestE + 0.01) return pr('e1rm', est(e), bestE || null, e, bestE ? best(est) : undefined);
 
     for (const x of done) {
-      const most = Math.max(0, ...before.filter((y) => totalLoad(y) >= totalLoad(x) - 0.01).map((y) => y.reps));
-      if (x.reps > most) return pr('reps', x.reps, most || null, x);
+      const asHeavy = before.filter((y) => totalLoad(y) >= totalLoad(x) - 0.01);
+      const most = Math.max(0, ...asHeavy.map((y) => y.reps));
+      if (x.reps > most) return pr('reps', x.reps, most || null, x, asHeavy.length ? best((y) => y.reps, asHeavy) : undefined);
     }
     const bestV = Math.max(...before.map(setVolume));
     const v = done.reduce((a, b) => (setVolume(b) > setVolume(a) ? b : a));
-    if (setVolume(v) > bestV + 0.01) return pr('volume', setVolume(v), bestV, v);
+    if (setVolume(v) > bestV + 0.01) return pr('volume', setVolume(v), bestV, v, best(setVolume));
     return [];
   });
 }

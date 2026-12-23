@@ -6,7 +6,7 @@
 // Workouts already started or finished are never changed. A missed workout is not a debt: nothing tries
 // to cram every lost set back in, and there is no automatic seven-day strength schedule.
 import { sessionLeft } from './calc.ts';
-import { addDays, dayOfWeek } from './dates.ts';
+import { addDays, weekdayOf } from './dates.ts';
 import { coverage, MUSCLES, muscleMap, weekOf, type Muscle } from './taxonomy.ts';
 import type { Exercise, Prescription, Region, Session } from './types.ts';
 
@@ -23,7 +23,6 @@ export interface Availability { weekdays: number[]; maxMinutes: number; restDays
 /** Planned minutes of a workout: sets, rests, warm-ups and chained steps (calc.sessionLeft), plus transitions. */
 export const plannedMinutes = (plan: Prescription[]) => Math.round((sessionLeft(plan, []) + TRANSITION_SECONDS * plan.length) / 60);
 
-const weekdayOf = (date: string) => (dayOfWeek(date) + 6) % 7; // 0 = Monday
 
 /** Planned workouts whose day has passed without being started (and not already marked), from the last week. */
 export function missedSessions(sessions: Session[], today: string): Session[] {

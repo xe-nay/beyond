@@ -11,6 +11,7 @@ import { DailyIntake } from '../../../src/components/DailyIntake';
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { NutritionCard } from '../../../src/components/NutritionCard';
 import { Card, Chip, Press, Row, Screen, Section, T } from '../../../src/components/ui';
+import { daysBetween } from '../../../src/domain/dates';
 import { macroEnergy, mealTotal } from '../../../src/domain/nutrition';
 import type { FoodEntry } from '../../../src/domain/types';
 import { MEALS } from '../../../src/meals';
@@ -32,7 +33,7 @@ export default function Food() {
   // Opened from a day's Edit: show that day.
   const { date: asked } = useLocalSearchParams<{ date?: string }>();
   useEffect(() => {
-    if (asked) setOffset(Math.round((Date.parse(`${asked}T12:00:00`) - Date.parse(`${today()}T12:00:00`)) / 86400000));
+    if (asked) setOffset(daysBetween(today(), asked));
   }, [asked]);
   const d = new Date();
   d.setDate(d.getDate() + offset);

@@ -6,6 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Icon } from '../src/components/Icon';
 import { Button, Card, Chip, Divider, Press, Row, Stepper, T, Toggle } from '../src/components/ui';
+import { DAY } from '../src/domain/dates';
 import { dsldLabel, searchDsld } from '../src/domain/dsld';
 import { MICRO, MICROS } from '../src/domain/micros';
 import { lookupProduct, searchProducts } from '../src/domain/nutrition';
@@ -215,7 +216,7 @@ function Pack({ x, isNew, onChange }: { x: Supplement; isNew: boolean; onChange:
     const total = unit === 'g' || unit === 'ml' ? 500 : 60;
     onChange({ total, unit, left: total, at: now });
   };
-  const out = days !== null ? new Date(Date.now() + days * 86400000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null;
+  const out = days !== null ? new Date(Date.now() + days * DAY).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null;
   return (
     <View style={{ gap: space.md }}>
       <Row style={{ justifyContent: 'space-between' }}>

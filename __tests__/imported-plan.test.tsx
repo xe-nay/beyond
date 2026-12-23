@@ -98,9 +98,9 @@ test('Lower B on the workout screen: the steps are shown before, run after their
 
   // Seated Leg Curl: the rest-pause is visible under set 2 from the start, locked until set 2 is done.
   tap(/Seated Leg Curl/);
-  expect(screen.getAllByText(/^RP1$/).length).toBe(2); // on the chain map and on its card
-  expect(screen.getAllByText(/^Rest-pause/).length).toBe(1);
-  expect(screen.getAllByText('20s').length).toBe(1); // the pause tile
+  expect(screen.getAllByText(/^RP1$/).length).toBe(1);
+  // Its tile says it whole: the weight, the cap, the RIR and the pause before it.
+  expect(screen.getAllByLabelText(/^Rest-pause 1: .*up to 6 reps, RIR 1, same weight, after 20 s, (optional, )?provisional, to do$/).length).toBe(1);
   enter('seated-leg-curl', { kg: 45, reps: 12, rir: 2, warmup: false });
   tap(/Complete set 1/);
   expect(Math.round(restLeft())).toBe(120);
@@ -123,9 +123,8 @@ test('Lower B on the workout screen: the steps are shown before, run after their
 
   // Leg Extension: the drop is visible under set 2 with its provisional weight, then live after set 2.
   tap(/Leg Extension/);
-  expect(screen.getAllByText(/^D1$/).length).toBe(2); // on the chain map and on its card
-  expect(screen.getAllByText(/^Drop set.* · provisional$/).length).toBe(1);
-  expect(screen.getAllByText('−25%').length).toBe(1);
+  expect(screen.getAllByText(/^D1$/).length).toBe(1);
+  expect(screen.getAllByLabelText(/^Drop set 1: .*up to 15 reps, RIR 1, −25%, no pause, (optional, )?provisional, to do$/).length).toBe(1);
   enter('leg-extension', { kg: 67.5, reps: 18, rir: 2, warmup: false });
   tap(/Complete set 1/);
   tick();
@@ -148,12 +147,12 @@ test('Upper on 14 December: the back-offs follow the top set actually lifted (90
   S().startSession({ sessionId: on('2026-12-14')[0].id });
   const Workout = require('../app/workout').default;
   render(<Workout />);
-  expect(screen.getAllByText(/Top set · 6–10 reps · target RIR 2/).length).toBe(1);
-  expect(screen.getAllByText(/Back-off 1 · 8–12 reps · target RIR 2 · 90% of the top set \(provisional\)/).length).toBe(1);
+  expect(screen.getAllByLabelText(/^Top set · 6–10 reps · target RIR 2: .*(now|to do)$/).length).toBe(1);
+  expect(screen.getAllByLabelText(/^Back-off 1 · 8–12 reps · target RIR 2 · 90% of the top set \(provisional\): /).length).toBe(1);
   enter('incline-db-press', { kg: 20, reps: 9, rir: 2, warmup: false });
   tap(/Complete set 1/);
   // 90% of the 20 kg lifted = 18 kg.
   expect(active().drafts!['incline-db-press'].kg).toBe(18);
-  expect(screen.getAllByText(/Back-off 1 · 8–12 reps · target RIR 2 · 90% of the top set$/).length).toBe(1);
+  expect(screen.getAllByLabelText(/^Back-off 1 · 8–12 reps · target RIR 2 · 90% of the top set: 18 kg, now$/).length).toBe(1);
   expect(Math.round(restLeft())).toBe(180);
 });

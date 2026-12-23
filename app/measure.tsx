@@ -126,7 +126,7 @@ export default function Measure() {
               return (
                 <Press key={k} onPress={() => setOpen(open === k ? null : k)} style={[styles.site, open === k && { borderColor: colors.cyan }, done.has(k) && { borderColor: alpha(colors.lime, 0.5) }]} label={`${SITES.find((x) => x.id === g.site)!.name}${side === 'center' ? '' : `, ${side}`}`}>
                   <Icon name="ruler.fill" size={14} color={done.has(k) ? colors.lime : colors.cyan} />
-                  <T v="label" style={{ flex: 1 }} numberOfLines={1}>{SITES.find((x) => x.id === g.site)!.name}{side === 'center' ? '' : ` · ${side === 'left' ? 'L' : 'R'}`}</T>
+                  <T v="label" style={{ flex: 1 }} numberOfLines={2}>{side === 'center' ? '' : side === 'left' ? 'L · ' : 'R · '}{SITES.find((x) => x.id === g.site)!.name}</T>
                   {done.has(k) && <T v="footnote" color={colors.lime}>{median(valuesOf(k))!.toFixed(1)}</T>}
                 </Press>
               );

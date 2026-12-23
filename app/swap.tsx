@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { FlatList, View } from 'react-native';
 
 import { byId, EQUIPMENT_LABEL, exercises } from '../src/catalog';
@@ -9,18 +9,15 @@ import { Press, Row, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
 import { fingerprint, substitutes } from '../src/domain/program';
 import { keyOf } from '../src/domain/steps';
+import { usePlanned } from '../src/planned';
 import { useStore } from '../src/store';
 import { alpha, colors, space } from '../src/theme';
 
 /** Swap an exercise in the running session for one hitting the same muscles with your equipment. */
 export default function Swap() {
-  const { session: sessionId, index, program, day } = useLocalSearchParams<{ session?: string; index: string; program?: string; day?: string }>();
   const router = useRouter();
   const s = useStore();
-  const i = Number(index);
-  const current = sessionId
-    ? s.sessions.find((x) => x.id === sessionId)?.plan[i]
-    : s.programs.find((x) => x.id === program)?.days.find((d) => d.id === day)?.exercises[i];
+  const { sessionId, planned: current, patch: change } = usePlanned();
   const e = current && byId[current.exerciseId];
   if (!e || !current) return null;
   // The plan's own alternatives first (with the reason it gives), then matches by muscle and equipment.
@@ -48,7 +45,7 @@ export default function Swap() {
             const patch = { exerciseId: item.id, loadKg: null, attachment: undefined, ...(setPlan ? { setPlan } : {}) };
             if (sessionId) {
               const ses = s.sessions.find((x) => x.id === sessionId)!;
-              s.patchPlan(sessionId, i, patch);
+              change(patch);
               // The swap is kept with the session, and a group follows the new exercise.
               s.patchSession(sessionId, {
                 adjustments: [...(ses.adjustments ?? []), { at: new Date().toISOString(), rule: 'swap', exerciseId: e.id, text: `${e.name} → ${item.name}`, accepted: true }],
@@ -58,7 +55,7 @@ export default function Swap() {
                 drafts: Object.fromEntries(Object.entries(ses.drafts ?? {}).filter(([k]) => k !== keyOf(current))),
               });
             }
-            else s.updatePrescription(program!, day!, i, patch);
+            else change(patch);
             router.back();
           }}>
           <Row style={{ paddingVertical: 6 }}>

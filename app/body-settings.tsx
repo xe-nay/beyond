@@ -64,8 +64,9 @@ export default function BodySettings() {
       </Card>
       <Card style={{ gap: space.sm }}>
         <T v="caption" color={colors.dim}>Measuring</T>
-        <Row style={{ justifyContent: 'space-between', minHeight: 44 }}>
-          <View style={{ flex: 1 }}><T v="label">Suggest a third reading</T><T v="footnote" color={colors.dim}>When the first two differ by more than this. A product setting, not a scientific threshold.</T></View>
+        <T v="label">Suggest a third reading</T>
+        <T v="footnote" color={colors.dim}>When the first two differ by more than this. A product setting, not a scientific threshold.</T>
+        <Row style={{ justifyContent: 'flex-end', minHeight: 44 }}>
           <Stepper value={p.thirdReadingCm} onChange={(thirdReadingCm) => s.setBodyPrefs({ thirdReadingCm })} step={0.1} min={0.1} max={2} format={(v) => `${v.toFixed(1)} cm`} />
         </Row>
       </Card>

@@ -25,10 +25,16 @@ export default function Finish() {
   const [finishedAt] = useState(() => new Date().toISOString());
   const prs = useMemo(() => (session ? personalRecords(s.sessions, { ...session, finishedAt }) : []), [session?.id]);
   if (!session) return null;
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/workout'));
   const cardWidth = Math.min(width - space.xl * 2, 380);
 
   return (
     <ScrollView style={{ backgroundColor: colors.black }} contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl, paddingHorizontal: space.xl, gap: space.lg, alignItems: 'center' }}>
+      {/* Back into the workout, nothing saved or lost: first on the screen, where a way back is looked for. */}
+      <Press onPress={back} hitSlop={8} label="Back to the workout" style={{ alignSelf: 'flex-start', height: 44, paddingLeft: 12, paddingRight: 18, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface2 }}>
+        <Icon name="chevron.left" size={15} color={colors.cyan} />
+        <T v="headline" color={colors.cyan}>Back to workout</T>
+      </Press>
       <Animated.View entering={reduced ? undefined : FadeInDown.duration(380).springify().dampingRatio(0.8)}>
         <SummaryCard session={{ ...session, finishedAt }} prs={prs} unit={s.profile.unit} width={cardWidth} />
       </Animated.View>
@@ -55,7 +61,6 @@ export default function Finish() {
         router.dismissAll();
       }} />
       <Row style={{ justifyContent: 'center' }} gap={space.xl}>
-        <Press onPress={() => router.back()}><T v="label" color={colors.dim}>Keep training</T></Press>
         {/* Discarding cannot be undone, so it asks first. */}
         <Press onPress={() => Alert.alert('Discard this workout?', session.source === 'import'
           ? `The ${session.sets.length ? 'sets you logged are' : 'session is'} removed; the workout stays planned.`

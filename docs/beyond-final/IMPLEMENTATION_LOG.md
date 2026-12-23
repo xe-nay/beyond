@@ -179,6 +179,17 @@ intake references (PRI/AI) could not be read from an EFSA source here, so none a
 | Face hidden after each photo | Owner request: right after a photo (camera or import), front, side or back, the head is pixelated in the file itself before its checksum. The head is found from Vision's face rectangles and from the body pose (nose, eyes, ears; else above the neck by half the shoulders' width), so sides and backs are covered. On unless turned off in Body Studio settings (owner decision: on by default, and the photo itself is changed, which cannot be undone); earlier photos are not changed. When no head is found, or hiding fails, the save says so. Compare's share toggle starts from the setting | device check pending |
 | Body Studio camera redesign | Owner: too basic, too much writing. Approved render 1: the pose to stand in as an outline (dashed amber, solid lime when the checks pass), the level as the iPhone camera's horizon (two halves, one lime line when straight), one instruction only while something is off, the four checks as icons, poses as a thin track, a large quiet countdown with the shutter's ring emptying, the last photo as the ghost button | device check pending |
 | Compare: each photo its own zoom, the cut on the line | Owner screenshots of 1.0.77: a pinch zoomed both photos, and after a zoom the split's cut drifted off the white line (the cut was made inside the zoomed layer). Now each photo has its own place and zoom: in split, pinch or drag on a side moves that side's photo, a drag starting on the line moves the line; in overlay and blink, the photo picked (First, Second) or Together. The cut is made outside the photos, so it stays on the line. Owner decision: a photo can be zoomed out past the frame (0.5 to 4, blank around it) to match a photo taken from further away, so BODY-08 changed: zoom is no longer only with a known common scale; sizes set apart by hand are said (`sizedByHand`). At least a quarter of a photo stays inside the frame | device check pending |
+| Weights the gym really has | Owner: 49 kg logged on a stack in 7s, 47.5 suggested next time (every suggestion was rounded to 2.5 kg). Without a machine profile, a stack whose logged weights are off the usual steps now goes by the step most of its logged sets agree on, down to the first plate for warm-ups and up past the heaviest; the + and − of the weight control follow it (`equipment.learnedWeights`). An odd weight that no step explains stays as one extra weight: the usual steps never count from it, so 56 typed for 55 cannot turn 57.5 into 58.5 | tests WEIGHTS-01/02/06/07/08/09 |
+| Bars | Owner: the Smith bar is 9 kg, and curls use fixed barbells. `equipment.barOf`: Smith 9 kg (one setting for every Smith exercise), fixed barbells for curls, extensions, raises and the like, EZ 10 kg, 20 kg otherwise; each can be changed under the picture. Plates are counted from the bar, so a Smith goes 19, 29, 39 | tests WEIGHTS-03/04 |
+| Records as done | Owner: 2×8 kg read "16 kg", and "Most reps · before 13 kg" meant 13 reps. A record keeps the set it is and the set it beats (`PR.kg`, `implements`, `was`); two dumbbells are never added together | test WEIGHTS-05 |
+| Back from the finish screen | Owner saw no way back: "Keep training" was grey text under Save. Now "Back to workout" is first on the screen | device check pending |
+| Photo camera: the voice after the first pose | expo-audio closes the audio session 0.1 s after a sound ends; the next line, begun right after the shutter beep, was silenced with it. A line now lets that pass and opens the session itself (`sound.openSession`) | `sound-lane` test (fails without it), device check pending |
+| Photo camera: plain timer | One press, then every pose follows its countdown, without the voice or the checks. Seconds, timer and voice are buttons on the camera | test BODY-13, device check pending |
+| Compare: tilt, faces hidden where you look | A photo's top can be leaned away or closer (25° at most) to match a phone held higher or lower; said as adjusted by hand. "Hide faces" now changes the photos on screen, not only the shared copy; a photo taken with the face hidden stays so, and the screen says it | device check pending |
+| Compare: a face that was not found is said | Compare showed "Faces hidden" over a photo in which no head was found. It now names that photo, says "Hiding…" while the copies are made, and says when a copy could not be made | `body-photos` test, device check pending |
+| Compare: lining up | Lean and turn are dials that move the photo as you drag, with one degree at each end; the photo, dials and arrows fit one screen, and the page goes to its top when they open. While a face is being hidden, that photo is not shown | `body-photos` test, seen in the browser, device check pending |
+| Body Studio: small fixes | The latest photo shows head to feet instead of a cut middle; left and right of a measured site come before its name, which was cut; the third-reading setting has its full width | seen in the browser |
+| Duplicates removed | Owner asked for a search for duplicated elements. Findings C36 to C41 in ARCHITECTURE.md; two new guard rules; the accepted duplicates went from 4 file pairs to 2 | `shared.test`, `body-photos` |
 
 ### Independent review 5
 Blocked on six major findings, all fixed before the commit:
@@ -225,3 +236,17 @@ only in the macOS CI build; the Maestro walkthrough runs there on the simulator.
 guidance and capture, Vision pose and level, voice and beeps with the phone propped, Face ID and re-lock,
 interruptions (call, background), Lock Screen buttons, Files backup and restore, VoiceOver, SE and Pro Max sizes.
 
+
+## 1.0.79: the workout as a deck
+
+- The set to do is a card: its load drawn (bar and plates, dumbbells, kettlebell, fixed bar, stack, or the body
+  for body-weight exercises), the same set last time under it with its reps in reserve and the difference with
+  what is entered. Swiped sideways it turns over (picture, muscles, all of last time); thrown up it logs.
+- Tiles above for every warm-up, set and chained step; a logged one is tapped to change it. The changes are kept
+  apart until saved, so the next set's numbers and the Lock Screen do not move.
+- Weight, reps and RIR are wheels; a long press or the keyboard button opens a pad to type any number.
+- The rest is the card's edge draining with a large clock, while the next load is put together. The suggested
+  weight stays beside the clock.
+- The whole workout in one sheet: every set of every exercise, drag to reorder, swap, remove, add.
+- Rules live in `src/domain/deck.ts` (cards and words) and the owners it calls; the saved data is unchanged.
+- Retired: `LoadVisual.tsx`, `RestBar.tsx`, `equipment.nextOnMachine`, `steps.stepRowName`.

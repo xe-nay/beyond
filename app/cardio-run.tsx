@@ -7,7 +7,8 @@ import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSh
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Ambient, Glass, GlassButton, HoldButton, PHASE, PhaseRings, RoundDots } from '../src/components/CardioVisuals';
-import { Icon, type IconName } from '../src/components/Icon';
+import { ACTIVITY_ICON } from '../src/components/CardioPlanCard';
+import { Icon } from '../src/components/Icon';
 import { Button, Press, Row, Stepper, T } from '../src/components/ui';
 import { elapsed, formatClock, pause, phaseTitle, position, progressDots, resume, skip, timeline, totalSeconds } from '../src/domain/intervals';
 import { cueWords, formatPace, formatPaceRange, paceVerdict, rollingPace, tracksDistance } from '../src/domain/track';
@@ -219,11 +220,6 @@ export default function CardioRun() {
     </View>
   );
 }
-
-const ACTIVITY_ICON: Record<string, IconName> = {
-  Running: 'figure.run', Walking: 'figure.walk', Cycling: 'bicycle', Rowing: 'figure.rower', Swimming: 'figure.pool.swim',
-  Elliptical: 'figure.elliptical', Stairs: 'figure.stair.stepper', HIIT: 'figure.highintensity.intervaltraining',
-};
 
 function Metric({ value, unit }: { value: string; unit: string }) {
   return (

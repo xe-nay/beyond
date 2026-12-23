@@ -1,7 +1,7 @@
 // Body Studio: photo sessions linked to body checks (BodyEntry), read the same way by every screen.
 // Pure functions over the store's data; no file access (paths are resolved by storage.photoUri).
 import { waistOf } from './body.ts';
-import { addDays, dayOfWeek } from './dates.ts';
+import { addDays, dayOfWeek, daysBetween } from './dates.ts';
 import type { BodyEntry, PhotoAsset, PhotoSession, PhotoView, PoseId } from './types.ts';
 
 export const POSES: { id: PoseId; name: string; short: string }[] = [
@@ -95,7 +95,7 @@ export function compareMatch(a: ShownView, b: ShownView): { items: MatchItem[]; 
 }
 
 /** How a comparison photo is placed: moved, turned and zoomed evenly (one scale for both axes). */
-export interface Placement { x: number; y: number; rotation: number; scale: number }
+export interface Placement { x: number; y: number; rotation: number; scale: number; /** The top leaned away (+) or closer (−), degrees: for a phone held higher or lower. */ tilt?: number }
 export const IDENTITY: Placement = { x: 0, y: 0, rotation: 0, scale: 1 };
 
 /**
@@ -103,12 +103,18 @@ export const IDENTITY: Placement = { x: 0, y: 0, rotation: 0, scale: 1 };
  * set by hand to line them up (owner decision 2026-12-20: zoom each photo, not only with a known scale).
  */
 export const SCALE = { min: 0.5, max: 4 };
+/** The most a photo can be turned, and its top leaned, by hand (degrees). */
+export const TURN = 15;
+export const TILT = 25;
 export function placement(p: Placement): Placement {
-  return { x: p.x, y: p.y, rotation: Math.max(-15, Math.min(15, p.rotation)), scale: Math.min(SCALE.max, Math.max(SCALE.min, p.scale)) };
+  return { x: p.x, y: p.y, rotation: Math.max(-TURN, Math.min(TURN, p.rotation)), scale: Math.min(SCALE.max, Math.max(SCALE.min, p.scale)), ...(p.tilt ? { tilt: Math.max(-TILT, Math.min(TILT, p.tilt)) } : {}) };
 }
 
-/** The two photos zoomed to different sizes by hand without a known common scale: then not like for like. */
-export const sizedByHand = (a: Placement, b: Placement, scaleKnown: boolean) => !scaleKnown && Math.abs(a.scale / b.scale - 1) > 0.01;
+/**
+ * Changed by hand so that the two are no longer like for like: zoomed to different sizes without a known common
+ * scale, or leaned differently (a tilt narrows one end of the photo).
+ */
+export const sizedByHand = (a: Placement, b: Placement, scaleKnown: boolean) => (!scaleKnown && Math.abs(a.scale / b.scale - 1) > 0.01) || (a.tilt ?? 0) !== (b.tilt ?? 0);
 
 // ---------- Evidence tracks and timeline ----------
 
@@ -177,9 +183,7 @@ export function nextCheckDay(anchor: string, day: number, weeks: number, today: 
   const period = 7 * Math.max(1, weeks);
   let due = first;
   if (due < today) {
-    const [ya, ma, da] = first.split('-').map(Number), [yt, mt, dt] = today.split('-').map(Number);
-    const gap = Math.round((Date.UTC(yt, mt - 1, dt) - Date.UTC(ya, ma - 1, da)) / 86400000);
-    due = addDays(first, Math.ceil(gap / period) * period);
+    due = addDays(first, Math.ceil(daysBetween(first, today) / period) * period);
   }
   return due;
 }

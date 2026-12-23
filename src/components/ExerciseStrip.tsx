@@ -2,7 +2,7 @@
 // Hold one to lift it: let go where it is for a menu (remove it, move it), or drag it to a new place.
 // VoiceOver offers the same as actions on each exercise.
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View, type ViewProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -29,24 +29,26 @@ interface Props {
   onAdd: () => void;
 }
 
-/** Where a chip dropped `dx` from its place lands: past every other chip whose middle it passed. */
-function dropIndex(layouts: { x: number; w: number }[], from: number, dx: number) {
-  const me = layouts[from];
+/** A place in a row or a list: where it starts and how long it is, along the way it is dragged. */
+export interface Place { at: number; size: number }
+/** Where one dropped `by` from its place lands: past every other one whose middle it passed. */
+export function dropIndex(places: Place[], from: number, by: number) {
+  const me = places[from];
   if (!me) return from;
-  const mid = me.x + me.w / 2 + dx;
-  return layouts.filter((l, j) => j !== from && l && l.x + l.w / 2 < mid).length;
+  const mid = me.at + me.size / 2 + by;
+  return places.filter((l, j) => j !== from && l && l.at + l.size / 2 < mid).length;
 }
 
 export function ExerciseStrip({ session, index, onSelect, onMove, onRemove, onAdd }: Props) {
   const plan = session.plan;
   const strip = useRef<ScrollView>(null);
-  const chips = useRef<{ x: number; w: number }[]>([]);
+  const chips = useRef<Place[]>([]);
   const [dragging, setDragging] = useState(false);
   const { width: screenW } = useWindowDimensions();
   const reduced = useReducedMotion();
   useEffect(() => {
     const c = chips.current[index];
-    if (c) strip.current?.scrollTo({ x: Math.max(0, c.x + c.w / 2 - screenW / 2), animated: true });
+    if (c) strip.current?.scrollTo({ x: Math.max(0, c.at + c.size / 2 - screenW / 2), animated: true });
   }, [index, screenW]);
 
   const options = (i: number) => {
@@ -69,11 +71,11 @@ export function ExerciseStrip({ session, index, onSelect, onMove, onRemove, onAd
         const kinds = [...new Set(Array.from({ length: x.sets }, (_, j) => chainAt(x, j)).flat().map((k) => k.kind))];
         const name = e?.name ?? x.exerciseId;
         return (
-          <Chip key={`${keyOf(x)}#${nth}`} i={i} count={plan.length} reduced={reduced}
-            label={`${name}, ${n} of ${x.sets} sets${x.superset ? `, group ${groupLabel(plan, x.superset)}` : ''}${i === index ? ', open' : ''}`}
+          <Movable key={`${keyOf(x)}#${nth}`} i={i} count={plan.length} reduced={reduced}
+            label={`${name}${nth ? ` #${nth + 1}` : ''}, ${n} of ${x.sets} sets${x.superset ? `, group ${groupLabel(plan, x.superset)}` : ''}${i === index ? ', open' : ''}`}
             onLayout={(l) => {
               chips.current[i] = l;
-              if (i === index && strip.current) strip.current.scrollTo({ x: Math.max(0, l.x + l.w / 2 - screenW / 2), animated: false });
+              if (i === index && strip.current) strip.current.scrollTo({ x: Math.max(0, l.at + l.size / 2 - screenW / 2), animated: false });
             }}
             onSelect={() => onSelect(i)} onMenu={() => options(i)} onLift={setDragging}
             onDrop={(dx) => onMove(i, dropIndex(chips.current.slice(0, plan.length), i, dx))}
@@ -87,7 +89,7 @@ export function ExerciseStrip({ session, index, onSelect, onMove, onRemove, onAd
                 </T>
               </View>
             </View>
-          </Chip>
+          </Movable>
         );
       })}
       <Press onPress={onAdd} style={[styles.chip, styles.addChip]} label="Add an exercise">
@@ -98,12 +100,15 @@ export function ExerciseStrip({ session, index, onSelect, onMove, onRemove, onAd
   );
 }
 
-function Chip({ i, count, reduced, label, children, onLayout, onSelect, onMenu, onLift, onDrop, onMove, onRemove }: {
-  i: number; count: number; reduced: boolean; label: string; children: React.ReactNode;
-  onLayout: (l: { x: number; w: number }) => void; onSelect: () => void; onMenu: () => void; onLift: (on: boolean) => void;
-  onDrop: (dx: number) => void; onMove: (to: number) => void; onRemove: () => void;
+/** An exercise that can be tapped, held for its menu, and dragged to a new place: along a row, or down a list (`down`). */
+export function Movable({ i, count, reduced, down = false, label, children, around, onLayout, onSelect, onMenu, onLift, onDrop, onMove, onRemove }: {
+  i: number; count: number; reduced: boolean; down?: boolean; label: string; children: React.ReactNode;
+  /** Other buttons that move along with it: laid out around the part that opens it, so VoiceOver reaches each one. */
+  around?: (open: React.ReactNode) => React.ReactNode;
+  onLayout: (l: Place) => void; onSelect: () => void; onMenu: () => void; onLift: (on: boolean) => void;
+  onDrop: (by: number) => void; onMove: (to: number) => void; onRemove: () => void;
 }) {
-  const dx = useSharedValue(0);
+  const by = useSharedValue(0);
   const lifted = useSharedValue(0);
   const moved = useSharedValue(0);
   // Held still: lifted, and let go there it opens the menu. Moved while held: dragged to a new place.
@@ -113,33 +118,37 @@ function Chip({ i, count, reduced, label, children, onLayout, onSelect, onMenu, 
     .onEnd((_e, ok) => { if (ok && !moved.get()) scheduleOnRN(onMenu); })
     .onFinalize(() => { if (!moved.get()) { lifted.set(withTiming(0, { duration: 160 })); scheduleOnRN(onLift, false); } });
   const pan = Gesture.Pan().activateAfterLongPress(350)
-    .onUpdate((e) => { dx.set(e.translationX); if (Math.abs(e.translationX) > 8) moved.set(1); })
-    .onEnd((e) => { if (moved.get()) scheduleOnRN(onDrop, e.translationX); })
+    .onUpdate((e) => { const d = down ? e.translationY : e.translationX; by.set(d); if (Math.abs(d) > 8) moved.set(1); })
+    .onEnd((e) => { if (moved.get()) scheduleOnRN(onDrop, down ? e.translationY : e.translationX); })
     .onFinalize(() => {
-      dx.set(reduced ? 0 : withSpring(0, { damping: 26, stiffness: 320 }));
+      by.set(reduced ? 0 : withSpring(0, { damping: 26, stiffness: 320 }));
       lifted.set(withTiming(0, { duration: 160 }));
       scheduleOnRN(onLift, false);
     });
   const look = useAnimatedStyle(() => ({
     zIndex: lifted.get() > 0 ? 10 : 0,
-    transform: [{ translateX: dx.get() }, { scale: 1 + 0.06 * lifted.get() }],
+    transform: [down ? { translateY: by.get() } : { translateX: by.get() }, { scale: 1 + (down ? 0.02 : 0.06) * lifted.get() }],
     shadowOpacity: 0.45 * lifted.get(),
   }));
+  const spoken: ViewProps = {
+    accessible: true, accessibilityRole: 'button', accessibilityLabel: label, accessibilityHint: 'Actions: move earlier, move later, remove',
+    accessibilityActions: [{ name: 'activate' }, ...(i > 0 ? [{ name: 'earlier', label: 'Move earlier' }] : []), ...(i < count - 1 ? [{ name: 'later', label: 'Move later' }] : []), { name: 'remove', label: 'Remove from the workout' }],
+    onAccessibilityTap: onSelect,
+    onAccessibilityAction: (ev) => {
+      const a = ev.nativeEvent.actionName;
+      if (a === 'activate') onSelect();
+      else if (a === 'earlier') onMove(i - 1);
+      else if (a === 'later') onMove(i + 1);
+      else if (a === 'remove') onRemove();
+    },
+  };
+  const open = <Press onPress={onSelect}>{children}</Press>;
   return (
     <GestureDetector gesture={Gesture.Simultaneous(hold, pan)}>
       <Animated.View layout={reduced ? undefined : LinearTransition.duration(220)} style={[styles.lift, look]}
-        onLayout={(e) => onLayout({ x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width })}
-        accessible accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Actions: move earlier, move later, remove"
-        accessibilityActions={[{ name: 'activate' }, ...(i > 0 ? [{ name: 'earlier', label: 'Move earlier' }] : []), ...(i < count - 1 ? [{ name: 'later', label: 'Move later' }] : []), { name: 'remove', label: 'Remove from the workout' }]}
-        onAccessibilityTap={onSelect}
-        onAccessibilityAction={(ev) => {
-          const a = ev.nativeEvent.actionName;
-          if (a === 'activate') onSelect();
-          else if (a === 'earlier') onMove(i - 1);
-          else if (a === 'later') onMove(i + 1);
-          else if (a === 'remove') onRemove();
-        }}>
-        <Press onPress={onSelect}>{children}</Press>
+        onLayout={(e) => onLayout(down ? { at: e.nativeEvent.layout.y, size: e.nativeEvent.layout.height } : { at: e.nativeEvent.layout.x, size: e.nativeEvent.layout.width })}
+        {...(around ? {} : spoken)}>
+        {around ? around(<View {...spoken}>{open}</View>) : open}
       </Animated.View>
     </GestureDetector>
   );

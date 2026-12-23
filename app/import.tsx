@@ -10,6 +10,7 @@ import { exercises } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
 import { Button, Card, Press, Row, Segmented, T, Toggle } from '../src/components/ui';
 import { sessionLeft } from '../src/domain/calc';
+import { daysBetween } from '../src/domain/dates';
 import type { Session } from '../src/domain/types';
 import { applyChoices, keepLogs, logsAtRisk, needsChoice, parseTrainingFile, type Choice, type ImportResult, type ImportRow } from '../src/domain/importer';
 import { askKeepLogs, confirmRemove } from '../src/confirm';
@@ -106,7 +107,7 @@ export default function Import() {
   const count = plan ? plan.sessions.length + plan.cardio.length : 0;
   const conflicts = mode === 'keep' ? result?.rows.filter(needsChoice) ?? [] : [];
   const period = result?.period;
-  const days = period ? Math.round((Date.parse(period.until) - Date.parse(period.from)) / 86400000) + 1 : 0;
+  const days = period ? daysBetween(period.from, period.until) + 1 : 0;
   const nice = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const removing = result?.plannedInPeriod ?? [];
   // A day imported before can only be kept or replaced, so "both" updates it.

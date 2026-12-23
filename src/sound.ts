@@ -160,6 +160,22 @@ function finished(p: AudioPlayer): Promise<void> {
   });
 }
 
+/**
+ * expo-audio closes the audio session 0.1 s after any player ends or pauses, when no other is playing
+ * (AudioModule.deactivateSession). A line begun in that moment is silenced with it, and one begun later speaks
+ * into a closed session: in the photo camera only the first line, with no sound before it, was heard. So a line
+ * lets that pass, then opens the session itself. While the keep-awake loop plays the session is never closed.
+ */
+const CLOSES_MS = 300;
+let quietAt = 0; // when a player last ended or was paused
+async function openSession() {
+  if (keeper || Platform.OS === 'web') return;
+  const left = quietAt + CLOSES_MS - Date.now();
+  if (left > 0) await new Promise((r) => setTimeout(r, left));
+  await audioMode('duck');
+  try { await setIsAudioActiveAsync(true); } catch {}
+}
+
 /** Both quiet: the music comes back up. */
 function release() {
   if (speaking > 0 || current) return;
@@ -197,11 +213,12 @@ function startNow(key: string, source: number | string, seconds?: number, full =
     current = p;
     if (cap) clearTimeout(cap);
     // A clip of known length is cut there (some files carry trailing silence); only this clip, not a line waiting.
-    cap = seconds ? setTimeout(() => { if (current !== p) return; try { p.pause(); } catch {} current = null; release(); }, seconds * 1000) : null;
+    cap = seconds ? setTimeout(() => { if (current !== p) return; try { p.pause(); } catch {} quietAt = Date.now(); current = null; release(); }, seconds * 1000) : null;
     const kept = keeper && key !== 'silence';
     subs.get(p)?.remove(); // one listener per player (players are reused)
     const sub = p.addListener('playbackStatusUpdate', (st: any) => {
       if (!st?.didJustFinish) return;
+      quietAt = Date.now();
       sub.remove();
       subs.delete(p);
       if (current === p) current = null;
@@ -231,6 +248,7 @@ export function stopCue() {
   try {
     current?.pause();
   } catch {}
+  quietAt = Date.now();
   current = null;
   if (keeper) duck(false);
 }
@@ -300,9 +318,12 @@ export function say(text: string, opts: { latest?: boolean } = {}): Promise<void
     if (g !== gen || (opts.latest && w !== wave)) return;
     // A beep or a clip ends first (not the silent hand-back clip, which only gives the audio back).
     if (current && current !== players.get('silence')) await finished(current);
+    // The silent clip would close the session in the middle of the line when it ends.
+    else if (current) { try { current.pause(); } catch {} current = null; quietAt = Date.now(); }
     const voice = await voiceFor();
     if (g !== gen) return;
     if (keeper) await duck(true);
+    else await openSession();
     if (g !== gen) return;
     await new Promise<void>((resolve) => {
       // Never wait forever on a lost callback: about half a second a word, and some margin.

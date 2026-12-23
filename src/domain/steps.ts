@@ -125,11 +125,20 @@ export function stepWeight(prevKg: number, e: Pick<Extension, 'kind' | 'loadPerc
   return kg > 0 && kg < prevKg ? kg : null;
 }
 
+/** The steps logged under each working set (by its id), in the order they were done: drops, mini-sets, partials. */
+export function chainsOf(sets: WorkoutSet[]): Record<string, WorkoutSet[]> {
+  const out: Record<string, WorkoutSet[]> = {};
+  let owner: string | null = null;
+  for (const x of sets) {
+    if (x.warmup) continue;
+    if (!x.technique) owner = x.id;
+    else if (owner) (out[owner] ??= []).push(x);
+  }
+  return out;
+}
+
 /** Whether a series stops after a mini-set: myo-reps end when reps fall under the plan's floor. */
 export const stopsAfter = (e: Extension | undefined, reps: number) => !!e && e.kind === 'myoRep' && e.stopBelowReps !== undefined && reps < e.stopBelowReps;
-
-/** A logged step's row label under its working set: "D1 · Drop set". */
-export const stepRowName = (kind: StepKind | undefined, k: number) => `${STEP_LABEL[kind ?? 'drop'].short}${k} · ${STEP_LABEL[kind ?? 'drop'].name}`;
 
 /** One planned step in words, for a plan preview: "Drop set −25% (75% of the weight before) · no rest · up to 15 reps · RIR 1". A written series once. */
 export function stepLines(steps: Extension[]): { id: string; kind: StepKind; text: string; optional: boolean }[] {

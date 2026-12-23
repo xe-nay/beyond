@@ -3,11 +3,10 @@
 // marks, sets that ask the same thing stacked ×n, steps (drop, rest-pause...) as chips, rest as one clock;
 // superset members numbered A1, A2 and joined by a rail. Done: each set as done (weight, reps, RIR). A
 // finished card turns over (swipe it sideways) to its records. Swipe an exercise left to open it.
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -25,14 +24,14 @@ import { today, useStore } from '../store';
 import { innerSwipe, releaseInner } from '../swipeGuard';
 import { alpha, colors, plural, radius, space, type } from '../theme';
 import { BodyMap } from './BodyMap';
+import { faceAfter, settle } from './cardTurn';
 import { menu } from './holdMenu';
 import { Icon } from './Icon';
-import { describePR } from './SummaryCard';
+import { describeBefore, describePR } from './SummaryCard';
 import { SwipeOpen } from './SwipeOpen';
 import { Button, Press, Row, T } from './ui';
 
 const KIND: Record<string, string> = { first: 'First time', weight: 'Heaviest', e1rm: 'Best max', reps: 'Most reps', volume: 'Best set' };
-const settle = () => Platform.OS !== 'web' && Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
 /** A deep navy surface with a soft light from the top corner; lime-edged once done. */
 export function Shell({ done, fill, children }: { done?: boolean; fill?: boolean; children: ReactNode }) {
@@ -77,7 +76,7 @@ function MuscleFocus({ items, done }: { items: { region: Region; sets: number }[
   );
 }
 /** Superset members: their own colour, apart from the cyan sets and the amber steps. */
-const SUPER = '#B8A2FF';
+export const SUPER = '#B8A2FF';
 const fmtSets = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 
 /** The number in the list, quiet. */
@@ -161,7 +160,7 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
 }
 
 /** Effort as five marks, lit up to 5 − RIR: RIR 0 lights all five, RIR 4 or more one. Not rated: none. */
-function Effort({ rir, color }: { rir: number | null; color: string }) {
+export function Effort({ rir, color }: { rir: number | null; color: string }) {
   const lit = rir === null ? 0 : Math.max(1, 5 - Math.min(rir, 4));
   return (
     <Row gap={2}>
@@ -313,8 +312,7 @@ export function DoneWorkoutCard({ x }: { x: Session }) {
     .onStart(() => { innerSwipe.set(1); start.set(turn.get()); })
     .onUpdate((e) => turn.set(Math.max(-0.1, Math.min(1.1, start.get() - e.translationX / (w * 0.9)))))
     .onEnd((e) => {
-      const from = start.get() > 0.5 ? 1 : 0;
-      const to = Math.abs(e.translationX) > 40 || Math.abs(e.velocityX) > 500 ? 1 - from : from;
+      const to = faceAfter(start.get(), e);
       turn.set(reduced ? withTiming(to, { duration: 1 }) : withSpring(to, { duration: 600, dampingRatio: 0.82, velocity: -e.velocityX / (w * 0.9) }));
       scheduleOnRN(setBack, to === 1);
       scheduleOnRN(settle);
@@ -402,7 +400,7 @@ function RecordRow({ r, unit }: { r: PR; unit: 'kg' | 'lb' }) {
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <T v="headline">{exercise(r.exerciseId)?.name ?? r.exerciseId}</T>
-        <T v="footnote" color={colors.dim}>{KIND[r.kind]}{r.previous !== null ? ` · before ${formatWeight(r.previous, unit)} ${unit}` : ''}</T>
+        <T v="footnote" color={colors.dim}>{KIND[r.kind]}{describeBefore(r, unit) ? ` · ${describeBefore(r, unit)}` : ''}</T>
       </View>
       <T v="headline" color={colors.lime} style={type.num}>{describePR(r, unit)}</T>
     </Row>

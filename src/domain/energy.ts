@@ -7,7 +7,7 @@
 //   without confirmation. Bodyweight change is not split into fat and muscle; no 7700 kcal/kg conversion.
 // - A nutrient's day: what is known from food, from supplements, and how many items have no value. With
 //   unknowns, being under an upper level cannot be declared; no upper estimate is invented.
-import { addDays } from './dates.ts';
+import { addDays, DAY } from './dates.ts';
 import { macroEnergy } from './nutrition.ts';
 import type { Reference } from './references.ts';
 import type { BodyEntry, FoodEntry, Intake, NutritionTargets } from './types.ts';
@@ -46,7 +46,7 @@ export function intakeMean(entries: FoodEntry[], complete: Record<string, boolea
 
 /** Least-squares bodyweight slope (kg a week) over the dated weigh-ins in the window, with how they spread. */
 export function weightTrend(body: BodyEntry[], from: string, to: string) {
-  const pts = body.filter((b) => b.weightKg !== null && b.date >= from && b.date <= to).map((b) => ({ t: Date.parse(`${b.date}T12:00:00Z`) / 86400000, kg: b.weightKg! }));
+  const pts = body.filter((b) => b.weightKg !== null && b.date >= from && b.date <= to).map((b) => ({ t: Date.parse(`${b.date}T12:00:00Z`) / DAY, kg: b.weightKg! }));
   const mid = addDays(from, 7);
   const firstWeek = body.filter((b) => b.weightKg !== null && b.date >= from && b.date < mid).length;
   if (pts.length < 2) return { weighIns: pts.length, firstWeek, secondWeek: pts.length - firstWeek, kgPerWeek: null, latestKg: pts[pts.length - 1]?.kg ?? null };

@@ -5,7 +5,7 @@ import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-nati
 
 import { Icon } from '../src/components/Icon';
 import { Button, Card, Press, Row, T } from '../src/components/ui';
-import { daysLeft, dueNow, formatAmount, formatDose, LOW_DAYS, stockLeft } from '../src/domain/supplements';
+import { daysLeft, dueNow, formatAmount, formatDose, runningLow, stockLeft } from '../src/domain/supplements';
 import { answerSlot } from '../src/intakeActions';
 import { clock, today, useStore } from '../src/store';
 import { alpha, colors, space, type } from '../src/theme';
@@ -18,7 +18,7 @@ export default function Inbox() {
   const date = today();
   const now = clock();
   const due = dueNow(s.supplements, s.intakes, s.skipped, date, now);
-  const low = s.supplements.filter((x) => { if (x.paused) return false; const d = daysLeft(x, s.intakes); return d !== null && d <= LOW_DAYS; });
+  const low = s.supplements.filter((x) => runningLow(x, s.intakes));
 
   // Opening the panel reads what is in it.
   useEffect(() => {

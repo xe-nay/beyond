@@ -62,6 +62,39 @@ const once = <T,>(build: (all: Exercise[]) => T) => {
   };
 };
 
+/** The JSON in a text, tolerating a reply pasted from a chat: code fences or a sentence around it. Throws when there is none. */
+export function readJson(text: string) {
+  const a = text.indexOf('{');
+  const b = text.lastIndexOf('}');
+  return JSON.parse(a >= 0 && b > a ? text.slice(a, b + 1) : text);
+}
+
+/**
+ * What an imported entry meets on its day (its own earlier import excepted), for the choice of what to keep:
+ * a workout or a run meets others of its kind, logged or planned; a rest day only what is planned.
+ */
+type Day = { sessions: Session[]; cardio: CardioSession[] };
+export const clashesOf = {
+  strength: (on: Day, date: string, id: string) => on.sessions
+    .filter((x) => x.id !== id && x.date === date && !(x.startedAt && !x.finishedAt) && (x.sets.length || x.finishedAt || !x.startedAt))
+    .map((x) => ({ id: x.id, name: x.name, kind: x.finishedAt || x.sets.length ? 'history' as const : 'plan' as const })),
+  cardio: (on: Day, date: string, id: string) => on.cardio
+    .filter((x) => x.id !== id && x.date === date)
+    .map((x) => ({ id: x.id, name: x.activity, kind: x.completed ? 'history' as const : 'plan' as const })),
+  /** Replaces what is only planned that day (never what was done), including an entry imported before under the same id. */
+  rest: (on: Day, date: string, id: string) => [
+    ...on.sessions.filter((x) => !x.startedAt && (x.date === date || x.id === id)).map((x) => ({ id: x.id, name: x.name, kind: 'plan' as const })),
+    ...on.cardio.filter((x) => !x.completed && (x.date === date || x.id === id)).map((x) => ({ id: x.id, name: x.name ?? x.activity, kind: 'plan' as const })),
+  ],
+};
+/** A rest day read from a plan file. */
+export function addRest(out: ImportResult, on: Day, entry: { date: string; name?: string }, id: string) {
+  out.rest.push(entry.date);
+  out.rows.push({ id, date: entry.date, name: entry.name ?? 'Rest day', type: 'rest', kind: 'plan', status: 'new', clashes: clashesOf.rest(on, entry.date, id) });
+}
+/** Compared with the entry imported before under the same id. */
+export const statusOf = (prev: unknown, next: unknown) => (!prev ? 'new' as const : JSON.stringify(prev) === JSON.stringify(next) ? 'same' as const : 'changed' as const);
+
 /** Finds an exercise by our id, a free-exercise-db id, its name, or failing that the shortest name holding every word ("bench press" → Barbell Bench Press). */
 export const resolver = once(function resolver(all: Exercise[]) {
   const byId = new Map(all.map((e) => [e.id, e]));
@@ -235,10 +268,7 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
   if (text.length > 2_000_000) return { ...out, errors: ['The file is too large (over 2 MB).'] };
   let file: any;
   try {
-    // Tolerates a reply pasted from a chat: code fences or a sentence around the JSON.
-    const a = text.indexOf('{');
-    const b = text.lastIndexOf('}');
-    file = JSON.parse(a >= 0 && b > a ? text.slice(a, b + 1) : text);
+    file = readJson(text);
   } catch {
     return { ...out, errors: ['The file is not valid JSON.'] };
   }
@@ -268,15 +298,7 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
 
     if (type === 'rest') {
       if (done) return out.errors.push(`${where}: a rest day has no results.`);
-      out.rest.push(entry.date);
-      // A rest day replaces what is only planned that day (never what was done), including an entry this
-      // file imported before under the same id as a workout or a run.
-      const clashes = [
-        ...existing.sessions.filter((x) => !x.startedAt && (x.date === entry.date || x.id === id)).map((x) => ({ id: x.id, name: x.name, kind: 'plan' as const })),
-        ...existing.cardio.filter((c) => !c.completed && (c.date === entry.date || c.id === id)).map((c) => ({ id: c.id, name: c.name ?? c.activity, kind: 'plan' as const })),
-      ];
-      out.rows.push({ id, date: entry.date, name: entry.name ?? 'Rest day', type: 'rest', kind: 'plan', status: 'new', clashes });
-      return;
+      return addRest(out, existing, entry, id);
     }
 
     if (type === 'cardio') {
@@ -294,9 +316,8 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
         completed: done,
       };
       const prev = existing.cardio.find((x) => x.id === id);
-      const clashes = existing.cardio.filter((x) => x.id !== id && x.date === c.date).map((x) => ({ id: x.id, name: x.activity, kind: x.completed ? 'history' as const : 'plan' as const }));
       out.cardio.push(c);
-      out.rows.push({ id, date: c.date, name: entry.name ?? c.activity, type: 'cardio', kind: done ? 'history' : 'plan', status: !prev ? 'new' : JSON.stringify(prev) === JSON.stringify(c) ? 'same' : 'changed', clashes });
+      out.rows.push({ id, date: c.date, name: entry.name ?? c.activity, type: 'cardio', kind: done ? 'history' : 'plan', status: statusOf(prev, c), clashes: clashesOf.cardio(existing, c.date, id) });
       return;
     }
 
@@ -345,11 +366,7 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
     const prev = existing.sessions.find((x) => x.id === id);
     if (prev && prev.startedAt && !prev.finishedAt) return out.errors.push(`${where}: already in progress in the app.`);
     out.sessions.push(session);
-    // Sessions on that date that hold something: logged sets, a finished workout or a plan.
-    const clashes = existing.sessions
-      .filter((x) => x.id !== id && x.date === session.date && !(x.startedAt && !x.finishedAt) && (x.sets.length || x.finishedAt || !x.startedAt))
-      .map((x) => ({ id: x.id, name: x.name, kind: x.finishedAt || x.sets.length ? 'history' as const : 'plan' as const }));
-    out.rows.push({ id, date: session.date, name: session.name, type: 'strength', kind: done ? 'history' : 'plan', status: !prev ? 'new' : JSON.stringify(prev) === JSON.stringify(session) ? 'same' : 'changed', clashes });
+    out.rows.push({ id, date: session.date, name: session.name, type: 'strength', kind: done ? 'history' : 'plan', status: statusOf(prev, session), clashes: clashesOf.strength(existing, session.date, id) });
   });
 
   if (!out.errors.length) out.source = { id: fileId, revision: 1, hash: textHash(JSON.stringify(file)), name: String(file.name ?? fileId), version: 1 };

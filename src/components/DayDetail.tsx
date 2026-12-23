@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 
 import { straight } from '../domain/calc';
+import { daysBetween } from '../domain/dates';
 import { formatWeight } from '../domain/plates';
 import { MEALS } from '../meals';
 import { confirmRemove } from '../confirm';
@@ -19,7 +20,7 @@ import { sleepOf } from '../domain/readiness';
 
 /** "Today", "Yesterday", "In 3 days", "5 days ago". */
 export function relative(date: string, now = today()) {
-  const days = Math.round((Date.parse(date) - Date.parse(now)) / 86400000);
+  const days = daysBetween(now, date);
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
   if (days === -1) return 'Yesterday';

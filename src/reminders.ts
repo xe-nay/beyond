@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { AppState } from 'react-native';
 
 import { BEEP, installSounds } from './notifySounds';
+import { DAY } from './domain/dates';
 import { answered, daysLeft, formatAmount, reminderPlan, restockAt, stockLeft, type Reminder } from './domain/supplements';
 import { intakeSlots } from '../modules/live-activity';
 import { answerSlot } from './intakeActions';
@@ -127,7 +128,7 @@ function bodyPlan(now: Date): Reminder[] {
 
 /** Planned meals in the next two weeks, one reminder per meal time. */
 function mealPlan(entries: FoodEntry[], now: Date): Reminder[] {
-  const ahead = new Date(now.getTime() + 14 * 86400000);
+  const ahead = new Date(now.getTime() + 14 * DAY);
   const slots = new Map<string, FoodEntry[]>();
   for (const e of entries) {
     if (!e.time) continue;

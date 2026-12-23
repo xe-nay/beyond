@@ -1,5 +1,6 @@
 // The exercise catalog, generated at build time by scripts/build-exercises.mjs.
 import raw from './data/exercises.json';
+import { plain, wordsOf } from './domain/text';
 import type { Equipment, Exercise, Region } from './domain/types';
 
 export const exercises = raw as unknown as Exercise[];
@@ -23,11 +24,10 @@ export function loadKind(e: Exercise | undefined): LoadKind {
   return 'stack';
 }
 
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ' ');
-const haystack = new Map(exercises.map((e) => [e.id, norm(`${e.name} ${e.equipment} ${e.muscles.join(' ')} ${e.group ?? ''}`)]));
+const haystack = new Map(exercises.map((e) => [e.id, plain(`${e.name} ${e.equipment} ${e.muscles.join(' ')} ${e.group ?? ''}`)]));
 
 export function search(query: string, filters: { region?: Region | null; equipment?: Equipment | null; home?: boolean } = {}) {
-  const words = norm(query).split(/\s+/).filter(Boolean);
+  const words = wordsOf(query);
   return exercises
     .filter((e) =>
       (!filters.region || e.primary.includes(filters.region)) &&

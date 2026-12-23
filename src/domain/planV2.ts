@@ -7,7 +7,7 @@
 // later, an exercise name that is not an exact catalog name or id: nothing is imported and each error
 // says where, what was expected and what to change. Nothing in a file is ever run as code.
 import { ATTACHMENTS } from './attachments.ts';
-import { exactResolver, finishImport, readIntervals, registerV2, resolver, textHash, type ImportResult } from './importer.ts';
+import { addRest, clashesOf, exactResolver, finishImport, readIntervals, readJson, registerV2, resolver, statusOf, textHash, type ImportResult } from './importer.ts';
 import { readRules, type Rule } from './rules.ts';
 import { STEP_LABEL, stepLines } from './steps.ts';
 import type { CardioSession, Exercise, ExerciseGroup, Extension, LoadPlan, Prescription, Session, SetTarget, WorkoutSet } from './types.ts';
@@ -286,14 +286,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
       c.keys(entry, at, ['id', 'date', 'name', 'notes', 'type'], ['id', 'date', 'type']);
       c.str(entry.name, `${at}.name`, 200, true, 1);
       c.str(entry.notes, `${at}.notes`, 2000);
-      out.rest.push(entry.date);
-      // A rest day replaces what is only planned that day (never what was done).
-      const clashes = [
-        ...existing.sessions.filter((x) => !x.startedAt && (x.date === entry.date || x.id === id)).map((x) => ({ id: x.id, name: x.name, kind: 'plan' as const })),
-        ...existing.cardio.filter((x) => !x.completed && (x.date === entry.date || x.id === id)).map((x) => ({ id: x.id, name: x.name ?? x.activity, kind: 'plan' as const })),
-      ];
-      out.rows.push({ id, date: entry.date, name: entry.name ?? 'Rest day', type: 'rest', kind: 'plan', status: 'new', clashes });
-      return;
+      return addRest(out, existing, entry, id);
     }
 
     if (type === 'cardio') {
@@ -312,8 +305,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
       const prev = existing.cardio.find((x) => x.id === id);
       if (prev?.completed) return c.add(at, 'an entry id that is not already a logged session', eid, 'Use a new id: a plan never overwrites a logged session.');
       out.cardio.push(cs);
-      const clashes = existing.cardio.filter((x) => x.id !== id && x.date === cs.date).map((x) => ({ id: x.id, name: x.activity, kind: x.completed ? 'history' as const : 'plan' as const }));
-      out.rows.push({ id, date: cs.date, name: entry.name ?? cs.activity, type: 'cardio', kind: 'plan', status: !prev ? 'new' : JSON.stringify(prev) === JSON.stringify(cs) ? 'same' : 'changed', clashes });
+      out.rows.push({ id, date: cs.date, name: entry.name ?? cs.activity, type: 'cardio', kind: 'plan', status: statusOf(prev, cs), clashes: clashesOf.cardio(existing, cs.date, id) });
       return;
     }
 
@@ -464,10 +456,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
     const prev = existing.sessions.find((x) => x.id === id);
     if (prev && prev.startedAt && !prev.finishedAt) return c.add(at, 'an entry that is not in progress in the app', eid, 'Finish or discard that workout first.');
     out.sessions.push(session);
-    const clashes = existing.sessions
-      .filter((x) => x.id !== id && x.date === session.date && !(x.startedAt && !x.finishedAt) && (x.sets.length || x.finishedAt || !x.startedAt))
-      .map((x) => ({ id: x.id, name: x.name, kind: x.finishedAt || x.sets.length ? 'history' as const : 'plan' as const }));
-    out.rows.push({ id, date: session.date, name: session.name, type: 'strength', kind: 'plan', status: !prev ? 'new' : JSON.stringify(prev) === JSON.stringify(session) ? 'same' : 'changed', clashes });
+    out.rows.push({ id, date: session.date, name: session.name, type: 'strength', kind: 'plan', status: statusOf(prev, session), clashes: clashesOf.strength(existing, session.date, id) });
   });
 
   // Revisions: an older revision than the one imported is refused, the same one with other content too.
@@ -575,7 +564,7 @@ export function readPatch(text: string, all: Exercise[], existing: { sessions: S
   const fail = (errors: string[], problems?: Problem[]): PatchPreview => ({ programId: '', from: 0, to: 0, changes: [], sessions: [], base: [], errors, problems });
   if (text.length > MAX_FILE_CHARS) return fail(['The file is too large.']);
   let file: any;
-  try { const a = text.indexOf('{'); const b = text.lastIndexOf('}'); file = JSON.parse(a >= 0 && b > a ? text.slice(a, b + 1) : text); } catch { return fail(['The patch is not valid JSON.']); }
+  try { file = readJson(text); } catch { return fail(['The patch is not valid JSON.']); }
   const c = new Check();
   const find = exactResolver(all);
   c.keys(file, '$', ['format', 'version', 'programId', 'baseRevision', 'operations'], ['format', 'version', 'programId', 'baseRevision', 'operations']);

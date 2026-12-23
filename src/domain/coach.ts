@@ -5,7 +5,7 @@
 // More work is suggested only after repeated comparable stagnation (two four-week windows on the same
 // exercises and equipment), with no pain reported and no missed workouts in the window. Exercises that
 // disagree, a single flat window, or too few comparable sessions give no suggestion to add work.
-import { addDays } from './dates.ts';
+import { addDays, daysBetween } from './dates.ts';
 import { performance, type RegionEvidence } from './evidence.ts';
 import { sleepOf } from './readiness.ts';
 import { MUSCLES, type Muscle } from './taxonomy.ts';
@@ -64,7 +64,7 @@ export interface Completeness { key: 'training' | 'food' | 'body' | 'recovery'; 
  */
 export function completeness(x: { sessions: Session[]; checks: RecoveryCheck[]; body: { date: string }[]; foodDays: Record<string, boolean> }, week: { from: string; to: string }, plannedWorkouts: number, today: string): Completeness[] {
   const inWeek = (d: string) => d >= week.from && d <= week.to && d <= today;
-  const days = Math.max(1, Math.min(7, Math.round((Date.parse(`${(today < week.to ? today : week.to)}T12:00:00Z`) - Date.parse(`${week.from}T12:00:00Z`)) / 86400000) + 1));
+  const days = Math.max(1, Math.min(7, daysBetween(week.from, today < week.to ? today : week.to) + 1));
   const done = x.sessions.filter((s) => s.finishedAt && inWeek(s.date)).length;
   const food = Object.keys(x.foodDays).filter((d) => x.foodDays[d] && inWeek(d)).length;
   const checks = x.checks.filter((c) => inWeek(c.date)).length;

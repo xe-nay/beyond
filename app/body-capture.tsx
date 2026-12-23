@@ -14,11 +14,12 @@ import { PrivacyGate } from '../src/components/PrivacyGate';
 import { Button, Press, Row, T } from '../src/components/ui';
 import { allViews, baselineOf, defaultQueue, POSES, PROTOCOL } from '../src/domain/bodyStudio';
 import { assess, currentPose, ISSUE_TEXT, keptStandardized, needsReview, startCapture, step, type Capture, type Cue, type Event, secondsLeft } from '../src/domain/capture';
-import type { CaptureSetup, PhotoAsset, PhotoSession, PhotoView } from '../src/domain/types';
+import type { CaptureSetup } from '../src/domain/types';
 import { useScreenOn } from '../src/keepAwake';
+import { savePhotos } from '../src/savePhotos';
 import { play, say, stopCue } from '../src/sound';
-import { commitPhoto, deleteTemp, photoUri, stagePhoto, uncommitPhoto } from '../src/storage';
-import { today, uid, useStore } from '../src/store';
+import { deleteTemp, photoUri } from '../src/storage';
+import { useStore } from '../src/store';
 import { alpha, colors, radius, space } from '../src/theme';
 
 /** Event time (handlers and timers, never during render). */
@@ -98,7 +99,7 @@ export default function BodyCapture() {
   const s = useStore();
   const prefs = s.bodyPrefs;
   const cam = useRef<BodyCameraHandle>(null);
-  const [c, setC] = useState<Capture>(() => startCapture(prefs.queue.length ? prefs.queue : defaultQueue(prefs.side), { auto: prefs.auto, countdownSeconds: prefs.countdownSeconds, waitForVoice: prefs.voice }));
+  const [c, setC] = useState<Capture>(() => startCapture(prefs.queue.length ? prefs.queue : defaultQueue(prefs.side), { auto: prefs.auto, countdownSeconds: prefs.countdownSeconds, waitForVoice: prefs.voice, timed: !!prefs.timed }));
   const ref = useRef(c); // the latest state for callbacks; dispatch keeps it current
   const [status, setStatus] = useState<CameraStatus | null>(null);
   const [ghost, setGhost] = useState(true);
@@ -121,7 +122,8 @@ export default function BodyCapture() {
         // The voice says the line in full; then a countdown it announced starts counting (capture.ts).
         const saidAt = clock();
         // `latest`: a line overtaken by a newer one before its turn is dropped, never said late.
-        if (prefs.voice) say(cue.text, { latest: true }).then(() => dispatch({ type: 'spoken', at: clock(), saidAt }));
+        // Read now, not when this handler was made: the voice can be switched on the camera.
+        if (useStore.getState().bodyPrefs.voice) say(cue.text, { latest: true }).then(() => dispatch({ type: 'spoken', at: clock(), saidAt }));
         AccessibilityInfo.announceForAccessibility(cue.text);
       }
       else if (cue.kind === 'beep') play(cue.final ? 'end' : 'tick');
@@ -177,41 +179,24 @@ export default function BodyCapture() {
     busy.current = true;
     setSaving(true);
     dispatch({ type: 'commit' });
-    const committed: string[] = []; // ids
     try {
-      const entryId = s.bodyCheckFor(today());
-      const at = new Date().toISOString();
-      const assets: PhotoAsset[] = [];
-      const views: PhotoView[] = [];
-      let unhidden = 0; // photos where no head was found (or hiding failed): said after the save
-      for (const shot of ref.current.shots) {
-        const id = uid();
-        stagePhoto(shot.uri, id); // copied: the camera's temporary file stays until the save has succeeded
-        const path = commitPhoto(id); // the file is in place before anything refers to it
-        committed.push(id);
-        // The head pixelated in the photo itself before its checksum, when chosen (Body Studio settings).
-        if (prefs.hideFace !== false) { const n = await bodyCamera.hideFace(photoUri(path)).catch(() => -1); if (n === 0 || n === -1) unhidden += 1; }
-        const [sha256, size] = await Promise.all([bodyCamera.sha256(photoUri(path)).catch(() => null), bodyCamera.imageSize(photoUri(path)).catch(() => null)]);
-        assets.push({ id, path, sha256, width: size?.width ?? null, height: size?.height ?? null, createdAt: at });
-        const standardized = keptStandardized(shot);
-        views.push({ id: `${id}-v`, pose: shot.pose, assetId: id, capturedAt: shot.capturedAt, standardized, mirrored: shot.mirrored, quality: shot.quality, ...(standardized && needsReview(shot.quality) ? { overridden: true } : {}) });
-      }
       // The entered setup (height, distance, light...) with what the camera reported; nothing assumed.
       const entered = prefs.setup;
       const setup: CaptureSetup = {
         camera: meta.current.camera ?? 'unknown', zoom: meta.current.zoom, orientation: 'portrait',
         heightCm: entered?.heightCm ?? null, distanceCm: entered?.distanceCm ?? null, lighting: entered?.lighting ?? null, clothing: entered?.clothing ?? null, beforeTraining: entered?.beforeTraining ?? null,
       };
-      const session: PhotoSession = { id: uid(), entryId, protocol: PROTOCOL.id, source: 'camera', capturedAt: ref.current.shots[0].capturedAt, setup, views };
-      s.savePhotoSession(session, assets);
+      // Copied: the camera's temporary files stay until the save has succeeded.
+      const facesShow = await savePhotos(ref.current.shots.map((shot) => {
+        const standardized = keptStandardized(shot);
+        return { from: shot.uri, view: { pose: shot.pose, capturedAt: shot.capturedAt, standardized, mirrored: shot.mirrored, quality: shot.quality, ...(standardized && needsReview(shot.quality) ? { overridden: true } : {}) } };
+      }), { protocol: PROTOCOL.id, source: 'camera', capturedAt: ref.current.shots[0].capturedAt, setup });
       dispatch({ type: 'committed' });
       for (const x of ref.current.shots) deleteTemp(x.uri);
-      if (unhidden) Alert.alert('Face not hidden', `No head was found in ${unhidden === 1 ? 'one photo' : `${unhidden} photos`}, so the face may show. Check before you share; Save and Share hide it again where they can.`);
+      if (facesShow) Alert.alert('Face not hidden', facesShow);
       router.back();
     } catch (err) {
-      // Nothing half-saved and nothing lost: committed copies go back to staging (cleared at the next start),
-      // the photos taken are still there for a retry.
-      for (const id of committed) uncommitPhoto(id);
+      // Nothing half-saved (savePhotos): the photos taken are still there for another try.
       busy.current = false;
       setSaving(false);
       ref.current = { ...ref.current, phase: { kind: 'final' }, error: `Not saved: ${String((err as Error)?.message ?? err)}` };
@@ -305,15 +290,27 @@ export default function BodyCapture() {
         </Press>
       </View>
       {/* One thing to do, only while something is off; the countdown speaks for itself. */}
-      {c.phase.kind !== 'countdown' && (!a.ready || !c.settings.auto) && (
+      {c.phase.kind !== 'countdown' && (!a.ready || !c.settings.auto || c.settings.timed) && (
         <View style={[styles.cue, { top: insets.top + 74 }]} accessibilityLiveRegion="polite">
           {!a.ready && <Icon name={CUE_ICON[a.issues[0]] ?? 'exclamationmark.circle'} size={14} color={colors.amber} />}
-          <T v="headline" color={a.ready ? colors.lime : colors.text}>{a.ready ? 'Ready: press the shutter' : ISSUE_TEXT[a.issues[0]]}</T>
+          <T v="headline" color={a.ready ? colors.lime : colors.text}>{a.ready ? c.settings.timed ? 'One press, then every pose' : 'Ready: press the shutter' : ISSUE_TEXT[a.issues[0]]}</T>
         </View>
       )}
       {(status?.status === 'interrupted' || c.error) && (
         <T v="footnote" color={colors.amber} style={[styles.note, { top: insets.top + 118 }]}>{status?.status === 'interrupted' ? `Camera paused (${status.message})` : c.error}</T>
       )}
+      {/* The timer, on the camera itself: its seconds, a plain timer for every pose, and the voice. */}
+      <View style={[styles.checks, { right: undefined, left: 14, top: top + frameH * 0.32 }]}>
+        <Press onPress={() => { const countdownSeconds = SECONDS[(SECONDS.indexOf(c.settings.countdownSeconds) + 1) % SECONDS.length]; s.setBodyPrefs({ countdownSeconds }); dispatch({ type: 'settings', patch: { countdownSeconds } }); }} disabled={c.phase.kind === 'countdown'} hitSlop={5} style={[styles.check, styles.tool]} label={`Countdown ${c.settings.countdownSeconds} seconds. Tap to change.`}>
+          <T style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>{c.settings.countdownSeconds}s</T>
+        </Press>
+        <Press onPress={() => { const timed = !c.settings.timed; s.setBodyPrefs({ timed }); dispatch({ type: 'settings', patch: { timed } }); }} hitSlop={5} style={[styles.check, styles.tool, c.settings.timed && styles.toolOn]} label={`Timer for every pose, ${c.settings.timed ? 'on' : 'off'}`}>
+          <Icon name="timer" size={16} color={c.settings.timed ? colors.cyan : colors.text} />
+        </Press>
+        <Press onPress={() => { const voice = !prefs.voice; if (!voice) stopCue(); s.setBodyPrefs({ voice }); dispatch({ type: 'settings', patch: { waitForVoice: voice } }); }} disabled={c.phase.kind === 'countdown'} hitSlop={5} style={[styles.check, styles.tool, prefs.voice && styles.toolOn]} label={`Voice coach, ${prefs.voice ? 'on' : 'off'}`}>
+          <Icon name={prefs.voice ? 'speaker.wave.2.fill' : 'speaker.slash.fill'} size={15} color={prefs.voice ? colors.cyan : colors.text} />
+        </Press>
+      </View>
       {/* The four checks as icons: one person, framing, level, light. */}
       <View style={[styles.checks, { top: top + frameH * 0.32 }]} accessible accessibilityLabel={`${CHECKS.map(([label, ok]) => `${label} ${ok(a.issues) ? 'fine' : 'not yet'}`).join(', ')}; ${level ? 'phone level' : `phone tilted ${Math.round(Math.abs(roll))} degrees`}`}>
         {CHECKS.map(([label, ok, icon]) => (
@@ -350,13 +347,15 @@ export default function BodyCapture() {
         )}
         {c.phase.kind === 'countdown'
           ? <Press onPress={() => dispatch({ type: 'shutter', at: clock() })} style={styles.side} label="Take the photo now"><Icon name="bolt.fill" size={20} color={colors.lime} /><T v="footnote" color={colors.lime} style={{ fontWeight: '600' }}>Now</T></Press>
-          : <Press onPress={() => dispatch({ type: 'skip' })} style={styles.side} label={`Skip ${shortOf(pose)}`}><Icon name="forward.fill" size={18} color={colors.dim} /><T v="footnote" color={colors.dim} style={{ fontWeight: '600' }}>Skip</T></Press>}
+          : <Press onPress={() => dispatch({ type: 'skip', at: clock() })} style={styles.side} label={`Skip ${shortOf(pose)}`}><Icon name="forward.fill" size={18} color={colors.dim} /><T v="footnote" color={colors.dim} style={{ fontWeight: '600' }}>Skip</T></Press>}
       </LinearGradient>
     </View>
     </PrivacyGate>
   );
 }
 
+/** The countdowns offered on the camera; any other length is set before the session. */
+const SECONDS = [3, 5, 10, 15, 20];
 /** What to do for each issue, as an icon beside the one instruction. */
 const CUE_ICON: Partial<Record<string, IconName>> = { noBody: 'figure.stand', people: 'person.2.fill', stepBack: 'arrow.down', stepIn: 'arrow.up', level: 'iphone', dark: 'sun.max.fill', bright: 'sun.max.fill', unsure: 'hourglass' };
 /** The four checks: one person, framing, level, light. */
@@ -395,6 +394,8 @@ const styles = StyleSheet.create({
   note: { position: 'absolute', alignSelf: 'center', textAlign: 'center', paddingHorizontal: space.lg },
   checks: { position: 'absolute', right: 14, gap: 10 },
   check: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,23,29,0.5)' },
+  tool: { borderColor: 'rgba(255,255,255,0.22)' },
+  toolOn: { borderColor: colors.cyan },
   countdown: { position: 'absolute', alignSelf: 'center', top: '36%', alignItems: 'center' },
   count: { fontSize: 120, lineHeight: 130, fontWeight: '200', color: colors.text, letterSpacing: -4, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 24 },
   hold: { fontSize: 15, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase', color: colors.lime, marginTop: -6 },

@@ -14,6 +14,7 @@ import { Button, Card, Chip, Press, Row, Screen, Section, Segmented, Stat, T } f
 import {
   effortSummary, fatigueReport, straight, groupByExercise, REGION_NAMES, REGIONS, repDrop, rirToRpe, sessionMinutes, liftTrend, E1RM_MAX_REPS, totalReps, volumeLoad, weekStart, weeklySeries,
 } from '../../../src/domain/calc';
+import { DAY } from '../../../src/domain/dates';
 import { groupSets, regionSets } from '../../../src/domain/taxonomy';
 import { formatClock } from '../../../src/domain/intervals';
 import { formatWeight, toDisplay } from '../../../src/domain/plates';
@@ -27,7 +28,6 @@ const LEVELS = [
   { value: 'beginner', label: 'Basic' }, { value: 'intermediate', label: 'More' }, { value: 'advanced', label: 'Deep' }, { value: 'expert', label: 'Expert' },
 ] as const;
 const rank = { beginner: 0, intermediate: 1, advanced: 2, expert: 3 };
-const DAY = 86400000;
 const PERIODS = [{ value: 'week', label: 'This week' }, { value: 'last', label: 'Last week' }, { value: 'month', label: '4 weeks' }, { value: 'all', label: 'All' }] as const;
 // The basic spider: muscles grouped the way most programs count them.
 // Radar groups: one set counts at most once per group (taxonomy.groupSets), so a leg press is one Legs set.

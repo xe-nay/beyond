@@ -10,10 +10,10 @@
 //   from a hard continuous run it estimates aerobic fitness. A performance number, not a lab VO2max.
 // - Riegel (1977): T2 = T1 × (D2 / D1)^1.06 for race predictions; best between similar distances.
 // - Energy: MET values (Compendium of Physical Activities), or Keytel et al. 2005 from the average heart rate.
+import { DAY } from './dates.ts';
 import { cardioKcal, type KcalPerson } from './intervals.ts';
 import type { CardioSession } from './types.ts';
 
-const DAY = 86400000;
 const t = (date: string) => Date.parse(`${date}T12:00:00`);
 
 /** Effort 7 or more, or HIIT, counts as vigorous; anything else as moderate. No effort logged: moderate. */
