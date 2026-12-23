@@ -144,6 +144,17 @@ name: Beyond 2.0 techniques
 - takeScreenshot: 50-rir-not-assessed
 - tapOn: "Close"
 - waitForAnimationToEnd
+# The other panels, for their layout on a real iOS screen (a browser lays some of it out differently).
+- tapOn: "More options"
+- waitForAnimationToEnd
+- takeScreenshot: 50b-options
+- tapOn: "Done"
+- waitForAnimationToEnd
+- tapOn: "See the exercise and its muscles"
+- waitForAnimationToEnd
+- takeScreenshot: 50c-card-back
+- tapOn: "Back to the set"
+- waitForAnimationToEnd
 
 # Superset: the transition timer to the second member.
 - tapOn:

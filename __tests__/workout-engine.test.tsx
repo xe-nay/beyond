@@ -4,6 +4,7 @@
 // as it should; double taps log once; rests and transitions start when they should; closing the app
 // and opening it again resumes at the same step with the same rest deadline.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { exercises } from '../src/catalog';
 import { applyChoices, parseTrainingFile } from '../src/domain/importer';
@@ -399,6 +400,10 @@ test('typing the numbers: any weight, the reps and the RIR, then the set logged 
   open(/Seated Cable Row/);
   enter('row', { kg: 50, reps: 10, rir: null, warmup: false });
   press('Type the numbers');
+  // On iOS `flex: 1` inside a button that shares a row has no height: the pad's rows were drawn over each other and
+  // RIR could not be tapped (1.0.79). A button fills by growing from its content.
+  const inside = StyleSheet.flatten((screen.getAllByLabelText(/^RIR –$/)[0].children[0] as unknown as { props: { style: object } }).props.style) as Record<string, unknown>;
+  expect([inside.flex, inside.flexGrow, inside.flexShrink]).toEqual([undefined, 1, 1]);
   ['4', '7', 'Point', '5'].forEach((k) => press(k === 'Point' ? k : new RegExp(`^${k}$`)));
   expect(draft('row')!.kg).toBe(47.5);
   press('Next number');

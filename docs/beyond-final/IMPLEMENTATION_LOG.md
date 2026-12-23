@@ -250,3 +250,9 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - The whole workout in one sheet: every set of every exercise, drag to reorder, swap, remove, add.
 - Rules live in `src/domain/deck.ts` (cards and words) and the owners it calls; the saved data is unchanged.
 - Retired: `LoadVisual.tsx`, `RestBar.tsx`, `equipment.nextOnMachine`, `steps.stepRowName`.
+
+### After 1.0.79
+
+- The number pad's rows were drawn over each other on iOS and RIR could not be tapped: `Press` gave its inside
+  `flex: 1`, which starts from no height, so a button sharing a row had none. It now grows from its content.
+  Found by the simulator walkthrough; a browser hides it. Every panel of the deck was then laid out with Yoga.

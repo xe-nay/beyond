@@ -51,7 +51,9 @@ export function Press({ children, onPress, style, disabled, haptic = true, onLon
   const outer: ViewStyle = {};
   for (const k of OUTER) if (k in flat) (outer as any)[k] = (flat as any)[k];
   const inner: ViewStyle = { ...flat, ...Object.fromEntries(OUTER.filter((k) => k in flat).map((k) => [k, undefined])) };
-  if ('flex' in flat || 'height' in flat || 'aspectRatio' in flat) inner.flex = 1;
+  // Fills the touch target, and is never lower than its content: `flex: 1` starts from no height at all, so on
+  // iOS a button sharing a row had no height and what came under it was drawn over it (a browser hides this).
+  if ('flex' in flat || 'height' in flat || 'aspectRatio' in flat) { inner.flexGrow = 1; inner.flexShrink = 1; }
   return (
     <Pressable
       style={outer}
