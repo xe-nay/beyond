@@ -77,7 +77,7 @@ name: First run, workout, food, progress and cardio
 - extendedWaitUntil:
     visible: ".*Complete set 1.*"
     timeout: 10000
-- scroll
+# No scrolling here: a swipe up over the card logs the set.
 - takeScreenshot: 07-barbell
 - tapOn: ".*Complete set 1.*"
 - tapOn:
