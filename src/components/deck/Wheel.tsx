@@ -1,16 +1,18 @@
 // A wheel of values, as a combination lock's: it scrolls with the phone's own momentum and stops on a value,
-// with a tick at each one. Tap a value above or below to go to it; hold the wheel to type instead. Only the
+// with a click and a tick of vibration at each one. Tap a value above or below to go to it; hold the wheel to type instead. Only the
 // values in sight are drawn. VoiceOver swipes up and down on it, and types on a double tap.
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { touch } from '../../sound';
 import { nowMs } from '../../store';
 import { alpha, colors, fonts } from '../../theme';
 import { Press, T, tap } from '../ui';
 
 const STEP = 36;
+const notch = () => { touch('click'); tap(); };
 /** Values drawn on each side of the middle: two are in sight, the rest are ready for a fast spin. */
 const AHEAD = 6;
 
@@ -71,7 +73,7 @@ export function Wheel({ label, heading, items, index, tint, height, spoken, onTu
     if (Platform.OS === 'web' && nowMs() > own.current) turning.current = true;
     if (!turning.current) return;
     const v = clamp(i);
-    if (v !== on.current) { on.current = v; tap(); onTurn(v); }
+    if (v !== on.current) { on.current = v; notch(); onTurn(v); }
     if (Platform.OS === 'web') {
       // A browser has no end of momentum: still for a moment is stopped.
       if (stop.current) clearTimeout(stop.current);
@@ -101,7 +103,7 @@ export function Wheel({ label, heading, items, index, tint, height, spoken, onTu
   const go = (i: number) => {
     const v = clamp(i);
     if (v === index) return;
-    tap();
+    notch();
     onPick(v);
   };
   const from = Math.max(0, near - AHEAD), to = Math.min(last, near + AHEAD);

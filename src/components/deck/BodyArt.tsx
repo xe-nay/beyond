@@ -64,7 +64,7 @@ export const BodyArt = memo(function BodyArt({ e, attachment, sex, w, h, tint, c
         <Animated.View key={addedKg} entering={still ? undefined : FadeInUp.duration(320)} style={StyleSheet.absoluteFill}>
           <Box x={130} y={140} w={115} h={110} k={k}>
             {(['#0a0d13', '#c4ccd8'] as const).map((c, i) => <Path key={c} d="M150 142Q160 168 187 176M225 142Q215 168 187 176" fill="none" stroke={c} strokeWidth={i ? 4 : 7} strokeDasharray={i ? '5 3.4' : undefined} strokeLinecap="round" />)}
-            <G transform="translate(187 198)">{plates.map((p, i) => { const at = x; x += p.t + 1; return <PlateDisc key={i} a={at} plate={p.p} r={p.r} t={p.t} text />; })}</G>
+            <G transform="translate(187 198)">{plates.map((p, i) => { const at = x; x += p.t + 1; return <PlateDisc key={i} a={at} plate={p.p} r={p.r} t={p.t} />; })}</G>
           </Box>
         </Animated.View>
       )}

@@ -54,6 +54,35 @@ export async function prepareAudio() {
   await audioMode(keeper ? 'mix' : 'duck');
 }
 
+// The deck's own small sounds: a wheel's click and iron settling. They are not cues: they play over other apps'
+// music without lowering it, and never over a beep or the voice. Several players of each in turn, each rewound
+// once it has sounded, so the next one starts at once.
+const FX = {
+  click: { file: require('../assets/sounds/click.wav'), players: 6, gap: 40, ms: 60 },
+  clank: { file: require('../assets/sounds/clank.wav'), players: 3, gap: 200, ms: 420 },
+};
+const fx = new Map<keyof typeof FX, { players: AudioPlayer[]; n: number; at: number }>();
+function loadFx() {
+  if (fx.size || Platform.OS === 'web') return;
+  try {
+    for (const name of ['click', 'clank'] as const) fx.set(name, { players: Array.from({ length: FX[name].players }, () => createAudioPlayer(FX[name].file, { keepAudioSessionActive: true })), n: 0, at: 0 });
+  } catch {}
+}
+/** A wheel passed a value (`click`), or the load settled (`clank`). Follows the Sound switch and its volume. */
+export function touch(name: keyof typeof FX) {
+  const { sound, volume } = useStore.getState().timer;
+  const own = fx.get(name), now = Date.now();
+  // Only while the keep-awake loop holds the audio open to share: otherwise one click would dip the music.
+  if (!own || !sound || volume <= 0 || !keeper || ducked || switching || current || speaking > 0 || now - own.at < FX[name].gap) return;
+  const p = own.players[own.n++ % own.players.length];
+  own.at = now;
+  try {
+    p.volume = volume;
+    p.play();
+    setTimeout(() => { p.seekTo(0).catch(() => {}); }, FX[name].ms);
+  } catch {}
+}
+
 let keeper: AudioPlayer | null = null;
 let keeperSub: { remove(): void } | null = null;
 /**
@@ -72,6 +101,7 @@ export async function keepAlive(on: boolean) {
   }
   if (on) {
     await audioMode('mix');
+    loadFx();
     try {
       const k = createAudioPlayer(S.keepalive);
       k.loop = true;
@@ -101,17 +131,21 @@ export const awake = () => !!keeper;
 // keep-awake loop holds the session open, it is closed and reopened around each cue. The app stays
 // running meanwhile (background location, keepAlive.ts) and the loop starts again right after.
 let ducked = false;
+/** While the session is closed and reopened: a click then would open it early, still lowering the music. */
+let switching = false;
 let duckQueue: Promise<void> = Promise.resolve();
 function duck(on: boolean) {
   duckQueue = duckQueue.then(async () => {
     if (!keeper || ducked === on) return;
     ducked = on;
+    switching = true;
     try {
       await setIsAudioActiveAsync(false);
       await audioMode(on ? 'duck' : 'mix');
       await setIsAudioActiveAsync(true);
     } catch {}
     try { keeper?.play(); } catch {}
+    switching = false;
   });
   return duckQueue;
 }

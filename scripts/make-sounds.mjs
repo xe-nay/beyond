@@ -34,6 +34,19 @@ writeFileSync('assets/sounds/tick.wav', wav(tick));
 writeFileSync('assets/sounds/end.wav', wav(end));
 writeFileSync('assets/sounds/phase.wav', wav(phase));
 
+// A wheel passing a value: a dry, short click (a hard contact, then the small body of the wheel ringing).
+const click = Array.from({ length: Math.round(RATE * 0.032) }, (_, i) => {
+  const t = i / RATE, on = Math.min(1, i / (RATE * 0.0004));
+  return on * (0.42 * Math.exp(-t * 900) * Math.sin(2 * Math.PI * 4300 * t) + 0.5 * Math.exp(-t * 210) * Math.sin(2 * Math.PI * 1900 * t) + 0.22 * Math.exp(-t * 160) * Math.sin(2 * Math.PI * 620 * t));
+});
+writeFileSync('assets/sounds/click.wav', wav(click));
+// Iron settling on the bar: uneven high rings over a short low knock.
+const clank = Array.from({ length: Math.round(RATE * 0.38) }, (_, i) => {
+  const t = i / RATE, on = Math.min(1, i / (RATE * 0.0008));
+  return on * [[485, 0.2, 15], [1255, 0.13, 17], [2430, 0.08, 24], [3710, 0.05, 40], [95, 0.42, 28]].reduce((s, [f, a, d]) => s + a * Math.exp(-t * d) * Math.sin(2 * Math.PI * f * t), 0);
+});
+writeFileSync('assets/sounds/clank.wav', wav(clank));
+
 // A whole countdown in one file (N ticks a second apart, then the closing tone), so music under
 // it is lowered once for the countdown instead of dipping on every tick.
 const second = Math.round(RATE);

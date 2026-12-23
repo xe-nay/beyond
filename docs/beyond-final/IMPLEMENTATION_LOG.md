@@ -256,3 +256,7 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - The number pad's rows were drawn over each other on iOS and RIR could not be tapped: `Press` gave its inside
   `flex: 1`, which starts from no height, so a button sharing a row had none. It now grows from its content.
   Found by the simulator walkthrough; a browser hides it. Every panel of the deck was then laid out with Yoga.
+- Each plate's weight is on its edge, not its face: the plates in front covered it on a heavy bar. The thin plates
+  are drawn a little thicker for it.
+- The deck's wheels vibrated but were silent: they click at each value, and the load clanks once when it settles
+  (`touch` in `src/sound.ts`; it mixes with other apps' music and follows the Sound switch and volume).

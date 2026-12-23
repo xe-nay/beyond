@@ -2,7 +2,7 @@
 // barbells with their weight on them, the machine's own stack with its pin. Every round thing is a circle seen
 // at an angle. A change of weight moves only what changes. During a rest `f` runs from 0 to 1 and the next load
 // puts itself together on the UI thread: plates arrive one after another and the last lands as the rest ends.
-import { memo, useEffect, type ReactNode, useState } from 'react';
+import { memo, useEffect, useRef, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -10,6 +10,7 @@ import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Re
 import type { LoadKind } from '../../catalog';
 import { formatWeight, loadBarbell, toDisplay, type Plate } from '../../domain/plates';
 import type { BarSetup, Unit } from '../../domain/types';
+import { touch } from '../../sound';
 import { colors, fonts } from '../../theme';
 
 const OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -51,12 +52,13 @@ export function Box({ x, y, w, h, k, children }: { x: number; y: number; w: numb
 }
 
 const side = (a: number, t: number, r: number) => `M${a} ${-r}H${a + t}A${K * r} ${r} 0 0 1 ${a + t} ${r}H${a}A${K * r} ${r} 0 0 1 ${a} ${-r}Z`;
-/** A cylinder on its side: its wall, then its face. */
-function Disc({ a, t, r, c, children }: { a: number; t: number; r: number; c: string; children?: ReactNode }) {
+/** A cylinder on its side: its wall (with `rim` on it), then its face. */
+function Disc({ a, t, r, c, rim, children }: { a: number; t: number; r: number; c: string; rim?: ReactNode; children?: ReactNode }) {
   return (
     <G>
       <Path d={side(a, t, r)} fill={c} />
       <Path d={side(a, t, r)} fill="url(#wall)" />
+      {rim}
       <G transform={`translate(${a + t} 0) scale(${K} 1)`}>{children ?? <><Circle r={r} fill={c} /><Circle r={r} fill="url(#lit)" /></>}</G>
     </G>
   );
@@ -71,24 +73,34 @@ function Grip({ a, w, h }: { a: number; w: number; h: number }) {
 /** Dark ink on the light plates, white on the others. */
 const inkOn = (c: string) => { const n = parseInt(c.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160 ? '#14171D' : '#fff'; };
 
-export const plateSize = (p: Plate) => ({ r: 106 * p.height, t: 30 * p.thickness });
-/** A plate with its face; `text` printed twice on it, or left out when it turns in its own layer. */
-export function PlateDisc({ a, plate, r, t, text }: { a: number; plate: Plate; r: number; t: number; text?: boolean }) {
+/** The thin plates are drawn a little thicker than they are: their weight is on their edge. */
+export const plateSize = (p: Plate) => ({ r: 106 * p.height, t: 8 + 24 * p.thickness });
+/** A plate with its weight on its edge, which the plates in front of it never cover. `turning`: its bolts are in their own layer. */
+export function PlateDisc({ a, plate, r, t, turning }: { a: number; plate: Plate; r: number; t: number; turning?: boolean }) {
   return (
-    <Disc a={a} t={t} r={r} c={plate.color}>
+    <Disc a={a} t={t} r={r} c={plate.color} rim={<EdgeText a={a} t={t} r={r} plate={plate} />}>
       <Circle r={r} fill={plate.color} /><Circle r={r} fill="url(#lit)" />
       <Circle r={r * 0.955} fill="none" stroke="#fff" strokeOpacity={0.4} strokeWidth={1.6} />
       <Circle r={r * 0.86} fill="none" stroke="#000" strokeOpacity={0.28} strokeWidth={r * 0.03} />
-      {text && <PlateText r={r} plate={plate} />}
       <Circle r={r * 0.37} fill="#000" fillOpacity={0.35} /><Circle r={r * 0.34} fill="url(#stl)" />
-      {[0, 1, 2, 3, 4, 5].map((i) => <Circle key={i} cx={Math.cos(i * 1.047) * r * 0.25} cy={Math.sin(i * 1.047) * r * 0.25} r={r * 0.025} fill="#3b414b" />)}
+      {!turning && <Bolts r={r} />}
       <Circle r={r * 0.15} fill="#1a1d23" />
     </Disc>
   );
 }
-function PlateText({ r, plate }: { r: number; plate: Plate }) {
-  const t = <SvgText y={-r * 0.52} textAnchor="middle" fontSize={r * 0.31} fontWeight="700" fontFamily={fonts.rounded} fill={inkOn(plate.color)}>{plate.weight}</SvgText>;
-  return <G>{t}<G transform="rotate(180)">{t}</G></G>;
+const Bolts = ({ r }: { r: number }) => <G>{[0, 1, 2, 3, 4, 5].map((i) => <Circle key={i} cx={Math.cos(i * 1.047) * r * 0.25} cy={Math.sin(i * 1.047) * r * 0.25} r={r * 0.025} fill="#3b414b" />)}</G>;
+/** The weight on the edge that shows, just above the bar: upright where it fits, else along the edge. */
+function EdgeText({ a, t, r, plate }: { a: number; t: number; r: number; plate: Plate }) {
+  const text = String(plate.weight);
+  // Its width for a letter size of 1: a digit 0.6, the point 0.28.
+  const wide = [...text].reduce((n, c) => n + (c === '.' ? 0.28 : 0.6), 0);
+  const upright = Math.min(24, (t * 0.84) / wide), along = Math.min(22, t * 1.16), up = upright >= 14;
+  const size = up ? upright : along, y = -r * 0.2;
+  return (
+    <G transform={`translate(${a + t / 2 - K * Math.sqrt(r * r - y * y)} ${y}) rotate(${up ? 0 : -90})`}>
+      <SvgText y={size * 0.355} textAnchor="middle" fontSize={size} fontWeight="800" fontFamily={fonts.rounded} fill={inkOn(plate.color)}>{text}</SvgText>
+    </G>
+  );
 }
 
 // ---- moving in and out ----
@@ -135,11 +147,11 @@ function PlateOnBar({ plate, a, t, r, k, i, n, f, delay, still }: { plate: Plate
   return (
     <Animated.View style={StyleSheet.absoluteFill} entering={still ? undefined : land(165 * k, delay)} exiting={still ? undefined : leave(120 * k, 210)}>
       <Animated.View style={[StyleSheet.absoluteFill, go]}>
-        <Box x={a - K * r - 2} y={AXIS - r - 2} w={t + 2 * K * r + 4} h={2 * r + 4} k={k}><G transform={`translate(0 ${AXIS})`}><PlateDisc a={a} plate={plate} r={r} t={t} /></G></Box>
-        {/* The number turns on its own layer, squashed as the face is. */}
+        <Box x={a - K * r - 2} y={AXIS - r - 2} w={t + 2 * K * r + 4} h={2 * r + 4} k={k}><G transform={`translate(0 ${AXIS})`}><PlateDisc a={a} plate={plate} r={r} t={t} turning /></G></Box>
+        {/* The bolts turn on their own layer, squashed as the face is. */}
         <View style={{ position: 'absolute', left: (a + t - r) * k, top: (AXIS - r) * k, width: 2 * r * k, height: 2 * r * k, transform: [{ scaleX: K }] }}>
           <Animated.View style={StyleSheet.absoluteFill} entering={still ? undefined : turnIn(200, delay)}>
-            <Animated.View style={[StyleSheet.absoluteFill, spin]}><Svg width="100%" height="100%" viewBox={`${-r} ${-r} ${2 * r} ${2 * r}`}><PlateText r={r} plate={plate} /></Svg></Animated.View>
+            <Animated.View style={[StyleSheet.absoluteFill, spin]}><Svg width="100%" height="100%" viewBox={`${-r} ${-r} ${2 * r} ${2 * r}`}><Bolts r={r} /></Svg></Animated.View>
           </Animated.View>
         </View>
       </Animated.View>
@@ -300,6 +312,13 @@ export const LoadArt = memo(function LoadArt({ load, w, h, f, tint }: { load: Lo
   const still = useReducedMotion();
   const k = Math.min(w / W, h / H);
   const plates = load.kind === 'barbell' && !!load.bar && !load.bar.fixed;
+  // Heard once, as the new load comes to rest; a wheel still turning keeps putting it off.
+  const heard = useRef(load.kg);
+  useEffect(() => {
+    if (heard.current === load.kg) return;
+    const t = setTimeout(() => { heard.current = load.kg; touch('clank'); }, 270);
+    return () => clearTimeout(t);
+  }, [load.kg]);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: (w - W * k) / 2, top: (h - H * k) / 2, width: W * k, height: H * k }}>
       {plates ? <BarArt load={load} k={k} f={f} still={still} /> : load.kind === 'stack' ? <StackArt load={load} k={k} f={f} tint={tint} still={still} /> : <BellArt load={load} k={k} f={f} still={still} />}

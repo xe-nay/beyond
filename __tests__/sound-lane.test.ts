@@ -125,3 +125,42 @@ test('a line after a beep waits for the session to be closed, opens it again, an
   expect(active).toHaveBeenLastCalledWith(true);
   expect(active.mock.invocationCallOrder.at(-1)!).toBeLessThan(speak.mock.invocationCallOrder.at(-1)!);
 });
+
+// The deck's wheels vibrated but made no sound (1.0.80).
+test('a wheel clicks at each value, over the music and never over a beep, and not with Sound off', async () => {
+  const { useStore } = require('../src/store');
+  const clicks = () => players.slice(0, 6).reduce((n, p) => n + p.play.mock.calls.length, 0);
+  const now = jest.spyOn(Date, 'now');
+  let at = 1e12;
+  const turn = (ms = 50) => { now.mockReturnValue(at += ms); sound.touch('click'); };
+  sound.touch('click'); // no workout open: nothing is loaded
+  expect(players).toHaveLength(0);
+  await sound.keepAlive(true); // six clicks, three clanks, and the workout's silent loop
+  expect(players).toHaveLength(10);
+  for (let i = 0; i < 8; i++) turn();
+  expect(clicks()).toBe(8);
+  turn(5); // faster than an ear can part
+  expect(clicks()).toBe(8);
+  expect(require('expo-audio').setAudioModeAsync).toHaveBeenLastCalledWith(expect.objectContaining({ interruptionMode: 'mixWithOthers' }));
+  useStore.getState().setTimer({ sound: false });
+  turn();
+  expect(clicks()).toBe(8);
+  useStore.getState().setTimer({ sound: true });
+  sound.play('end');
+  turn();
+  expect(clicks()).toBe(8);
+  await flush();
+  // The beep over, the session is closed and reopened to give the music back: a click in between would open it early.
+  let reopen = () => {};
+  require('expo-audio').setIsAudioActiveAsync.mockImplementationOnce(() => new Promise<void>((r) => { reopen = r; }));
+  const beep = players[players.length - 1];
+  [...beep.listeners].forEach((f) => f({ didJustFinish: true }));
+  await flush();
+  turn();
+  expect(clicks()).toBe(8);
+  reopen();
+  await flush();
+  turn();
+  expect(clicks()).toBe(9);
+  now.mockRestore();
+});
