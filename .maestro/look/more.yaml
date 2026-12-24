@@ -70,6 +70,11 @@ name: The drawings on the card, there and back
 - waitForAnimationToEnd:
     timeout: 3500
 - takeScreenshot: look-19-plank
+- tapOn: "Start"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: look-19b-plank-timed
+- tapOn: "Stop"
 - tapOn: "Push-Up, .*"
 - waitForAnimationToEnd:
     timeout: 3500

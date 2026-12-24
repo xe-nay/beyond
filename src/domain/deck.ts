@@ -2,7 +2,7 @@
 // (drop, rest-pause, myo-reps...), each done, now or still to do; and, for any card, the same set last time.
 // The workout screen draws them (tiles above, the card in the middle); nothing here draws or saves.
 import { straight } from './calc.ts';
-import { formatClock } from './intervals.ts';
+import { formatClock, secondsSpan } from './intervals.ts';
 import { chainAt, plannedLoad, targetAt } from './planV2.ts';
 import { addedPlates, formatWeight, loadBarbell, toDisplay, type Plate } from './plates.ts';
 import { chainsOf, STEP_LABEL, stepWeight } from './steps.ts';
@@ -40,8 +40,10 @@ export interface DeckCard {
 interface Entry { kg: number; warmup: boolean; technique?: StepKind; step?: number; count?: number; chainOf?: number }
 
 const span = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
+/** The reps in reserve a set asks for; none on a timed exercise, unless its plan writes them for each set. */
+export const effortOf = (p: Prescription, t: SetTarget) => (t.hold && !p.setPlan ? null : t.rir);
 /** What a set asks for: "8–12" reps, or "30–45 s" for a hold. */
-export const askOf = (t: SetTarget) => (t.hold ? `${span(t.hold.minSeconds, t.hold.maxSeconds)} s` : span(t.minReps, t.maxReps));
+export const askOf = (t: SetTarget) => (t.hold ? secondsSpan(t.hold.minSeconds, t.hold.maxSeconds) : span(t.minReps, t.maxReps));
 
 /** A working set's tag and name: TOP "Top set", BO1 "Back-off 1", else its number. */
 function setNames(p: Prescription, i: number) {
@@ -71,7 +73,7 @@ export const setExtras = (p: Prescription, t: SetTarget, done: WorkoutSet[]) =>
 /** A set in words: "Back-off 1 · 8–12 reps · target RIR 2 · 90% of the top set (provisional)". */
 export function setLine(p: Prescription, i: number, done: WorkoutSet[]) {
   const t = targetAt(p, i);
-  return [setNames(p, i).name, t.hold ? `hold ${askOf(t)}` : `${askOf(t)} reps`, `target RIR ${t.rir}`, ...setExtras(p, t, done)].join(' · ');
+  return [setNames(p, i).name, t.hold ? askOf(t) : `${askOf(t)} reps`, ...(effortOf(p, t) === null ? [] : [`target RIR ${t.rir}`]), ...setExtras(p, t, done)].join(' · ');
 }
 
 /** What is particular to a step: how much lighter it is, the pause before it, and whether it can be left out. */
@@ -111,7 +113,7 @@ export function deckOf(p: Prescription, done: WorkoutSet[], draft: Entry, o: {
     const now = !set && i === work.length && !draft.warmup && live < 0;
     const own = t.load.mode === 'auto' ? null : plannedLoad(p, i, work, null).kg;
     const kg = set?.loadKg ?? (now ? draft.kg : own !== null ? o.snap(own) : o.workKg);
-    cards.push({ id: `s${i}`, kind: 'set', state: set ? 'done' : now ? 'now' : 'todo', n: i + 1, at: i, ...setNames(p, i), set, target: t, kg, ask: askOf(t), rir: t.rir, provisional: !set && !!refOf(p, t, work)?.provisional, optional: false });
+    cards.push({ id: `s${i}`, kind: 'set', state: set ? 'done' : now ? 'now' : 'todo', n: i + 1, at: i, ...setNames(p, i), set, target: t, kg, ask: askOf(t), rir: effortOf(p, t), provisional: !set && !!refOf(p, t, work)?.provisional, optional: false });
 
     // The steps chained to the set: the ones done, then the ones to come (once the set is done, only while its chain runs).
     const logged = set ? chains[set.id] ?? [] : [];
@@ -213,9 +215,9 @@ export function loadParts(o: {
  * "Top 6–8 @1 · 2 back-off 8–12 @2 · rest 3:00". */
 export function planLine(p: Prescription) {
   const rest = `rest ${formatClock(p.restSeconds)}`;
-  const sets = p.setPlan;
+  const sets = p.setPlan ?? (p.hold ? [targetAt(p, 0)] : undefined);
   const first = sets?.[0];
-  if (first?.hold && sets!.every((x) => x.hold && askOf(x) === askOf(first))) return `${p.sets} × ${askOf(first)} hold · ${rest}`;
+  if (first?.hold && sets!.every((x) => x.hold && askOf(x) === askOf(first))) return `${p.sets} × ${askOf(first)} · ${rest}`;
   if (!sets || sets.every((x) => x.kind === 'working' && !x.hold && x.minReps === p.minReps && x.maxReps === p.maxReps && x.rir === p.rir && x.load.mode !== 'relative'))
     return `${p.sets} × ${span(p.minReps, p.maxReps)} · RIR ${p.rir}${first?.tempo && sets!.every((x) => x.tempo === first.tempo) ? ` · tempo ${first.tempo}` : ''} · ${rest}`;
   const runs: { text: string; n: number }[] = [];

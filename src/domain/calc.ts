@@ -1,6 +1,7 @@
 // Training calculations. Each one is deterministic and states its assumptions in the UI.
 import { DAY } from './dates.ts';
 import { above, comparable, helpProfile, learnedWeights, loadRounding } from './equipment.ts';
+import { secondsSpan } from './intervals.ts';
 import { scaled } from './plates.ts';
 import { belongs, sameInstance, setsOf } from './steps.ts';
 import type { BarSetup, EquipmentProfile, Exercise, Prescription, ProfileUse, RecoveryCheck, Region, Session, Unit, WorkoutSet } from './types.ts';
@@ -654,7 +655,7 @@ export function planSets(p: Prescription, sessions: Session[], round: (kg: numbe
     workKg,
     basis,
     warmups: ramp.map(([share, reps]) => ({ share, reps, kg: workKg === null ? null : round(scaled(workKg, share)) })),
-    working: Array.from({ length: p.sets }, () => ({ reps: p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`, rir: p.rir, restSeconds: p.restSeconds })),
+    working: Array.from({ length: p.sets }, () => ({ reps: p.hold ? secondsSpan(p.hold.minSeconds, p.hold.maxSeconds) : p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`, rir: p.rir, restSeconds: p.restSeconds })),
   };
 }
 
@@ -702,7 +703,7 @@ export function sessionLeft(plan: Prescription[], sets: WorkoutSet[]): number {
       continue;
     }
     const tech = p.technique ? (p.technique.on === 'all' ? sets_ : sets_ ? 1 : 0) * p.technique.count : 0;
-    t += sets_ * (45 + p.restSeconds) + warm * 90 + tech * (20 + (p.technique?.kind === 'restPause' ? p.technique.restSeconds ?? 15 : 5));
+    t += sets_ * ((p.hold ? p.hold.maxSeconds + 15 : 45) + p.restSeconds) + warm * 90 + tech * (20 + (p.technique?.kind === 'restPause' ? p.technique.restSeconds ?? 15 : 5));
   }
   return t;
 }

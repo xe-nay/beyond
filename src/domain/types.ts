@@ -17,6 +17,8 @@ export interface Exercise {
   equipment: Equipment;
   /** How it is loaded, where the equipment does not say (scripts/exercise-loads.mjs): with the body, a machine that helps lift it, plates on a machine, or an object of its own. */
   load?: 'body' | 'help' | 'plates' | 'thing';
+  /** Counted in time, not in reps (a plank, a stretch, a carry): the seconds to start from, least and most. */
+  timed?: [number, number];
   primary: Region[];
   secondary: Region[];
   muscles: string[];
@@ -114,6 +116,8 @@ export interface Prescription {
   unilateral?: { startSide: 'left' | 'right' | 'weaker'; sideRestSeconds: number };
   /** How the start weight moves (domain/progressionRules): the app's RIR rule unless a training block says otherwise. */
   progression?: ProgressionRule;
+  /** Each set is timed instead of counted (domain/timed.ts). null: the person chose to count this one in reps. */
+  hold?: { minSeconds: number; maxSeconds: number } | null;
 }
 
 /**

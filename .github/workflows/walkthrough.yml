@@ -211,7 +211,6 @@ jobs:
             maestro-output/**/*.png
             maestro-output/**/commands*.json
             maestro-output/live.log
-            maestro-output/views-*.txt
           retention-days: 14
 
       # The screen recordings of each flow, apart: larger, and only needed to watch a run back.

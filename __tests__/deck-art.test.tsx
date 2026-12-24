@@ -7,12 +7,12 @@ import { join } from 'node:path';
 
 import { byId } from '../src/catalog';
 import { BodyArt } from '../src/components/deck/BodyArt';
-import { LoadArt, type Load } from '../src/components/deck/LoadArt';
+import { bellsOf, LoadArt, type Load } from '../src/components/deck/LoadArt';
 import { AURA, BELL_RINGS, MOVES, PIECES, PLATE_PICS } from '../src/components/deck/pictures';
 import { PLATES } from '../src/domain/plates';
 
 jest.mock('react-native-reanimated', () => ({ ...require('react-native-reanimated/mock'), useReducedMotion: () => true }));
-jest.mock('expo-image', () => ({ Image: (p: object) => require('react').createElement('Picture', p) }));
+jest.mock('../src/components/deck/Picture', () => ({ Picture: ({ src, ...p }: { src: number }) => require('react').createElement('Picture', { source: src, ...p }) }));
 
 /** The pictures drawn, in order. */
 const drawn = (ui: React.ReactElement) => render(ui).UNSAFE_root.findAll((x) => (x.type as unknown) === 'Picture').map((x) => x.props.source as number);
@@ -43,6 +43,29 @@ test('the pictures stay small enough to download', () => {
   const dir = join(__dirname, '../assets/deck');
   const all = require('node:fs').readdirSync(dir) as string[];
   expect(all.reduce((n, f) => n + statSync(join(dir, f)).size, 0)).toBeLessThan(9e6);
+});
+
+test('every weight stays inside the card and right of the writing, light or heavy, on any iPhone', () => {
+  const half = { dumbbell: [1.0, 0.61], kettlebell: [0.62, 0.88], barbell: [1.87, 0.82] } as const;
+  for (const [w, h] of [[398, 386], [363, 353], [343, 214], [343, 180]]) for (const kind of ['dumbbell', 'kettlebell', 'barbell'] as const) for (const count of [1, 2] as const) for (const kg of [1, 4, 12, 30, 80, 200]) {
+    for (const { x, y, s } of bellsOf(kind, kg, count, w, h)) {
+      const [rx, ry] = half[kind];
+      expect(s).toBeGreaterThan(20);
+      expect(x + rx * s).toBeLessThanOrEqual(w - 10);
+      expect(y + ry * s).toBeLessThanOrEqual(h - 8);
+      expect(y - ry * s).toBeGreaterThanOrEqual(44);
+      // A long bar's far end runs under the writing on purpose.
+      if (kind !== 'barbell') expect(x - rx * s).toBeGreaterThanOrEqual(w * 0.46);
+    }
+  }
+  // Plates and the sleeve's end, from an empty bar to one that is full.
+  for (const kg of [20, 60, 102.5, 220, 380]) for (const [w, h] of [[398, 386], [343, 214]]) {
+    const pieces = render(<LoadArt w={w} h={h} load={{ kind: 'barbell', kg, unit: 'kg', count: 1, bar: { kg: 20, fixed: false } }} />).UNSAFE_root.findAll((x) => (x.type as unknown) === 'Picture');
+    const place = (src: number) => pieces.filter((x) => x.props.source === src).map((x) => StyleSheet.flatten(x.props.style));
+    const [end] = place(PIECES.barEnd.src);
+    expect(end.left + end.width * (0.5 + 0.07 / PIECES.barEnd.w)).toBeLessThanOrEqual(w - 10);
+    for (const x of Object.values(PLATE_PICS.kg)) for (const p of place(x.src)) { expect(p.left + p.width * (0.5 + (0.86 * x.r) / 2.4)).toBeLessThanOrEqual(w - 10); expect(p.left + p.width * (0.5 - (0.64 * x.r) / 2.4)).toBeGreaterThanOrEqual(w * 0.46); }
+  }
 });
 
 test('a bar carries its own plates, the heaviest inside', () => {

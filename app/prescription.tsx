@@ -8,9 +8,10 @@ import { STEP_LABEL } from '../src/domain/steps';
 import { regionsOf } from '../src/domain/taxonomy';
 import { ExerciseImage } from '../src/components/ExerciseImage';
 import { Icon } from '../src/components/Icon';
-import { Button, Chip, Press, Row, Stepper, T } from '../src/components/ui';
+import { Button, Chip, Press, Row, Segmented, Stepper, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
-import { formatClock } from '../src/domain/intervals';
+import { formatClock, secondsSpan } from '../src/domain/intervals';
+import { MOST_SECONDS } from '../src/domain/timed';
 import { usePlanned } from '../src/planned';
 import { colors, space } from '../src/theme';
 
@@ -59,12 +60,21 @@ export default function PrescriptionSheet() {
         <Stepper label="Sets" value={p.sets} onChange={(sets) => patch({ sets })} min={1} max={10} />
         <Stepper label="Warm-ups" value={p.warmupSets ?? 0} onChange={(warmupSets) => patch({ warmupSets })} min={0} max={5} />
       </Row>
-      <Row>
+      {(e?.timed || p.hold) && (
+        <Segmented options={[{ value: 'time', label: 'Counted in time' }, { value: 'reps', label: 'In reps' }]} value={p.hold ? 'time' : 'reps'}
+          onChange={(v) => patch(v === 'reps' ? { hold: null } : { hold: { minSeconds: e?.timed?.[0] ?? 30, maxSeconds: e?.timed?.[1] ?? 60 }, warmupSets: 0, technique: undefined })} />
+      )}
+      {p.hold ? (
+        <Row>
+          <Stepper label="At least" value={p.hold.minSeconds} onChange={(v) => patch({ hold: { minSeconds: v, maxSeconds: Math.max(v, p.hold!.maxSeconds) } })} step={p.hold.minSeconds >= 120 ? 30 : 5} min={5} max={MOST_SECONDS} clock format={secondsSpan} />
+          <Stepper label="At most" value={p.hold.maxSeconds} onChange={(v) => patch({ hold: { minSeconds: Math.min(v, p.hold!.minSeconds), maxSeconds: v } })} step={p.hold.maxSeconds > 120 ? 30 : 5} min={5} max={MOST_SECONDS} clock format={secondsSpan} />
+        </Row>
+      ) : <Row>
         <Stepper label="Min reps" value={p.minReps} onChange={(minReps) => patch({ minReps, maxReps: Math.max(minReps, p.maxReps) })} min={1} max={50} />
         <Stepper label="Max reps" value={p.maxReps} onChange={(maxReps) => patch({ maxReps, minReps: Math.min(maxReps, p.minReps) })} min={1} max={50} />
-      </Row>
+      </Row>}
       <Row>
-        <Stepper label="Target RIR" value={p.rir} onChange={(rir) => patch({ rir })} min={0} max={5} />
+        {!p.hold && <Stepper label="Target RIR" value={p.rir} onChange={(rir) => patch({ rir })} min={0} max={5} />}
         <Stepper label="Rest" value={p.restSeconds} onChange={(restSeconds) => patch({ restSeconds })} step={15} min={15} max={600} clock format={formatClock} />
       </Row>
       <View style={{ gap: space.sm }}>
@@ -77,7 +87,7 @@ export default function PrescriptionSheet() {
       </View>
       {/* Intensity technique after the working set: a drop set (lighter, no rest) or rest-pause (same
           weight, short pauses). Logged as their own mini-sets, which progression leaves out. */}
-      <View style={{ gap: space.sm }}>
+      {!p.hold && <View style={{ gap: space.sm }}>
         <T v="caption" color={colors.faint}>Technique</T>
         <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
           <Chip label="None" active={!p.technique} onPress={() => patch({ technique: undefined })} />
@@ -103,7 +113,7 @@ export default function PrescriptionSheet() {
             </T>
           </>
         )}
-      </View>
+      </View>}
       <Row>
         <Button style={{ flex: 1 }} title="Done" onPress={() => router.back()} />
         <Button kind="danger" icon="trash" onPress={() => { patch(null); router.back(); }} />

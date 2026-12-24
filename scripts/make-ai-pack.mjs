@@ -25,8 +25,8 @@ const catalogVersion = `beyond-catalog-${all.length}`;
 const open = all.filter((e) => e.src !== 'r');
 const catalog = {
   catalogVersion,
-  note: `Use "name" exactly (or "id" as exerciseId) in a version 2 plan. ${open.length} of the app's ${all.length} exercises: those from free-exercise-db and written for Beyond. The rest (RepDB) may not be republished; copy the full list from the app: Import > Copy exercise names.`,
-  exercises: open.map((e) => ({ id: e.id, name: e.name, equipment: e.equipment, primary: e.primary, secondary: e.secondary, ...(e.unilateral ? { unilateral: true } : {}) })),
+  note: `Use "name" exactly (or "id" as exerciseId) in a version 2 plan. ${open.length} of the app's ${all.length} exercises: those from free-exercise-db and written for Beyond. The rest (RepDB) may not be republished; copy the full list from the app: Import > Copy exercise names. An exercise with "timedSeconds" is counted in time: give its sets "hold" (that is its usual range), never reps.`,
+  exercises: open.map((e) => ({ id: e.id, name: e.name, equipment: e.equipment, primary: e.primary, secondary: e.secondary, ...(e.unilateral ? { unilateral: true } : {}), ...(e.timed ? { timedSeconds: e.timed } : {}) })),
 };
 
 const capabilities = {

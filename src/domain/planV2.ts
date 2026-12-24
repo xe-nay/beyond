@@ -11,6 +11,7 @@ import { addRest, clashesOf, exactResolver, finishImport, readIntervals, readJso
 import { scaled } from './plates.ts';
 import { readRules, type Rule } from './rules.ts';
 import { STEP_LABEL, stepLines } from './steps.ts';
+import { counted, withExercise } from './timed.ts';
 import type { CardioSession, Exercise, ExerciseGroup, Extension, LoadPlan, Prescription, Session, SetTarget, WorkoutSet } from './types.ts';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
@@ -401,7 +402,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
       if (!oid || !e || sets.length !== x.workingSets.length) return;
       occ.set(oid, { exerciseId: e.id, sets: sets.length, index: j });
       const first = sets[0];
-      plan.push({
+      plan.push(counted({
         exerciseId: e.id, occurrence: oid, sets: sets.length, minReps: first.minReps, maxReps: first.maxReps, rir: first.rir, restSeconds: first.restSeconds,
         loadKg: first.load.mode === 'fixedKg' ? first.load.kg : null,
         warmupSets: warmups.length, ...(warmups.length ? { warmups } : {}),
@@ -409,7 +410,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
         ...(priority ? { priority } : {}), ...(setup && Object.keys(setup).length ? { setup } : {}), ...(attachment ? { attachment } : {}),
         ...(notes ? { notes } : {}), ...(alternatives.length ? { alternatives } : {}),
         ...(unilateral ? { unilateral } : {}), ...(progression ? { progression } : {}),
-      });
+      }, e));
     });
 
     // Groups: members contiguous and in the same order as the exercise list, equal set counts.
@@ -502,7 +503,7 @@ export function groupLabel(plan: Pick<Prescription, 'superset'>[], id: string) {
 export function targetAt(p: Prescription, i: number): SetTarget {
   const t = p.setPlan?.[i];
   if (t) return t;
-  return { id: `s${i + 1}`, kind: 'working', minReps: p.minReps, maxReps: p.maxReps, rir: p.rir, restSeconds: p.restSeconds, load: p.loadKg !== null ? { mode: 'fixedKg', kg: p.loadKg } : { mode: 'auto' } };
+  return { id: `s${i + 1}`, kind: 'working', ...(p.hold ? { minReps: 1, maxReps: 1, hold: p.hold } : { minReps: p.minReps, maxReps: p.maxReps }), rir: p.rir, restSeconds: p.restSeconds, load: p.loadKg !== null ? { mode: 'fixedKg', kg: p.loadKg } : { mode: 'auto' } };
 }
 
 /**
@@ -620,9 +621,7 @@ export function readPatch(text: string, all: Exercise[], existing: { sessions: S
       const e = typeof op.replacement.name === 'string' ? find(op.replacement.name) : null;
       if (!e) return c.add(`${at}.replacement.name`, 'an exact catalog exercise name or id', op.replacement.name);
       const was = p.exerciseId;
-      // Loads do not carry over between different machines: fixed weights become "from history".
-      const setPlan = p.setPlan?.map((t) => (t.load.mode === 'fixedKg' ? { ...t, load: { mode: 'auto' as const } } : t));
-      s.plan[k] = { ...p, exerciseId: e.id, loadKg: null, attachment: undefined, ...(setPlan ? { setPlan } : {}) };
+      s.plan[k] = withExercise(p, e);
       // Groups list plan keys (occurrence ids), which stay; older ones listed the exercise id.
       s.groups = s.groups?.map((g) => ({ ...g, members: g.members.map((m) => (m === was && !p.occurrence ? e.id : m)) }));
       changes.push({ entryId: op.entryId, date: s.date, title: `${name(was)} → ${e.name}`, detail: `${p.sets} sets kept · weights start from ${e.name}'s own history` });

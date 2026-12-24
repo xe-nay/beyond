@@ -8,7 +8,7 @@
 import { coverage, EVIDENCE, fractional, MUSCLES, TAXONOMY_VERSION, weekOf, type Muscle } from './taxonomy.ts';
 import { nextReviewOn } from './energy.ts';
 import type { BodyEntry, CardioSession, Exercise, FoodEntry, Profile, RecoveryCheck, Session, SetTarget, NutritionTargets, NutritionPrefs } from './types.ts';
-import { writeSet, type PlanFile } from './planV2.ts';
+import { targetAt, writeSet, type PlanFile } from './planV2.ts';
 import { keyOf } from './steps.ts';
 import { weightsOf } from './equipment.ts';
 import type { EquipmentProfile, ProfileUse, TrainingBlock } from './types.ts';
@@ -25,7 +25,7 @@ export const MODULES: { id: Module; label: string; detail: string }[] = [
 ];
 
 export const FEATURES = [
-  'strength.perSetTargets', 'strength.topSet', 'strength.backOff', 'strength.hold', 'strength.tempo', 'strength.lengthenedPartials',
+  'strength.perSetTargets', 'strength.topSet', 'strength.backOff', 'strength.hold', 'strength.timedExercises', 'strength.tempo', 'strength.lengthenedPartials',
   'load.auto', 'load.fixedKg', 'load.relative',
   'extension.dropSet', 'extension.restPause', 'extension.myoReps', 'extension.cluster', 'extension.mechanicalDrop', 'extension.partials',
   'group.superset', 'group.giantSet', 'group.circuit',
@@ -74,7 +74,7 @@ export function planSnapshot(sessions: Session[], cardio: CardioSession[], from:
       id: safeId(origin(s.id, files).entryId), date: s.date, type: 'strength', name: s.name,
       ...(s.notes ? { notes: s.notes } : {}), ...(s.objective ? { objective: s.objective } : {}), ...(s.durationTargetMinutes ? { durationTargetMinutes: s.durationTargetMinutes } : {}),
       exercises: s.plan.map((p, k) => {
-        const sets: SetTarget[] = p.setPlan ?? Array.from({ length: p.sets }, (_, i) => ({ id: `${ids[k]}-s${i + 1}`, kind: 'working' as const, minReps: p.minReps, maxReps: p.maxReps, rir: p.rir, restSeconds: p.restSeconds, load: p.loadKg !== null ? { mode: 'fixedKg' as const, kg: p.loadKg } : { mode: 'auto' as const } }));
+        const sets: SetTarget[] = p.setPlan ?? Array.from({ length: p.sets }, (_, i) => ({ ...targetAt(p, i), id: `${ids[k]}-s${i + 1}` }));
         // A version 1 technique becomes explicit steps on the sets it applies to.
         const withTech = !p.setPlan && p.technique ? sets.map((t, i) => (p.technique!.on === 'all' || i === sets.length - 1 ? { ...t, extensions: Array.from({ length: p.technique!.count }, (_, q) => (p.technique!.kind === 'drop'
           ? { id: `${t.id}-d${q + 1}`, kind: 'drop' as const, loadPercent: 100 - (p.technique!.dropPercent ?? 20), restBeforeSeconds: 0, rir: 0, maxReps: 30, optional: true }

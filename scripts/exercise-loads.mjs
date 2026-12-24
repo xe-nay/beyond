@@ -1,4 +1,4 @@
-// What the sources get wrong or leave out about how an exercise is loaded. Both list parallel bar dips, one-arm
+// What the sources get wrong or leave out about how an exercise is loaded and counted. Both list parallel bar dips, one-arm
 // chin-ups, stretches and jumps as done with "other" equipment, and Smith machine lifts under "machine".
 //
 // `load` is only written where the equipment does not say it by itself (see loadKind in src/catalog.ts):
@@ -39,4 +39,21 @@ export function loadOf(name, given) {
   }
   if (THING[equipment]?.test(n)) return { equipment, load: 'thing' };
   return ['other', 'ball', 'plate'].includes(equipment) ? { equipment, load: 'body' } : { equipment };
+}
+
+// ---- counted in time, not in reps ----
+/** By name, done in reps although the source calls it static or a cardio exercise. */
+const REPS = /^(prone manual hamstring|burpees|lunge sprint)$/;
+/** By name, done for time although it is not static: carries, drags, ropes, crawls, sprints, circles. */
+const TIME = /carry$|farmer|yoke walk|conan|^sled (drag|push)|sled overhead backward walk|backward drag|sled drags|prowler|battl(e|ing) rope|^bear crawl$|spider crawl|sprints?$|skipping|box skip|butt kick|carioca|jump rope|rope jumping|heel-to-toe walk|balance board|circles|^dynamic (back|chest) stretch|^(90\/90 hamstring|leg-up hamstring stretch|lying prone quadriceps|shoulder stretch)$/;
+const MACHINE = /bike|cycling|treadmill|elliptical|rowing|skierg|stair|step mill|^running$|^walking$|trail running|^skating$|jogging/;
+const HARD = /lever|planche|human flag|\bl-?\s?sit|v-sit|handstand|crow pose|flexed arm|hanging tuck|copenhagen|dip hold|ring support/;
+
+/** The seconds to start from, least and most, for an exercise that is timed; undefined for one that is counted. */
+export function secondsOf({ name, category, force, equipment }) {
+  const n = name.toLowerCase();
+  if (REPS.test(n) || !(force === 'static' || category === 'cardio' || TIME.test(n))) return undefined;
+  if (MACHINE.test(n) && (category === 'cardio' || equipment === 'machine')) return [300, 600];
+  if (category === 'stretching') return [30, 60];
+  return HARD.test(n) ? [10, 20] : /sprint/.test(n) ? [10, 30] : [30, 60];
 }

@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-native-reanimated';
+import { secondsSpan } from '../../src/domain/intervals';
 
 import { exercise, helps } from '../../src/catalog';
 import { ExerciseImage } from '../../src/components/ExerciseImage';
@@ -101,7 +102,8 @@ function SetEditor({ set, unit, onChange, onDelete, onCopy }: { set: WorkoutSet;
     <Animated.View entering={FadeIn.duration(160)} style={{ gap: space.md, paddingVertical: space.md }}>
       <Row>
         <Stepper label={set.implements === 2 ? `Weight each (${unit})` : sign < 0 ? `Help (${unit})` : set.bodyKg !== undefined ? `Added (${unit})` : `Weight (${unit})`} value={shown} onChange={(v) => onChange({ loadKg: sign * toKg(Math.max(0, v), unit) })} step={step} min={0} max={1000} format={(v) => formatWeight(toKg(v, unit), unit)} />
-        <Stepper label="Reps" value={set.reps} onChange={(reps) => onChange({ reps })} min={0} max={100} />
+        {set.seconds !== undefined ? <Stepper label="Seconds" value={set.seconds} onChange={(seconds) => onChange({ seconds })} step={5} min={0} max={3600} clock format={(v) => secondsSpan(v)} />
+          : <Stepper label="Reps" value={set.reps} onChange={(reps) => onChange({ reps })} min={0} max={100} />}
       </Row>
       {set.bodyKg !== undefined && (
         // Bodyweight: the weight above is what was added; the body's share counts on top.

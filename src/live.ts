@@ -9,7 +9,7 @@ import { currentExercise } from './components/WorkoutDock';
 import { straight, warmupAhead } from './domain/calc';
 import { chainAt, targetAt } from './domain/planV2';
 import { keyOf, setsOf, STEP_LABEL } from './domain/steps';
-import { elapsed, phaseTitle, position, timeline } from './domain/intervals';
+import { elapsed, phaseTitle, position, secondsSpan, timeline } from './domain/intervals';
 import { formatWeight } from './domain/plates';
 import type { Session } from './domain/types';
 import { settingsText } from './domain/machines';
@@ -68,7 +68,7 @@ function nextSet(session: Session, unit: 'kg' | 'lb', history: Session[] = []): 
   const head = `${kindWord} ${Math.min(done + 1, p.sets)} of ${p.sets}`;
   const tag = t.kind === 'topSet' ? 'TOP' : t.kind === 'backOff' ? `BO${(p.setPlan ?? []).slice(0, at + 1).filter((x) => x.kind === 'backOff').length}` : `${Math.min(done + 1, p.sets)}/${p.sets}`;
   const span = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
-  const range = t.hold ? `${span(t.hold.minSeconds, t.hold.maxSeconds)} s hold` : span(t.minReps, t.maxReps);
+  const range = t.hold ? secondsSpan(t.hold.minSeconds, t.hold.maxSeconds) : span(t.minReps, t.maxReps);
   const tempo = t.tempo ? ` · tempo ${t.tempo}` : '';
   const tiles = { ...tile, tag, warm: false, rir: String(t.rir), ...(t.hold ? { reps: span(t.hold.minSeconds, t.hold.maxSeconds), repsLabel: 'SEC' } : { reps: range }) };
   if (t.hold) return { ...tiles, text: `${head} · ${d?.kg ? `${w(d.kg)} · ` : ''}${range}${tempo}` };

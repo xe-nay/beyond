@@ -229,9 +229,12 @@ test('timed hold and one side at a time', () => {
   start('lower');
   open(/^Plank$/);
   enter('plank', { kg: 0, warmup: false });
-  tap(/Start hold/);
+  // The button is its timer: started, stopped, then the set is logged.
+  press('Start');
   tick(41_000);
-  tap(/Complete hold 1/);
+  press('Stop');
+  expect(draft('plank')!.seconds).toBe(41);
+  tap(/Complete set 1/);
   const h = setsOf('plank')[0];
   expect([h.seconds, h.reps, h.target?.holdSeconds]).toEqual([41, 0, [30, 45]]);
   tick();
@@ -239,6 +242,35 @@ test('timed hold and one side at a time', () => {
   expect(screen.getAllByText(/^Start with your left side/).length).toBeGreaterThan(0);
   tap(/^Between sides · 30s$/);
   expect(Math.round(restLeft())).toBe(30);
+});
+
+test('an exercise that is done for time counts time without a plan saying so', () => {
+  S().startSession({ empty: true });
+  act(() => { S().addPlanExercise(session().id, 'plank'); });
+  const Workout = require('../app/workout').default;
+  render(<Workout />);
+  expect(session().plan[0].hold).toEqual({ minSeconds: 30, maxSeconds: 60 });
+  expect(screen.getAllByText('30–60 s').length).toBeGreaterThan(0);
+  expect(screen.queryAllByLabelText('Reps')).toEqual([]);
+  // Effort is the time itself: no reps in reserve on the card or the wheels.
+  expect(screen.queryAllByLabelText('Reps in reserve')).toEqual([]);
+  press('Start');
+  tick(20_000);
+  press('Stop');
+  // Not good enough: timed again.
+  press('Time it again');
+  tick(52_000);
+  press('Stop');
+  tap(/Complete set 1/);
+  expect(session().sets.map((x) => [x.seconds, x.reps, x.rir])).toEqual([[52, 0, null]]);
+  tick();
+  // Typed instead: the tick beside the timer logs it.
+  act(() => { S().patchSession(session().id, { drafts: { plank: { ...session().drafts!.plank, seconds: 40 } } }); });
+  press('Complete set 2');
+  expect(session().sets[1].seconds).toBe(40);
+  // Chosen in reps, it is counted.
+  act(() => { S().patchPlan(session().id, 0, { hold: null }); });
+  expect(screen.getAllByLabelText('Reps').length).toBeGreaterThan(0);
 });
 
 test('closed mid-workout and opened again: the same step, the same sets, the same rest deadline', () => {

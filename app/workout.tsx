@@ -32,7 +32,7 @@ import { confirmRemove } from '../src/confirm';
 import { attachment, defaultAttachment, takesAttachment } from '../src/domain/attachments';
 import { bodyKg, bodyShare } from '../src/domain/bodyweight';
 import { liveAim, previousInstance, sessionLeft, setKg, startFor, straight, volumeLoad, warmupAhead } from '../src/domain/calc';
-import { against, askOf, deckOf, lastFor, loadParts, planLine, setExtras, setLine, stepExtras, type DeckCard as Card } from '../src/domain/deck';
+import { against, askOf, deckOf, effortOf, lastFor, loadParts, planLine, setExtras, setLine, stepExtras, type DeckCard as Card } from '../src/domain/deck';
 import { barKey, barOf, comparable, loadRounding, profileOf, typedWeight, weightChoices } from '../src/domain/equipment';
 import { formatClock } from '../src/domain/intervals';
 import { drawnAs } from '../src/domain/movement';
@@ -41,8 +41,9 @@ import { formatWeight, scaled, toDisplay, toKg } from '../src/domain/plates';
 import { appSuggestion, metricsOf, suggest, type Suggestion } from '../src/domain/rules';
 import { eachSide, fromSides, repsText } from '../src/domain/sides';
 import { dropFromPlan, keyOf, movePlan, ordinal, setsOf, STEP_LABEL, stepWeight, stopsAfter } from '../src/domain/steps';
+import { MOST_SECONDS, nextSeconds } from '../src/domain/timed';
 import type { StepKind, Unit, WorkoutSet } from '../src/domain/types';
-import { prepareAudio } from '../src/sound';
+import { play, prepareAudio } from '../src/sound';
 import { latestWeight, nowMs, restLeft, secondsSince, useStore } from '../src/store';
 import { alpha, colors, radius, space, type } from '../src/theme';
 
@@ -54,7 +55,7 @@ type SheetName = 'options' | 'overview' | 'handle' | 'numbers' | 'setup' | 'move
 // in percent or the pause in seconds; workKg keeps the working weight to come back to.
 // A timed hold: seconds held, and when the hold timer was started (epoch ms, kept so a closed app resumes it).
 // rirUnknown: effort deliberately left unrated ("?"), logged as unknown, never as the plan's RIR.
-interface Draft { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; addRest?: number; auto?: boolean }
+interface Draft { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; /** The seconds came from the timer, stopped. */ timedIt?: boolean; addRest?: number; auto?: boolean }
 
 /** An error on the workout screen shows what happened, with Try again and Close; the workout is kept. */
 export { ErrorScreen as ErrorBoundary } from '../src/components/ErrorScreen';
@@ -404,7 +405,7 @@ function WorkoutScreen() {
     // same weight; reps from what that set did last time, else its target.
     const nextT = index0 + 1 < p.sets ? targetAt(p, index0 + 1) : null;
     const nextKg = nextT && nextT.load.mode !== 'auto' ? plannedLoad(p, index0 + 1, [...doneWork, { ...doneWork[0], loadKg: entered.loadKg }], null).kg : null;
-    setDraft({ reps: prev[index0 + 1]?.reps ?? (nextT && p.setPlan ? nextT.maxReps : draft.reps), repsR: undefined, rir: null, rirUnknown: undefined, holdFrom: undefined, ...(nextT?.hold ? { seconds: prev[index0 + 1]?.seconds ?? nextT.hold.minSeconds } : {}), ...(nextKg !== null ? { kg: snap(nextKg) } : {}) });
+    setDraft({ reps: prev[index0 + 1]?.reps ?? (nextT && p.setPlan ? nextT.maxReps : draft.reps), repsR: undefined, rir: null, rirUnknown: undefined, holdFrom: undefined, timedIt: undefined, ...(nextT?.hold ? { seconds: prev[index0 + 1]?.seconds ?? nextT.hold.minSeconds } : {}), ...(nextKg !== null ? { kg: snap(nextKg) } : {}) });
     afterSet(index0);
   };
 
@@ -478,11 +479,21 @@ function WorkoutScreen() {
     const sd = prev.find((x) => x.sides)?.sides;
     return sd && sd.r.reps < sd.l.reps ? 'right' : 'left';
   })();
-  // Starts or stops the hold timer; stopping keeps the seconds held.
+  // Starts or stops the set's timer; stopping keeps the seconds.
   const toggleHold = () => {
-    if (shown.holdFrom) change({ seconds: secondsSince(shown.holdFrom), holdFrom: undefined });
-    else change({ holdFrom: nowMs() });
+    if (shown.holdFrom) change({ seconds: secondsSince(shown.holdFrom), holdFrom: undefined, timedIt: true });
+    else { s.stopRest(); change({ holdFrom: nowMs(), timedIt: undefined }); }
   };
+  // Heard without looking: the least it asks for is reached, and the most.
+  const running = holding && shown.holdFrom ? secondsSince(shown.holdFrom) : -1, reached = useRef(-1);
+  useEffect(() => {
+    const h = tgt?.hold, was = reached.current;
+    reached.current = running;
+    if (!h || running < 0 || was < 0) return;
+    const passed = (at: number) => was < at && running >= at;
+    if (passed(h.maxSeconds)) play('end');
+    else if (passed(h.minSeconds)) play('phase');
+  }, [running, tgt]);
 
   /** Opens a logged set to change it: its own numbers on the wheels, the next set's kept as they are. */
   const editSet = (set: WorkoutSet, of = key) => {
@@ -541,16 +552,18 @@ function WorkoutScreen() {
     const x = then.set;
     const nowReps = holding ? (shown.holdFrom ? secondsSince(shown.holdFrom) : shown.seconds ?? 0) : entered.reps;
     const vs = against({ kg: entered.loadKg, reps: nowReps }, { kg: x.loadKg, reps: x.seconds ?? x.reps });
+    // Seconds against a set once counted in reps (or the other way) say nothing of each other.
+    const alike = holding === (x.seconds !== undefined);
     const kgDiff = Math.round((toDisplay(entered.loadKg, unit) - toDisplay(x.loadKg, unit)) * 100) / 100;
     const reps = x.sides ?? { l: { reps: x.reps }, r: { reps: x.reps } };
     return {
-      title: `Last time · ${then.name} · ${shortDate(last.date)}`, when: shortDate(last.date), rir: x.rir, rirText: rirText(x.rir, x.rirUnknown), beats: vs.beats,
+      title: `Last time · ${then.name} · ${shortDate(last.date)}`, when: shortDate(last.date), rir: x.rir, rirText: rirText(x.rir, x.rirUnknown), beats: alike && vs.beats,
       // The other sets of its kind: warm-ups beside a warm-up, the working sets with their steps beside those.
       sets: last.sets.filter((y) => !!y.warmup === !!x.warmup).map((y) => ({ id: y.id, text: lastText(y), rir: y.rir, now: y.id === x.id })),
       parts: [
         { text: lastWeight(x), diff: compare(kgDiff, unit) },
         ...(oneSide && !holding ? [{ text: `${reps.l.reps} left`, diff: compare(left.reps - reps.l.reps, 'left') }, { text: `${reps.r.reps} right`, diff: compare(right.reps - reps.r.reps, 'right') }]
-          : [{ text: x.seconds !== undefined ? `${x.seconds} s` : String(x.reps), diff: compare(vs.reps, x.seconds !== undefined ? 's' : Math.abs(vs.reps) === 1 ? 'rep' : 'reps') }]),
+          : [{ text: x.seconds !== undefined ? `${x.seconds} s` : alike ? String(x.reps) : `${x.reps} reps`, diff: !alike ? '' : compare(vs.reps, x.seconds !== undefined ? 's' : Math.abs(vs.reps) === 1 ? 'rep' : 'reps') }]),
       ],
     };
   })();
@@ -582,10 +595,10 @@ function WorkoutScreen() {
   const wheels = (
     <Row gap={8} style={{ paddingHorizontal: space.lg }}>
       {wheel('kg', { label: `Weight, ${kgHead}`, heading: kgHead, items: kgItems, index: kgAt, spoken: `${kgItems[kgAt]} ${unit}`, flex: 1.15, ...(split ? { onHeading: () => change({ side: settingRight ? 'l' : 'r' }) } : {}) }, (i) => setWeight(choices[i]))}
-      {holding ? wheel('seconds', { label: 'Seconds held', heading: 'seconds', items: SECONDS, index: Math.min(600, heldNow) }, (i) => ({ seconds: i, holdFrom: undefined }))
+      {holding ? wheel('seconds', { label: 'Seconds held', heading: 'seconds', items: SECONDS, index: Math.min(MOST_SECONDS, heldNow) }, (i) => ({ seconds: i, holdFrom: undefined, timedIt: undefined }))
         : wheel('reps', { label: oneSide ? 'Reps, left side' : 'Reps', heading: oneSide ? 'left' : 'reps', items: REPS, index: Math.min(100, left.reps) }, setLeft)}
       {oneSide && !holding && wheel('repsR', { label: 'Reps, right side', heading: 'right', items: REPS, index: Math.min(100, right.reps) }, (i) => ({ repsR: i }))}
-      {wheel('rir', { label: 'Reps in reserve', heading: 'RIR', items: RIRS, index: rirAt, spoken: ['not rated', '0', '1', '2', '3', '4', '5 or more', 'not assessed'][rirAt] }, setRir)}
+      {!(holding && !p?.setPlan) && wheel('rir', { label: 'Reps in reserve', heading: 'RIR', items: RIRS, index: rirAt, spoken: ['not rated', '0', '1', '2', '3', '4', '5 or more', 'not assessed'][rirAt] }, setRir)}
     </Row>
   );
 
@@ -599,13 +612,16 @@ function WorkoutScreen() {
     ...(holding ? [{ key: 'seconds', name: 'seconds', text: String(heldNow), on: heldNow, quick: [0, 10, 20, 30, 40].map((d) => ({ value: h0 + d, text: `${h0 + d}s` })) }]
       : [{ key: 'reps', name: oneSide ? 'left' : 'reps', text: String(left.reps), on: left.reps, quick: quickReps }, ...(oneSide ? [{ key: 'repsR', name: 'right', text: String(right.reps), on: right.reps, quick: quickReps }] : [])]),
   ];
-  const typed = (k: string, v: number) => change(k === 'kg' ? setWeight((help ? -1 : 1) * typedWeight(Math.abs(v), unit) || 0) : k === 'seconds' ? { seconds: Math.min(600, Math.round(v)), holdFrom: undefined } : k === 'repsR' ? { repsR: Math.min(100, Math.round(v)) } : setLeft(Math.min(100, Math.round(v))));
+  const typed = (k: string, v: number) => change(k === 'kg' ? setWeight((help ? -1 : 1) * typedWeight(Math.abs(v), unit) || 0) : k === 'seconds' ? { seconds: Math.min(MOST_SECONDS, Math.round(v)), holdFrom: undefined, timedIt: undefined } : k === 'repsR' ? { repsR: Math.min(100, Math.round(v)) } : setLeft(Math.min(100, Math.round(v))));
   const stepBy = (k: string, d: 1 | -1) => (k === 'kg' ? change(setWeight(choices[Math.max(0, Math.min(choices.length - 1, kgAt + d))])) : typed(k, Math.max(0, k === 'seconds' ? heldNow + d : (k === 'repsR' ? right.reps : left.reps) + d)));
 
   // ---- the suggestion, a coach tip, the group ----
   const current = draft.warmup ? workingKg : draft.kg;
   const takeAim = (kg: number) => setDraft(draft.warmup ? { workKg: kg } : { kg });
-  const tip: CardView['tip'] = editing || !now ? undefined : aim
+  const longer = holding && tgt?.hold ? nextSeconds(prev.flatMap((x) => x.seconds ?? []), tgt.hold) : null;
+  const tip: CardView['tip'] = editing || !now ? undefined : holding
+    ? longer ? { icon: 'arrow.up.right', big: '', text: longer.title, spoken: longer.title, use: false, onUse: () => {}, onWhy: () => setSheet('why') } : { icon: 'wand.and.stars', big: '', text: 'First time', spoken: 'First time', use: false, onUse: () => {}, onWhy: () => setSheet('why') }
+    : aim
     ? { icon: aim.kg > current ? 'arrow.up.right' : aim.kg < current ? 'arrow.down.right' : 'checkmark', big: `${draft.warmup ? 'Working sets ' : ''}${formatWeight(aim.kg, unit)} ${unit}`, text: `× ${aim.reps} · RIR ${rirNext}`, spoken: `${draft.warmup ? 'Working sets ' : ''}${formatWeight(aim.kg, unit)} ${unit} for ${aim.reps} reps at RIR ${rirNext}`, use: aim.kg !== current, onUse: () => takeAim(aim.kg), onWhy: () => setSheet('why') }
     : advice ? { icon: advice.kind === 'increase' ? 'arrow.up.right' : advice.kind === 'confirm' ? 'questionmark.circle' : 'wand.and.stars', big: '', text: last ? advice.title : 'First time', spoken: advice.title, use: advice.kind === 'confirm' && advice.nextKg !== null && draft.kg !== advice.nextKg, onUse: () => takeAim(advice.nextKg!), onWhy: () => setSheet('why') } : undefined;
   const coach = advice2 && p && (advice2.exerciseId === p.exerciseId || advice2.exerciseId === key) ? advice2 : null;
@@ -665,7 +681,7 @@ function WorkoutScreen() {
     const range = holding && tgt?.hold ? [tgt.hold.minSeconds, tgt.hold.maxSeconds] : t ? [t.minReps, t.maxReps] : [shown.reps, shown.reps];
     return {
       chip: editing ? `Changing ${card.name[0].toLowerCase()}${card.name.slice(1)}` : card.name, name: `${ex.name}${repeated ? ` #${place + 1}` : ''}`, tint,
-      ask: t ? `${t.hold ? `Hold ${askOf(t)}` : `${askOf(t)} reps`} · RIR ${t.rir}` : card.step ? `Up to ${card.step.maxReps} reps · RIR ${card.step.rir}` : card.kind === 'warmup' ? `${card.ask} reps · easy` : 'As many as you can',
+      ask: t ? [t.hold ? askOf(t) : `${askOf(t)} reps`, effortOf(p, t) === null ? '' : `RIR ${t.rir}`].filter(Boolean).join(' · ') : card.step ? `Up to ${card.step.maxReps} reps · RIR ${card.step.rir}` : card.kind === 'warmup' ? `${card.ask} reps · easy` : 'As many as you can',
       spoken: `${card.kind === 'set' ? setLine(p, card.at, doneWork) : card.name}${chain.length ? `. Set ${card.at + 1}, then ${chain.map((e) => STEP_LABEL[e.kind].name).join(', ')}, then ${formatClock(t!.restSeconds)} rest` : ''}`,
       group: group ?? undefined, facts: lines.join('\n'),
       load: { machine: machineText, parts: loadParts({ kind: drawn === 'plates' ? 'plates' : kind, kg: kgOn, unit, count: shown.implements, bar, band, share: share?.share, weighed }) },
@@ -720,7 +736,9 @@ function WorkoutScreen() {
   const deleteEdited = () => { if (editing) s.deleteSet(session.id, editing); setEdit(null); setSheet(null); setPad(null); };
   // The next exercise with something left, after this one or before it; -1 when the whole workout is done.
   const nextUp = (() => { const has = (i: number) => straight(setsOf(session, i)).length < plan[i].sets; const order = [...plan.keys()].map((i) => (i + idx + 1) % plan.length); return order.find(has) ?? -1; })();
-  const title = editing ? 'Save changes' : draft.technique ? `Log ${STEP_LABEL[draft.technique].one} ${draft.step ?? 1} of ${draft.count ?? 1}` : draft.warmup ? 'Log warm-up' : `${holding ? 'Complete hold' : 'Complete set'} ${doneWork.length + 1}`;
+  const title = editing ? 'Save changes' : draft.technique ? `Log ${STEP_LABEL[draft.technique].one} ${draft.step ?? 1} of ${draft.count ?? 1}` : draft.warmup ? 'Log warm-up' : `Complete set ${doneWork.length + 1}`;
+  /** The button is the timer: a timed set not timed yet, or being timed. */
+  const timing = holding && !!view && !editing && (!!shown.holdFrom || !shown.timedIt);
   // A coach rule from the plan, or the app's own: take it or leave it; either way it is kept with the session.
   const tipCard = coach && (
     <Animated.View entering={reduced ? undefined : FadeInDown.duration(260)} style={styles.coach}>
@@ -817,11 +835,13 @@ function WorkoutScreen() {
             ) : (
               <>
                 {view && <Square icon="keyboard" label="Type the numbers" onPress={() => setPad('kg')} />}
-                {holding && view ? <Button kind={draft.holdFrom ? 'lime' : 'secondary'} icon={draft.holdFrom ? 'stop.fill' : 'play.fill'} title={draft.holdFrom ? 'Stop' : 'Start hold'} onPress={toggleHold} />
+                {timing ? <Square icon="checkmark" label={title} onPress={complete} /> : holding && view ? <Square icon="arrow.counterclockwise" label="Time it again" onPress={toggleHold} />
                   : resting && <RestButton onPress={() => setFolded(false)} />}
               </>
             )}
-            {view || editing ? <Button style={{ flex: 1, paddingHorizontal: 8 }} title={title} icon={view && !editing && (holding || resting) ? undefined : 'checkmark'} onPress={complete} />
+            {/* A timed set is started and stopped; then it is logged like any other. */}
+            {timing ? <Button style={{ flex: 1 }} kind={shown.holdFrom ? 'lime' : 'primary'} icon={shown.holdFrom ? 'stop.fill' : 'play.fill'} title={shown.holdFrom ? 'Stop' : 'Start'} onPress={toggleHold} /> :
+            view || editing ? <Button style={{ flex: 1, paddingHorizontal: 8 }} title={title} icon={view && !editing && (holding || resting) ? undefined : 'checkmark'} onPress={complete} />
               : <Button style={{ flex: 1 }} kind="secondary" title={nextUp >= 0 ? 'Next exercise' : 'Finish the workout'} icon={nextUp >= 0 ? 'chevron.right' : 'checkmark'} onPress={() => (nextUp >= 0 ? open(nextUp) : router.push('/finish'))} />}
           </Row></View>
           {holding && view && resting && !editing && <View style={{ alignSelf: 'center', paddingBottom: space.sm }}><RestButton onPress={() => setFolded(false)} /></View>}
@@ -913,7 +933,7 @@ function WorkoutScreen() {
               {aim ? <>
                 <T v="title">{formatWeight(aim.kg, unit)} {unit}{draft.implements === 2 && paired ? ' each' : ''} for {aim.reps} reps at RIR {rirNext}</T>
                 <T v="label" color={colors.dim}>From your {formatWeight(aim.from.loadKg, unit)} × {aim.from.reps} at RIR {rirText(aim.from.rir)} · {aim.when === 'last' ? 'last time' : aim.from.warmup ? 'warm-up, just now' : 'just now'}</T>
-              </> : advice ? <><T v="title">{advice.title}</T><T v="label" color={colors.dim}>{advice.basis}</T></> : <T v="label" color={colors.dim}>No suggestion for this set.</T>}
+              </> : holding ? <><T v="title">{longer?.title ?? 'First time'}</T><T v="label" color={colors.dim}>{longer?.basis ?? 'Go as long as you can keep it clean. The next time starts from what you reach.'}</T></> : advice ? <><T v="title">{advice.title}</T><T v="label" color={colors.dim}>{advice.basis}</T></> : <T v="label" color={colors.dim}>No suggestion for this set.</T>}
             </Sheet>
           )}
           {sheet === 'tips' && (

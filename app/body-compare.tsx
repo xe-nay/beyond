@@ -154,7 +154,7 @@ export default function BodyCompare() {
     .onUpdate((e) => { if (which.get() === 4) divider.set(Math.min(W - 8, Math.max(8, e.x))); else move(e); });
   const styleA = useAnimatedStyle(() => ({ transform: [{ translateX: ax.get() }, { translateY: ay.get() }, { rotate: `${spin.get().a}deg` }, { perspective: W * 2 }, { rotateX: `${lean.get().a}deg` }, { scale: as.get() }] }));
   const styleB = useAnimatedStyle(() => ({ transform: [{ translateX: bx.get() }, { translateY: by.get() }, { rotate: `${spin.get().b}deg` }, { perspective: W * 2 }, { rotateX: `${lean.get().b}deg` }, { scale: bs.get() }] }));
-  const clip = useAnimatedStyle(() => ({ width: divider.get() }));
+  const clip = useAnimatedStyle(() => ({ width: split ? divider.get() : W }));
   const bar = useAnimatedStyle(() => ({ left: divider.get() - 1 }));
   const reset = () => { for (const v of [ax, ay, bx, by]) v.set(0); as.set(1); bs.set(1); divider.set(W / 2); spin.set({ a: 0, b: 0 }); lean.set({ a: 0, b: 0 }); setTurn({ a: 0, b: 0 }); setTilt({ a: 0, b: 0 }); setSizes({ a: 1, b: 1 }); };
   // The arrows: a few points at a time, on the photo picked (both with Together).
@@ -241,20 +241,15 @@ export default function BodyCompare() {
 
         <GestureDetector gesture={Gesture.Simultaneous(pinch, pan2, pan1)}>
           <View style={[styles.frame, { width: W, height: H }]}>
-            {/* Each photo moves inside the frame; the cut is made outside the photos, so it stays on the line. */}
-            {mode === 'split' && (<>
-              <Animated.View style={[StyleSheet.absoluteFill, styleB]}>{photo(b)}</Animated.View>
-              <Animated.View style={[styles.cut, { height: H }, clip]}>
-                <Animated.View style={[{ width: W, height: H }, styleA]}>{photo(a)}</Animated.View>
-              </Animated.View>
-            </>)}
-            {mode === 'overlay' && (<>
-              <Animated.View style={[StyleSheet.absoluteFill, styleA]}>{photo(a)}</Animated.View>
-              <Animated.View style={[StyleSheet.absoluteFill, styleB, { opacity }]}>{photo(b)}</Animated.View>
-            </>)}
-            {mode === 'blink' && (blink
-              ? <Animated.View style={[StyleSheet.absoluteFill, styleB]}>{photo(b)}</Animated.View>
-              : <Animated.View style={[StyleSheet.absoluteFill, styleA]}>{photo(a)}</Animated.View>)}
+            {/* Both photos stay loaded in every mode, each in a frame of its own. Its own, or a photo tilted in depth would cut
+                through the other one (iOS sorts what shares a frame by depth); loaded, or it would come in unzoomed. In split
+                the cut is the first one's frame, so it stays on the line whatever the zoom. */}
+            <View style={[styles.pane, { width: W, height: H, zIndex: mode === 'overlay' ? 2 : 1, opacity: mode === 'overlay' ? opacity : mode === 'blink' && !blink ? 0 : 1 }]}>
+              <Animated.View style={[{ width: W, height: H }, styleB]}>{photo(b)}</Animated.View>
+            </View>
+            <Animated.View style={[styles.pane, { height: H, zIndex: mode === 'overlay' ? 1 : 2, opacity: mode === 'blink' && blink ? 0 : 1 }, split && { backgroundColor: colors.surface }, clip]}>
+              <Animated.View style={[{ width: W, height: H }, styleA]}>{photo(a)}</Animated.View>
+            </Animated.View>
             {mode === 'split' && <Animated.View style={[styles.divider, { height: H }, bar]} pointerEvents="none"><View style={styles.handle}><Icon name="arrow.left.arrow.right" size={14} color={colors.black} /></View></Animated.View>}
             <View style={[styles.tag, { left: 8, backgroundColor: alpha(colors.cyan, 0.2) }]} pointerEvents="none"><T v="footnote" color={colors.cyan}>{dateOf(aId) ? dayLabel(dateOf(aId)!) : ''}</T></View>
             <View style={[styles.tag, { right: 8, backgroundColor: alpha(colors.lime, 0.2) }]} pointerEvents="none"><T v="footnote" color={colors.lime}>{dateOf(bId) ? dayLabel(dateOf(bId)!) : ''}</T></View>
@@ -359,11 +354,11 @@ export default function BodyCompare() {
 
 const styles = StyleSheet.create({
   frame: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface },
-  // Solid, so the second photo never shows through around a zoomed-out first photo.
-  cut: { position: 'absolute', top: 0, left: 0, overflow: 'hidden', backgroundColor: colors.surface },
-  divider: { position: 'absolute', top: 0, width: 2, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  // In split solid as well, so the second photo never shows through around a zoomed-out first photo.
+  pane: { position: 'absolute', top: 0, left: 0, overflow: 'hidden' },
+  divider: { position: 'absolute', top: 0, zIndex: 3, width: 2, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   handle: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
-  tag: { position: 'absolute', top: 8, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
+  tag: { position: 'absolute', top: 8, zIndex: 3, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   match: { borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4 },
   end: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   dial: { flex: 1, height: 44, borderRadius: 14, backgroundColor: colors.surface, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },

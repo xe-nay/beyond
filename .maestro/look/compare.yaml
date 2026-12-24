@@ -2,17 +2,8 @@
 appId: app.beyond.fitness
 name: Compare, tilted
 ---
-- tapOn: "Close the workout"
-- waitForAnimationToEnd
-- scrollUntilVisible:
-    element: ".*Body Studio.*"
-    direction: DOWN
-- tapOn: ".*Body Studio.*"
-- waitForAnimationToEnd
-- scrollUntilVisible:
-    element: ".*Compare.*"
-    direction: DOWN
-- tapOn: ".*Compare.*"
+- openLink: "beyond://body-compare"
+- runFlow: ../sub/open.yaml
 - waitForAnimationToEnd
 - takeScreenshot: look-30-compare
 - tapOn: "Fine-tune"

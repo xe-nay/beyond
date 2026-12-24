@@ -193,6 +193,9 @@ export const formatClock = (s: number) => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
 
+/** A range of seconds as it is read: "45 s", "30–60 s", and from two minutes on "5:00–10:00". */
+export const secondsSpan = (a: number, b = a) => { const long = Math.max(a, b) >= 120, one = (v: number) => (long ? formatClock(v) : `${v}`); return `${one(a)}${a === b ? '' : `–${one(b)}`}${long ? '' : ' s'}`; };
+
 /** Pace in min/km from a distance and minutes. */
 export function pace(minutes: number, km: number | null) {
   if (!km || km <= 0 || minutes <= 0) return null;
