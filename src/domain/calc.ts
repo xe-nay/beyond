@@ -1,6 +1,7 @@
 // Training calculations. Each one is deterministic and states its assumptions in the UI.
 import { DAY } from './dates.ts';
 import { above, comparable, helpProfile, learnedWeights, loadRounding } from './equipment.ts';
+import { secondsSpan } from './intervals.ts';
 import { scaled } from './plates.ts';
 import { belongs, sameInstance, setsOf } from './steps.ts';
 import type { BarSetup, EquipmentProfile, Exercise, Prescription, ProfileUse, RecoveryCheck, Region, Session, Unit, WorkoutSet } from './types.ts';
@@ -636,7 +637,7 @@ export interface PlannedSets {
   workKg: number | null; // per dumbbell when two are used
   basis: string; // where the working weight comes from
   warmups: { kg: number | null; reps: number; share: number }[];
-  working: { reps: string; rir: number; restSeconds: number }[];
+  working: { reps: string; timed: boolean; rir: number; restSeconds: number }[];
 }
 
 /**
@@ -654,7 +655,10 @@ export function planSets(p: Prescription, sessions: Session[], round: (kg: numbe
     workKg,
     basis,
     warmups: ramp.map(([share, reps]) => ({ share, reps, kg: workKg === null ? null : round(scaled(workKg, share)) })),
-    working: Array.from({ length: p.sets }, () => ({ reps: p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`, rir: p.rir, restSeconds: p.restSeconds })),
+    working: Array.from({ length: p.sets }, (_, i) => {
+      const t = p.setPlan?.[i] ?? p;
+      return { reps: t.hold ? secondsSpan(t.hold.minSeconds, t.hold.maxSeconds) : t.minReps === t.maxReps ? `${t.minReps}` : `${t.minReps}–${t.maxReps}`, timed: !!t.hold, rir: t.rir, restSeconds: t.restSeconds };
+    }),
   };
 }
 
@@ -697,12 +701,12 @@ export function sessionLeft(plan: Prescription[], sets: WorkoutSet[]): number {
       // Plan v2: each remaining set with its own rest and its own chained steps.
       // A hold takes its seconds instead of about 45 s of reps; steps with a pause add it.
       for (const x of p.setPlan.slice(doneStraight)) t += (x.hold ? x.hold.maxSeconds + 15 : 45) + x.restSeconds + (x.extensions ?? []).reduce((n, e) => n + 20 + (e.restBeforeSeconds > 0 ? e.restBeforeSeconds : 5), 0);
-      if (p.unilateral) t += (p.setPlan.length - doneStraight) * (45 + p.unilateral.sideRestSeconds);
+      if (p.unilateral) t += p.setPlan.slice(doneStraight).reduce((n, x) => n + (x.hold ? x.hold.maxSeconds : 45) + p.unilateral!.sideRestSeconds, 0);
       t += warm * 90;
       continue;
     }
     const tech = p.technique ? (p.technique.on === 'all' ? sets_ : sets_ ? 1 : 0) * p.technique.count : 0;
-    t += sets_ * (45 + p.restSeconds) + warm * 90 + tech * (20 + (p.technique?.kind === 'restPause' ? p.technique.restSeconds ?? 15 : 5));
+    t += sets_ * ((p.hold ? p.hold.maxSeconds + 15 : 45) + p.restSeconds) + warm * 90 + tech * (20 + (p.technique?.kind === 'restPause' ? p.technique.restSeconds ?? 15 : 5));
   }
   return t;
 }

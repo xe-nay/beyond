@@ -635,6 +635,11 @@
           },
           "maxItems": 10
         },
+        "countIn": {
+          "enum": [
+            "reps"
+          ]
+        },
         "unilateral": {
           "type": "object",
           "properties": {

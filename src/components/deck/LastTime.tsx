@@ -9,7 +9,7 @@ import { Press, Row, T } from '../ui';
 
 /** A set of last time: "80 × 10" and its reps in reserve. */
 export interface LastSet { id: string; text: string; rir: number | null; now: boolean }
-export interface LastPart { text: string; /** Now against then, with its unit: "+2.5 kg", "−1 rep"; "=" where it is the same. */ diff: string }
+export interface LastPart { text: string; /** Now against then, with its unit: "+2.5 kg", "−1 rep"; "=" where it is the same, nothing where the two cannot be compared. */ diff: string }
 
 /** Tiles that fit side by side, and the room their row has on the narrowest iPhone. */
 const FIT = 4, ROOM = 313;
@@ -17,7 +17,7 @@ const FIT = 4, ROOM = 313;
 const sizeFor = (sets: LastSet[]) => Math.min(14, ((ROOM - 6 * (sets.length - 1)) / sets.length - 8) / (0.54 * Math.max(...sets.map((x) => x.text.length))));
 /** What it shows, for VoiceOver. */
 const say = ({ title, note, parts, rirText }: { title: string; note?: string; parts: LastPart[]; rirText: string }) =>
-  `${title}: ${note ?? `${parts.map((c) => `${c.text}${c.diff !== '=' ? ` (now ${c.diff})` : ''}`).join(' by ')}, reps in reserve ${rirText}`}`;
+  `${title}: ${note ?? `${parts.map((c) => `${c.text}${c.diff && c.diff !== '=' ? ` (now ${c.diff})` : ''}`).join(' by ')}, reps in reserve ${rirText}`}`;
 
 export function LastTime({ title, sets, parts, rir, rirText, beats, note, small, onPress }: {
   /** "Last time · Set 2 · 16 Dec" */
@@ -25,12 +25,12 @@ export function LastTime({ title, sets, parts, rir, rirText, beats, note, small,
   /** Instead of the numbers when that set was not done then. */
   note?: string; small?: boolean; onPress: () => void;
 }) {
-  const moved = parts.filter((c) => c.diff !== '=');
+  const moved = parts.filter((c) => c.diff && c.diff !== '=');
   const at = sets.findIndex((x) => x.now), from = Math.max(0, Math.min(at - 1, sets.length - FIT)), seen = sets.slice(from, from + FIT);
   const then = <T numberOfLines={1} style={[styles.then, { flexShrink: 1 }]}>{parts.map((c) => c.text).join(' × ')}</T>;
   const now = note ? null : (
     <Row gap={8}>
-      {moved.length ? moved.map((c) => <T key={c.diff} style={[styles.diff, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>) : <T style={[styles.diff, { color: colors.faint }]}>same</T>}
+      {moved.length ? moved.map((c) => <T key={c.diff} style={[styles.diff, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>) : parts.every((c) => c.diff) && <T style={[styles.diff, { color: colors.faint }]}>same</T>}
       {beats && <T style={[styles.diff, { color: colors.lime }]}>▲</T>}
     </Row>
   );
@@ -61,7 +61,7 @@ export function LastTime({ title, sets, parts, rir, rirText, beats, note, small,
 
 /** The same down the left side, a line for each set. */
 export function LastList({ title, when, sets, parts, rirText, beats, note, room, onPress }: Omit<Parameters<typeof LastTime>[0], 'small'> & { /** Points high it may be. */ room: number }) {
-  const moved = parts.filter((c) => c.diff !== '='), at = sets.findIndex((x) => x.now), fit = Math.max(1, Math.min(FIT, Math.floor((room - 32) / 31))), tight = room < 63 && !note;
+  const moved = parts.filter((c) => c.diff && c.diff !== '='), at = sets.findIndex((x) => x.now), fit = Math.max(1, Math.min(FIT, Math.floor((room - 32) / 31))), tight = room < 63 && !note;
   const from = Math.max(0, Math.min(fit > 1 ? at - 1 : at, sets.length - fit)), seen = note ? [] : sets.slice(from, from + fit);
   // No room for one line: it is on the back of the card.
   if (room < 43) return null;
@@ -70,7 +70,7 @@ export function LastList({ title, when, sets, parts, rirText, beats, note, room,
       {!tight && <Row gap={6}><T numberOfLines={2} style={[styles.title, { flexShrink: 1 }]}>{`Last time · ${note ?? when}`}</T>{!note && moved.map((c) => <T key={c.diff} style={[styles.diff, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>)}{beats && <T style={[styles.diff, { color: colors.lime }]}>▲</T>}</Row>}
       {seen.map((x) => (
         <Row key={x.id} gap={8} style={[{ height: 26, borderRadius: 9, paddingHorizontal: 9, justifyContent: 'space-between', backgroundColor: alpha('#FFFFFF', 0.045) }, x.now && styles.lit]}>
-          <T style={[styles.did, x.now && { color: colors.text, fontWeight: '700' }]}>{x.text}</T>{tight ? <T style={styles.title}>Last</T> : <Effort rir={x.rir} color={x.now ? colors.steel : alpha(colors.steel, 0.45)} />}
+          <T fit style={[styles.did, { flexShrink: 1 }, x.now && { color: colors.text, fontWeight: '700' }]}>{x.text}</T>{tight ? <T style={styles.title}>Last</T> : <Effort rir={x.rir} color={x.now ? colors.steel : alpha(colors.steel, 0.45)} />}
         </Row>
       ))}
     </Press>

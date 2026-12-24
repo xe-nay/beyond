@@ -84,7 +84,7 @@ export default function Import() {
   };
   const paste = async () => read(await Clipboard.getStringAsync());
   const copy = async (what: 'guide' | 'names') => {
-    await Clipboard.setStringAsync(what === 'guide' ? IMPORT_GUIDE : `${exercises.map((e) => e.name).join('\n')}\n\n${ATTACHMENT_NOTE}`);
+    await Clipboard.setStringAsync(what === 'guide' ? IMPORT_GUIDE : `${exercises.map((e) => e.name).join('\n')}\n\n${ATTACHMENT_NOTE}\n\nCounted in time, not in reps (give seconds):\n${exercises.filter((e) => e.timed).map((e) => e.name).join('\n')}`);
     setCopied(what);
   };
   // The guide ends with "from what I tell you below, write the file:", so a request goes right after it.

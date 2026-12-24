@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type Insets, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier, Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withSpring, withTiming, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
@@ -41,7 +41,7 @@ export function T({ children, style, v = 'body', color, numberOfLines, fit }: { 
 
 /** Scales to 0.97 on press-in (120 ms, ease-out), the press commits on release. */
 export function Press({ children, onPress, style, disabled, haptic = true, onLongPress, hitSlop, label, onPressIn, onPressOut }: {
-  children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; haptic?: boolean; onLongPress?: () => void; hitSlop?: number; label?: string;
+  children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; haptic?: boolean; onLongPress?: () => void; hitSlop?: number | Insets; label?: string;
   /** For press-and-hold controls (held down, let go). */
   onPressIn?: () => void; onPressOut?: () => void;
 }) {

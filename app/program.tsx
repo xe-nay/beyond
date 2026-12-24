@@ -9,7 +9,8 @@ import { Button, Card, Press, Row, Screen, Section, T } from '../src/components/
 import { weekStart } from '../src/domain/calc';
 import { weekTemplate } from '../src/domain/importer';
 import { groupLabel } from '../src/domain/planV2';
-import { formatClock } from '../src/domain/intervals';
+import { formatClock, secondsSpan } from '../src/domain/intervals';
+import { heldFor } from '../src/domain/timed';
 import { cacheText } from '../src/storage';
 import { dayLabel } from '../src/meals';
 import { activeProgram, useStore } from '../src/store';
@@ -46,14 +47,14 @@ export default function ProgramEditor() {
               ))}
             </Row>
             {d.exercises.map((x, i) => {
-              const e = exercise(x.exerciseId);
+              const e = exercise(x.exerciseId), held = heldFor(x);
               return (
                 <Row key={`${x.exerciseId}-${i}`} style={{ paddingVertical: 4 }}>
                   {e && <ExerciseImage exercise={e} thumb style={{ width: 44, height: 44 }} />}
                   <Press style={{ flex: 1 }} haptic={false} onPress={() => router.push({ pathname: '/prescription', params: { program: program.id, day: d.id, index: i } })}>
                     <T v="headline" numberOfLines={1}>{e?.name ?? x.exerciseId}</T>
                     <T v="label" color={colors.dim}>
-                      {x.sets} × {x.minReps}–{x.maxReps} · RIR {x.rir} · {formatClock(x.restSeconds)}{x.superset ? ` · ${groupLabel(d.exercises, x.superset)}` : ''}
+                      {x.sets} × {held ? secondsSpan(held.minSeconds, held.maxSeconds) : `${x.minReps}–${x.maxReps} · RIR ${x.rir}`} · {formatClock(x.restSeconds)}{x.superset ? ` · ${groupLabel(d.exercises, x.superset)}` : ''}
                     </T>
                   </Press>
                   <Press onPress={() => router.push({ pathname: '/swap', params: { program: program.id, day: d.id, index: i } })} hitSlop={8}>

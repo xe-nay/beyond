@@ -12,12 +12,13 @@ import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedVal
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { byId, exercise } from '../catalog';
+import { effortOf } from '../domain/deck';
 import { repsText } from '../domain/sides';
 import { doneRuns, groupByExercise, personalRecords, REGION_NAMES, sessionLeft, sessionMinutes, setKg, volumeLoad, type PR, straight } from '../domain/calc';
 import { ordinal, STEP_LABEL, stepLines } from '../domain/steps';
 import { chainAt, groupLabel, setRuns, targetAt } from '../domain/planV2';
 import { planRegionSets, regionSets } from '../domain/taxonomy';
-import { formatClock } from '../domain/intervals';
+import { formatClock, secondsSpan } from '../domain/intervals';
 import { formatWeight, toDisplay } from '../domain/plates';
 import type { Extension, Prescription, Region, Session, SetTarget, WorkoutSet } from '../domain/types';
 import { today, useStore } from '../store';
@@ -263,12 +264,12 @@ function Runs({ x, warm }: { x: Prescription; warm: number }) {
       {warm > 0 && <SetTile count={warm} big="W" small="warm-up" rir={null} tint={colors.faint} ghost label={plural(warm, 'warm-up')} />}
       {setRuns(sets).map((r) => {
         const t = r.t;
-        const reps = t.hold ? `${range(t.hold.minSeconds, t.hold.maxSeconds)}s` : range(t.minReps, t.maxReps);
+        const reps = t.hold ? secondsSpan(t.hold.minSeconds, t.hold.maxSeconds).replace(' s', 's') : range(t.minReps, t.maxReps), rir = effortOf(x, t);
         const steps = t.extensions ?? [];
         const tint = t.kind === 'topSet' ? colors.lime : colors.cyan;
         return (
-          <SetTile key={t.id} count={r.count} big={reps} small={`${t.hold ? 'hold · ' : ''}RIR ${t.rir}`} corner={corner(t)} rir={t.rir} tint={tint} steps={steps}
-            label={`${kindName(t, r.count)}: ${reps} ${t.hold ? 'seconds hold' : 'reps'}, RIR ${t.rir}${of(t)}, rest ${formatClock(t.restSeconds)}${steps.length ? `; then ${stepLines(steps).map((y) => y.text).join('; then ')}` : ''}`} />
+          <SetTile key={t.id} count={r.count} big={reps} small={rir === null ? 'time' : `RIR ${rir}`} corner={corner(t)} rir={rir} tint={tint} steps={steps}
+            label={`${kindName(t, r.count)}: ${reps}${t.hold ? '' : ' reps'}${rir === null ? '' : `, RIR ${rir}`}${of(t)}, rest ${formatClock(t.restSeconds)}${steps.length ? `; then ${stepLines(steps).map((y) => y.text).join('; then ')}` : ''}`} />
         );
       })}
     </Row>
@@ -293,7 +294,7 @@ export function DoneWorkoutCard({ x }: { x: Session }) {
   const sessions = useStore((s) => s.sessions);
   const unit = useStore((s) => s.profile.unit);
   const records = personalRecords(sessions, x);
-  const groups = groupByExercise(x.sets).filter((g) => g.sets.some((y) => y.reps > 0));
+  const groups = groupByExercise(x.sets).filter((g) => g.sets.some((y) => y.reps > 0 || !!y.seconds));
   const minutes = sessionMinutes(x);
   const worked = (Object.entries(regionSets([x], byId)) as [Region, number][]).map(([region, sets]) => ({ region, sets })).sort((a, b) => b.sets - a.sets);
   const open = () => menu([

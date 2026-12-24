@@ -3,7 +3,6 @@
 // with a light behind him. Push-ups and dips move.
 // Added weight is carried the way it is in a gym: on a leather belt's chain, or flat on the back for a push-up or a
 // plank. A hold is held still; with reduced motion so is everything.
-import { Image } from 'expo-image';
 import { memo, useEffect } from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, FadeInDown, FadeInUp, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -13,6 +12,7 @@ import { movementOf } from '../../domain/movement';
 import { addedPlates, type Plate } from '../../domain/plates';
 import type { Exercise, Unit } from '../../domain/types';
 import { Piece } from './LoadArt';
+import { Picture } from './Picture';
 import { AURA, MOVES, PIECES, PLATE_PICS, type Shot } from './pictures';
 
 /** How far under the belt its plates reach, in metres. */
@@ -30,7 +30,7 @@ function Strip({ src, n, frame, w, h }: { src: number; n: number; frame: SharedV
   const at = useAnimatedStyle(() => ({ transform: [{ translateX: -frame.get() * w }] }));
   return (
     <View style={{ position: 'absolute', width: w, height: h, overflow: 'hidden' }}>
-      <Animated.View style={[{ width: w * n, height: h }, at]}><Image source={src} contentFit="fill" transition={0} allowDownscaling={false} style={{ width: w * n, height: h }} /></Animated.View>
+      <Animated.View style={[{ width: w * n, height: h }, at]}><Picture src={src} style={{ width: w * n, height: h }} /></Animated.View>
     </View>
   );
 }
@@ -73,8 +73,8 @@ function Aura({ w, h, tint, still }: { w: number; h: number; tint: string; still
   const [x, y] = AURA.at, box = { position: 'absolute', left: -x * w, top: -y * h, width: AURA.w * w, height: AURA.h * h } as const;
   return (
     <Animated.View style={[box, breath]}>
-      <Image source={AURA.glow} tintColor={tint} contentFit="fill" transition={0} style={StyleSheet.absoluteFill} />
-      <Image source={AURA.light} contentFit="fill" transition={0} style={StyleSheet.absoluteFill} />
+      <Picture src={AURA.glow} tint={tint} style={StyleSheet.absoluteFill} />
+      <Picture src={AURA.light} style={StyleSheet.absoluteFill} />
     </Animated.View>
   );
 }

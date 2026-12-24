@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { counted, countInTime, programsInTime } from './domain/timed';
 
 import { byId } from './catalog';
 import { dayOf } from './domain/dates';
@@ -386,7 +387,7 @@ export const useStore = create<State>((set, get) => ({
     clearStaging();
     const data = { ...initial, ...saved };
     // Bodyweight sets logged before body weight counted in their load get it from the weight on their day.
-    set({ ...data, sessions: fillBodyKg(helpUnderZero(data.sessions, byId), data.body, byId), profile: { ...initial.profile, ...saved?.profile }, timer: { ...initial.timer, ...saved?.timer }, bodyPrefs: { ...initial.bodyPrefs, ...saved?.bodyPrefs }, nutritionPrefs: { ...initial.nutritionPrefs, ...saved?.nutritionPrefs }, ready: true, unlinked: raw ? unlinkedOf(data.photoAssets) : [] });
+    set({ ...data, sessions: countInTime(fillBodyKg(helpUnderZero(data.sessions, byId), data.body, byId), byId), programs: programsInTime(data.programs, byId), profile: { ...initial.profile, ...saved?.profile }, timer: { ...initial.timer, ...saved?.timer }, bodyPrefs: { ...initial.bodyPrefs, ...saved?.bodyPrefs }, nutritionPrefs: { ...initial.nutritionPrefs, ...saved?.nutritionPrefs }, ready: true, unlinked: raw ? unlinkedOf(data.photoAssets) : [] });
   },
   set(patch) { set(patch); },
   setProfile(patch) { set((s) => ({ profile: { ...s.profile, ...patch } })); },
@@ -468,7 +469,7 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({
       programs: s.programs.map((p) => p.id !== programId ? p : {
         ...p,
-        days: p.days.map((d) => d.id !== dayId ? d : { ...d, exercises: [...d.exercises, { exerciseId, sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: s.timer.defaultRest ?? 120, loadKg: null }] }),
+        days: p.days.map((d) => d.id !== dayId ? d : { ...d, exercises: [...d.exercises, counted({ exerciseId, sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: s.timer.defaultRest ?? 120, loadKg: null }, byId[exerciseId])] }),
       }),
     }));
   },
@@ -599,7 +600,7 @@ export const useStore = create<State>((set, get) => ({
     // Added again: a new instance with its own key, so its sets stay apart from the first one's.
     set((s) => ({ sessions: mapSession(s.sessions, sessionId, (x) => {
       const occurrence = newKey(x.plan, exerciseId);
-      return { ...x, plan: [...x.plan, { exerciseId, sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: s.timer.defaultRest ?? 120, loadKg: null, ...(occurrence ? { occurrence } : {}) }] };
+      return { ...x, plan: [...x.plan, counted({ exerciseId, sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: s.timer.defaultRest ?? 120, loadKg: null, ...(occurrence ? { occurrence } : {}) }, byId[exerciseId])] };
     }) }));
   },
   patchSession(sessionId, patch) {
@@ -833,7 +834,7 @@ export const useStore = create<State>((set, get) => ({
       return {
         ...(lost.sessions.length || lost.cardio.length ? { importUndo: { at: new Date().toISOString(), ...lost } } : {}),
         ...(source ? { planFiles: { ...s.planFiles, [source.id]: { ...source, at: new Date().toISOString() } } } : {}),
-        sessions: [...s.sessions.filter((x) => !out.has(x.id)), ...helpUnderZero(sessions, byId)],
+        sessions: [...s.sessions.filter((x) => !out.has(x.id)), ...countInTime(helpUnderZero(sessions, byId), byId)],
         cardio: [...s.cardio.filter((x) => !out.has(x.id)), ...cardio],
         restDays: [...new Set([...kept, ...(rest?.days ?? [])])].sort(),
       };

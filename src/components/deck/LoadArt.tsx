@@ -1,9 +1,8 @@
 // The load, drawn: black metal with its weight in chrome. Plates slide onto the sleeve, dumbbells, kettlebells and
 // fixed barbells carry their number, a machine's stack is lifted off the rest at its pin. The pictures come from
 // 3D (pictures.ts): one camera for all of them, so along the bar is always the same way across the screen. All of it
-// stands on the right of the card, close enough for the card to cut it; the writing has the left. A new weight is
+// stands on the right of the card, inside its edges whatever the weight; the writing has the left. A new weight is
 // loaded afresh: every plate comes off and goes on again, a stack is set down and lifted.
-import { Image } from 'expo-image';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -15,10 +14,11 @@ import type { BarSetup, Unit } from '../../domain/types';
 import { touch } from '../../sound';
 import { fonts } from '../../theme';
 import { BELL_RINGS, PIECES, PLATE_PICS, type Pic } from './pictures';
+import { Picture } from './Picture';
 
 const OUT = Easing.bezier(0.23, 1, 0.32, 1);
-/** Where on the card it begins, of its width: left of it is the writing. */
-const FROM = 0.46;
+/** Its room on a card of w × h: right of the writing, under the buttons, clear of the edges. */
+const roomOf = (w: number, h: number) => { const l = w * 0.46 + 4, r = w - 14, t = 50, b = h - 16; return { l, r, t, b, w: r - l, h: b - t }; };
 /** One unit along the bar, on the screen. */
 const AX = 0.766, AY = 0.1116;
 
@@ -30,7 +30,7 @@ export interface Load {
 
 /** A picture with its middle at x, y, `s` points to its unit. */
 export function Piece({ pic, x, y, s }: { pic: Pic; x: number; y: number; s: number }) {
-  return <Image source={pic.src} contentFit="fill" transition={0} style={{ position: 'absolute', left: x - (pic.w * s) / 2, top: y - (pic.h * s) / 2, width: pic.w * s, height: pic.h * s }} />;
+  return <Picture src={pic.src} style={{ position: 'absolute', left: x - (pic.w * s) / 2, top: y - (pic.h * s) / 2, width: pic.w * s, height: pic.h * s }} />;
 }
 
 /** Figures in chrome, their middle at the origin of `place`. */
@@ -82,8 +82,15 @@ const come = (dx: number, delay: number) => () => {
 
 // ---- a bar and its plates ----
 interface Size { w: number; h: number }
-/** Where the sleeve ends, in units from where the plates begin. */
-const SLEEVE = 3.12;
+/** In units: how far a full plate reaches to the left and to the right of its place on the bar, how much sleeve is left past the last plate, and the least there is of it. */
+const LEFT = 0.66, RIGHT = 0.88, PAST = 0.5, STUB = 1.5;
+/** Points to the unit: the most, and what many plates may shrink it to before they close up instead. */
+const BAR = { most: 104, least: 78 };
+/** The places of the plates along the bar, `close` 1 apart as they are, and all of it in units across the card, from the first plate's edge to the last one's or the sleeve's end. */
+function along(plates: { t: number; r: number }[], close: number) {
+  const at = plates.map((_, i) => plates.slice(0, i).reduce((x, p) => x + p.t, 0) * close), a = plates.reduce((x, p) => x + p.t, 0) * close, end = Math.max(STUB, a + PAST);
+  return { at, a, end, left: LEFT * Math.max(0.3, ...plates.map((p) => p.r)), right: Math.max(end * AX + 0.08, ...plates.map((p, i) => at[i] * AX + RIGHT * p.r)) };
+}
 const PlateOnBar = memo(function PlateOnBar({ plate, unit, x, y, s, delay, still }: { plate: Plate; unit: Unit; x: number; y: number; s: number; delay: number; still: boolean }) {
   return (
     <Animated.View style={StyleSheet.absoluteFill} entering={still ? undefined : land(1.9 * AX * s, 1.9 * AY * s, delay)} exiting={still ? undefined : leave(1.4 * AX * s, 1.4 * AY * s, 210)}>
@@ -92,50 +99,57 @@ const PlateOnBar = memo(function PlateOnBar({ plate, unit, x, y, s, delay, still
   );
 });
 function BarArt({ load, w, h, still }: { load: Load; still: boolean } & Size) {
-  // Points to the unit, and the place where the plates begin: a full plate just clear of the writing.
-  const { unit } = load, s = Math.min(104, (h - 74) / 2.05), x0 = w * FROM + 0.68 * s, y0 = h * 0.45;
-  const bar = load.kind === 'plates' ? 0 : load.bar!.kg, { perSide } = loadBarbell(toDisplay(load.kg, unit), unit, Math.round(toDisplay(bar, unit) * 10) / 10);
-  // Many plates: each a little closer, so the last is still on the card.
-  const room = (w - 34 - x0) / (AX * s);
-  const thick = perSide.map((p) => PLATE_PICS[unit][p.weight].t), sum = (n: number) => thick.slice(0, n).reduce((x, t) => x + t, 0), close = Math.min(1, room / Math.max(0.01, sum(thick.length)));
-  const a = sum(perSide.length) * close;
+  const { unit } = load, room = roomOf(w, h), bar = load.kind === 'plates' ? 0 : load.bar!.kg;
+  const { perSide } = loadBarbell(toDisplay(load.kg, unit), unit, Math.round(toDisplay(bar, unit) * 10) / 10);
+  // As large as all of it fits between the writing and the edge; many plates close up before they get too small.
+  const pics = perSide.map((p) => PLATE_PICS[unit][p.weight]), most = Math.min(BAR.most, room.h / 2.1), size = (c: number) => { const l = along(pics, c); return Math.min(most, room.w / (l.left + l.right)); };
+  let close = 1;
+  while (close > 0.2 && size(close) < Math.min(most, BAR.least)) close -= 0.05;
+  const s = size(close), { at: places, a, end, right } = along(pics, close), x0 = room.r - right * s, y0 = room.t + room.h * 0.44;
   // The sleeve comes out of the last plate.
   const face = useSharedValue(a);
   useEffect(() => { face.set(still ? a : withTiming(a, { duration: 340, easing: OUT })); }, [a, still, face]);
   const out = useAnimatedStyle(() => ({ transform: [{ translateX: face.get() * AX * s }, { translateY: face.get() * AY * s }] }));
-  const at = (u: number) => ({ x: x0 + u * AX * s, y: y0 + u * AY * s });
+  const at = (u: number) => ({ x: x0 + u * AX * s, y: y0 + u * AY * s }), cut = at(end - 0.1).x;
   return (
     <>
-      <Shadow x={x0 + 0.9 * s} y={y0 + 1.22 * s} rx={1.5 * s} ry={13} />
-      <Piece pic={PIECES.barBack} {...at(-1)} s={s} />
-      {perSide.map((plate, i) => <PlateOnBar key={`${load.kg}-${bar}-${i}`} plate={plate} unit={unit} {...at(sum(i) * close)} s={s} delay={90 + i * 75} still={still} />)}
-      <Animated.View style={[StyleSheet.absoluteFill, out]}><Piece pic={PIECES.barFront} {...at(2)} s={s} /></Animated.View>
-      <Piece pic={PIECES.barEnd} {...at(SLEEVE)} s={s} />
+      <Shadow x={(room.l + room.r) / 2} y={y0 + 1.22 * s} rx={room.w / 2} ry={13} />
+      {/* Both pictures of the bar run on past its end: cut there, under the end's own picture. */}
+      <View style={[styles.cut, { width: cut, height: h }]}><Piece pic={PIECES.barBack} {...at(-1)} s={s} /></View>
+      {perSide.map((plate, i) => <PlateOnBar key={`${load.kg}-${bar}-${i}`} plate={plate} unit={unit} {...at(places[i])} s={s} delay={90 + i * 75} still={still} />)}
+      <View style={[styles.cut, { width: cut, height: h }]}>
+        <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: w, height: h }, out]}><Piece pic={PIECES.barFront} {...at(2)} s={s} /></Animated.View>
+      </View>
+      <Piece pic={PIECES.barEnd} {...at(end)} s={s} />
     </>
   );
 }
 
 // ---- dumbbells, fixed barbells, kettlebells ----
-// Drawn size follows the weight, up to a point.
-const cap = (kg: number) => Math.min(60, kg);
-/** Points to the unit for a weight, where its number is (in units), how it lies there and how large it may be. */
+/** The number's place on it (in units), how it lies there and how large it may be; and half its width and height as drawn. */
 const BELLS = {
-  dumbbell: { pic: PIECES.dumbbell, s: (v: number) => 70 + v * 0.55, x: 0.937 * AX, y: 0.937 * AY, lie: '.643 -.133 0 .985', r: 0.28, foot: 0.62 },
-  barbell: { pic: PIECES.fixed, s: (v: number) => 74 + v * 0.3, x: 1.99 * AX, y: 1.99 * AY, lie: '.643 -.133 0 .985', r: 0.35, foot: 0.86 },
-  kettlebell: { pic: PIECES.kettlebell, s: (v: number) => 92 + v * 0.5, x: 0, y: 0.277, lie: '1 0 0 1', r: 0.29, foot: 0.87 },
+  dumbbell: { pic: PIECES.dumbbell, x: 0.937 * AX, y: 0.937 * AY, lie: '.643 -.133 0 .985', r: 0.28, rx: 1.02, ry: 0.62 },
+  barbell: { pic: PIECES.fixed, x: 1.99 * AX, y: 1.99 * AY, lie: '.643 -.133 0 .985', r: 0.35, rx: 1.88, ry: 0.84 },
+  kettlebell: { pic: PIECES.kettlebell, x: 0, y: 0.277, lie: '1 0 0 1', r: 0.29, rx: 0.63, ry: 0.88 },
 };
-/** Its middle on the card (of its width and height) and how large, one or two of them. A long bar's number stays on the card. */
-const PLACES: Record<keyof typeof BELLS, [number, number, number][][]> = {
-  dumbbell: [[[0.72, 0.5, 1.22]], [[0.69, 0.35, 1.06], [0.75, 0.68, 1.16]]],
-  barbell: [[[0.44, 0.44, 1]], [[0.44, 0.44, 1]]],
-  kettlebell: [[[0.72, 0.5, 1.12]], [[0.62, 0.38, 0.78], [0.79, 0.6, 0.88]]],
-};
-function Bell({ kind, kg, text, x, y, z, w, h }: { kind: keyof typeof BELLS; kg: number; text: string; x: number; y: number; z: number } & Size) {
-  const b = BELLS[kind], s = b.s(cap(kg)) * z, size = b.r * s * (text.length > 3 ? 0.7 : text.length > 2 ? 0.92 : 1.2);
+/** Drawn size follows the weight: the heaviest fills its room, the lightest is this much of it. */
+const LIGHT = 0.7, HEAVY = 60;
+/** Where one or two of them stand and how large: always inside the room. Only a long bar's far end runs under the writing. */
+export function bellsOf(kind: keyof typeof BELLS, kg: number, count: 1 | 2, w: number, h: number): { x: number; y: number; s: number }[] {
+  const { rx, ry } = BELLS[kind], room = roomOf(w, h), size = LIGHT + (1 - LIGHT) * Math.min(1, kg / HEAVY), mid = room.t + room.h * 0.47;
+  if (kind === 'barbell') { const s = Math.min(94, room.h / (2 * ry)) * size; return [{ x: room.r - rx * s, y: mid, s }]; }
+  if (count === 1) { const s = Math.min(room.w / (2 * rx), (room.h * 0.86) / (2 * ry)) * size; return [{ x: (room.l + room.r) / 2, y: mid, s }]; }
+  // Two: the nearer one lower and to the right, a little over the other. In half widths and heights: how far apart.
+  const dx = kind === 'dumbbell' ? 0.16 : 0.9, dy = kind === 'dumbbell' ? 2.02 : 0.95, s = Math.min(room.w / (rx * (2 + dx)), room.h / (ry * (2 + dy))) * size;
+  const cx = (room.l + room.r) / 2, cy = (room.t + room.b) / 2;
+  return [-0.5, 0.5].map((k) => ({ x: cx + k * dx * rx * s, y: cy + k * dy * ry * s, s }));
+}
+function Bell({ kind, kg, text, x, y, s, w, h }: { kind: keyof typeof BELLS; kg: number; text: string; x: number; y: number; s: number } & Size) {
+  const b = BELLS[kind], size = b.r * s * (text.length > 3 ? 0.7 : text.length > 2 ? 0.92 : 1.2);
   const ring = BELL_RINGS[Math.max(0, Math.min(6, Math.round((kg - 8) / 4)))];
   return (
     <>
-      <Shadow x={x} y={y + b.foot * s} rx={b.pic.w * s * 0.46} ry={11} />
+      <Shadow x={x} y={y + (b.ry + 0.02) * s} rx={b.rx * s} ry={11} />
       <Piece pic={b.pic} x={x} y={y} s={s} />
       {kind === 'kettlebell' && <Piece pic={{ ...b.pic, src: ring }} x={x} y={y} s={s} />}
       <Svg width={w} height={h} style={StyleSheet.absoluteFill}><Chrome place={`matrix(${b.lie} ${x + b.x * s} ${y + b.y * s})`} text={text} size={size} /></Svg>
@@ -144,14 +158,14 @@ function Bell({ kind, kg, text, x, y, z, w, h }: { kind: keyof typeof BELLS; kg:
 }
 function BellArt({ load, w, h, still }: { load: Load; still: boolean } & Size) {
   const { kg, count } = load, kind = load.kind === 'barbell' || load.kind === 'kettlebell' ? load.kind : 'dumbbell';
-  const text = formatWeight(kg, load.unit), fit = Math.min(1, h / 330);
+  const text = formatWeight(kg, load.unit);
   // Heavier comes up from below, lighter down from above.
   const [was, setWas] = useState({ kg, up: true });
   const up = was.kg === kg ? was.up : kg > was.kg;
   if (was.kg !== kg) setWas({ kg, up });
-  return PLACES[kind][count - 1].map(([x, y, z], i) => (
+  return bellsOf(kind, kg, count, w, h).map((at, i) => (
     <Animated.View key={`${text}-${i}`} style={StyleSheet.absoluteFill} entering={still ? undefined : come(up ? 130 : -130, i * 45)} exiting={still ? undefined : leave(up ? -70 : 70, 0, 170)}>
-      <Bell kind={kind} kg={kg} text={text} x={x * w} y={y * h} z={z * fit} w={w} h={h} />
+      <Bell kind={kind} kg={kg} text={text} {...at} w={w} h={h} />
     </Animated.View>
   ));
 }
@@ -183,7 +197,7 @@ function StackArt({ load, w, h, still }: { load: Load; still: boolean } & Size) 
   all.forEach((x, i) => { if (x <= load.kg + 0.001) at = i; });
   const from = Math.max(0, Math.min(all.length - SLABS, at - 10));
   const shown = useMemo(() => all.slice(from, from + SLABS), [all, from]);
-  const n = Math.max(1, shown.length), units = (n - 1) * STEP + 0.72 + LIFT + 0.12, s = Math.min(100, (h - 66) / units, (w * 0.46) / 2), idx = at - from + 1;
+  const n = Math.max(1, shown.length), units = (n - 1) * STEP + 0.72 + LIFT + 0.12, room = roomOf(w, h), s = Math.min(room.h / units, room.w / 2.22), idx = at - from + 1;
   const pin = useSharedValue(idx);
   // Set down, the pin moved, and lifted again.
   const up = useSharedValue(1), last = useRef(at);
@@ -194,7 +208,7 @@ function StackArt({ load, w, h, still }: { load: Load; still: boolean } & Size) 
     up.set(withSequence(withTiming(0, { duration: 130 }), withDelay(170, withTiming(1, { duration: 300, easing: OUT }))));
     pin.set(withDelay(110, withTiming(idx, { duration: 220, easing: OUT })));
   }, [at, idx, still, pin, up]);
-  const x = w - 0.9 * s, y0 = 46 + (h - 58 - units * s) / 2 + (0.36 + LIFT + 0.12) * s;
+  const x = room.r - 1.11 * s, y0 = room.t + (room.h - units * s) / 2 + (0.36 + LIFT + 0.12) * s;
   const pinned = useAnimatedStyle(() => ({ transform: [{ translateY: ((pin.get() - 1) * STEP - LIFT * up.get()) * s }] }));
   return (
     <>
@@ -223,3 +237,5 @@ export const LoadArt = memo(function LoadArt({ load, w, h }: { load: Load } & Si
     </View>
   );
 }, (a, b) => a.w === b.w && a.h === b.h && (['kind', 'kg', 'unit', 'count', 'bar', 'stack'] as const).every((x) => a.load[x] === b.load[x]));
+
+const styles = StyleSheet.create({ cut: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' } });

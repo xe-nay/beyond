@@ -1,0 +1,89 @@
+# The others, there and back again.
+appId: app.beyond.fitness
+name: The drawings on the card, there and back
+---
+- tapOn: "Bodyweight Squat.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-03-squat
+- tapOn: "Archer Push Ups.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-04-push
+- tapOn: "Archer Pull Ups.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-05-pull
+- tapOn: "Archer Push Ups.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-06-push
+- tapOn: "Bodyweight Squat.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-07-squat
+- tapOn: "Push-Up.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-08-pushup
+- tapOn: "Plank.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-09-plank
+- tapOn: "Incline Dumbbell Curl.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-10-dumbbells
+- tapOn: "Barbell Bench Press.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-11-bar
+- tapOn: "Barbell Curl.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-12-fixed
+- tapOn: "Seated Cable Row.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-13-stack
+- tapOn: "Assisted Pull Ups.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-14-assisted
+- tapOn: "Seated Cable Row.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-15-stack
+- tapOn: "Barbell Curl.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-16-fixed
+- tapOn: "Barbell Bench Press.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-17-bar
+- tapOn: "Incline Dumbbell Curl.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-18-dumbbells
+- tapOn: "Plank.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-19-plank
+- tapOn: "Start"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: look-19b-plank-timed
+- tapOn: "Stop"
+- tapOn: "Push-Up.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-20-pushup
+- tapOn: "Bodyweight Squat.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-21-squat
+- tapOn: "Archer Push Ups.*, .*"
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: look-22-push

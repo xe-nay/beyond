@@ -17,6 +17,8 @@ export interface Exercise {
   equipment: Equipment;
   /** How it is loaded, where the equipment does not say (scripts/exercise-loads.mjs): with the body, a machine that helps lift it, plates on a machine, or an object of its own. */
   load?: 'body' | 'help' | 'plates' | 'thing';
+  /** Counted in time, not in reps (a plank, a stretch, a carry): the seconds to start from, least and most. */
+  timed?: [number, number];
   primary: Region[];
   secondary: Region[];
   muscles: string[];
@@ -114,6 +116,8 @@ export interface Prescription {
   unilateral?: { startSide: 'left' | 'right' | 'weaker'; sideRestSeconds: number };
   /** How the start weight moves (domain/progressionRules): the app's RIR rule unless a training block says otherwise. */
   progression?: ProgressionRule;
+  /** Each set is timed instead of counted (domain/timed.ts). null: the person chose to count this one in reps. */
+  hold?: { minSeconds: number; maxSeconds: number } | null;
 }
 
 /**
@@ -279,7 +283,7 @@ export interface Session {
   /** The exercise open on the workout screen (its key, domain/steps.keyOf): the Lock Screen, the dock and a reopened workout follow it. */
   current?: string;
   /** Values being entered per exercise (by instance), kept so a closed app resumes exactly where it was. `auto`: computed by the screen, not set by you yet. */
-  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; addRest?: number; auto?: boolean }>;
+  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; timedIt?: boolean; addRest?: number; auto?: boolean }>;
   /** The plan as imported, before a training block adjusted it (sets, RIR, deload): blocks always start from it. */
   base?: Prescription[];
   /** The training block and week that shaped this plan. */

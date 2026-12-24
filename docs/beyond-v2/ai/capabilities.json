@@ -17,6 +17,7 @@
     "strength.topSet",
     "strength.backOff",
     "strength.hold",
+    "strength.timedExercises",
     "strength.tempo",
     "strength.lengthenedPartials",
     "load.auto",

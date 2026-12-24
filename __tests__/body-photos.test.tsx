@@ -1,6 +1,7 @@
 /// <reference types="jest" />
 // Body Studio on the screens' side: saving photos (one owner, src/savePhotos.ts) and hiding faces in Compare.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import BodyCompare from '../app/body-compare';
 import { savePhotos } from '../src/savePhotos';
@@ -134,6 +135,28 @@ test('Compare: a copy that could not be made is said, and tried again at the nex
   await flush();
   expect(screen.queryByText(/could not be hidden/)).toBeNull();
   expect(screen.getAllByTestId(/#hidden$/)).toHaveLength(2);
+});
+
+test('Compare: blink shows the photo picked, whole, and the other one while held', async () => {
+  twoSessions();
+  render(<BodyCompare />);
+  await flush();
+  // Each photo is in a frame of its own that cuts it; what is seen is the frame that is not faded out.
+  const seen = () => screen.getAllByTestId(/#hidden$/).map((img) => {
+    for (let x = img.parent; x; x = x.parent) { const s = StyleSheet.flatten(x.props.style) as { opacity?: number; overflow?: string } | undefined; if (s?.overflow === 'hidden' && s.opacity !== undefined) return s.opacity; }
+    return null;
+  });
+  expect(seen()).toEqual([1, 1]);
+  fireEvent.press(screen.getByText('Blink'));
+  const first = seen();
+  expect([...first].sort()).toEqual([0, 1]);
+  fireEvent(screen.getByLabelText('Hold to see the second photo'), 'pressIn');
+  expect(seen()).toEqual([...first].reverse());
+  fireEvent(screen.getByLabelText('Hold to see the second photo'), 'pressOut');
+  expect(seen()).toEqual(first);
+  fireEvent.press(screen.getByText('Second'));
+  expect(seen()).toEqual([...first].reverse());
+  expect(screen.getByLabelText('Hold to see the first photo')).toBeTruthy();
 });
 
 test('Compare: the top leans and the photo turns by the dials, only on the photo picked, within the limits', async () => {

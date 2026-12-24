@@ -7,7 +7,7 @@
 // Pinned inputs: free-exercise-db is read at a fixed commit and both downloads must match the SHA-256 in
 // scripts/catalog-pin.json, so two builds of the same commit ship the same catalog. When a source has
 // changed, the build stops; to take the new data on purpose: node scripts/build-exercises.mjs --update-pin
-import { loadOf } from './exercise-loads.mjs';
+import { loadOf, secondsOf } from './exercise-loads.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -175,7 +175,11 @@ for (const e of OWN) {
 }
 
 out.sort((a, b) => a.name.localeCompare(b.name));
-for (const e of out) Object.assign(e, loadOf(e.name, e.equipment));
+for (const e of out) {
+  Object.assign(e, loadOf(e.name, e.equipment));
+  const timed = secondsOf(e);
+  if (timed) e.timed = timed;
+}
 mkdirSync('src/data', { recursive: true });
 const json = JSON.stringify(out);
 writeFileSync('src/data/exercises.json', json);

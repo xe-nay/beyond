@@ -1,0 +1,19 @@
+# Every drawing on the workout card, one exercise after the other in the same run (state.mjs has written the workout).
+appId: app.beyond.fitness
+name: The drawings on the card
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Resume"
+    timeout: 60000
+- tapOn: "Resume"
+- extendedWaitUntil:
+    visible: ".*Complete set 1.*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: look-01-pull
+- tapOn: "Archer Push Ups.*, .*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: look-02-push

@@ -22,6 +22,7 @@ A file is one version or the other. For a plan, write version 2 (section 4). For
 - When the plan needs top and back-off sets, relative loads, drops, rest-pause, myo-reps, cluster sets, mechanical drops, partials, tempo, timed holds, one side at a time, the same exercise twice, or supersets with timed transitions, write them with the version 2 fields in section 4, not in notes.
 - Use only the fields and values this guide lists. If something I ask for has no field here (uneven superset rounds, distance or AMRAP sets, sets timed by the app), say so in one sentence before the JSON and leave it out of the file, instead of inventing a field.
 - Make a new file "id" for every file, unless I ask you to correct a file you already gave me: then keep the same file id and entry ids.
+- Exercises counted in time (planks and other holds, stretches, carries, ropes, sprints, cardio machines; section 7b) get seconds, never reps: "hold" in version 2, minSeconds and maxSeconds in version 1, "seconds" for a result.
 - For a plan, give every date of its period an entry: a workout, a cardio session or a rest day ("type": "rest").
 - For cardio, put every pace in the pace fields (workPace, recoveryPace, warmupPace, cooldownPace) as minutes:seconds per km, a window "7:15-8:15" or one value "7:30". Follow the checklist at the end of section 8.
 - For strength, use the set types in section 4 when the plan calls for them (groups, and steps chained to a set: drops, rest-pause, myo-reps, clusters, mechanical drops, partials). Put them where they make sense (usually the last set of an isolation exercise), not everywhere. Version 1 files use "superset" letters and "technique" instead (section 4b).
@@ -149,6 +150,7 @@ Exercise fields:
 - workingSets (required, 1 to 10): the sets below.
 - alternatives (optional, up to 10): exact names to switch to, each with a reason ("equipmentUnavailable", "preference", "discomfort" or your own words) and "loadMode": "independent" (weights never carry over between exercises). They are offered first on the workout's Swap screen.
 - unilateral (optional): one side at a time, { "startSide": "left" | "right" | "weaker", "sideRestSeconds": 0 to 180 }. "weaker" starts with the side that did fewer reps last time. Left and right are logged on the same set.
+- countIn (optional): "reps" keeps a timed exercise (section 7b) counted in reps.
 - progression (optional): how the start weight moves next time: "rir" (the app's rule, the default: reps and RIR set the weight), "double" (same weight until every set reaches the top of the range), "reps" (the weight stays, reps go up) or "fixed" (the plan's weights, nothing suggested).
 
 Working set fields (all required except extensions, tempo, hold and rangeOfMotion):
@@ -159,7 +161,7 @@ Working set fields (all required except extensions, tempo, hold and rangeOfMotio
   - { "mode": "fixedKg", "kg": 40 }: a set weight (0 to 2000; per dumbbell for dumbbells, see section 6).
   - { "mode": "relative", "referenceSetId": "press-top", "percent": 90 }: a share (1 to 200%) of the weight actually lifted on an EARLIER set of the SAME exercise. Until that set is done it shows the planned weight, marked provisional. It cannot point to itself, a later set, a step or another exercise.
 - minReps, maxReps: 1 to 50, minReps not above maxReps. Leave both out for a timed hold.
-- hold (optional): a timed hold instead of reps, { "minSeconds": 30, "maxSeconds": 45 } (1 to 600). A hold has no minReps, maxReps, tempo or extensions; the lifter times it on the workout screen.
+- hold: time instead of reps, { "minSeconds": 30, "maxSeconds": 45 } (1 to 600). Give it to every exercise counted in time (section 7b), and to any other you want held. A timed set has no minReps, maxReps, tempo or extensions; the lifter times it on the workout screen.
 - tempo (optional): seconds per phase as "eccentric-bottom-concentric-top", such as "3-1-1-0"; X for "as fast as you can control" ("2-1-X-0"). Shown with the set and kept in the record; the app does not time reps.
 - rangeOfMotion (optional): "lengthenedPartial" for a set done entirely in the stretched half of the movement ("full" is the default).
 - rir: target reps in reserve, 0 to 5.
@@ -218,6 +220,7 @@ The planned exercises, in the order they are done (version 1 files):
 - sets: working sets, 1 to 10. Default 3.
 - minReps: bottom of the rep range, 1 to 50. Default 8.
 - maxReps: top of the rep range, from minReps to 50. Default 12, or equal to minReps when only minReps is given. For a fixed number of reps, give the same value to both.
+- minSeconds, maxSeconds: instead of minReps and maxReps for an exercise counted in time (section 7b), 1 to 600: { "name": "Plank", "sets": 3, "minSeconds": 30, "maxSeconds": 60, "restSeconds": 60 }.
 - rir: target reps in reserve, 0 (to failure) to 5. Default 2.
 - restSeconds: rest after each set, 15 to 600. Default 120. The rest timer starts with this value after every set.
 - loadKg (optional): target weight (see section 6 for what the number means per equipment).
@@ -257,6 +260,7 @@ How the app picks each exercise's starting weight from the rep range and RIR: fr
 - sets (required for results): one object per set, in the order they were done.
   - name or exerciseId (required).
   - reps (required): repetitions done.
+  - seconds: instead of reps for a timed set (a plank, a carry, a stretch): the seconds held or worked, such as { "name": "Plank", "seconds": 62 }.
   - loadKg: the weight (see section 6). 0 for bodyweight.
   - rir (optional): reps in reserve, 0 to 10. Leave it out if unknown.
   - warmup (optional): true for warm-up sets. Default false. Warm-ups do not count toward volume, records or fatigue.
@@ -304,6 +308,23 @@ Examples of what names become:
     Calf Raise              -> Machine Calf Raise
 
 Be specific when the variant matters: "Dumbbell Shoulder Press", "Smith Machine Squat", "Seated Leg Curl". A name that matches nothing stops the import with an error naming it. For exact names, tap "Copy exercise names" on the Import screen and give the list to the AI.
+
+
+
+## 7b. Exercises counted in time
+
+Some exercises are timed, not counted: the lifter starts the timer on the set and stops it. Always give them seconds, never reps:
+
+- Holds: planks and side planks, wall sit, dead hang, hollow hold, L-sit, levers, handstand hold, and every name that says hold: usually 20 to 60 seconds, the hardest ones 5 to 20.
+- Stretches, yoga poses and foam rolling (SMR): usually 30 to 60 seconds.
+- Carries, sled pushes and drags, battle ropes, jump rope, crawls: usually 20 to 60 seconds; sprints 10 to 30.
+- Cardio machines, running and walking inside a strength workout: 300 to 600 seconds. (A cardio session of its own is a "cardio" entry, section 8.)
+
+The list copied from the app (Import > Copy exercise names) ends with these exercises under their own heading. Weight can still be added (a plank with a plate): it goes in loadKg or load as usual. Effort is the time itself: rir is not shown for them unless a version 2 plan writes it.
+
+Mountain climbers, jumping jacks, high knees, butt kicks and circles are counted in reps; give them seconds the same way when you want them timed.
+
+If a plan still asks a timed exercise for reps, 15 or more are read as seconds; fewer say nothing about time, and the exercise starts from its usual seconds. To keep reps on purpose, add "countIn": "reps" to that exercise (both versions). Results ("performed") are kept exactly as written.
 
 
 ## 8. Cardio
@@ -718,6 +739,10 @@ A week's plan with a top set and back-offs, a drop on a chosen set, a superset w
               "workingSets": [
                 { "id": "lc1", "type": "working", "load": { "mode": "auto" }, "minReps": 10, "maxReps": 15, "rir": 1, "restSeconds": 120,
                   "extensions": [ { "id": "lc1-rp", "type": "restPause", "restBeforeSeconds": 20, "rir": 1, "maxReps": 8, "optional": true } ] }
+              ] },
+            { "id": "plank", "name": "Plank",
+              "workingSets": [
+                { "id": "pl1", "type": "working", "load": { "mode": "auto" }, "hold": { "minSeconds": 30, "maxSeconds": 60 }, "rir": 2, "restSeconds": 60 }
               ] }
           ]
         }

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { FlatList, View } from 'react-native';
+import { withExercise } from '../src/domain/timed';
 
 import { byId, EQUIPMENT_LABEL, exercises } from '../src/catalog';
 import { regionsOf } from '../src/domain/taxonomy';
@@ -39,10 +40,7 @@ export default function Swap() {
       renderItem={({ item }) => (
         <Press
           onPress={() => {
-            // Weights never carry over between different exercises or machines: planned fixed weights
-            // become "from this exercise's own history".
-            const setPlan = current.setPlan?.map((t) => (t.load.mode === 'fixedKg' ? { ...t, load: { mode: 'auto' as const } } : t));
-            const patch = { exerciseId: item.id, loadKg: null, attachment: undefined, ...(setPlan ? { setPlan } : {}) };
+            const patch = withExercise(current, item);
             if (sessionId) {
               const ses = s.sessions.find((x) => x.id === sessionId)!;
               change(patch);

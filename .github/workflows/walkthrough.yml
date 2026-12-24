@@ -4,6 +4,12 @@ name: Walkthrough
 # Separate from build.yml: a walkthrough fix runs here alone and does not publish a new version.
 on:
   workflow_dispatch:
+    inputs:
+      flow:
+        description: 'all: the whole app. look: only the drawings on the workout card and Compare (.maestro/look)'
+        type: choice
+        options: [all, look]
+        default: all
   push:
     branches: [main]
     paths-ignore:
@@ -112,7 +118,12 @@ jobs:
           chmod +x "$HOME/.maestro/bin/maestro"
           "$HOME/.maestro/bin/maestro" --version
 
+      - name: Look at the drawings and Compare
+        if: inputs.flow == 'look'
+        run: bash .maestro/look/run.sh
+
       - name: Walk through the app with Maestro
+        if: inputs.flow != 'look'
         run: |
           export PATH="$PATH:$HOME/.maestro/bin"
           maestro --version

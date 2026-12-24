@@ -1,6 +1,7 @@
 // Deterministic program generation from the profile and a curated movement-pattern table.
 import type { Equipment, Exercise, Goal, Experience, Prescription, Profile, Program, ProgramDay, Session } from './types.ts';
 import { regionRoles } from './taxonomy.ts';
+import { counted } from './timed.ts';
 
 type Pattern =
   | 'squat' | 'hinge' | 'lunge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'fly'
@@ -85,7 +86,7 @@ export function generateProgram(profile: Profile, byId: Record<string, Exercise>
       const pick = PATTERNS[pattern].find((x) => byId[x] && !used.has(x) && allowed(byId[x], profile.equipment));
       if (!pick) return [];
       used.add(pick);
-      return [prescribe(pick, pattern, profile.goal, profile.experience)];
+      return [counted(prescribe(pick, pattern, profile.goal, profile.experience), byId[pick])];
     });
     const round = Math.floor(i / split.length);
     return { id: `d${i}`, name: names[i % names.length] + (days > 3 && round ? ' 2' : ''), weekday, exercises };
