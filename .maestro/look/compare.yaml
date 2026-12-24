@@ -1,0 +1,36 @@
+# Compare in Body Studio with two drawn photos: tilting one of them, in split, overlay and blink.
+appId: app.beyond.fitness
+name: Compare, tilted
+---
+- tapOn: "Close the workout"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: ".*Body Studio.*"
+    direction: DOWN
+- tapOn: ".*Body Studio.*"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: ".*Compare.*"
+    direction: DOWN
+- tapOn: ".*Compare.*"
+- waitForAnimationToEnd
+- takeScreenshot: look-30-compare
+- tapOn: "Fine-tune"
+- waitForAnimationToEnd
+- repeat:
+    times: 12
+    commands:
+      - tapOn: "Lean the top, one degree less"
+- takeScreenshot: look-31-split-second
+- tapOn: "Overlay"
+- takeScreenshot: look-32-overlay-second
+- tapOn: "First"
+- repeat:
+    times: 8
+    commands:
+      - tapOn: "Lean the top, one degree more"
+- takeScreenshot: look-33-overlay-first
+- tapOn: "Split"
+- takeScreenshot: look-34-split-both
+- tapOn: "Blink"
+- takeScreenshot: look-35-blink
