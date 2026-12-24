@@ -655,7 +655,7 @@ export function planSets(p: Prescription, sessions: Session[], round: (kg: numbe
     workKg,
     basis,
     warmups: ramp.map(([share, reps]) => ({ share, reps, kg: workKg === null ? null : round(scaled(workKg, share)) })),
-    working: Array.from({ length: p.sets }, () => ({ reps: p.hold ? secondsSpan(p.hold.minSeconds, p.hold.maxSeconds) : p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`, rir: p.rir, restSeconds: p.restSeconds })),
+    working: Array.from({ length: p.sets }, (_, i) => ({ reps: (p.setPlan?.[i] ?? p).hold ? secondsSpan((p.setPlan?.[i] ?? p).hold!.minSeconds, (p.setPlan?.[i] ?? p).hold!.maxSeconds) : p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`, rir: p.rir, restSeconds: p.restSeconds })),
   };
 }
 
@@ -698,7 +698,7 @@ export function sessionLeft(plan: Prescription[], sets: WorkoutSet[]): number {
       // Plan v2: each remaining set with its own rest and its own chained steps.
       // A hold takes its seconds instead of about 45 s of reps; steps with a pause add it.
       for (const x of p.setPlan.slice(doneStraight)) t += (x.hold ? x.hold.maxSeconds + 15 : 45) + x.restSeconds + (x.extensions ?? []).reduce((n, e) => n + 20 + (e.restBeforeSeconds > 0 ? e.restBeforeSeconds : 5), 0);
-      if (p.unilateral) t += (p.setPlan.length - doneStraight) * (45 + p.unilateral.sideRestSeconds);
+      if (p.unilateral) t += p.setPlan.slice(doneStraight).reduce((n, x) => n + (x.hold ? x.hold.maxSeconds : 45) + p.unilateral!.sideRestSeconds, 0);
       t += warm * 90;
       continue;
     }

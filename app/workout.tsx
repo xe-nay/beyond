@@ -41,7 +41,7 @@ import { formatWeight, scaled, toDisplay, toKg } from '../src/domain/plates';
 import { appSuggestion, metricsOf, suggest, type Suggestion } from '../src/domain/rules';
 import { eachSide, fromSides, repsText } from '../src/domain/sides';
 import { dropFromPlan, keyOf, movePlan, ordinal, setsOf, STEP_LABEL, stepWeight, stopsAfter } from '../src/domain/steps';
-import { MOST_SECONDS, nextSeconds } from '../src/domain/timed';
+import { LONGEST, mostHeld, nextSeconds } from '../src/domain/timed';
 import type { StepKind, Unit, WorkoutSet } from '../src/domain/types';
 import { play, prepareAudio } from '../src/sound';
 import { latestWeight, nowMs, restLeft, secondsSince, useStore } from '../src/store';
@@ -208,6 +208,8 @@ function WorkoutScreen() {
   const of = [key, done.length, editing ?? '', draft.warmup, draft.technique ?? '', draft.step ?? ''].join('|');
   // What is on screen: the logged set being changed, else the next one.
   const shown: Draft = editing ? edit!.draft : draft;
+  // A timer forgotten on does not run into the record for ever.
+  const longest = mostHeld(tgt?.hold), timedFor = (from: number) => Math.min(longest, secondsSince(from));
   const holding = editing ? shown.seconds !== undefined : !!tgt?.hold && !draft.warmup && !draft.technique;
   // The working weight, also while a warm-up is being entered; the warm-ups ramp up to it.
   // Cable pulldowns and rows: the bar or handle, as last used for this exercise unless changed.
@@ -335,7 +337,7 @@ function WorkoutScreen() {
     lastLog.current = 1;
     setTimeout(() => { lastLog.current = 0; }, 700);
     // A hold is its seconds (a hold timer still running is stopped at now).
-    const held = holding ? Math.max(0, shown.holdFrom ? secondsSince(shown.holdFrom) : shown.seconds ?? 0) : undefined;
+    const held = holding ? Math.max(0, shown.holdFrom ? timedFor(shown.holdFrom) : shown.seconds ?? 0) : undefined;
     const effort = { rir: shown.rir, ...(shown.rir === null && shown.rirUnknown ? { rirUnknown: true as const } : {}) };
     if (editing) {
       s.updateSet(session.id, editing, { ...entered, ...(attach ? { attachment: attach } : {}), ...effort, ...(shown.rir !== null || !shown.rirUnknown ? { rirUnknown: undefined } : {}), warmup: shown.warmup, implements: shown.implements, ...(held !== undefined ? { seconds: held, reps: 0 } : {}) });
@@ -481,11 +483,11 @@ function WorkoutScreen() {
   })();
   // Starts or stops the set's timer; stopping keeps the seconds.
   const toggleHold = () => {
-    if (shown.holdFrom) change({ seconds: secondsSince(shown.holdFrom), holdFrom: undefined, timedIt: true });
+    if (shown.holdFrom) change({ seconds: timedFor(shown.holdFrom), holdFrom: undefined, timedIt: true });
     else { s.stopRest(); change({ holdFrom: nowMs(), timedIt: undefined }); }
   };
   // Heard without looking: the least it asks for is reached, and the most.
-  const running = holding && shown.holdFrom ? secondsSince(shown.holdFrom) : -1, reached = useRef(-1);
+  const running = holding && shown.holdFrom ? timedFor(shown.holdFrom) : -1, reached = useRef(-1);
   useEffect(() => {
     const h = tgt?.hold, was = reached.current;
     reached.current = running;
@@ -550,7 +552,7 @@ function WorkoutScreen() {
     if (!last || (!then && card?.kind === 'warmup')) return undefined;
     if (!then) return { title: 'Last time', when: '', sets: [], parts: [], rir: null, rirText: '', beats: false, note: 'this set was not done' };
     const x = then.set;
-    const nowReps = holding ? (shown.holdFrom ? secondsSince(shown.holdFrom) : shown.seconds ?? 0) : entered.reps;
+    const nowReps = holding ? (shown.holdFrom ? timedFor(shown.holdFrom) : shown.seconds ?? 0) : entered.reps;
     const vs = against({ kg: entered.loadKg, reps: nowReps }, { kg: x.loadKg, reps: x.seconds ?? x.reps });
     // Seconds against a set once counted in reps (or the other way) say nothing of each other.
     const alike = holding === (x.seconds !== undefined);
@@ -591,11 +593,11 @@ function WorkoutScreen() {
   const wheel = (id: string, w: Omit<WheelProps, 'tint' | 'height' | 'of' | 'onPick' | 'onHold'>, to: (i: number) => Partial<Draft>) => (
     <Wheel key={id} {...w} tint={tint} height={wheelH} of={`${of}|${id === 'kg' ? shown.side ?? '' : ''}`} onPick={(i) => change(to(i))} onHold={() => setPad(id)} />
   );
-  const heldNow = shown.holdFrom ? secondsSince(shown.holdFrom) : shown.seconds ?? 0;
+  const heldNow = shown.holdFrom ? timedFor(shown.holdFrom) : shown.seconds ?? 0;
   const wheels = (
     <Row gap={8} style={{ paddingHorizontal: space.lg }}>
       {wheel('kg', { label: `Weight, ${kgHead}`, heading: kgHead, items: kgItems, index: kgAt, spoken: `${kgItems[kgAt]} ${unit}`, flex: 1.15, ...(split ? { onHeading: () => change({ side: settingRight ? 'l' : 'r' }) } : {}) }, (i) => setWeight(choices[i]))}
-      {holding ? wheel('seconds', { label: 'Seconds held', heading: 'seconds', items: SECONDS, index: Math.min(MOST_SECONDS, heldNow) }, (i) => ({ seconds: i, holdFrom: undefined, timedIt: undefined }))
+      {holding ? wheel('seconds', { label: 'Seconds held', heading: 'seconds', items: longest === LONGEST ? HOUR : SECONDS, index: Math.min(longest, heldNow) }, (i) => ({ seconds: i, holdFrom: undefined, timedIt: true }))
         : wheel('reps', { label: oneSide ? 'Reps, left side' : 'Reps', heading: oneSide ? 'left' : 'reps', items: REPS, index: Math.min(100, left.reps) }, setLeft)}
       {oneSide && !holding && wheel('repsR', { label: 'Reps, right side', heading: 'right', items: REPS, index: Math.min(100, right.reps) }, (i) => ({ repsR: i }))}
       {!(holding && !p?.setPlan) && wheel('rir', { label: 'Reps in reserve', heading: 'RIR', items: RIRS, index: rirAt, spoken: ['not rated', '0', '1', '2', '3', '4', '5 or more', 'not assessed'][rirAt] }, setRir)}
@@ -612,7 +614,7 @@ function WorkoutScreen() {
     ...(holding ? [{ key: 'seconds', name: 'seconds', text: String(heldNow), on: heldNow, quick: [0, 10, 20, 30, 40].map((d) => ({ value: h0 + d, text: `${h0 + d}s` })) }]
       : [{ key: 'reps', name: oneSide ? 'left' : 'reps', text: String(left.reps), on: left.reps, quick: quickReps }, ...(oneSide ? [{ key: 'repsR', name: 'right', text: String(right.reps), on: right.reps, quick: quickReps }] : [])]),
   ];
-  const typed = (k: string, v: number) => change(k === 'kg' ? setWeight((help ? -1 : 1) * typedWeight(Math.abs(v), unit) || 0) : k === 'seconds' ? { seconds: Math.min(MOST_SECONDS, Math.round(v)), holdFrom: undefined, timedIt: undefined } : k === 'repsR' ? { repsR: Math.min(100, Math.round(v)) } : setLeft(Math.min(100, Math.round(v))));
+  const typed = (k: string, v: number) => change(k === 'kg' ? setWeight((help ? -1 : 1) * typedWeight(Math.abs(v), unit) || 0) : k === 'seconds' ? { seconds: Math.min(longest, Math.round(v)), holdFrom: undefined, timedIt: true } : k === 'repsR' ? { repsR: Math.min(100, Math.round(v)) } : setLeft(Math.min(100, Math.round(v))));
   const stepBy = (k: string, d: 1 | -1) => (k === 'kg' ? change(setWeight(choices[Math.max(0, Math.min(choices.length - 1, kgAt + d))])) : typed(k, Math.max(0, k === 'seconds' ? heldNow + d : (k === 'repsR' ? right.reps : left.reps) + d)));
 
   // ---- the suggestion, a coach tip, the group ----
@@ -969,7 +971,7 @@ function WorkoutScreen() {
   );
 }
 
-const SECONDS = Array.from({ length: 601 }, (_, i) => `${i}`);
+const HOUR = Array.from({ length: LONGEST + 1 }, (_, i) => `${i}`), SECONDS = HOUR.slice(0, 601);
 const REPS = Array.from({ length: 101 }, (_, i) => `${i}`);
 const RIRS = ['–', '0', '1', '2', '3', '4', '5+', '?'];
 

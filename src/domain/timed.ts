@@ -5,7 +5,10 @@ import { secondsSpan } from './intervals.ts';
 import type { Exercise, Prescription, Program, Session, SetTarget } from './types.ts';
 
 export type Hold = { minSeconds: number; maxSeconds: number };
+/** The longest a plan can ask for, and the longest a set can last: ten minutes held, an hour on a machine. A timer forgotten on stops there. */
 export const MOST_SECONDS = 600;
+export const LONGEST = 3600;
+export const mostHeld = (h?: Hold | null) => (h && h.maxSeconds >= 300 ? LONGEST : MOST_SECONDS);
 /** Reps from here up on a timed exercise were meant as seconds ("Plank, 3 × 30–60"); fewer say nothing about time. */
 const MEANT_SECONDS = 15;
 
@@ -32,12 +35,26 @@ export function counted(p: Prescription, e: Pick<Exercise, 'timed'> | undefined)
   return { ...rest, warmupSets: 0, minReps: 1, maxReps: 1, setPlan: p.setPlan.map((t) => (t.hold ? t : timedSet(t, e.timed!))) };
 }
 
+/** The seconds a plan's exercise is held for, its first timed set's when each is written out; undefined in reps. */
+export const heldFor = (p: Prescription): Hold | undefined => (p.setPlan ? p.setPlan.find((t) => t.hold)?.hold : p.hold) ?? undefined;
+/** Whether it makes sense both ways, so the person can choose. */
+export const eitherWay = (p: Prescription, e?: Pick<Exercise, 'timed' | 'category'>) => !!e?.timed || !!heldFor(p) || ['cardio', 'plyometrics', 'stretching'].includes(e?.category ?? '');
+const inRepsAgain = ({ hold, ...t }: SetTarget): SetTarget => (hold ? { ...t, minReps: 8, maxReps: 12 } : t);
+/** What changes in the plan when the person chooses time or reps for an exercise, set by set where each is written out. */
+export function countAs(way: 'time' | 'reps', p: Prescription, e?: Pick<Exercise, 'timed'>): Partial<Prescription> {
+  const usual = e?.timed ?? [30, 60] as [number, number];
+  if (way === 'reps') return { hold: null, ...(p.setPlan ? { setPlan: p.setPlan.map(inRepsAgain), minReps: 8, maxReps: 12 } : {}) };
+  const none = { warmupSets: 0, warmups: undefined, technique: undefined };
+  return p.setPlan ? { ...none, hold: undefined, minReps: 1, maxReps: 1, setPlan: p.setPlan.map((t) => (t.hold ? t : { ...timedSet(t, usual), hold: { minSeconds: usual[0], maxSeconds: usual[1] } })) } : { ...none, hold: { minSeconds: usual[0], maxSeconds: usual[1] } };
+}
+/** Other seconds for it: for every timed set. */
+export const askSeconds = (p: Prescription, hold: Hold): Partial<Prescription> => (p.setPlan ? { setPlan: p.setPlan.map((t) => (t.hold ? { ...t, hold } : t)) } : { hold });
+
 /** The same place in a plan with another exercise in it: timed or counted as that one is, its weights from its own history. */
 export function withExercise(p: Prescription, e: Pick<Exercise, 'id' | 'timed'>): Prescription {
   // Weights never carry over between exercises, and seconds say nothing about reps.
   const setPlan = p.setPlan?.map((t): SetTarget => {
-    const { hold, ...rest } = t;
-    const own = hold && !e.timed ? { ...rest, minReps: 8, maxReps: 12 } : t;
+    const own = e.timed ? t : inRepsAgain(t);
     return own.load.mode === 'fixedKg' ? { ...own, load: { mode: 'auto' } } : own;
   });
   const reps = setPlan && !e.timed ? { minReps: setPlan[0].minReps, maxReps: setPlan[0].maxReps } : {};

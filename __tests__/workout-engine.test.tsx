@@ -244,6 +244,18 @@ test('timed hold and one side at a time', () => {
   expect(Math.round(restLeft())).toBe(30);
 });
 
+test('a set timer forgotten on stops at the longest hold', () => {
+  S().startSession({ empty: true });
+  act(() => { S().addPlanExercise(session().id, 'plank'); });
+  const Workout = require('../app/workout').default;
+  render(<Workout />);
+  press('Start');
+  tick(25 * 60_000);
+  press('Stop');
+  tap(/Complete set 1/);
+  expect(session().sets[0].seconds).toBe(600);
+});
+
 test('an exercise that is done for time counts time without a plan saying so', () => {
   S().startSession({ empty: true });
   act(() => { S().addPlanExercise(session().id, 'plank'); });

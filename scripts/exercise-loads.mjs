@@ -43,9 +43,9 @@ export function loadOf(name, given) {
 
 // ---- counted in time, not in reps ----
 /** By name, done in reps although the source calls it static or a cardio exercise. */
-const REPS = /^(prone manual hamstring|burpees|lunge sprint)$/;
-/** By name, done for time although it is not static: carries, drags, ropes, crawls, sprints, circles. */
-const TIME = /carry$|farmer|yoke walk|conan|^sled (drag|push)|sled overhead backward walk|backward drag|sled drags|prowler|battl(e|ing) rope|^bear crawl$|spider crawl|sprints?$|skipping|box skip|butt kick|carioca|jump rope|rope jumping|heel-to-toe walk|balance board|circles|^dynamic (back|chest) stretch|^(90\/90 hamstring|leg-up hamstring stretch|lying prone quadriceps|shoulder stretch)$/;
+const REPS = /^(prone manual hamstring|burpees|lunge sprint|mountain climbers|jumping jacks|high knees|heel flicks|battle rope double slam|bench sprint|box skip|side hop-sprint)$|butt kick/;
+/** By name, done for time although it is not static: carries, drags, ropes, crawls, sprints. */
+const TIME = /carry$|farmer|yoke walk|conan|^sled (drag|push)|sled overhead backward walk|backward drag|sled drags|prowler|battl(e|ing) rope|^bear crawl$|spider crawl|sprints?$|skipping|carioca|jump rope|rope jumping|heel-to-toe walk|balance board|^dynamic (back|chest) stretch|^(90\/90 hamstring|leg-up hamstring stretch|lying prone quadriceps|shoulder stretch)$/;
 const MACHINE = /bike|cycling|treadmill|elliptical|rowing|skierg|stair|step mill|^running$|^walking$|trail running|^skating$|jogging/;
 const HARD = /lever|planche|human flag|\bl-?\s?sit|v-sit|handstand|crow pose|flexed arm|hanging tuck|copenhagen|dip hold|ring support/;
 

@@ -324,7 +324,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
     const plan: Prescription[] = [];
     entry.exercises.forEach((x: any, j: number) => {
       const ep = `${at}.exercises[${j}]`;
-      if (!c.keys(x, ep, ['id', 'name', 'exerciseId', 'priority', 'setup', 'notes', 'warmups', 'workingSets', 'alternatives', 'unilateral', 'progression'], ['id', 'name', 'workingSets'])) return;
+      if (!c.keys(x, ep, ['id', 'name', 'exerciseId', 'priority', 'setup', 'notes', 'warmups', 'workingSets', 'alternatives', 'unilateral', 'progression', 'countIn'], ['id', 'name', 'workingSets'])) return;
       const oid = c.id(x.id, `${ep}.id`);
       c.str(x.name, `${ep}.name`, 200, false, 1);
       if (oid && occ.has(oid)) c.add(`${ep}.id`, 'an exercise id not used twice in this entry', oid);
@@ -352,6 +352,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
         attachment = c.oneOf(x.setup.attachment, `${ep}.setup.attachment`, ATTACHMENTS.map((a) => a.id), true);
         setup = { ...(angle !== undefined ? { benchAngleDeg: angle } : {}), ...(profile ? { equipmentProfileId: profile } : {}), ...(grip ? { grip } : {}) };
       }
+      const countIn = c.oneOf(x.countIn, `${ep}.countIn`, ['reps'] as const, true);
       const notes = c.str(x.notes, `${ep}.notes`, 1000);
       let warmups: { share: number; reps: number; rest?: number }[] = [];
       if (x.warmups !== undefined) {
@@ -406,7 +407,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
         exerciseId: e.id, occurrence: oid, sets: sets.length, minReps: first.minReps, maxReps: first.maxReps, rir: first.rir, restSeconds: first.restSeconds,
         loadKg: first.load.mode === 'fixedKg' ? first.load.kg : null,
         warmupSets: warmups.length, ...(warmups.length ? { warmups } : {}),
-        setPlan: sets,
+        setPlan: sets, ...(countIn ? { hold: null } : {}),
         ...(priority ? { priority } : {}), ...(setup && Object.keys(setup).length ? { setup } : {}), ...(attachment ? { attachment } : {}),
         ...(notes ? { notes } : {}), ...(alternatives.length ? { alternatives } : {}),
         ...(unilateral ? { unilateral } : {}), ...(progression ? { progression } : {}),

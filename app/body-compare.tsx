@@ -121,6 +121,8 @@ export default function BodyCompare() {
   const divider = useSharedValue(W / 2);
   const split = mode === 'split';
   const picked = together ? 3 : target === 'a' ? 1 : 2;
+  // Blink shows the photo picked, so what is adjusted is what is seen; held, the other one.
+  const second = (picked === 2) !== blink, other = picked === 2 ? 'first' : 'second';
   const keepSize = () => { 'worklet'; startSize.set({ as: as.get(), bs: bs.get() }); };
   const keepPlace = () => { 'worklet'; startPlace.set({ ax: ax.get(), ay: ay.get(), bx: bx.get(), by: by.get() }); };
   const sideAt = (x: number) => { 'worklet'; return together ? 3 : x < divider.get() ? 1 : 2; };
@@ -225,7 +227,7 @@ export default function BodyCompare() {
   return (
     <PrivacyGate>
       <Screen ref={page} style={{ gap: space.md }}>
-        <Segmented options={[{ value: 'split', label: 'Split' }, { value: 'overlay', label: 'Overlay' }, { value: 'blink', label: 'Blink' }]} value={mode} onChange={setMode} />
+        <Segmented options={[{ value: 'split', label: 'Split' }, { value: 'overlay', label: 'Overlay' }, { value: 'blink', label: 'Blink' }]} value={mode} onChange={(m: Mode) => { setMode(m); if (m === 'blink') setTarget('a'); }} />
         {/* Out of the way while lining up, so the photo and its tools fit one screen (the dates are on the photos). */}
         {!align && (
           <View style={{ gap: 6 }}>
@@ -244,10 +246,10 @@ export default function BodyCompare() {
             {/* Both photos stay loaded in every mode, each in a frame of its own. Its own, or a photo tilted in depth would cut
                 through the other one (iOS sorts what shares a frame by depth); loaded, or it would come in unzoomed. In split
                 the cut is the first one's frame, so it stays on the line whatever the zoom. */}
-            <View style={[styles.pane, { width: W, height: H, zIndex: mode === 'overlay' ? 2 : 1, opacity: mode === 'overlay' ? opacity : mode === 'blink' && !blink ? 0 : 1 }]}>
+            <View style={[styles.pane, { width: W, height: H, zIndex: mode === 'overlay' ? 2 : 1, opacity: mode === 'overlay' ? opacity : mode === 'blink' && !second ? 0 : 1 }]}>
               <Animated.View style={[{ width: W, height: H }, styleB]}>{photo(b)}</Animated.View>
             </View>
-            <Animated.View style={[styles.pane, { height: H, zIndex: mode === 'overlay' ? 1 : 2, opacity: mode === 'blink' && blink ? 0 : 1 }, split && { backgroundColor: colors.surface }, clip]}>
+            <Animated.View style={[styles.pane, { height: H, zIndex: mode === 'overlay' ? 1 : 2, opacity: mode === 'blink' && second ? 0 : 1 }, split && { backgroundColor: colors.surface }, clip]}>
               <Animated.View style={[{ width: W, height: H }, styleA]}>{photo(a)}</Animated.View>
             </Animated.View>
             {mode === 'split' && <Animated.View style={[styles.divider, { height: H }, bar]} pointerEvents="none"><View style={styles.handle}><Icon name="arrow.left.arrow.right" size={14} color={colors.black} /></View></Animated.View>}
@@ -300,7 +302,7 @@ export default function BodyCompare() {
             <Row gap={6}>{[0.25, 0.5, 0.75].map((o) => <Chip key={o} label={`${o * 100}%`} active={opacity === o} onPress={() => setOpacity(o)} />)}</Row>
           </Row>
         )}
-        {mode === 'blink' && <Press onPressIn={() => setBlink(true)} onPressOut={() => setBlink(false)} style={styles.hold} label="Hold to see the second photo"><T v="headline" color={colors.cyan}>{blink ? 'Second photo' : 'Hold to see the second photo'}</T></Press>}
+        {mode === 'blink' && <Press onPressIn={() => setBlink(true)} onPressOut={() => setBlink(false)} style={styles.hold} label={`Hold to see the ${other} photo`}><T v="headline" color={colors.cyan}>{blink ? `${other === 'first' ? 'First' : 'Second'} photo` : `Hold to see the ${other} photo`}</T></Press>}
 
         {poses.length > 0 && <Row gap={6} style={{ flexWrap: 'wrap' }}>{poses.map((x) => <Chip key={x.id} label={x.short} active={x.id === shownPose} onPress={() => setPose(x.id)} />)}</Row>}
 

@@ -70,7 +70,7 @@ function nextSet(session: Session, unit: 'kg' | 'lb', history: Session[] = []): 
   const span = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
   const range = t.hold ? secondsSpan(t.hold.minSeconds, t.hold.maxSeconds) : span(t.minReps, t.maxReps);
   const tempo = t.tempo ? ` · tempo ${t.tempo}` : '';
-  const tiles = { ...tile, tag, warm: false, rir: String(t.rir), ...(t.hold ? { reps: span(t.hold.minSeconds, t.hold.maxSeconds), repsLabel: 'SEC' } : { reps: range }) };
+  const tiles = { ...tile, tag, warm: false, rir: t.hold && !p.setPlan ? '—' : String(t.rir), ...(t.hold ? { reps: span(t.hold.minSeconds, t.hold.maxSeconds), repsLabel: 'SEC' } : { reps: range }) };
   if (t.hold) return { ...tiles, text: `${head} · ${d?.kg ? `${w(d.kg)} · ` : ''}${range}${tempo}` };
   return { ...tiles, text: d?.kg ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${t.rir}${tempo}` : `${head} · ${range} reps · RIR ${t.rir}${tempo}` };
 }

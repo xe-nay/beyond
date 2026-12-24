@@ -150,6 +150,7 @@ Exercise fields:
 - workingSets (required, 1 to 10): the sets below.
 - alternatives (optional, up to 10): exact names to switch to, each with a reason ("equipmentUnavailable", "preference", "discomfort" or your own words) and "loadMode": "independent" (weights never carry over between exercises). They are offered first on the workout's Swap screen.
 - unilateral (optional): one side at a time, { "startSide": "left" | "right" | "weaker", "sideRestSeconds": 0 to 180 }. "weaker" starts with the side that did fewer reps last time. Left and right are logged on the same set.
+- countIn (optional): "reps" keeps a timed exercise (section 7b) counted in reps.
 - progression (optional): how the start weight moves next time: "rir" (the app's rule, the default: reps and RIR set the weight), "double" (same weight until every set reaches the top of the range), "reps" (the weight stays, reps go up) or "fixed" (the plan's weights, nothing suggested).
 
 Working set fields (all required except extensions, tempo, hold and rangeOfMotion):
@@ -316,12 +317,14 @@ Some exercises are timed, not counted: the lifter starts the timer on the set an
 
 - Holds: planks and side planks, wall sit, dead hang, hollow hold, L-sit, levers, handstand hold, and every name that says hold: usually 20 to 60 seconds, the hardest ones 5 to 20.
 - Stretches, yoga poses and foam rolling (SMR): usually 30 to 60 seconds.
-- Carries, sled pushes and drags, battle ropes, jump rope, crawls, high knees, jumping jacks, mountain climbers: usually 20 to 60 seconds; sprints 10 to 30.
+- Carries, sled pushes and drags, battle ropes, jump rope, crawls: usually 20 to 60 seconds; sprints 10 to 30.
 - Cardio machines, running and walking inside a strength workout: 300 to 600 seconds. (A cardio session of its own is a "cardio" entry, section 8.)
 
 The list copied from the app (Import > Copy exercise names) ends with these exercises under their own heading. Weight can still be added (a plank with a plate): it goes in loadKg or load as usual. Effort is the time itself: rir is not shown for them unless a version 2 plan writes it.
 
-If a file still asks one of them for reps, 15 or more are read as seconds; fewer say nothing about time, and the exercise starts from its usual seconds.
+Mountain climbers, jumping jacks, high knees, butt kicks and circles are counted in reps; give them seconds the same way when you want them timed.
+
+If a plan still asks a timed exercise for reps, 15 or more are read as seconds; fewer say nothing about time, and the exercise starts from its usual seconds. To keep reps on purpose, add "countIn": "reps" to that exercise (both versions). Results ("performed") are kept exactly as written.
 
 
 ## 8. Cardio

@@ -65,6 +65,7 @@ const defs = {
     warmups: { type: 'array', items: obj({ percent: num(1, 100), reps: int(1, 50), restSeconds: int(0, 600) }, ['percent', 'reps', 'restSeconds']), maxItems: 6 },
     workingSets: { type: 'array', items: { $ref: '#/$defs/workingSet' }, minItems: 1, maxItems: 10 },
     alternatives: { type: 'array', items: obj({ name: { type: 'string' }, reason: text(200, 1), loadMode: { const: 'independent' } }, ['name', 'reason', 'loadMode']), maxItems: 10 },
+    countIn: { enum: ['reps'] },
     unilateral: obj({ startSide: { enum: ['left', 'right', 'weaker'] }, sideRestSeconds: int(0, 180) }, ['startSide', 'sideRestSeconds']),
     progression: { enum: ['rir', 'double', 'reps', 'fixed'] },
   }, ['id', 'name', 'workingSets']),

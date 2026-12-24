@@ -5,7 +5,7 @@ import { parseAttachment } from './attachments.ts';
 import { defaultImplements } from './equipment.ts';
 import { paceInText, readPace } from './track.ts';
 import type { CardioSegment, CardioSession, Exercise, IntervalPlan, MachineSettings, PaceRange, Prescription, Session, Technique, WorkoutSet } from './types.ts';
-import { counted, MOST_SECONDS } from './timed.ts';
+import { counted, LONGEST, MOST_SECONDS } from './timed.ts';
 
 /** Something already in the app on the same date and of the same type as an imported entry. */
 export interface Clash { id: string; name: string; kind: 'plan' | 'history' }
@@ -329,12 +329,14 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
       if (!e) return out.errors.push(`${where}: unknown exercise "${x.exerciseId ?? x.name}".`);
       const technique = readTechnique(x);
       if (typeof technique === 'string') return out.errors.push(`${where}: ${x.name ?? x.exerciseId}: ${technique}`);
-      const minReps = clamp(+x.minReps || 8, 1, 50), from = +x.minSeconds || +x.seconds || +x.maxSeconds, hold = from ? { minSeconds: clamp(from, 1, MOST_SECONDS), maxSeconds: clamp(+x.maxSeconds || from, clamp(from, 1, MOST_SECONDS), MOST_SECONDS) } : undefined;
+      // Kept in reps when the file says so; otherwise a timed exercise's reps are read as its seconds, so they can go higher.
+      const inReps = x.countIn === 'reps', most = e.timed && !inReps ? MOST_SECONDS : 50;
+      const minReps = clamp(+x.minReps || 8, 1, most), from = +x.minSeconds || +x.seconds || +x.maxSeconds, hold = from ? { minSeconds: clamp(from, 1, MOST_SECONDS), maxSeconds: clamp(+x.maxSeconds || from, clamp(from, 1, MOST_SECONDS), MOST_SECONDS) } : undefined;
       plan.push(counted({
         exerciseId: e.id,
         sets: clamp(+x.sets || 3, 1, 10),
         minReps,
-        maxReps: clamp(+x.maxReps || +x.minReps || 12, minReps, 50),
+        maxReps: clamp(+x.maxReps || +x.minReps || 12, minReps, most),
         rir: clamp(x.rir ?? 2, 0, 5),
         restSeconds: clamp(+x.restSeconds || 120, 15, 600),
         loadKg: x.loadKg ?? null,
@@ -343,7 +345,7 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
         superset: x.superset || undefined,
         ...(technique ? { technique } : {}),
         ...(parseAttachment(x.attachment) ? { attachment: parseAttachment(x.attachment) } : {}),
-        ...(hold ? { hold } : {}),
+        ...(inReps ? { hold: null } : hold ? { hold } : {}),
       }, e));
     }
     let sets: WorkoutSet[] = [];
@@ -352,8 +354,8 @@ export function parseTrainingFile(text: string, all: Exercise[], existing: { ses
       sets = (p.sets ?? []).map((s: any, n: number) => {
         const e = find(s.exerciseId ?? s.name ?? '');
         return e && {
-          // A timed exercise's reps, where no seconds are given, were its seconds.
-          id: `${id}-s${n}`, exerciseId: e.id, ...(+s.seconds > 0 || (e.timed && +s.reps >= 15) ? { reps: 0, seconds: clamp(Math.round(+s.seconds || +s.reps), 1, 3600) } : { reps: +s.reps || 0 }), loadKg: +s.loadKg || 0, rir: typeof s.rir === 'number' ? clamp(s.rir, 0, 10) : null, implements: s.implements === 1 || s.implements === 2 ? s.implements : defaultImplements(e),
+          // As reported: seconds where the file gives them, or its reps.
+          id: `${id}-s${n}`, exerciseId: e.id, ...(+s.seconds > 0 ? { reps: 0, seconds: clamp(Math.round(+s.seconds), 1, LONGEST) } : { reps: +s.reps || 0 }), loadKg: +s.loadKg || 0, rir: typeof s.rir === 'number' ? clamp(s.rir, 0, 10) : null, implements: s.implements === 1 || s.implements === 2 ? s.implements : defaultImplements(e),
           warmup: !!s.warmup, ...(/^(drop|dropset)$/i.test(String(s.type ?? '')) ? { technique: 'drop' as const } : /^(restpause|rest-pause|myo|myorep)$/i.test(String(s.type ?? '')) ? { technique: 'restPause' as const } : {}), completedAt: s.completedAt ?? `${entry.date}T12:00:00Z`, restSeconds: s.actualRestSeconds ?? null,
         };
       });
@@ -488,7 +490,7 @@ export function weekTemplate(name: string, start: Date, days: { weekday: number;
         date: date.toISOString().slice(0, 10),
         name: d.name,
         type: 'strength',
-        exercises: d.exercises.map(({ exerciseId, sets, minReps, maxReps, rir, restSeconds, loadKg, hold }) => ({ exerciseId, sets, ...(hold ? hold : { minReps, maxReps }), rir, restSeconds, loadKg })),
+        exercises: d.exercises.map(({ exerciseId, sets, minReps, maxReps, rir, restSeconds, loadKg, hold }) => ({ exerciseId, sets, ...(hold ? hold : { minReps, maxReps, ...(hold === null ? { countIn: 'reps' } : {}) }), rir, restSeconds, loadKg })),
       };
     }),
   };

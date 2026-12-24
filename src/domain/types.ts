@@ -283,7 +283,7 @@ export interface Session {
   /** The exercise open on the workout screen (its key, domain/steps.keyOf): the Lock Screen, the dock and a reopened workout follow it. */
   current?: string;
   /** Values being entered per exercise (by instance), kept so a closed app resumes exactly where it was. `auto`: computed by the screen, not set by you yet. */
-  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; addRest?: number; auto?: boolean }>;
+  drafts?: Record<string, { kg: number; reps: number; rir: number | null; warmup: boolean; implements: 1 | 2; workKg?: number; repsR?: number; kgR?: number; side?: 'l' | 'r'; attachment?: string; technique?: StepKind; step?: number; count?: number; pct?: number; pause?: number; chainOf?: number; rirUnknown?: boolean; seconds?: number; holdFrom?: number; timedIt?: boolean; addRest?: number; auto?: boolean }>;
   /** The plan as imported, before a training block adjusted it (sets, RIR, deload): blocks always start from it. */
   base?: Prescription[];
   /** The training block and week that shaped this plan. */

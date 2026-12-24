@@ -330,3 +330,22 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - A warm-up in a superset shows its own rest, not the working sets' ones. The timer already ran its own.
 - When a rest runs out the workout is simply there: the "Go" screen is gone. The rest put aside drains in its button, from
   right to left, and changes colour for its last ten seconds (or last third). A new rest dips once to show the workout under it.
+
+### After 1.0.85
+
+- The athlete, with the weight on him, was missing from a card now and then, on the phone only. Never seen on the simulator
+  in 22 switches; what the missing pictures share is the image view, which cancels and loads again each time its size
+  changes and draws nothing when a picture arrives before it has a size. The deck's pictures are now loaded once, shared by
+  the cards, tried again when they fail, and let go 30 seconds after the last card (`Picture.tsx`).
+- Compare: a tilted photo cut through the other one, because iOS sorts what shares a frame by depth. Each photo has a frame
+  of its own, and both stay loaded, so Blink no longer starts with a small one. Blink shows the photo picked.
+- Every weight stays inside the card: the size comes from what the drawing really takes, and many plates close up before
+  they get small. The bar's end is always in sight.
+- About 330 exercises are done for time (holds, stretches, carries, ropes, sprints, cardio machines) and are now counted in
+  time: the button starts and stops the set, weight can still be added, and the next time goes on from the last one. Plans
+  being used were turned from reps into seconds; logged sets were not touched. "Counted in time / In reps" is in the
+  exercise's targets. The import guide, both import versions, the names list and the AI pack say which they are.
+- A last set in reps is not compared with one in seconds.
+- The athlete has a sculpted head in place of the helmet: square skull, brow, cheekbones, wide jaw, ears; the eyes are cut
+  into it as headlight blades. Still no nose or mouth.
+- The rest's buttons take a tap during the dip that shows the workout under it.

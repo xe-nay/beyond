@@ -45,3 +45,17 @@ test('a card left before its picture came keeps nothing', async () => {
   expect(image.release).toHaveBeenCalledTimes(1);
   expect(shown(4)).toBeNull();
 });
+
+test('a picture about to go stays for the card that has just drawn it', async () => {
+  const image = { release: jest.fn() }; mockLoad.mockResolvedValue(image);
+  const off = hold(9, jest.fn());
+  await settle();
+  off();
+  jest.advanceTimersByTime(29_999);
+  expect(shown(9)).toBe(image); // drawn, not held yet
+  jest.advanceTimersByTime(5);
+  const again = hold(9, jest.fn());
+  jest.advanceTimersByTime(60_000);
+  expect(image.release).not.toHaveBeenCalled();
+  again();
+});

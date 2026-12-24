@@ -5,11 +5,12 @@ import { test } from 'node:test';
 
 import { planSets, sessionLeft } from './calc.ts';
 import { planLine } from './deck.ts';
-import { parseTrainingFile } from './importer.ts';
+import { planSnapshot } from './coachExport.ts';
+import { parseTrainingFile, weekTemplate } from './importer.ts';
 import { targetAt } from './planV2.ts';
 import { generateProgram } from './program.ts';
 import { repsText } from './sides.ts';
-import { counted, countInTime, nextSeconds, withExercise } from './timed.ts';
+import { askSeconds, countAs, counted, countInTime, eitherWay, heldFor, mostHeld, nextSeconds, withExercise } from './timed.ts';
 import type { Exercise, Prescription, Profile, Session } from './types.ts';
 
 const all = JSON.parse(readFileSync(new URL('../data/exercises.json', import.meta.url), 'utf8')) as Exercise[];
@@ -20,8 +21,8 @@ const read = (file: object) => { const r = parseTrainingFile(JSON.stringify(file
 
 test('holds, stretches, carries, ropes and cardio machines are timed; what is done in reps is not', () => {
   for (const [name, seconds] of Object.entries({ Plank: [30, 60], 'Side Plank': [30, 60], 'Wall Sit': [30, 60], 'Dead Hang': [30, 60], 'Hollow Body Hold': [30, 60], 'L Sit': [10, 20], 'Front Lever': [10, 20], 'Handstand Hold': [10, 20],
-    "Farmer's Walk": [30, 60], 'Suitcase Carry': [30, 60], 'Battle Ropes': [30, 60], 'Jump Rope': [30, 60], 'Mountain Climbers': [30, 60], 'Hamstring Stretch': [30, 60], "Child's Pose": [30, 60], 'Arm Circles': [30, 60], 'Wind Sprints': [10, 30], 'Rowing Machine': [300, 600], 'Treadmill Running': [300, 600] })) assert.deepEqual(named(name).timed, seconds, name);
-  for (const name of ['Push-Up', 'Pull-Up', 'Crunches', 'Burpees', 'Flutter Kicks', 'Barbell Bench Press', 'Walking Lunge', 'Side Plank with Leg Lift', 'Front Leg Raises', 'Seated Cable Row', 'Lunge Sprint']) assert.equal(named(name).timed, undefined, name);
+    "Farmer's Walk": [30, 60], 'Suitcase Carry': [30, 60], 'Battle Ropes': [30, 60], 'Jump Rope': [30, 60], 'Hamstring Stretch': [30, 60], "Child's Pose": [30, 60], 'Wind Sprints': [10, 30], 'Rowing Machine': [300, 600], 'Treadmill Running': [300, 600] })) assert.deepEqual(named(name).timed, seconds, name);
+  for (const name of ['Push-Up', 'Pull-Up', 'Crunches', 'Burpees', 'Flutter Kicks', 'Barbell Bench Press', 'Walking Lunge', 'Side Plank with Leg Lift', 'Front Leg Raises', 'Seated Cable Row', 'Lunge Sprint', 'Mountain Climbers', 'Jumping Jacks', 'High Knees', 'Double Leg Butt Kick', 'Arm Circles', 'Knee Circles']) assert.equal(named(name).timed, undefined, name);
   // No name that says it is held is left in reps.
   assert.deepEqual(all.filter((e) => /\bhold$|^plank$|stretch$|\bpose$|\bcarry$/i.test(e.name) && !e.timed && !/world/i.test(e.name)).map((e) => e.name), []);
 });
@@ -44,15 +45,44 @@ test('a timed exercise asked in reps becomes time: its own seconds, or the ones 
   assert.ok(sessionLeft([counted(rx('Treadmill Running'), named('Treadmill Running'))], []) > sessionLeft([a], []));
 });
 
-test('files: seconds as written, reps read as seconds, and results in seconds', () => {
+test('files: seconds as written, a plan\'s reps read as seconds, and results as they were reported', () => {
   const day = '2030-01-07';
   const v1 = read({ format: 'beyond-training', version: 1, id: 'a', entries: [{ id: 'x', date: day, type: 'strength', exercises: [{ name: 'Plank', sets: 2, minSeconds: 40, maxSeconds: 70 }, { name: 'Side Plank', minReps: 30, maxReps: 45 }, { name: 'Wall Sit' }, { name: 'Bench Press', minReps: 6, maxReps: 8 }] }] });
   assert.deepEqual(v1.plan.map((p) => p.hold), [{ minSeconds: 40, maxSeconds: 70 }, { minSeconds: 30, maxSeconds: 45 }, { minSeconds: 30, maxSeconds: 60 }, undefined]);
   const done = read({ format: 'beyond-training', version: 1, id: 'b', entries: [{ id: 'x', date: '2020-01-06', type: 'strength', performed: { sets: [{ name: 'Plank', seconds: 62 }, { name: 'Plank', reps: 45 }, { name: 'Push-ups', reps: 20 }] } }] });
-  assert.deepEqual(done.sets.map((x) => [x.reps, x.seconds, repsText(x)]), [[0, 62, '62 s'], [0, 45, '45 s'], [20, undefined, '20']]);
+  assert.deepEqual(done.sets.map((x) => [x.reps, x.seconds, repsText(x)]), [[0, 62, '62 s'], [45, undefined, '45'], [20, undefined, '20']]);
   const set = (id: string, over: object) => ({ id, type: 'working', load: { mode: 'auto' }, rir: 2, restSeconds: 60, ...over });
   const v2 = read({ format: 'beyond-training', version: 2, id: 'c', revision: 1, name: 'c', metadata: { timezone: 'UTC', goal: 'strength' }, rules: [], entries: [{ id: 'x', date: day, type: 'strength', name: 'x', exercises: [{ id: 'p', name: 'Plank', workingSets: [set('p1', { minReps: 10, maxReps: 15 }), set('p2', { hold: { minSeconds: 20, maxSeconds: 25 } })] }] }] });
   assert.deepEqual(v2.plan[0].setPlan!.map((t) => t.hold), [{ minSeconds: 30, maxSeconds: 60 }, { minSeconds: 20, maxSeconds: 25 }]);
+});
+
+test('a file can keep a timed exercise in reps, and the choice comes back from an export', () => {
+  const day = '2030-01-07', set = { id: 'p1', type: 'working', load: { mode: 'auto' }, rir: 2, restSeconds: 60, minReps: 20, maxReps: 30 };
+  const v1 = read({ format: 'beyond-training', version: 1, id: 'a', entries: [{ id: 'x', date: day, type: 'strength', exercises: [{ name: 'Plank', minReps: 20, maxReps: 30, countIn: 'reps' }, { name: 'Side Plank', minReps: 60, maxReps: 90 }] }] });
+  assert.deepEqual(v1.plan.map((p) => [p.hold, p.maxReps]), [[null, 30], [{ minSeconds: 60, maxSeconds: 90 }, 90]]);
+  const v2 = read({ format: 'beyond-training', version: 2, id: 'c', revision: 1, name: 'c', metadata: { timezone: 'UTC', goal: 'strength' }, rules: [], entries: [{ id: 'x', date: day, type: 'strength', name: 'x', exercises: [{ id: 'p', name: 'Plank', countIn: 'reps', workingSets: [set] }] }] });
+  assert.deepEqual([v2.plan[0].hold, v2.plan[0].setPlan![0].hold], [null, undefined]);
+  for (const s of [v1, v2]) {
+    const back = read(planSnapshot([s], [], day, day, {}, byId));
+    assert.deepEqual([back.plan[0].hold, back.plan[0].setPlan![0].maxReps], [null, 30]);
+  }
+  assert.equal((weekTemplate('w', new Date(`${day}T12:00:00Z`), [{ weekday: 0, name: 'd', exercises: [v1.plan[0]] }]).entries[0].exercises[0] as { countIn?: string }).countIn, 'reps');
+});
+
+test('time or reps is the person\'s choice, also where each set is written out', () => {
+  const e = named('Plank'), one = counted(rx('Plank'), e), t = (id: string) => ({ ...targetAt(rx('Plank'), 0), id });
+  const each = counted(rx('Plank', { setPlan: [t('a'), t('b'), t('c')] }), e);
+  for (const p of [one, each]) {
+    const reps = { ...p, ...countAs('reps', p, e) };
+    assert.deepEqual([heldFor(reps), targetAt(reps, 2).hold ?? null, targetAt(reps, 2).maxReps], [undefined, null, 12]);
+    assert.equal(counted(reps, e), reps); // and it stays so
+    const time = { ...reps, ...countAs('time', reps, e) };
+    assert.deepEqual(targetAt(time, 2).hold, { minSeconds: 30, maxSeconds: 60 });
+    assert.deepEqual(targetAt({ ...time, ...askSeconds(time, { minSeconds: 40, maxSeconds: 50 }) }, 2).hold, { minSeconds: 40, maxSeconds: 50 });
+  }
+  // Offered where both make sense, and not on a press.
+  assert.deepEqual(['Plank', 'Mountain Climbers', 'Arm Circles', 'Barbell Bench Press'].map((n) => eitherWay(rx(n), named(n))), [true, true, true, false]);
+  assert.deepEqual([mostHeld({ minSeconds: 30, maxSeconds: 60 }), mostHeld({ minSeconds: 300, maxSeconds: 600 })], [600, 3600]);
 });
 
 test('workouts and programs from before are turned, except what was begun in reps today', () => {

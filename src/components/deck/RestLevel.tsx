@@ -93,7 +93,8 @@ export function RestLevel({ name, next, folded, onFold, children }: { name: stri
             </Press>
           )}
         </View>
-        <View style={{ flexDirection: 'row', gap: 12, height: 58 }}>
+        {/* As tall as where they take a tap: iOS asks the row first, and what is outside it never reaches a button. */}
+        <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12, height: 58 + DIP, marginTop: -DIP }}>
           <Press onPress={() => addRest(-15)} label="15 seconds less" hitSlop={UP} style={[styles.side, { backgroundColor: on }]}><T style={[styles.act, { color: ink }]}>−15</T></Press>
           <Press onPress={stopRest} label="Skip rest" hitSlop={UP} style={[styles.skip, { backgroundColor: on }]}><T style={[styles.act, { color: ink }]}>Skip rest</T></Press>
           <Press onPress={() => addRest(15)} label="15 seconds more" hitSlop={UP} style={[styles.side, { backgroundColor: on }]}><T style={[styles.act, { color: ink }]}>+15</T></Press>

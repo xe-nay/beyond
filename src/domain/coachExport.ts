@@ -89,6 +89,7 @@ export function planSnapshot(sessions: Session[], cardio: CardioSession[], from:
           ...(p.alternatives?.length ? { alternatives: p.alternatives.map((a) => ({ name: byId[a.exerciseId]?.name ?? a.exerciseId, reason: a.reason, loadMode: 'independent' })) } : {}),
           ...(p.unilateral ? { unilateral: p.unilateral } : {}),
           ...(p.progression ? { progression: p.progression } : {}),
+          ...(p.hold === null ? { countIn: 'reps' } : {}),
         };
       }),
       ...(s.groups?.length ? { groups: s.groups.map((g) => ({ id: safeId(g.id), type: g.type === 'giant' ? 'giantSet' : g.type, members: g.members.map((m) => { const k = s.plan.findIndex((p) => keyOf(p) === m); return ids[k >= 0 ? k : s.plan.findIndex((p) => p.exerciseId === m)]; }).filter(Boolean), rounds: g.rounds, transitionSeconds: g.transitionSeconds, restBetweenRoundsSeconds: g.roundRestSeconds })) } : {}),

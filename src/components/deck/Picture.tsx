@@ -18,20 +18,32 @@ async function load(src: number, h: Held) {
   h.users.forEach((changed) => changed());
 }
 
+/** Lets go of a picture after a while, unless someone holds it again. */
+function leave(src: number, h: Held) {
+  clearTimeout(h.leaving);
+  h.leaving = setTimeout(() => { held.delete(src); h.image?.release(); }, KEPT);
+}
+
 /** Loads the picture, or takes the one that is there, until the returned function is called. */
 export function hold(src: number, changed: () => void) {
   let h = held.get(src);
   if (!h) { h = { image: null, failed: false, users: new Set() }; held.set(src, h); load(src, h); }
   const mine = h;
   clearTimeout(mine.leaving);
+  mine.leaving = undefined;
   mine.users.add(changed);
   return () => {
     mine.users.delete(changed);
-    if (!mine.users.size) mine.leaving = setTimeout(() => { held.delete(src); mine.image?.release(); }, KEPT);
+    if (!mine.users.size) leave(src, mine);
   };
 }
 /** What there is to show of a picture: itself, its file if it could not be loaded, or nothing yet. */
-export function shown(src: number) { const h = held.get(src); return h?.failed ? src : h?.image ?? null; }
+export function shown(src: number) {
+  const h = held.get(src);
+  // A card draws it before it holds it: it must not go in between.
+  if (h?.leaving) leave(src, h);
+  return h?.failed ? src : h?.image ?? null;
+}
 
 /** A bundled picture, stretched over its place. */
 export function Picture({ src, tint, style }: { src: number; tint?: string; style: StyleProp<ImageStyle> }) {

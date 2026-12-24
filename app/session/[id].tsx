@@ -11,6 +11,7 @@ import { Button, Card, Chip, Press, Row, Screen, Segmented, Stat, Stepper, T, To
 import { estimateOf, groupByExercise, repDrop, restBefore, sessionLoad, sessionMinutes, setKg, volumeLoad, straight } from '../../src/domain/calc';
 import { formatClock } from '../../src/domain/intervals';
 import { repsText } from '../../src/domain/sides';
+import { LONGEST } from '../../src/domain/timed';
 import { formatWeight, toDisplay, toKg } from '../../src/domain/plates';
 import type { WorkoutSet } from '../../src/domain/types';
 import { useStore } from '../../src/store';
@@ -102,7 +103,7 @@ function SetEditor({ set, unit, onChange, onDelete, onCopy }: { set: WorkoutSet;
     <Animated.View entering={FadeIn.duration(160)} style={{ gap: space.md, paddingVertical: space.md }}>
       <Row>
         <Stepper label={set.implements === 2 ? `Weight each (${unit})` : sign < 0 ? `Help (${unit})` : set.bodyKg !== undefined ? `Added (${unit})` : `Weight (${unit})`} value={shown} onChange={(v) => onChange({ loadKg: sign * toKg(Math.max(0, v), unit) })} step={step} min={0} max={1000} format={(v) => formatWeight(toKg(v, unit), unit)} />
-        {set.seconds !== undefined ? <Stepper label="Seconds" value={set.seconds} onChange={(seconds) => onChange({ seconds })} step={5} min={0} max={3600} clock format={(v) => secondsSpan(v)} />
+        {set.seconds !== undefined ? <Stepper label="Seconds" value={set.seconds} onChange={(seconds) => onChange({ seconds })} step={5} min={0} max={LONGEST} clock format={(v) => secondsSpan(v)} />
           : <Stepper label="Reps" value={set.reps} onChange={(reps) => onChange({ reps })} min={0} max={100} />}
       </Row>
       {set.bodyKg !== undefined && (
