@@ -312,3 +312,21 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - The rest is pulled down with a finger to open the workout under it; it goes on in its button, which opens it again.
   A small pull springs back (`RestLevel.tsx`).
 - The bar's collar is gone. When a wheel stops on another weight, all the plates come off and go on again.
+
+### After 1.0.84
+
+- Added weights were missing, or floated beside the athlete, and changed with every switch of exercise. Their holders had no
+  size: iOS uses its views again, and React Native leaves one whose new frame is all zeros where it was before
+  (`RCTViewComponentView`: the layout it compares with is emptied when the view is put back). Every holder has a size now
+  (`PEG` in `BodyArt.tsx`), and a test refuses one without.
+- The athlete makes four movements: pull-up or chin-up, push-up, plank and dip. For everything else without a weight to draw
+  he stands with a hand to the sky and light behind him, in the colour of the set. How an exercise is done is on the back
+  of the card: each exercise's card tips to its side twice when it opens, to show that it turns. He is bare metal.
+- Weights stand on the right of the card like he does, with the writing on the left: bars, dumbbells, kettlebells, stacks.
+- About 200 exercises were drawn and counted as a machine's stack: parallel bar dips, one-arm chin-ups, back extensions,
+  stretches, sleds, bikes, Smith machine lifts. `scripts/exercise-loads.mjs` says what each is loaded with.
+- Assisted pull-ups and dips count what the machine takes off the body: the wheel is the help, under zero, and the set
+  counts body weight less that help. Less help is the step up; a warm-up has more. Sets logged before as a weight are help.
+- A warm-up in a superset shows its own rest, not the working sets' ones. The timer already ran its own.
+- When a rest runs out the workout is simply there: the "Go" screen is gone. The rest put aside drains in its button, from
+  right to left, and changes colour for its last ten seconds (or last third). A new rest dips once to show the workout under it.

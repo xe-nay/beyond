@@ -4,7 +4,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { View } from 'react-native';
 
-import { exercise, loadKind } from '../../../src/catalog';
+import { exercise, helps, loadKind } from '../../../src/catalog';
 import { barOf, profileOf } from '../../../src/domain/equipment';
 import { CardioPlanCard } from '../../../src/components/CardioPlanCard';
 import { DayDetail, longDate, relative } from '../../../src/components/DayDetail';
@@ -55,7 +55,7 @@ export default function Today() {
   const checkedIn = s.checks.some((c) => c.date === date);
   // The same start weight as the workout screen (calc.startFor): the equipment's steps and machine profile.
   const first = todays?.exercises[0];
-  const advice = first ? startFor(done, first, { kind: loadKind(exercise(first.exerciseId)), unit: s.profile.unit, ...profileOf(first.exerciseId, s.profileUse, s.equipmentProfiles), bar: barOf(exercise(first.exerciseId), s.bars, s.profile.unit), place: 0 }).advice : null;
+  const advice = first ? startFor(done, first, { kind: loadKind(exercise(first.exerciseId)), unit: s.profile.unit, ...profileOf(first.exerciseId, s.profileUse, s.equipmentProfiles), bar: barOf(exercise(first.exerciseId), s.bars, s.profile.unit), place: 0, help: helps(first.exerciseId) }).advice : null;
   const cardioWeek = s.cardio.filter((c) => c.completed && Date.parse(c.date) >= monday.getTime()).reduce((n, c) => n + c.minutes, 0);
   const cardioToday = plan.cardio[0];
   const doneToday = plan.done;

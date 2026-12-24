@@ -21,7 +21,7 @@ const say = ({ title, note, parts, rirText }: { title: string; note?: string; pa
 
 export function LastTime({ title, sets, parts, rir, rirText, beats, note, small, onPress }: {
   /** "Last time · Set 2 · 16 Dec" */
-  title: string; sets: LastSet[]; parts: LastPart[]; rir: number | null; rirText: string; beats: boolean;
+  title: string; /** "16 Dec", where the title is too long. */ when: string; sets: LastSet[]; parts: LastPart[]; rir: number | null; rirText: string; beats: boolean;
   /** Instead of the numbers when that set was not done then. */
   note?: string; small?: boolean; onPress: () => void;
 }) {
@@ -60,14 +60,14 @@ export function LastTime({ title, sets, parts, rir, rirText, beats, note, small,
 }
 
 /** The same down the left side, a line for each set. */
-export function LastList({ title, sets, parts, rirText, beats, note, room, onPress }: Omit<Parameters<typeof LastTime>[0], 'small'> & { /** Points high it may be. */ room: number }) {
+export function LastList({ title, when, sets, parts, rirText, beats, note, room, onPress }: Omit<Parameters<typeof LastTime>[0], 'small'> & { /** Points high it may be. */ room: number }) {
   const moved = parts.filter((c) => c.diff !== '='), at = sets.findIndex((x) => x.now), fit = Math.max(1, Math.min(FIT, Math.floor((room - 32) / 31))), tight = room < 63 && !note;
   const from = Math.max(0, Math.min(fit > 1 ? at - 1 : at, sets.length - fit)), seen = note ? [] : sets.slice(from, from + fit);
   // No room for one line: it is on the back of the card.
   if (room < 43) return null;
   return (
     <Press onPress={onPress} haptic={false} label={say({ title, note, parts, rirText })} style={{ width: '52%', paddingHorizontal: 15, paddingBottom: 13, paddingTop: 4, gap: 5 }}>
-      {!tight && <Row gap={6}><T numberOfLines={2} style={[styles.title, { flexShrink: 1 }]}>{note ? `Last time · ${note}` : 'Last time'}</T>{!note && moved.map((c) => <T key={c.diff} style={[styles.diff, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>)}{beats && <T style={[styles.diff, { color: colors.lime }]}>▲</T>}</Row>}
+      {!tight && <Row gap={6}><T numberOfLines={2} style={[styles.title, { flexShrink: 1 }]}>{`Last time · ${note ?? when}`}</T>{!note && moved.map((c) => <T key={c.diff} style={[styles.diff, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>)}{beats && <T style={[styles.diff, { color: colors.lime }]}>▲</T>}</Row>}
       {seen.map((x) => (
         <Row key={x.id} gap={8} style={[{ height: 26, borderRadius: 9, paddingHorizontal: 9, justifyContent: 'space-between', backgroundColor: alpha('#FFFFFF', 0.045) }, x.now && styles.lit]}>
           <T style={[styles.did, x.now && { color: colors.text, fontWeight: '700' }]}>{x.text}</T>{tight ? <T style={styles.title}>Last</T> : <Effort rir={x.rir} color={x.now ? colors.steel : alpha(colors.steel, 0.45)} />}

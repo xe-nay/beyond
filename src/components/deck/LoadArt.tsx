@@ -1,7 +1,8 @@
 // The load, drawn: black metal with its weight in chrome. Plates slide onto the sleeve, dumbbells, kettlebells and
 // fixed barbells carry their number, a machine's stack is lifted off the rest at its pin. The pictures come from
-// 3D (pictures.ts): one camera for all of them, so along the bar is always the same way across the screen. A new
-// weight is loaded afresh: every plate comes off and goes on again, a stack is set down and lifted.
+// 3D (pictures.ts): one camera for all of them, so along the bar is always the same way across the screen. All of it
+// stands on the right of the card, close enough for the card to cut it; the writing has the left. A new weight is
+// loaded afresh: every plate comes off and goes on again, a stack is set down and lifted.
 import { Image } from 'expo-image';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -16,13 +17,13 @@ import { fonts } from '../../theme';
 import { BELL_RINGS, PIECES, PLATE_PICS, type Pic } from './pictures';
 
 const OUT = Easing.bezier(0.23, 1, 0.32, 1);
-/** The drawings' own space: 375 × 250 points, fitted into the room there is. */
-const W = 375, H = 250;
+/** Where on the card it begins, of its width: left of it is the writing. */
+const FROM = 0.46;
 /** One unit along the bar, on the screen. */
 const AX = 0.766, AY = 0.1116;
 
 export interface Load {
-  kind: LoadKind; kg: number; unit: Unit; count: 1 | 2; bar?: BarSetup;
+  kind: LoadKind | /** On a machine: the plates without a bar of a weight of its own. */ 'plates'; kg: number; unit: Unit; count: 1 | 2; bar?: BarSetup;
   /** A stack's weights in kg, lightest first. */
   stack?: number[];
 }
@@ -47,8 +48,8 @@ function Chrome({ place, text, size }: { place: string; text: string; size: numb
   );
 }
 /** A soft shadow on the floor. */
-const Shadow = ({ x, y, rx, ry, k }: { x: number; y: number; rx: number; ry: number; k: number }) => (
-  <Svg style={{ position: 'absolute', left: (x - rx) * k, top: (y - ry) * k }} width={2 * rx * k} height={2 * ry * k} viewBox={`${-rx} ${-ry} ${2 * rx} ${2 * ry}`}>
+const Shadow = ({ x, y, rx, ry }: { x: number; y: number; rx: number; ry: number }) => (
+  <Svg style={{ position: 'absolute', left: x - rx, top: y - ry }} width={2 * rx} height={2 * ry} viewBox={`${-rx} ${-ry} ${2 * rx} ${2 * ry}`}>
     <Defs><RadialGradient id="shd"><Stop offset={0} stopColor="#000" stopOpacity={0.7} /><Stop offset={1} stopColor="#000" stopOpacity={0} /></RadialGradient></Defs>
     <Ellipse rx={rx} ry={ry} fill="url(#shd)" />
   </Svg>
@@ -80,38 +81,36 @@ const come = (dx: number, delay: number) => () => {
 };
 
 // ---- a bar and its plates ----
-/** Points to the unit; where the plates begin; where the sleeve ends and how much of it plates may take, in units. */
-const BAR = { s: 90, x: 116, y: 110, end: 3.12, room: 2.72 };
-const PlateOnBar = memo(function PlateOnBar({ plate, unit, a, k, delay, still }: { plate: Plate; unit: Unit; a: number; k: number; delay: number; still: boolean }) {
-  const s = BAR.s * k;
+interface Size { w: number; h: number }
+/** Where the sleeve ends, in units from where the plates begin. */
+const SLEEVE = 3.12;
+const PlateOnBar = memo(function PlateOnBar({ plate, unit, x, y, s, delay, still }: { plate: Plate; unit: Unit; x: number; y: number; s: number; delay: number; still: boolean }) {
   return (
     <Animated.View style={StyleSheet.absoluteFill} entering={still ? undefined : land(1.9 * AX * s, 1.9 * AY * s, delay)} exiting={still ? undefined : leave(1.4 * AX * s, 1.4 * AY * s, 210)}>
-      <Piece pic={{ src: PLATE_PICS[unit][plate.weight].src, w: 2.4, h: 2.4 }} x={BAR.x * k + a * AX * s} y={BAR.y * k + a * AY * s} s={s} />
+      <Piece pic={{ src: PLATE_PICS[unit][plate.weight].src, w: 2.4, h: 2.4 }} x={x} y={y} s={s} />
     </Animated.View>
   );
 });
-function BarArt({ load, k, still }: { load: Load; k: number; still: boolean }) {
-  const { unit } = load, s = BAR.s * k;
-  const { perSide } = loadBarbell(toDisplay(load.kg, unit), unit, Math.round(toDisplay(load.bar!.kg, unit) * 10) / 10);
-  // Many plates: each a little closer, so the last still sits on the sleeve.
-  const thick = perSide.map((p) => PLATE_PICS[unit][p.weight].t), sum = (n: number) => thick.slice(0, n).reduce((x, t) => x + t, 0), close = Math.min(1, BAR.room / Math.max(0.01, sum(thick.length)));
+function BarArt({ load, w, h, still }: { load: Load; still: boolean } & Size) {
+  // Points to the unit, and the place where the plates begin: a full plate just clear of the writing.
+  const { unit } = load, s = Math.min(104, (h - 74) / 2.05), x0 = w * FROM + 0.68 * s, y0 = h * 0.45;
+  const bar = load.kind === 'plates' ? 0 : load.bar!.kg, { perSide } = loadBarbell(toDisplay(load.kg, unit), unit, Math.round(toDisplay(bar, unit) * 10) / 10);
+  // Many plates: each a little closer, so the last is still on the card.
+  const room = (w - 34 - x0) / (AX * s);
+  const thick = perSide.map((p) => PLATE_PICS[unit][p.weight].t), sum = (n: number) => thick.slice(0, n).reduce((x, t) => x + t, 0), close = Math.min(1, room / Math.max(0.01, sum(thick.length)));
   const a = sum(perSide.length) * close;
   // The sleeve comes out of the last plate.
   const face = useSharedValue(a);
   useEffect(() => { face.set(still ? a : withTiming(a, { duration: 340, easing: OUT })); }, [a, still, face]);
   const out = useAnimatedStyle(() => ({ transform: [{ translateX: face.get() * AX * s }, { translateY: face.get() * AY * s }] }));
-  // The bar's pictures run on past its end: cut there, under the end's own picture.
-  const sleeve = { position: 'absolute', left: -W * k, top: -H * k, width: (W + BAR.x) * k + (BAR.end - 0.15) * AX * s, height: 3 * H * k, overflow: 'hidden' } as const, inside = { position: 'absolute', left: W * k, top: H * k } as const;
-  const at = (u: number) => ({ x: BAR.x * k + u * AX * s, y: BAR.y * k + u * AY * s });
+  const at = (u: number) => ({ x: x0 + u * AX * s, y: y0 + u * AY * s });
   return (
     <>
-      <Shadow k={k} x={205} y={228} rx={150} ry={13} />
-      <View style={sleeve}><View style={inside}><Piece pic={PIECES.barBack} {...at(-1)} s={s} /></View></View>
-      {perSide.map((plate, i) => <PlateOnBar key={`${load.kg}-${load.bar!.kg}-${i}`} plate={plate} unit={unit} a={sum(i) * close} k={k} delay={90 + i * 75} still={still} />)}
-      <View style={sleeve}>
-        <Animated.View style={[inside, out]}><Piece pic={PIECES.barFront} {...at(2)} s={s} /></Animated.View>
-      </View>
-      <Piece pic={PIECES.barEnd} {...at(BAR.end)} s={s} />
+      <Shadow x={x0 + 0.9 * s} y={y0 + 1.22 * s} rx={1.5 * s} ry={13} />
+      <Piece pic={PIECES.barBack} {...at(-1)} s={s} />
+      {perSide.map((plate, i) => <PlateOnBar key={`${load.kg}-${bar}-${i}`} plate={plate} unit={unit} {...at(sum(i) * close)} s={s} delay={90 + i * 75} still={still} />)}
+      <Animated.View style={[StyleSheet.absoluteFill, out]}><Piece pic={PIECES.barFront} {...at(2)} s={s} /></Animated.View>
+      <Piece pic={PIECES.barEnd} {...at(SLEEVE)} s={s} />
     </>
   );
 }
@@ -121,33 +120,38 @@ function BarArt({ load, k, still }: { load: Load; k: number; still: boolean }) {
 const cap = (kg: number) => Math.min(60, kg);
 /** Points to the unit for a weight, where its number is (in units), how it lies there and how large it may be. */
 const BELLS = {
-  dumbbell: { pic: PIECES.dumbbell, s: (v: number) => 70 + v * 0.72, x: 0.937 * AX, y: 0.937 * AY, lie: '.643 -.133 0 .985', r: 0.28, foot: 0.62 },
-  barbell: { pic: PIECES.fixed, s: (v: number) => 62 + v * 0.3, x: 1.99 * AX, y: 1.99 * AY, lie: '.643 -.133 0 .985', r: 0.35, foot: 0.86 },
-  kettlebell: { pic: PIECES.kettlebell, s: (v: number) => 82 + v * 0.5, x: 0, y: 0.277, lie: '1 0 0 1', r: 0.29, foot: 0.87 },
+  dumbbell: { pic: PIECES.dumbbell, s: (v: number) => 70 + v * 0.55, x: 0.937 * AX, y: 0.937 * AY, lie: '.643 -.133 0 .985', r: 0.28, foot: 0.62 },
+  barbell: { pic: PIECES.fixed, s: (v: number) => 74 + v * 0.3, x: 1.99 * AX, y: 1.99 * AY, lie: '.643 -.133 0 .985', r: 0.35, foot: 0.86 },
+  kettlebell: { pic: PIECES.kettlebell, s: (v: number) => 92 + v * 0.5, x: 0, y: 0.277, lie: '1 0 0 1', r: 0.29, foot: 0.87 },
 };
-function Bell({ kind, kg, text, x, y, z, k }: { kind: keyof typeof BELLS; kg: number; text: string; x: number; y: number; z: number; k: number }) {
+/** Its middle on the card (of its width and height) and how large, one or two of them. A long bar's number stays on the card. */
+const PLACES: Record<keyof typeof BELLS, [number, number, number][][]> = {
+  dumbbell: [[[0.72, 0.5, 1.22]], [[0.69, 0.35, 1.06], [0.75, 0.68, 1.16]]],
+  barbell: [[[0.44, 0.44, 1]], [[0.44, 0.44, 1]]],
+  kettlebell: [[[0.72, 0.5, 1.12]], [[0.62, 0.38, 0.78], [0.79, 0.6, 0.88]]],
+};
+function Bell({ kind, kg, text, x, y, z, w, h }: { kind: keyof typeof BELLS; kg: number; text: string; x: number; y: number; z: number } & Size) {
   const b = BELLS[kind], s = b.s(cap(kg)) * z, size = b.r * s * (text.length > 3 ? 0.7 : text.length > 2 ? 0.92 : 1.2);
   const ring = BELL_RINGS[Math.max(0, Math.min(6, Math.round((kg - 8) / 4)))];
   return (
     <>
-      <Shadow k={k} x={x} y={y + b.foot * s} rx={b.pic.w * s * 0.46} ry={11} />
-      <Piece pic={b.pic} x={x * k} y={y * k} s={s * k} />
-      {kind === 'kettlebell' && <Piece pic={{ ...b.pic, src: ring }} x={x * k} y={y * k} s={s * k} />}
-      <Svg style={StyleSheet.absoluteFill} viewBox={`0 0 ${W} ${H}`}><Chrome place={`matrix(${b.lie} ${x + b.x * s} ${y + b.y * s})`} text={text} size={size} /></Svg>
+      <Shadow x={x} y={y + b.foot * s} rx={b.pic.w * s * 0.46} ry={11} />
+      <Piece pic={b.pic} x={x} y={y} s={s} />
+      {kind === 'kettlebell' && <Piece pic={{ ...b.pic, src: ring }} x={x} y={y} s={s} />}
+      <Svg width={w} height={h} style={StyleSheet.absoluteFill}><Chrome place={`matrix(${b.lie} ${x + b.x * s} ${y + b.y * s})`} text={text} size={size} /></Svg>
     </>
   );
 }
-function BellArt({ load, k, still }: { load: Load; k: number; still: boolean }) {
+function BellArt({ load, w, h, still }: { load: Load; still: boolean } & Size) {
   const { kg, count } = load, kind = load.kind === 'barbell' || load.kind === 'kettlebell' ? load.kind : 'dumbbell';
-  const text = formatWeight(kg, load.unit);
+  const text = formatWeight(kg, load.unit), fit = Math.min(1, h / 330);
   // Heavier comes up from below, lighter down from above.
   const [was, setWas] = useState({ kg, up: true });
   const up = was.kg === kg ? was.up : kg > was.kg;
   if (was.kg !== kg) setWas({ kg, up });
-  const places: [number, number, number][] = kind === 'barbell' ? [[184, 118, 1]] : count === 1 ? [[186, 120, 1]] : [[122, 88, 0.72], [232, 150, 0.84]];
-  return places.map(([x, y, z], i) => (
-    <Animated.View key={`${text}-${i}`} style={StyleSheet.absoluteFill} entering={still ? undefined : come((up ? 130 : -130) * k, i * 45)} exiting={still ? undefined : leave((up ? -70 : 70) * k, 0, 170)}>
-      <Bell kind={kind} kg={kg} text={text} x={x} y={y} z={z} k={k} />
+  return PLACES[kind][count - 1].map(([x, y, z], i) => (
+    <Animated.View key={`${text}-${i}`} style={StyleSheet.absoluteFill} entering={still ? undefined : come(up ? 130 : -130, i * 45)} exiting={still ? undefined : leave(up ? -70 : 70, 0, 170)}>
+      <Bell kind={kind} kg={kg} text={text} x={x * w} y={y * h} z={z * fit} w={w} h={h} />
     </Animated.View>
   ));
 }
@@ -158,28 +162,28 @@ const NONE: number[] = [];
 /** From one weight to the next, and how far the chosen ones are lifted off the rest, in units. */
 const STEP = 0.158, LIFT = 0.24;
 /** One weight of the stack: on when the pin is under it or lower. */
-const Slab = memo(function Slab({ i, text, pin, up, x, y, s, k }: { i: number; text: string; pin: SharedValue<number>; up: SharedValue<number>; x: number; y: number; s: number; k: number }) {
+const Slab = memo(function Slab({ i, text, pin, up, x, y, s, w, h }: Size & { i: number; text: string; pin: SharedValue<number>; up: SharedValue<number>; x: number; y: number; s: number }) {
   const on = (v: number) => { 'worklet'; return Math.min(1, Math.max(0, v - i)); };
-  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: -LIFT * s * k * up.get() * on(pin.get()) }] }));
+  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: -LIFT * s * up.get() * on(pin.get()) }] }));
   const light = useAnimatedStyle(() => ({ opacity: on(pin.get()) }));
   const size = STEP * s * 0.82;
   return (
     <Animated.View style={[StyleSheet.absoluteFill, rise]}>
       {/* The guide rods, seen where the slab above is lifted. */}
-      {[-0.62, 0.62].map((u) => <View key={u} style={{ position: 'absolute', left: (x + u * 0.849 * s - 2) * k, top: (y + (u * 0.177 - 0.066 - 0.34) * s) * k, width: 4 * k, height: 0.34 * s * k, backgroundColor: '#9AA4B2', borderLeftWidth: 1.2 * k, borderLeftColor: '#E9EEF5' }} />)}
-      <Piece pic={PIECES.slabOff} x={x * k} y={y * k} s={s * k} />
-      <Animated.View style={[StyleSheet.absoluteFill, light]}><Piece pic={PIECES.slabOn} x={x * k} y={y * k} s={s * k} /></Animated.View>
-      <Svg style={StyleSheet.absoluteFill} viewBox={`0 0 ${W} ${H}`}><Chrome place={`matrix(.849 .177 0 .942 ${x - 0.85 * s} ${y - 0.064 * s})`} text={text} size={size} /></Svg>
+      {[-0.62, 0.62].map((u) => <View key={u} style={{ position: 'absolute', left: x + u * 0.849 * s - 2, top: y + (u * 0.177 - 0.066 - 0.34) * s, width: 4, height: 0.34 * s, backgroundColor: '#9AA4B2', borderLeftWidth: 1.2, borderLeftColor: '#E9EEF5' }} />)}
+      <Piece pic={PIECES.slabOff} x={x} y={y} s={s} />
+      <Animated.View style={[StyleSheet.absoluteFill, light]}><Piece pic={PIECES.slabOn} x={x} y={y} s={s} /></Animated.View>
+      <Svg width={w} height={h} style={StyleSheet.absoluteFill}><Chrome place={`matrix(.849 .177 0 .942 ${x - 0.85 * s} ${y - 0.064 * s})`} text={text} size={size} /></Svg>
     </Animated.View>
   );
 });
-function StackArt({ load, k, still }: { load: Load; k: number; still: boolean }) {
+function StackArt({ load, w, h, still }: { load: Load; still: boolean } & Size) {
   const all = load.stack ?? NONE, { unit } = load;
   let at = 0;
   all.forEach((x, i) => { if (x <= load.kg + 0.001) at = i; });
   const from = Math.max(0, Math.min(all.length - SLABS, at - 10));
   const shown = useMemo(() => all.slice(from, from + SLABS), [all, from]);
-  const n = Math.max(1, shown.length), s = Math.min(98, 238 / ((n - 1) * STEP + 0.72 + LIFT + 0.12)), idx = at - from + 1;
+  const n = Math.max(1, shown.length), units = (n - 1) * STEP + 0.72 + LIFT + 0.12, s = Math.min(100, (h - 66) / units, (w * 0.46) / 2), idx = at - from + 1;
   const pin = useSharedValue(idx);
   // Set down, the pin moved, and lifted again.
   const up = useSharedValue(1), last = useRef(at);
@@ -190,23 +194,22 @@ function StackArt({ load, k, still }: { load: Load; k: number; still: boolean })
     up.set(withSequence(withTiming(0, { duration: 130 }), withDelay(170, withTiming(1, { duration: 300, easing: OUT }))));
     pin.set(withDelay(110, withTiming(idx, { duration: 220, easing: OUT })));
   }, [at, idx, still, pin, up]);
-  const tall = ((n - 1) * STEP + 0.72 + LIFT + 0.12) * s, x = 182, y0 = (H - tall) / 2 + (0.36 + LIFT + 0.12) * s;
-  const pinned = useAnimatedStyle(() => ({ transform: [{ translateY: ((pin.get() - 1) * STEP - LIFT * up.get()) * s * k }] }));
+  const x = w - 0.9 * s, y0 = 46 + (h - 58 - units * s) / 2 + (0.36 + LIFT + 0.12) * s;
+  const pinned = useAnimatedStyle(() => ({ transform: [{ translateY: ((pin.get() - 1) * STEP - LIFT * up.get()) * s }] }));
   return (
     <>
-      <Shadow k={k} x={x} y={y0 + ((n - 1) * STEP + 0.2) * s} rx={1.35 * s} ry={0.42 * s} />
+      <Shadow x={x} y={y0 + ((n - 1) * STEP + 0.2) * s} rx={1.35 * s} ry={0.42 * s} />
       {/* From the floor up: each covers the top of the one under it. */}
-      {shown.map((kg, i) => <Slab key={kg} i={i} text={formatWeight(kg, unit)} pin={pin} up={up} x={x} y={y0 + i * STEP * s} s={s} k={k} />).reverse()}
-      <Animated.View style={[StyleSheet.absoluteFill, pinned]}><Piece pic={PIECES.pin} x={(x + 0.36 * s) * k} y={(y0 + 0.182 * s) * k} s={s * k} /></Animated.View>
+      {shown.map((kg, i) => <Slab key={kg} i={i} text={formatWeight(kg, unit)} pin={pin} up={up} x={x} y={y0 + i * STEP * s} s={s} w={w} h={h} />).reverse()}
+      <Animated.View style={[StyleSheet.absoluteFill, pinned]}><Piece pic={PIECES.pin} x={x + 0.36 * s} y={y0 + 0.182 * s} s={s} /></Animated.View>
     </>
   );
 }
 
-/** The load in a box of `w` × `h` points, as large as fits. */
-export const LoadArt = memo(function LoadArt({ load, w, h }: { load: Load; w: number; h: number }) {
+/** The load on a card of `w` × `h` points. */
+export const LoadArt = memo(function LoadArt({ load, w, h }: { load: Load } & Size) {
   const still = useReducedMotion();
-  const k = Math.min(w / W, h / H);
-  const plates = load.kind === 'barbell' && !!load.bar && !load.bar.fixed;
+  const plates = load.kind === 'plates' || (load.kind === 'barbell' && !!load.bar && !load.bar.fixed);
   // Heard once, as the new load comes to rest; one changed again before then puts it off.
   const heard = useRef(load.kg);
   useEffect(() => {
@@ -215,8 +218,8 @@ export const LoadArt = memo(function LoadArt({ load, w, h }: { load: Load; w: nu
     return () => clearTimeout(t);
   }, [load.kg]);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: (w - W * k) / 2, top: (h - H * k) / 2, width: W * k, height: H * k }}>
-      {plates ? <BarArt load={load} k={k} still={still} /> : load.kind === 'stack' ? <StackArt load={load} k={k} still={still} /> : <BellArt load={load} k={k} still={still} />}
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {plates ? <BarArt load={load} w={w} h={h} still={still} /> : load.kind === 'stack' ? <StackArt load={load} w={w} h={h} still={still} /> : <BellArt load={load} w={w} h={h} still={still} />}
     </View>
   );
 }, (a, b) => a.w === b.w && a.h === b.h && (['kind', 'kg', 'unit', 'count', 'bar', 'stack'] as const).every((x) => a.load[x] === b.load[x]));

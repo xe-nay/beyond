@@ -276,7 +276,7 @@ What the app does with history: personal records and estimated 1RM (Epley formul
 - Dumbbells: the weight of ONE dumbbell. Say how many were used with "implements".
 - Kettlebells: the weight of one kettlebell, with "implements" for two.
 - Cable and machines: the number on the stack or pin. Plate-loaded machines: the plates loaded.
-- Bodyweight and bands: 0, or the added weight (vest, belt). Assisted machines: 0.
+- Bodyweight and bands: 0, or the added weight (vest, belt). Assisted machines (assisted pull-ups and dips): what the machine takes off, as a number under 0 (-20 for 20 kg of help).
 
 
 ## 7. Exercise names

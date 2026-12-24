@@ -1,6 +1,7 @@
 // Training calculations. Each one is deterministic and states its assumptions in the UI.
 import { DAY } from './dates.ts';
-import { above, comparable, learnedWeights, loadRounding } from './equipment.ts';
+import { above, comparable, helpProfile, learnedWeights, loadRounding } from './equipment.ts';
+import { scaled } from './plates.ts';
 import { belongs, sameInstance, setsOf } from './steps.ts';
 import type { BarSetup, EquipmentProfile, Exercise, Prescription, ProfileUse, RecoveryCheck, Region, Session, Unit, WorkoutSet } from './types.ts';
 import { sleepOf } from './readiness.ts';
@@ -84,13 +85,13 @@ export function liveAim(today: WorkoutSet[], previous: WorkoutSet[], targetReps:
 /** RPE on the RIR-based scale (Zourdos et al. 2016): RPE = 10 − RIR, for RIR 0–4. */
 export const rirToRpe = (rir: number | null) => (rir === null || rir < 0 || rir > 4 ? null : 10 - rir);
 
-/** Total load moved in a set: two 20 kg dumbbells count as 40 kg. */
-export const totalLoad = (s: WorkoutSet) => s.loadKg * (s.implements ?? 1) + (s.bodyKg ?? 0);
+/** Total load moved in a set: two 20 kg dumbbells count as 40 kg. Help from a machine with no body weight known to take it off moves nothing that can be counted. */
+export const totalLoad = (s: WorkoutSet) => Math.max(0, s.loadKg * (s.implements ?? 1) + (s.bodyKg ?? 0));
 /** The weight shown for a set: per dumbbell or kettlebell, and with the body weight a bodyweight exercise moves. */
 export const setKg = (s: Pick<WorkoutSet, 'loadKg' | 'bodyKg'>) => s.loadKg + (s.bodyKg ?? 0);
 /** Weight × reps of one set; one-sided sets count each side's own weight and reps. */
 export const setVolume = (s: WorkoutSet) => (s.sides
-  ? (['l', 'r'] as const).reduce((n, k) => n + (s.sides![k].kg * (s.implements ?? 1) + (s.bodyKg ?? 0)) * s.sides![k].reps, 0)
+  ? (['l', 'r'] as const).reduce((n, k) => n + Math.max(0, s.sides![k].kg * (s.implements ?? 1) + (s.bodyKg ?? 0)) * s.sides![k].reps, 0)
   : totalLoad(s) * s.reps);
 export const volumeLoad = (sets: WorkoutSet[]) => working(sets).reduce((n, s) => n + setVolume(s), 0);
 /** Every rep done outside warm-ups, steps included (Progress "Reps", the report). A one-sided set counts its weaker side's reps here, while volumeLoad counts each side. */
@@ -369,7 +370,12 @@ export interface StartOptions {
   up?: (kg: number) => number | null;
   /** The largest change at once, in percent (10 by default). */
   capPct?: number;
+  /** The machine takes weight off the body: there is always more help to take. */
+  help?: boolean;
 }
+
+/** A weight in the basis of a suggestion: what is added to the body, or taken off it by a machine that helps. */
+const said = (n: number, bw: boolean) => (n < 0 ? `${-n} kg of help` : !bw ? `${Math.round(n * 100) / 100} kg` : n > 0 ? `+${n} kg` : 'body weight');
 
 /**
  * The weight to start an exercise with, from last session's working sets and how hard they were:
@@ -400,7 +406,7 @@ export function startWeight(p: Prescription, sessions: Session[], stepKg = 2.5, 
   const last = sessions
     .filter((x) => x.finishedAt)
     .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))
-    .map((x) => straight(pick(x)).filter((y) => y.reps >= 3 && (bw || y.loadKg > 0)))
+    .map((x) => straight(pick(x)).filter((y) => y.reps >= 3 && (bw || y.loadKg !== 0)))
     .find((sets) => sets.length);
   if (!last) {
     return bw
@@ -410,13 +416,15 @@ export function startWeight(p: Prescription, sessions: Session[], stepKg = 2.5, 
   const uses = new Map<number, number>();
   for (const x of last) uses.set(x.loadKg, (uses.get(x.loadKg) ?? 0) + 1);
   const load = [...uses].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
+  // The lightest a step down may reach: nothing added, but always more help.
+  const least = load < 0 || opts.help ? -Infinity : 0;
   const at = last.filter((x) => x.loadKg === load);
   // A weight off the usual step (3.75 kg on a cable with 1.25 kg plates) means finer steps are there.
   const fine = !opts.up && Math.abs(load / stepKg - Math.round(load / stepKg)) > 1e-6;
   if (fine) { stepKg /= 2; round = (n: number) => Math.round(n / stepKg) * stepKg; }
   // With a machine profile, its own next weight is the step.
   if (opts.up) { const u = opts.up(load); if (u !== null) stepKg = u - load; }
-  const kg = (n: number) => (bw ? (n > 0 ? `+${n} kg` : 'body weight') : `${Math.round(n * 100) / 100} kg`);
+  const kg = (n: number) => said(n, bw);
   const done = at.map((x) => `${x.reps}${x.rir === null ? '' : ` @${x.rir >= 5 ? '5+' : x.rir}`}`).join(', ');
   const unrated = at.filter((x) => x.rir === null).length;
   const rule = p.progression ?? 'rir';
@@ -439,12 +447,12 @@ export function startWeight(p: Prescription, sessions: Session[], stepKg = 2.5, 
     next = round(est);
     why = `for ${reps} reps at RIR ${p.rir} that is about ${kg(Math.round(est * 10) / 10)} (reps + RIR, Epley${unrated ? `; ${unrated} set${unrated === 1 ? '' : 's'} without RIR judged by reps only` : ''})`;
     if (topped && next < load + stepKg) { next = load + stepKg; why += `; every set reached the top of the range, so at least a step up`; }
-    if (short && next > load - stepKg) { next = Math.max(0, load - stepKg); why += `; most sets fell under ${p.minReps} reps, so at least a step down`; }
+    if (short && next > load - stepKg) { next = Math.max(least, load - stepKg); why += `; most sets fell under ${p.minReps} reps, so at least a step down`; }
   } else if (topped) {
     next = load + stepKg;
     why = `every set reached ${p.maxReps}+ reps${noRir || '; log RIR for a weight matched to it'}`;
   } else if (short) {
-    next = Math.max(0, load - stepKg);
+    next = Math.max(least, load - stepKg);
     why = `most sets fell under ${p.minReps} reps${noRir}`;
   } else {
     why = `same weight, add reps; a step up once every set reaches ${p.maxReps}${noRir}`;
@@ -475,10 +483,10 @@ export function startWeight(p: Prescription, sessions: Session[], stepKg = 2.5, 
 /** The start-of-exercise advice, from the same rule as the weight it fills in (startWeight). */
 export function progression(sessions: Session[], p: Prescription, stepKg = 2.5, bw = false, round?: (kg: number) => number, opts?: StartOptions): Advice {
   const w = startWeight({ ...p, loadKg: null }, sessions, stepKg, bw, round, opts);
-  const kg = (n: number) => (bw ? (n > 0 ? `+${n} kg` : 'body weight') : `${Math.round(n * 100) / 100} kg`);
+  const kg = (n: number) => said(n, bw);
   if (w.kind === 'start') return { kind: 'start', title: bw ? 'Find your reps' : 'Find your working weight', basis: w.basis, nextKg: p.loadKg };
-  if (w.kind === 'increase') return { kind: 'increase', title: bw ? `Add ${stepKg} kg (vest or belt) or a harder variation` : `Go up to ${kg(w.kg!)}`, basis: w.basis, nextKg: w.kg };
-  if (w.kind === 'reduce') return { kind: 'reduce', title: bw && (w.kg ?? 0) <= 0 ? 'Hold, or use an easier variation' : `Hold or drop to ${kg(w.kg!)}`, basis: w.basis, nextKg: w.kg };
+  if (w.kind === 'increase') return { kind: 'increase', title: bw && w.kg! <= 0 ? `Less help: ${w.kg! < 0 ? kg(w.kg!) : 'none'}` : bw ? `Add ${stepKg} kg (vest or belt) or a harder variation` : `Go up to ${kg(w.kg!)}`, basis: w.basis, nextKg: w.kg };
+  if (w.kind === 'reduce') return { kind: 'reduce', title: w.kg! < 0 ? `Hold, or take ${kg(w.kg!)}` : bw && (w.kg ?? 0) <= 0 ? 'Hold, or use an easier variation' : `Hold or drop to ${kg(w.kg!)}`, basis: w.basis, nextKg: w.kg };
   if (w.kind === 'confirm') return { kind: 'confirm', title: `${kg(w.upKg!)} is a big step: your call`, basis: w.basis, nextKg: w.upKg!, reps: w.reps };
   if (w.kind === 'extend') return { kind: 'reps', title: `Stay at ${kg(w.kg!)}, build to ${w.reps} reps`, basis: w.basis, nextKg: w.kg, reps: w.reps };
   return { kind: 'reps', title: `Stay at ${kg(w.kg!)}, add reps`, basis: w.basis, nextKg: w.kg };
@@ -501,19 +509,23 @@ export function startFor(history: Session[], p: Prescription, o: {
   bar?: BarSetup;
   /** Weights already logged in the workout under way: real positions of the stack too. */
   today?: number[];
+  /** A machine that takes weight off the body: its weights are under zero, and none of them adds any. */
+  help?: boolean;
 }) {
+  if (o.help && p.loadKg) p = { ...p, loadKg: -Math.abs(p.loadKg) };
   // This instance's own sets, on the same equipment only (a machine's weights do not compare with another's).
   const pick = (s: Session) => sameInstance(s, p, o.place ?? 0).filter((x) => comparable(x, o.profile ? o.use : undefined));
   // A stack without a profile: the weights logged on it, when they show the usual steps are not its own.
-  const machine = o.profile ?? (o.kind === 'stack' ? learnedWeights([...[...history].sort((a, b) => a.date.localeCompare(b.date)).map((s) => pick(s).map((x) => x.loadKg)), o.today ?? []], o.unit) : undefined);
-  const r = loadRounding(o.kind, o.unit, machine, o.bar && !o.bar.fixed ? o.bar.kg : undefined);
+  const machine = (o.help ? helpProfile(o.profile) : o.profile) ?? (o.kind === 'stack' ? learnedWeights([...[...history].sort((a, b) => a.date.localeCompare(b.date)).map((s) => pick(s).map((x) => x.loadKg)), o.today ?? []], o.unit) : undefined);
+  const usual = loadRounding(o.kind, o.unit, machine, o.bar && !o.bar.fixed ? o.bar.kg : undefined);
+  const r = o.help ? { ...usual, snap: (kg: number) => Math.min(0, usual.snap(kg)) } : usual;
   const last = history
     .filter((s) => s.finishedAt)
     .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))
-    .map((s) => straight(pick(s)).find((x) => x.loadKg > 0))
+    .map((s) => straight(pick(s)).find((x) => x.loadKg !== 0))
     .find(Boolean);
   const step = r.step(last?.loadKg ?? p.loadKg ?? 20);
-  const opts: StartOptions = { pick, ...(machine ? { up: (kg: number) => above(machine, kg) } : o.kind === 'barbell' && o.bar && !o.bar.fixed ? { up: (kg: number) => r.snap(kg + r.step(kg)) } : {}) };
+  const opts: StartOptions = { pick, help: o.help, ...(machine ? { up: (kg: number) => above(machine, kg) } : o.kind === 'barbell' && o.bar && !o.bar.fixed ? { up: (kg: number) => r.snap(kg + r.step(kg)) } : {}) };
   return {
     step: r.step, snap: r.snap,
     /** The weights it can be set to, when known: its machine profile, or learned from what was logged. */
@@ -641,7 +653,7 @@ export function planSets(p: Prescription, sessions: Session[], round: (kg: numbe
   return {
     workKg,
     basis,
-    warmups: ramp.map(([share, reps]) => ({ share, reps, kg: workKg === null ? null : round(workKg * share) })),
+    warmups: ramp.map(([share, reps]) => ({ share, reps, kg: workKg === null ? null : round(scaled(workKg, share)) })),
     working: Array.from({ length: p.sets }, () => ({ reps: p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`, rir: p.rir, restSeconds: p.restSeconds })),
   };
 }

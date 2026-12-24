@@ -74,9 +74,15 @@ export function loadBarbell(total: number, unit: Unit, bar = BARS[unit], availab
   return { bar, perSide, loaded: Math.max(loaded, bar), missing: Math.max(0, roundTo(total - loaded, 0.01)) };
 }
 
+/**
+ * A share of a weight. Help is a weight under zero (an assisted machine: -20 takes 20 kg off the body), and less than
+ * the full load is more help: 80% of -20 is -24.
+ */
+export const scaled = (kg: number, share: number) => kg * (kg < 0 ? 2 - share : share);
+
 /** The plates that make up a weight carried on the body, in kg, and what no plate makes up (in `unit`). */
 export function addedPlates(kg: number, unit: Unit): { plates: Plate[]; rest: number } {
-  const l = loadBarbell(2 * toDisplay(kg, unit), unit, 0);
+  const l = loadBarbell(2 * toDisplay(Math.max(0, kg), unit), unit, 0);
   return { plates: l.perSide, rest: roundTo(l.missing / 2, 0.01) };
 }
 

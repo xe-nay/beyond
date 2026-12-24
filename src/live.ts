@@ -35,7 +35,7 @@ function nextSet(session: Session, unit: 'kg' | 'lb', history: Session[] = []): 
   const d = session.drafts?.[keyOf(p)];
 
   const w = (kg: number) => `${formatWeight(kg, unit)} ${unit}${d?.implements === 2 ? ' each' : ''}`;
-  const tile = { load: d && d.kg > 0 ? formatWeight(d.kg, unit) : null, loadLabel: `${unit.toUpperCase()}${d?.implements === 2 ? ' EACH' : ''}`, repsLabel: 'REPS' };
+  const tile = { load: d?.kg ? formatWeight(d.kg, unit) : null, loadLabel: `${unit.toUpperCase()}${d?.implements === 2 ? ' EACH' : ''}`, repsLabel: 'REPS' };
   if (d?.technique) {
     // A step (drop, rest-pause mini-set, myo-rep, cluster bout, easier variation, partials): its weight, the
     // reps set up for it with the plan's cap, and its RIR, as for a set. The step belongs to the set it
@@ -48,7 +48,7 @@ function nextSet(session: Session, unit: 'kg' | 'lb', history: Session[] = []): 
     const e = e0?.kind === d.technique ? e0 : undefined;
     const label = `${STEP_LABEL[d.technique].short}${step} · ${STEP_LABEL[d.technique].name} ${step} of ${n}`;
     const reps = d.reps > 0 ? `${d.reps}${e && e.maxReps !== d.reps ? ` (up to ${e.maxReps})` : ''}` : e ? `up to ${e.maxReps}` : '';
-    const load = d.kg > 0 ? w(d.kg) : '';
+    const load = d.kg ? w(d.kg) : '';
     const what = load ? [load, reps].filter(Boolean).join(' × ') : reps ? `${reps} reps` : '';
     return {
       ...tile, text: [label, what || null, e ? `RIR ${e.rir}` : null].filter(Boolean).join(' · '),
@@ -71,8 +71,8 @@ function nextSet(session: Session, unit: 'kg' | 'lb', history: Session[] = []): 
   const range = t.hold ? `${span(t.hold.minSeconds, t.hold.maxSeconds)} s hold` : span(t.minReps, t.maxReps);
   const tempo = t.tempo ? ` · tempo ${t.tempo}` : '';
   const tiles = { ...tile, tag, warm: false, rir: String(t.rir), ...(t.hold ? { reps: span(t.hold.minSeconds, t.hold.maxSeconds), repsLabel: 'SEC' } : { reps: range }) };
-  if (t.hold) return { ...tiles, text: `${head} · ${d && d.kg > 0 ? `${w(d.kg)} · ` : ''}${range}${tempo}` };
-  return { ...tiles, text: d && d.kg > 0 ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${t.rir}${tempo}` : `${head} · ${range} reps · RIR ${t.rir}${tempo}` };
+  if (t.hold) return { ...tiles, text: `${head} · ${d?.kg ? `${w(d.kg)} · ` : ''}${range}${tempo}` };
+  return { ...tiles, text: d?.kg ? `${head} · ${w(d.kg)} × ${d.reps} (${range}) · RIR ${t.rir}${tempo}` : `${head} · ${range} reps · RIR ${t.rir}${tempo}` };
 }
 
 /** The next set as one line (nextSet). */

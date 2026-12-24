@@ -20,9 +20,13 @@ export function loadKind(e: Exercise | undefined): LoadKind {
   if (['barbell', 'ez-bar', 'smith', 'trap-bar'].includes(e.equipment)) return 'barbell';
   if (e.equipment === 'dumbbell') return 'dumbbell';
   if (e.equipment === 'kettlebell') return 'kettlebell';
-  if (e.equipment === 'bodyweight' || e.equipment === 'band') return 'bodyweight';
+  if (e.equipment === 'bodyweight' || e.equipment === 'band' || e.load === 'body' || e.load === 'help') return 'bodyweight';
   return 'stack';
 }
+
+/** On an assisted machine the weight comes off the body: it is kept under zero, and shown as the help it gives. */
+export const helps = (id: string) => byId[id]?.load === 'help';
+export const withBand = (id: string) => byId[id]?.equipment === 'band';
 
 const haystack = new Map(exercises.map((e) => [e.id, plain(`${e.name} ${e.equipment} ${e.muscles.join(' ')} ${e.group ?? ''}`)]));
 

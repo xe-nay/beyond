@@ -26,7 +26,7 @@ export function Makeup({ parts, more }: { parts: LoadParts; /** The machine and 
           </View>
         ))}
         {!!parts.after && <T style={styles.text}>{parts.after}</T>}
-        {!!parts.total && <><T style={styles.sign}>=</T><T style={[styles.text, { color: colors.text, fontWeight: '700' }]}>{parts.total}</T></>}
+        {!!parts.total && <Row gap={5}><T style={styles.sign}>=</T><T style={[styles.text, { color: colors.text, fontWeight: '700' }]}>{parts.total}</T></Row>}
         {!!parts.short && <T numberOfLines={1} style={[styles.text, { color: colors.amber, flexShrink: 1 }]}>{parts.short}</T>}
         {!!more && <T numberOfLines={1} style={[styles.text, { flexShrink: 1 }]}>{more}</T>}
       </Row>

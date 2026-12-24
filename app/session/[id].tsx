@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
-import { exercise } from '../../src/catalog';
+import { exercise, helps } from '../../src/catalog';
 import { ExerciseImage } from '../../src/components/ExerciseImage';
 import { Icon } from '../../src/components/Icon';
 import { Button, Card, Chip, Press, Row, Screen, Segmented, Stat, Stepper, T, Toggle } from '../../src/components/ui';
@@ -92,14 +92,15 @@ export default function SessionDetail() {
 }
 
 function SetEditor({ set, unit, onChange, onDelete, onCopy }: { set: WorkoutSet; unit: 'kg' | 'lb'; onChange: (p: Partial<WorkoutSet>) => void; onDelete: () => void; onCopy: () => void }) {
-  const shown = toDisplay(set.loadKg, unit);
+  // Help from an assisted machine is a weight under zero: edited as what the machine was set to.
+  const sign = helps(set.exerciseId) ? -1 : 1, shown = toDisplay(set.loadKg * sign, unit);
   // Correcting a logged weight: fine steps (0.5 kg under 20 kg, else 2.5; 1 lb under 45 lb, else 5), so any
   // weight that was really lifted can be entered. Not a suggestion rule (ARCHITECTURE.md, exceptions).
   const step = unit === 'kg' ? (shown < 20 ? 0.5 : 2.5) : shown < 45 ? 1 : 5;
   return (
     <Animated.View entering={FadeIn.duration(160)} style={{ gap: space.md, paddingVertical: space.md }}>
       <Row>
-        <Stepper label={set.implements === 2 ? `Weight each (${unit})` : set.bodyKg !== undefined ? `Added (${unit})` : `Weight (${unit})`} value={shown} onChange={(v) => onChange({ loadKg: toKg(Math.max(0, v), unit) })} step={step} min={0} max={1000} format={(v) => formatWeight(toKg(v, unit), unit)} />
+        <Stepper label={set.implements === 2 ? `Weight each (${unit})` : sign < 0 ? `Help (${unit})` : set.bodyKg !== undefined ? `Added (${unit})` : `Weight (${unit})`} value={shown} onChange={(v) => onChange({ loadKg: sign * toKg(Math.max(0, v), unit) })} step={step} min={0} max={1000} format={(v) => formatWeight(toKg(v, unit), unit)} />
         <Stepper label="Reps" value={set.reps} onChange={(reps) => onChange({ reps })} min={0} max={100} />
       </Row>
       {set.bodyKg !== undefined && (

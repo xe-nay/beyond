@@ -72,7 +72,7 @@ const RULES: [RegExp, number, string][] = [
 
 /** The share of body weight an exercise moves, or null when it is not done with body weight. */
 export function bodyShare(e: Exercise | undefined): BodyShare | null {
-  if (!e || e.equipment !== 'bodyweight' || e.category !== 'strength' || e.force === 'static') return null;
+  if (!e || (e.equipment !== 'bodyweight' && e.load !== 'body' && e.load !== 'help') || e.category !== 'strength' || e.force === 'static') return null;
   const name = e.name.toLowerCase();
   const rule = RULES.find(([re]) => re.test(name));
   if (!rule || !rule[1]) return null;
@@ -90,6 +90,26 @@ export function bodyWeightOn(entries: { date: string; weightKg: number | null }[
 export function bodyKg(e: Exercise | undefined, weightKg: number | null) {
   const b = bodyShare(e);
   return b && weightKg ? Math.round(b.share * weightKg * 10) / 10 : null;
+}
+
+/**
+ * What an assisted machine is set to is help, kept as a weight under zero. Before 1.0.85 it was kept as a weight lifted, and a
+ * plan may write it so: those are turned round, in the sets and in what the plan asks. Returns the same array when nothing changed.
+ */
+export function helpUnderZero(sessions: Session[], byId: Record<string, Exercise>) {
+  const helps = (id: string) => byId[id]?.load === 'help';
+  let changed = false;
+  const next = sessions.map((s) => {
+    const wrong = s.sets.some((x) => x.loadKg > 0 && helps(x.exerciseId)) || s.plan.some((p) => helps(p.exerciseId) && ((p.loadKg ?? 0) > 0 || p.setPlan?.some((t) => t.load.mode === 'fixedKg' && t.load.kg > 0)));
+    if (!wrong) return s;
+    changed = true;
+    return {
+      ...s,
+      sets: s.sets.map((x) => (x.loadKg > 0 && helps(x.exerciseId) ? { ...x, loadKg: -x.loadKg } : x)),
+      plan: s.plan.map((p) => (helps(p.exerciseId) ? { ...p, loadKg: p.loadKg && -Math.abs(p.loadKg), ...(p.setPlan ? { setPlan: p.setPlan.map((t) => (t.load.mode === 'fixedKg' ? { ...t, load: { ...t.load, kg: -Math.abs(t.load.kg) } } : t)) } : {}) } : p)),
+    };
+  });
+  return changed ? next : sessions;
 }
 
 /**

@@ -9,7 +9,7 @@ import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { defaultImplements, exercise, loadKind } from '../src/catalog';
+import { defaultImplements, exercise, helps, loadKind, withBand } from '../src/catalog';
 import { AttachmentPicker } from '../src/components/AttachmentPicker';
 import { shortDate } from '../src/components/DayFlash';
 import { CardBack } from '../src/components/deck/CardBack';
@@ -35,12 +35,13 @@ import { liveAim, previousInstance, sessionLeft, setKg, startFor, straight, volu
 import { against, askOf, deckOf, lastFor, loadParts, planLine, setExtras, setLine, stepExtras, type DeckCard as Card } from '../src/domain/deck';
 import { barKey, barOf, comparable, loadRounding, profileOf, typedWeight, weightChoices } from '../src/domain/equipment';
 import { formatClock } from '../src/domain/intervals';
+import { drawnAs } from '../src/domain/movement';
 import { chainAt, groupLabel, plannedLoad, roundRest, targetAt } from '../src/domain/planV2';
-import { formatWeight, toDisplay, toKg } from '../src/domain/plates';
+import { formatWeight, scaled, toDisplay, toKg } from '../src/domain/plates';
 import { appSuggestion, metricsOf, suggest, type Suggestion } from '../src/domain/rules';
 import { eachSide, fromSides, repsText } from '../src/domain/sides';
 import { dropFromPlan, keyOf, movePlan, ordinal, setsOf, STEP_LABEL, stepWeight, stopsAfter } from '../src/domain/steps';
-import type { StepKind, WorkoutSet } from '../src/domain/types';
+import type { StepKind, Unit, WorkoutSet } from '../src/domain/types';
 import { prepareAudio } from '../src/sound';
 import { latestWeight, nowMs, restLeft, secondsSince, useStore } from '../src/store';
 import { alpha, colors, radius, space, type } from '../src/theme';
@@ -60,6 +61,8 @@ export { ErrorScreen as ErrorBoundary } from '../src/components/ErrorScreen';
 
 // Rest after a warm-up set: shorter between warm-ups, a little longer before the first working set.
 // App defaults; studies on warm-ups set the loads, not these rests.
+/** What is put on the body, or taken off it, with its sign; neither is the body weight alone. */
+const bodyLoad = (kg: number, unit: Unit, band: boolean) => (kg > 0 ? `+${formatWeight(kg, unit)}` : kg < 0 ? `−${formatWeight(-kg, unit)}` : band ? 'Band' : 'BW');
 const WARM_REST = 60;
 const LAST_WARM_REST = 90;
 
@@ -129,6 +132,7 @@ function WorkoutScreen() {
   const repeated = p ? plan.filter((x) => x.exerciseId === p.exerciseId).length > 1 : false;
   const ex = p ? exercise(p.exerciseId) : undefined;
   const kind = loadKind(ex);
+  const help = p ? helps(p.exerciseId) : false, band = p ? withBand(p.exerciseId) : false;
   const oneSide = eachSide(ex);
   const unit = s.profile.unit;
   // Bodyweight exercises count the share of body weight they move (see domain/bodyweight.ts).
@@ -136,7 +140,7 @@ function WorkoutScreen() {
   const weighed = latestWeight(s);
   const bodyNow = share && weighed ? Math.round(share.share * weighed * 10) / 10 : 0;
   // A set's weight as shown; a bodyweight set with nothing to count says what it is instead of 0.
-  const kgText = (kg: number) => (kind === 'bodyweight' && kg <= 0 ? (ex?.equipment === 'band' ? 'Band' : 'BW') : formatWeight(kg, unit));
+  const kgText = (kg: number) => (kind === 'bodyweight' && kg <= 0 ? bodyLoad(kg, unit, band) : formatWeight(kg, unit));
   // A logged set's weight: "12", or "12|14" when the two sides had their own weights.
   const weightText = (x: WorkoutSet) => (x.sides && x.sides.l.kg !== x.sides.r.kg ? `${kgText(x.sides.l.kg + (x.bodyKg ?? 0))}|${kgText(x.sides.r.kg + (x.bodyKg ?? 0))}` : kgText(setKg(x)));
   const done = useMemo(() => (session.plan[idx] ? setsOf(session, idx) : []), [session, idx]);
@@ -155,7 +159,7 @@ function WorkoutScreen() {
 
   // Start weight, its reason and the warm-up ramp: the one path (calc.startFor) with this instance's own
   // history on the same equipment, stepping and snapping as the equipment allows.
-  const start = useMemo(() => (p ? startFor(history, p, { kind, unit, use, profile, place, bar, today: done.map((x) => x.loadKg) }) : null), [history, p, kind, unit, use, profile, place, bar, done]);
+  const start = useMemo(() => (p ? startFor(history, p, { kind, unit, use, profile, place, bar, today: done.map((x) => x.loadKg), help }) : null), [history, p, help, kind, unit, use, profile, place, bar, done]);
   const stepAt = start?.step ?? (() => 0);
   const snap = start?.snap ?? ((kg: number) => kg);
   const advice = start && !doneWork.length ? start.advice : null;
@@ -175,14 +179,14 @@ function WorkoutScreen() {
     if (planned?.workKg) return planned.workKg;
     if (advice?.kind === 'increase' && advice.nextKg) return advice.nextKg;
     if (prevAt(0)) return prevAt(0).loadKg;
-    if (p.loadKg !== null) return p.loadKg;
+    if (p.loadKg !== null) return help ? -Math.abs(p.loadKg) : p.loadKg;
     return kind === 'barbell' ? 20 : kind === 'bodyweight' ? 0 : kind === 'kettlebell' ? 12 : 10;
   };
   const drafts = session.drafts ?? {};
   const baseKg = fallbackKg();
   const firstWarm = planned && !doneWork.length && !warmLogged ? planned.warmups[0] : undefined;
   const computedDraft: Draft = {
-    kg: firstWarm ? snap(baseKg * firstWarm.share) : baseKg,
+    kg: firstWarm ? snap(scaled(baseKg, firstWarm.share)) : baseKg,
     reps: firstWarm ? firstWarm.reps : prevAt(doneWork.length)?.reps ?? doneWork[doneWork.length - 1]?.reps ?? tgt?.maxReps ?? p?.maxReps ?? 10,
     // Warm-ups start at "5+" in reserve; rated lower, they feed the suggestion for the working sets.
     // Effort is entered, never copied from the plan (a planned RIR logged as actual would mislead the
@@ -210,7 +214,7 @@ function WorkoutScreen() {
     ? shown.attachment ?? [...[...done].reverse(), ...[...prev].reverse()].find((x) => x.attachment)?.attachment ?? p?.attachment ?? defaultAttachment(ex)
     : undefined;
   const workingKg = draft.warmup ? draft.workKg ?? baseKg : draft.kg;
-  const ramp = (planned?.warmups ?? []).map((w) => ({ ...w, kg: snap(workingKg * w.share) }));
+  const ramp = (planned?.warmups ?? []).map((w) => ({ ...w, kg: snap(scaled(workingKg, w.share)) }));
   const workReps = prevAt(doneWork.length)?.reps ?? doneWork[doneWork.length - 1]?.reps ?? p?.maxReps ?? 10;
   // The one suggestion: the working weight for the next set's reps at the program's RIR, live from the
   // latest set rated with an RIR (this session's, warm-ups included, else last time's); see liveAim.
@@ -321,6 +325,8 @@ function WorkoutScreen() {
     setDraft({ step, technique: kindOf, pct, pause, kg: ext ? weightFor(lastKg, ext) : kindOf === 'drop' ? dropFrom(lastKg, 100 - pct) ?? lastKg : lastKg, rir: null, rirUnknown: undefined, reps });
   };
 
+  // The rest after the warm-up now: as the plan writes it, else the app's own. Never the working sets', in a superset either.
+  const warmRest = p?.warmups?.[warmLogged]?.rest ?? (ramp[warmLogged + 1] ? WARM_REST : LAST_WARM_REST);
   const complete = () => {
     if (!p) return;
     // A double tap logs once.
@@ -362,9 +368,7 @@ function WorkoutScreen() {
     }
     if (draft.warmup) {
       const nextWarm = ramp[warmLogged + 1];
-      // Rests between warm-ups: as the plan writes them, else the app's defaults.
-      const planned = p.warmups?.[warmLogged]?.rest;
-      if (s.timer.autoStart) s.startRest(planned ?? (nextWarm ? WARM_REST : LAST_WARM_REST), p.exerciseId, session.id);
+      if (s.timer.autoStart) s.startRest(warmRest, p.exerciseId, session.id);
       setDraft(nextWarm
         ? { kg: nextWarm.kg, reps: nextWarm.reps, rir: 5, rirUnknown: undefined, repsR: undefined, kgR: undefined, side: undefined }
         : { warmup: false, kg: draft.workKg ?? baseKg, reps: workReps, rir: null, rirUnknown: undefined, workKg: undefined, repsR: undefined, kgR: undefined, side: undefined });
@@ -529,18 +533,18 @@ function WorkoutScreen() {
   const then = card && last ? lastFor(card, last.sets) : null;
   const compare = (n: number, of: string) => (n === 0 ? '=' : `${n > 0 ? '+' : '−'}${Math.abs(n)} ${of}`);
   /** Its weight as the wheel shows it: what was carried on top for a body weight exercise. */
-  const lastWeight = (x: WorkoutSet) => (kind === 'bodyweight' ? (x.loadKg > 0 ? `+${formatWeight(x.loadKg, unit)}` : kgText(0)) : `${x.implements === 2 ? '2×' : ''}${weightText(x)}`);
+  const lastWeight = (x: WorkoutSet) => (kind === 'bodyweight' ? bodyLoad(x.loadKg, unit, band) : `${x.implements === 2 ? '2×' : ''}${weightText(x)}`);
   const lastText = (x: WorkoutSet) => doneText(x, lastWeight(x));
   const lastView: CardView['last'] = (() => {
     if (!last || (!then && card?.kind === 'warmup')) return undefined;
-    if (!then) return { title: 'Last time', sets: [], parts: [], rir: null, rirText: '', beats: false, note: 'this set was not done' };
+    if (!then) return { title: 'Last time', when: '', sets: [], parts: [], rir: null, rirText: '', beats: false, note: 'this set was not done' };
     const x = then.set;
     const nowReps = holding ? (shown.holdFrom ? secondsSince(shown.holdFrom) : shown.seconds ?? 0) : entered.reps;
     const vs = against({ kg: entered.loadKg, reps: nowReps }, { kg: x.loadKg, reps: x.seconds ?? x.reps });
     const kgDiff = Math.round((toDisplay(entered.loadKg, unit) - toDisplay(x.loadKg, unit)) * 100) / 100;
     const reps = x.sides ?? { l: { reps: x.reps }, r: { reps: x.reps } };
     return {
-      title: `Last time · ${then.name} · ${shortDate(last.date)}`, rir: x.rir, rirText: rirText(x.rir, x.rirUnknown), beats: vs.beats,
+      title: `Last time · ${then.name} · ${shortDate(last.date)}`, when: shortDate(last.date), rir: x.rir, rirText: rirText(x.rir, x.rirUnknown), beats: vs.beats,
       // The other sets of its kind: warm-ups beside a warm-up, the working sets with their steps beside those.
       sets: last.sets.filter((y) => !!y.warmup === !!x.warmup).map((y) => ({ id: y.id, text: lastText(y), rir: y.rir, now: y.id === x.id })),
       parts: [
@@ -560,17 +564,17 @@ function WorkoutScreen() {
   const near = (all: number[]) => all.findIndex((x) => Math.abs(x - kgOn) < 0.02);
   // A list made for this very weight always fits, so it is never made twice in a row.
   const fits = list.of === listOf && (Object.is(list.now, kgOn) || (near(list.kg) >= 0 && (!!machine || near(list.kg) < list.kg.length - 2)));
-  const choices = fits ? list.kg : weightChoices(kind, unit, { profile: machine, bar, now: kgOn });
+  const choices = fits ? list.kg : weightChoices(kind, unit, { profile: machine, bar, now: kgOn, help });
   if (!fits) setList({ of: listOf, now: kgOn, kg: choices });
   const kgAt = Math.max(0, near(choices));
-  const kgItems = useMemo(() => choices.map((x) => (kind === 'bodyweight' ? (x <= 0 ? (ex?.equipment === 'band' ? 'Band' : 'BW') : `+${formatWeight(x, unit)}`) : formatWeight(x, unit))), [choices, kind, unit, ex]);
+  const kgItems = useMemo(() => choices.map((x) => (kind === 'bodyweight' ? bodyLoad(x, unit, band) : formatWeight(x, unit))), [choices, kind, unit, band]);
   const setWeight = (kg: number): Partial<Draft> => (settingRight ? { kgR: kg } : { kg });
   const setLeft = (n: number): Partial<Draft> => (oneSide ? { reps: n, repsR: shown.repsR ?? shown.reps } : { reps: n });
   const setRir = (i: number): Partial<Draft> => (i >= 1 && i <= 6 ? { rir: i - 1, rirUnknown: undefined } : { rir: null, rirUnknown: i === 7 ? true : undefined });
   const rirAt = shown.rir !== null ? Math.min(shown.rir, 5) + 1 : shown.rirUnknown ? 7 : 0;
   const tint = card ? tintOf(card) : colors.lime;
   const wheelH = short ? 126 : 150;
-  const kgHead = kind === 'bodyweight' ? `added ${unit}` : split ? `${unit} · ${settingRight ? 'right' : 'left'}` : `${unit}${paired && shown.implements === 2 ? ' each' : ''}`;
+  const kgHead = help ? `help ${unit}` : kind === 'bodyweight' ? `added ${unit}` : split ? `${unit} · ${settingRight ? 'right' : 'left'}` : `${unit}${paired && shown.implements === 2 ? ' each' : ''}`;
   const wheel = (id: string, w: Omit<WheelProps, 'tint' | 'height' | 'of' | 'onPick' | 'onHold'>, to: (i: number) => Partial<Draft>) => (
     <Wheel key={id} {...w} tint={tint} height={wheelH} of={`${of}|${id === 'kg' ? shown.side ?? '' : ''}`} onPick={(i) => change(to(i))} onHold={() => setPad(id)} />
   );
@@ -595,7 +599,7 @@ function WorkoutScreen() {
     ...(holding ? [{ key: 'seconds', name: 'seconds', text: String(heldNow), on: heldNow, quick: [0, 10, 20, 30, 40].map((d) => ({ value: h0 + d, text: `${h0 + d}s` })) }]
       : [{ key: 'reps', name: oneSide ? 'left' : 'reps', text: String(left.reps), on: left.reps, quick: quickReps }, ...(oneSide ? [{ key: 'repsR', name: 'right', text: String(right.reps), on: right.reps, quick: quickReps }] : [])]),
   ];
-  const typed = (k: string, v: number) => change(k === 'kg' ? setWeight(typedWeight(v, unit)) : k === 'seconds' ? { seconds: Math.min(600, Math.round(v)), holdFrom: undefined } : k === 'repsR' ? { repsR: Math.min(100, Math.round(v)) } : setLeft(Math.min(100, Math.round(v))));
+  const typed = (k: string, v: number) => change(k === 'kg' ? setWeight((help ? -1 : 1) * typedWeight(Math.abs(v), unit) || 0) : k === 'seconds' ? { seconds: Math.min(600, Math.round(v)), holdFrom: undefined } : k === 'repsR' ? { repsR: Math.min(100, Math.round(v)) } : setLeft(Math.min(100, Math.round(v))));
   const stepBy = (k: string, d: 1 | -1) => (k === 'kg' ? change(setWeight(choices[Math.max(0, Math.min(choices.length - 1, kgAt + d))])) : typed(k, Math.max(0, k === 'seconds' ? heldNow + d : (k === 'repsR' ? right.reps : left.reps) + d)));
 
   // ---- the suggestion, a coach tip, the group ----
@@ -637,7 +641,7 @@ function WorkoutScreen() {
   const startWith = side && `${side}${p!.unilateral!.sideRestSeconds ? ` · ${p!.unilateral!.sideRestSeconds}s between sides` : ''}`;
   const mySetup = p ? s.setups[p.exerciseId] ?? '' : '';
   const view: CardView | null = !p || !ex || !card ? null : (() => {
-    const t = card.target;
+    const t = card.target, drawn = drawnAs(ex.load, kind, profile?.kind);
     const chain = card.kind === 'set' ? chainAt(p, card.at).filter((e, k, a) => !e.series || k === 0 || a[k - 1].series?.id !== e.series.id) : [];
     const nothingLighter = !editing && card.kind === 'step' && card.stepKind === 'drop' && (done[done.length - 1]?.loadKg ?? Infinity) <= draft.kg;
     const facts = [
@@ -646,7 +650,8 @@ function WorkoutScreen() {
       ...(t ? setExtras(p, t, doneWork) : []), ...(card.step ? stepExtras(card.step) : []),
       ...(chain.length ? [`then ${chain.map((e) => STEP_LABEL[e.kind].name).join(', ')}`] : []),
     ];
-    const lines = [side, facts.join(' · '), group?.rests].filter((x): x is string => !!x);
+    const rests = card.kind === 'warmup' ? group && !editing && `${formatClock(warmRest)} rest after it` : group?.rests;
+    const lines = [side, facts.join(' · '), rests].filter((x): x is string => !!x);
     const machineText = profile ? [profile.name, profile.gym, ...Object.entries(profile.settings ?? {}).slice(0, 2).map(([k, v]) => `${k} ${v}`)].filter(Boolean).join(' · ') : '';
     const pills: CardView['pills'] = [];
     const restLeftNow = editing ? restLeft() : 0;
@@ -656,17 +661,17 @@ function WorkoutScreen() {
     if (p.unilateral?.sideRestSeconds) pills.push({ text: `Between sides · ${p.unilateral.sideRestSeconds}s`, label: `Rest between sides, ${p.unilateral.sideRestSeconds} seconds`, icon: 'timer', tint: colors.cyan, onPress: () => s.startRest(p.unilateral!.sideRestSeconds, p.exerciseId, session.id) });
     if (attach) pills.push({ text: attachment(attach)?.name ?? attach, label: `Handle: ${attachment(attach)?.full ?? attach}. Change it`, onPress: () => setSheet('handle') });
     if (mySetup || setup.length) pills.push({ text: mySetup || setup[0], icon: 'slider.horizontal.3', label: `Setup: ${[mySetup, ...setup].filter(Boolean).join(', ')}`, onPress: () => setSheet('setup') });
-    else if (kind === 'stack' && !profile) pills.push({ text: 'Set the machine', icon: 'gearshape', label: 'Machine or equipment profile: set its weights', onPress: () => goMachine() });
+    else if (kind === 'stack' && !profile && ex.load !== 'thing') pills.push({ text: 'Set the machine', icon: 'gearshape', label: 'Machine or equipment profile: set its weights', onPress: () => goMachine() });
     const range = holding && tgt?.hold ? [tgt.hold.minSeconds, tgt.hold.maxSeconds] : t ? [t.minReps, t.maxReps] : [shown.reps, shown.reps];
     return {
       chip: editing ? `Changing ${card.name[0].toLowerCase()}${card.name.slice(1)}` : card.name, name: `${ex.name}${repeated ? ` #${place + 1}` : ''}`, tint,
       ask: t ? `${t.hold ? `Hold ${askOf(t)}` : `${askOf(t)} reps`} · RIR ${t.rir}` : card.step ? `Up to ${card.step.maxReps} reps · RIR ${card.step.rir}` : card.kind === 'warmup' ? `${card.ask} reps · easy` : 'As many as you can',
       spoken: `${card.kind === 'set' ? setLine(p, card.at, doneWork) : card.name}${chain.length ? `. Set ${card.at + 1}, then ${chain.map((e) => STEP_LABEL[e.kind].name).join(', ')}, then ${formatClock(t!.restSeconds)} rest` : ''}`,
       group: group ?? undefined, facts: lines.join('\n'),
-      load: { machine: machineText, parts: loadParts({ kind, kg: kgOn, unit, count: shown.implements, bar, band: ex.equipment === 'band', share: share?.share, weighed }) },
-      art: kind === 'bodyweight'
-        ? { body: { e: ex, lo: range[0], per: holding ? 5 : 1, addedKg: kgOn, unit, band: ex.equipment === 'band' } }
-        : { load: { kind, kg: kgOn, unit, count: paired ? shown.implements : 1, bar, stack: kind === 'stack' ? choices : undefined } },
+      load: { machine: machineText, parts: loadParts({ kind: drawn === 'plates' ? 'plates' : kind, kg: kgOn, unit, count: shown.implements, bar, band, share: share?.share, weighed }) },
+      art: drawn === 'athlete'
+        ? { body: { e: ex, lo: range[0], per: holding ? 5 : 1, addedKg: kind === 'bodyweight' ? kgOn : 0, unit } }
+        : { load: { kind: drawn === 'plates' ? 'plates' : kind, kg: kgOn, unit, count: paired ? shown.implements : 1, bar, stack: kind === 'stack' ? choices : undefined } },
       tip, pills, last: lastView, held: shown.holdFrom ? heldNow : null,
     };
   })();

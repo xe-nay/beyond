@@ -9,6 +9,7 @@
 // Steps: drops, rest-pause, myo-reps, cluster bouts, mechanical drops and partials all run the same way:
 // straight after the working set (or after a short pause), each logged as its own record marked with its
 // kind, never compared for progression and counted apart from working sets.
+import { scaled } from './plates.ts';
 import type { Extension, Prescription, Session, StepKind, WorkoutSet } from './types.ts';
 
 /** The key of a plan entry: its occurrence id from the plan, else the exercise id. */
@@ -120,9 +121,9 @@ const SAME_WEIGHT: StepKind[] = ['restPause', 'myoRep', 'cluster', 'partials', '
  */
 export function stepWeight(prevKg: number, e: Pick<Extension, 'kind' | 'loadPercent'>, snap: (kg: number) => number, stepKg: number): number | null {
   if (SAME_WEIGHT.includes(e.kind) && (e.loadPercent === undefined || e.loadPercent >= 100)) return prevKg;
-  let kg = snap((prevKg * (e.loadPercent ?? 80)) / 100);
+  let kg = snap(scaled(prevKg, (e.loadPercent ?? 80) / 100));
   if (kg >= prevKg) kg = snap(prevKg - stepKg);
-  return kg > 0 && kg < prevKg ? kg : null;
+  return (kg > 0 || prevKg < 0) && kg < prevKg ? kg : null;
 }
 
 /** The steps logged under each working set (by its id), in the order they were done: drops, mini-sets, partials. */

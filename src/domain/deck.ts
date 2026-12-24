@@ -182,24 +182,25 @@ export interface LoadParts {
 }
 /** The plates on each side, one bell or two, the body weight moved and what is carried on top. */
 export function loadParts(o: {
-  kind: 'barbell' | 'dumbbell' | 'kettlebell' | 'stack' | 'bodyweight'; kg: number; unit: Unit; count: 1 | 2; bar?: BarSetup; band?: boolean;
+  kind: 'barbell' | 'dumbbell' | 'kettlebell' | 'stack' | 'bodyweight' | /** On a machine, no bar. */ 'plates'; kg: number; unit: Unit; count: 1 | 2; bar?: BarSetup; band?: boolean;
   /** Body weight exercises: the share of body weight moved, and the body weight in kg. */
   share?: number | null; weighed?: number | null;
 }): LoadParts {
   const { kg, unit } = o;
   const n = (v: number) => formatWeight(v, unit), w = (v: number) => `${n(v)} ${unit}`;
   const only = (words: string): LoadParts => ({ words, lead: words, plates: [] });
-  if (o.kind === 'barbell') {
-    if (!o.bar || o.bar.fixed) return only('Fixed barbell');
-    const l = loadBarbell(toDisplay(kg, unit), unit, Math.round(toDisplay(o.bar.kg, unit) * 10) / 10);
+  if (o.kind === 'barbell' || o.kind === 'plates') {
+    const bar = o.kind === 'plates' ? 0 : o.bar && !o.bar.fixed ? o.bar.kg : null;
+    if (bar === null) return only('Fixed barbell');
+    const l = loadBarbell(toDisplay(kg, unit), unit, Math.round(toDisplay(bar, unit) * 10) / 10);
     const short = l.missing > 0 ? `${l.missing} ${unit} won't load` : undefined;
-    const on = l.perSide.length ? `${l.perSide.map((x) => x.weight).join(' + ')} each side` : 'Empty bar';
+    const on = l.perSide.length ? `${l.perSide.map((x) => x.weight).join(' + ')} each side` : bar ? 'Empty bar' : 'No plates';
     return { words: [on, short].filter(Boolean).join(' · '), plates: l.perSide, ...(l.perSide.length ? { after: 'each side' } : { lead: on }), short };
   }
   if (o.kind === 'dumbbell' || o.kind === 'kettlebell') return o.count === 2 ? { words: `Two, ${w(kg * 2)} in all`, lead: `${n(kg)} + ${n(kg)}`, plates: [], total: w(kg * 2) } : only(`One ${o.kind}`);
   if (o.kind === 'stack') return { words: '', plates: [] };
-  const added = kg > 0 ? ` + ${w(kg)}` : '', carried = addedPlates(kg, unit);
-  const on = { plates: carried.plates, ...(carried.rest > 0 ? { after: `+ ${carried.rest}` } : {}) };
+  const added = kg > 0 ? ` + ${w(kg)}` : kg < 0 ? ` − ${w(-kg)} of help` : '', carried = addedPlates(kg, unit);
+  const on = { plates: carried.plates, ...(kg < 0 ? { after: `− ${n(-kg)}` } : carried.rest > 0 ? { after: `+ ${carried.rest}` } : {}) };
   if (o.band) return { words: `Band${added}`, lead: 'Band', ...on };
   if (!o.share) return { words: `Body weight${added}`, lead: 'Body weight', ...on };
   const percent = `${Math.round(o.share * 100)}%`;

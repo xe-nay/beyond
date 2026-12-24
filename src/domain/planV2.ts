@@ -8,6 +8,7 @@
 // says where, what was expected and what to change. Nothing in a file is ever run as code.
 import { ATTACHMENTS } from './attachments.ts';
 import { addRest, clashesOf, exactResolver, finishImport, readIntervals, readJson, registerV2, resolver, statusOf, textHash, type ImportResult } from './importer.ts';
+import { scaled } from './plates.ts';
 import { readRules, type Rule } from './rules.ts';
 import { STEP_LABEL, stepLines } from './steps.ts';
 import type { CardioSession, Exercise, ExerciseGroup, Extension, LoadPlan, Prescription, Session, SetTarget, WorkoutSet } from './types.ts';
@@ -551,7 +552,7 @@ export function plannedLoad(p: Prescription, i: number, done: WorkoutSet[], auto
   const actual = done[j]?.loadKg;
   const base = actual ?? plannedLoad(p, j, done, auto).kg;
   if (base === null || base === undefined) return { kg: null, provisional: true, note: null };
-  return { kg: (base * t.load.percent) / 100, provisional: actual === undefined, note: `${t.load.percent}% of set ${j + 1}${actual === undefined ? ' (as planned; it follows what you lift)' : ''}` };
+  return { kg: scaled(base, t.load.percent / 100), provisional: actual === undefined, note: `${t.load.percent}% of set ${j + 1}${actual === undefined ? ' (as planned; it follows what you lift)' : ''}` };
 }
 
 // ---------------------------------------------------------------------------------------------------

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { byId } from './catalog';
 import { dayOf } from './domain/dates';
-import { bodyKg, fillBodyKg, refillBodyKg } from './domain/bodyweight';
+import { bodyKg, fillBodyKg, helpUnderZero, refillBodyKg } from './domain/bodyweight';
 import { scale, sum } from './domain/nutrition';
 import { completeDays } from './domain/energy';
 import { generateProgram, TEMPLATES } from './domain/program';
@@ -386,7 +386,7 @@ export const useStore = create<State>((set, get) => ({
     clearStaging();
     const data = { ...initial, ...saved };
     // Bodyweight sets logged before body weight counted in their load get it from the weight on their day.
-    set({ ...data, sessions: fillBodyKg(data.sessions, data.body, byId), profile: { ...initial.profile, ...saved?.profile }, timer: { ...initial.timer, ...saved?.timer }, bodyPrefs: { ...initial.bodyPrefs, ...saved?.bodyPrefs }, nutritionPrefs: { ...initial.nutritionPrefs, ...saved?.nutritionPrefs }, ready: true, unlinked: raw ? unlinkedOf(data.photoAssets) : [] });
+    set({ ...data, sessions: fillBodyKg(helpUnderZero(data.sessions, byId), data.body, byId), profile: { ...initial.profile, ...saved?.profile }, timer: { ...initial.timer, ...saved?.timer }, bodyPrefs: { ...initial.bodyPrefs, ...saved?.bodyPrefs }, nutritionPrefs: { ...initial.nutritionPrefs, ...saved?.nutritionPrefs }, ready: true, unlinked: raw ? unlinkedOf(data.photoAssets) : [] });
   },
   set(patch) { set(patch); },
   setProfile(patch) { set((s) => ({ profile: { ...s.profile, ...patch } })); },
@@ -833,7 +833,7 @@ export const useStore = create<State>((set, get) => ({
       return {
         ...(lost.sessions.length || lost.cardio.length ? { importUndo: { at: new Date().toISOString(), ...lost } } : {}),
         ...(source ? { planFiles: { ...s.planFiles, [source.id]: { ...source, at: new Date().toISOString() } } } : {}),
-        sessions: [...s.sessions.filter((x) => !out.has(x.id)), ...sessions],
+        sessions: [...s.sessions.filter((x) => !out.has(x.id)), ...helpUnderZero(sessions, byId)],
         cardio: [...s.cardio.filter((x) => !out.has(x.id)), ...cardio],
         restDays: [...new Set([...kept, ...(rest?.days ?? [])])].sort(),
       };

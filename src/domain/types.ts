@@ -15,6 +15,8 @@ export interface Exercise {
   src: 'r' | 'f' | 'b'; // RepDB, free-exercise-db, or written for Beyond
   category: string;
   equipment: Equipment;
+  /** How it is loaded, where the equipment does not say (scripts/exercise-loads.mjs): with the body, a machine that helps lift it, plates on a machine, or an object of its own. */
+  load?: 'body' | 'help' | 'plates' | 'thing';
   primary: Region[];
   secondary: Region[];
   muscles: string[];

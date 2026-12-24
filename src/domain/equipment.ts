@@ -22,7 +22,7 @@ import type { BarSetup, EquipmentProfile, Exercise, ProfileUse, Unit, WorkoutSet
  *   goes 9, 19, 29, never 20). Under the bar's weight the usual steps are kept.
  * All weights in kg except displayStep. Behaviour is pinned by governance.test.ts.
  */
-export function loadRounding(kind: 'barbell' | 'dumbbell' | 'kettlebell' | 'stack' | 'bodyweight', unit: Unit, profile?: Pick<EquipmentProfile, 'weights'>, bar?: number) {
+export function loadRounding(kind: 'barbell' | 'dumbbell' | 'kettlebell' | 'stack' | 'bodyweight', unit: Unit, profile?: Weights, bar?: number) {
   const unitStep = (kg: number) => {
     const v = toDisplay(kg, unit);
     return kind === 'dumbbell' || kind === 'kettlebell' ? dumbbellStep(unit, v) : unit === 'kg' ? 2.5 : 5;
@@ -51,14 +51,17 @@ const TOP = { barbell: 300, dumbbell: 60, kettlebell: 48, stack: 150, bodyweight
 /**
  * Every weight a wheel offers for an exercise, in kg, lightest first: the machine's own weights when it has
  * them; else from the empty bar (or the lightest bell, or no added load) up by loadRounding's own steps.
- * `now` is always on it, whatever it is, and there are weights above it.
+ * `now` is always on it, whatever it is, and there are weights above it. On a machine that helps (`help`) they are
+ * under zero, from the most help to none.
  */
-export function weightChoices(kind: keyof typeof TOP, unit: Unit, o: { profile?: Pick<EquipmentProfile, 'weights'>; bar?: BarSetup; now: number }): number[] {
+export function weightChoices(kind: keyof typeof TOP, unit: Unit, o: { profile?: Weights; bar?: BarSetup; now: number; help?: boolean }): number[] {
   const plates = o.bar && !o.bar.fixed ? o.bar.kg : undefined;
   const { displayStep } = loadRounding(kind, unit, undefined, plates);
   let all: number[] = [];
   if (o.profile) all = weightsOf(o.profile);
-  else {
+  else if (o.help) {
+    for (let v = 0; v <= toDisplay(TOP.bodyweight, unit) + EPS; v += displayStep(0)) all.unshift(v ? -toKg(v, unit) : 0);
+  } else {
     const top = Math.max(kind === 'barbell' && o.bar?.fixed ? 60 : TOP[kind], o.now * 1.2 + 10);
     const first = kind === 'bodyweight' ? 0 : kind === 'barbell' && plates !== undefined ? plates : toKg(displayStep(0), unit);
     for (let v = toDisplay(first, unit); toKg(v, unit) <= top + EPS && all.length < 400; v = r3(v + displayStep(toKg(v, unit)))) all.push(toKg(v, unit));
@@ -101,8 +104,12 @@ export function defaultImplements(e: Exercise | undefined): 1 | 2 {
 const EPS = 1e-6;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
+/** What a profile is read for: its weights, all under zero (`help`) on a machine that takes them off the body. */
+type Weights = Pick<EquipmentProfile, 'weights'> & { help?: boolean };
+export const helpProfile = <P extends Weights>(p: P | undefined): (P & { help: true }) | undefined => p && { ...p, help: true };
+
 /** Every weight a profile can be set to, in kg, lightest first. */
-export function weightsOf(p: Pick<EquipmentProfile, 'weights'>): number[] {
+export function weightsOf(p: Weights): number[] {
   const w = p.weights;
   let base: number[];
   if ('list' in w) base = w.list.filter((x) => Number.isFinite(x) && x >= 0);
@@ -116,11 +123,11 @@ export function weightsOf(p: Pick<EquipmentProfile, 'weights'>): number[] {
       base = [...base, ...base.flatMap((x) => [...adds.map((a) => r3(x + a)), r3(x + all)])];
     }
   }
-  return [...new Set(base.map(r3))].sort((a, b) => a - b);
+  return [...new Set(base.map((x) => (p.help && x ? -r3(x) : r3(x))))].sort((a, b) => a - b);
 }
 
 /** The nearest available weight (the lighter one on a tie: never more than asked by rounding). */
-export function snapTo(p: Pick<EquipmentProfile, 'weights'>, kg: number): number {
+export function snapTo(p: Weights, kg: number): number {
   const all = weightsOf(p);
   if (!all.length) return kg;
   let best = all[0];
@@ -129,12 +136,12 @@ export function snapTo(p: Pick<EquipmentProfile, 'weights'>, kg: number): number
 }
 
 /** The next weight up from `kg`, or null at the top. */
-export const above = (p: Pick<EquipmentProfile, 'weights'>, kg: number) => weightsOf(p).find((x) => x > kg + EPS) ?? null;
+export const above = (p: Weights, kg: number) => weightsOf(p).find((x) => x > kg + EPS) ?? null;
 /** The next weight down from `kg`, or null at the bottom. */
-export const below = (p: Pick<EquipmentProfile, 'weights'>, kg: number) => [...weightsOf(p)].reverse().find((x) => x < kg - EPS) ?? null;
+export const below = (p: Weights, kg: number) => [...weightsOf(p)].reverse().find((x) => x < kg - EPS) ?? null;
 
 /** The step up from `kg` on this profile (the step down at the top). */
-export function stepFrom(p: Pick<EquipmentProfile, 'weights'>, kg: number) {
+export function stepFrom(p: Weights, kg: number) {
   const up = above(p, kg);
   if (up !== null) return r3(up - kg);
   const down = below(p, kg);
@@ -238,7 +245,7 @@ export function learnedWeights(workouts: number[][], unit: Unit): Pick<Equipment
 }
 
 /** The weights in words, for the profile list: "5–100 kg by 5, + 1.25 / 2.5" or "12 weights, 2–40 kg". */
-export function weightsText(p: Pick<EquipmentProfile, 'weights'>) {
+export function weightsText(p: Weights) {
   const w = p.weights;
   const n = (v: number) => `${Math.round(v * 100) / 100}`;
   if ('list' in w) {

@@ -337,13 +337,19 @@ test('superset warm-ups alternate like the sets, and the Lock Screen shows each 
   // The curl's warm-up: the screen's numbers are saved on opening, so the Lock Screen has its weight.
   expect(session().current).toBe('incline-db-curl');
   expect([lock().setTag, lock().warm, lock().setLoad !== null]).toEqual(['W1', true, true]);
+  // Its own rest on the card, not the 15 s and 1:30 of the working sets.
+  expect(screen.getAllByText(/1:00 rest after it/).length).toBe(1);
+  expect(screen.queryAllByText(/15 s between/)).toEqual([]);
   tap(/^Log warm-up$/);
+  expect(Math.round(restLeft())).toBe(60);
   // On to the extension's warm-up, with its weight on the Lock Screen too.
   expect(session().current).toBe('cable-overhead-tricep-extension');
   expect([lock().setTag, lock().warm, lock().setLoad !== null]).toEqual(['W1', true, true]);
   tick();
   tap(/^Log warm-up$/);
-  // Back to the curl for the first working set.
+  expect(Math.round(restLeft())).toBe(60);
+  // Back to the curl for the first working set, with the rests of the sets.
+  expect(screen.getAllByText(/15 s between · 1:30 after the round/).length).toBe(1);
   expect(session().current).toBe('incline-db-curl');
   expect(screen.getAllByText(/Complete set 1/).length).toBeGreaterThan(0);
   expect(lock().setTag).toBe('1/2');
@@ -463,7 +469,7 @@ test('last time on the front of the card: the same set with its RIR, and the dif
   act(() => { S().set({ sessions: [old, ...S().sessions] } as never); });
   open(/Seated Cable Row/);
   enter('row', { kg: 55, reps: 11, rir: null, warmup: false });
-  expect(screen.getAllByText(/^Last time · Set 1 · /).length).toBe(1);
+  expect(screen.getAllByText(/^Last time · Mon/).length).toBeGreaterThan(0);
   expect(screen.getAllByLabelText(/Last time · Set 1.*50.*12.*2/).length).toBe(1);
   tap(/Complete set 1/);
   tick();
@@ -471,7 +477,7 @@ test('last time on the front of the card: the same set with its RIR, and the dif
   expect(screen.getAllByLabelText(/Last time · Set 2.*45.*10.*0/).length).toBe(1);
 });
 
-test('the rest: over the whole workout with what comes next, paused, put aside and opened again, "Go" when it runs out', () => {
+test('the rest: over the whole workout with what comes next, paused, put aside and opened again, the workout when it runs out', () => {
   start('upper');
   open(/Seated Cable Row/);
   enter('row', { kg: 50, reps: 10, rir: 2, warmup: false });
@@ -490,31 +496,21 @@ test('the rest: over the whole workout with what comes next, paused, put aside a
   // Put aside: the workout, with the rest going on in a button that opens it again.
   fireEvent.press(screen.getByLabelText(/^Next: /));
   expect(screen.getAllByText(/Complete set 2/).length).toBeGreaterThan(0);
-  fireEvent.press(screen.getAllByLabelText(/^\d+:\d\d$/)[0]);
+  fireEvent.press(screen.getByLabelText(/^Rest, \d+:\d\d left\. Open it$/));
   expect(screen.getByLabelText('Skip rest')).toBeTruthy();
-  // Run out by itself (RestEngine ends it): Go, then the workout.
+  // Run out by itself (RestEngine ends it): the workout is there, with nothing in between.
   act(() => { jest.advanceTimersByTime(restLeft() * 1000); S().stopRest(); });
-  expect(screen.getByText('Go')).toBeTruthy();
-  tick(4500);
   expect(screen.queryByText('Go')).toBeNull();
+  expect(screen.queryByLabelText('Skip rest')).toBeNull();
   expect(screen.getAllByText(/Complete set 2/).length).toBeGreaterThan(0);
-  // Run out while put aside: no Go, neither then nor on the way back. The next rest is in sight again.
+  // Put aside and run out: the next rest is in sight again.
   act(() => { S().startRest(30, 'row', S().activeSession); });
   fireEvent.press(screen.getByLabelText(/^Next: /));
   act(() => { jest.advanceTimersByTime(30_000); S().stopRest(); });
-  expect(screen.queryByText('Go')).toBeNull();
   act(() => { S().startRest(30, 'row', S().activeSession); });
   expect(screen.getByLabelText('Skip rest')).toBeTruthy();
-  // Paused at its very end: not over.
-  act(() => { jest.advanceTimersByTime(29_950); });
-  fireEvent.press(screen.getByLabelText(/Pause the rest$/));
-  expect(screen.queryByText('Go')).toBeNull();
   fireEvent.press(screen.getByLabelText('Skip rest'));
-  // Skipped: no Go.
-  fireEvent.press(screen.getAllByText(/Complete set 2/)[0]);
-  expect(S().rest.endsAt).not.toBeNull();
-  fireEvent.press(screen.getByLabelText('Skip rest'));
-  expect(screen.queryByText('Go')).toBeNull();
+  expect(S().rest.endsAt).toBeNull();
 });
 
 test('two wheels rolling when the set is logged: both numbers count, on the next set and on a logged one', () => {
