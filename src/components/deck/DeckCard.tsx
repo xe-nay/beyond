@@ -17,8 +17,8 @@ import { faceAfter, settle } from '../cardTurn';
 import { Icon, type IconName } from '../Icon';
 import { Press, Row, T } from '../ui';
 import { SUPER } from '../WorkoutCard';
-import { BodyArt } from './BodyArt';
-import { LastTime } from './LastTime';
+import { BodyArt, shotOf } from './BodyArt';
+import { LastList, LastTime } from './LastTime';
 import { LoadArt, type Load } from './LoadArt';
 import { Makeup } from './Makeup';
 import { stopWheels } from './Wheel';
@@ -36,7 +36,7 @@ export interface CardView {
   facts: string;
   /** What the weight is made of, and the machine it is on. */
   load: { parts: LoadParts; machine: string };
-  art: { load: Load } | { body: { e: Exercise; count: number; lo: number; hi: number; per: 1 | 5; addedKg: number; unit: Unit; band: boolean } };
+  art: { load: Load } | { body: { e: Exercise; /** The least asked for, in reps or seconds. */ lo: number; per: 1 | 5; addedKg: number; unit: Unit; band: boolean } };
   /** The weight suggested, beside what the set asks for: "42.5 kg", "× 12 · RIR 1"; `spoken` in full. */
   tip?: { icon: IconName; big: string; text: string; spoken: string; use: boolean; onUse: () => void; onWhy: () => void };
   pills: { text: string; label?: string; icon?: IconName; tint?: string; onPress: () => void }[];
@@ -139,7 +139,7 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
   const front = useAnimatedStyle(() => ({ transform: [{ perspective: 1600 }, { rotateY: `${interpolate(turn.get(), [0, 1], [0, 180])}deg` }], opacity: turn.get() < 0.5 ? 1 : 0 }));
   const rear = useAnimatedStyle(() => ({ transform: [{ perspective: 1600 }, { rotateY: `${interpolate(turn.get(), [0, 1], [-180, 0])}deg` }], opacity: turn.get() >= 0.5 ? 1 : 0 }));
 
-  // Under a hold's clock the load stands a little smaller, or behind it where there is little room.
+  // Under a hold's clock what is drawn stands a little smaller, or behind it where there is little room.
   const clock = view?.held !== null && view?.held !== undefined;
   const near = useSharedValue(clock ? 1 : 0);
   useEffect(() => { near.set(reduced ? (clock ? 1 : 0) : withTiming(clock ? 1 : 0, { duration: 400, easing: OUT })); }, [clock, reduced, near]);
@@ -147,12 +147,16 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
   const under = Math.max(0.35, (art.h + 4 - ROLL) / Math.max(1, art.h)), down = art.h;
   const place = useAnimatedStyle(() => { const p = near.get(); return { transform: [{ translateY: (ROLL - 4 - (down * (1 - under)) / 2) * p }, { scale: 1 - (1 - under) * p }] }; });
   const body = view && 'body' in view.art ? view.art.body : null;
+  const lying = !!body && !!shotOf(body).lies, side = !!body && !lying, last = view?.last;
+  const [low, setLow] = useState(0);
+  // Beside him, last time gets as many lines as are left between the words above and what the weight is made of.
+  const [head, setHead] = useState(0), [makeup, setMakeup] = useState(0);
   const made = !!view && (!!view.load.parts.words || !!view.load.machine);
   const groupLine = view?.group && <Press onPress={view.group.onPress} label={view.group.label} hitSlop={8} style={{ flexShrink: 1 }}><T v="footnote" numberOfLines={1} color={SUPER} style={{ fontWeight: '600' }}>{view.group.text}</T></Press>;
   const tip = view?.tip && (
     <Row gap={8} style={{ flexShrink: 1 }}>
       <Press onPress={view.tip.onWhy} haptic={false} hitSlop={8} label={`Why ${view.tip.spoken}`} style={{ flexShrink: 1 }}>
-        <Row gap={5}><Icon name={view.tip.icon} size={11} color={view.tip.use ? colors.cyan : colors.lime} />{!!view.tip.big && <T numberOfLines={1} style={{ ...type.num, fontSize: 13, fontWeight: '700', flexShrink: 0 }}>{view.tip.big}</T>}<T numberOfLines={1} style={{ ...type.num, fontSize: 13, color: colors.dim, flexShrink: 1 }}>{view.tip.text}</T></Row>
+        <Row gap={5}><Icon name={view.tip.icon} size={11} color={view.tip.use ? colors.cyan : colors.lime} />{!!view.tip.big && <T numberOfLines={1} style={{ ...type.num, fontSize: 13, fontWeight: '700', flexShrink: 0 }}>{view.tip.big}</T>}<T numberOfLines={side && !small ? 2 : 1} style={{ ...type.num, fontSize: 13, color: colors.dim, flexShrink: 1 }}>{view.tip.text}</T></Row>
       </Press>
       {view.tip.use && <Press onPress={view.tip.onUse} label="Use the suggested weight" hitSlop={10}><T style={{ fontSize: 13, fontWeight: '700', color: colors.cyan }}>Use</T></Press>}
     </Row>
@@ -165,27 +169,36 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
         <Animated.View style={[StyleSheet.absoluteFill, stand]}>
           <Animated.View style={[StyleSheet.absoluteFill, front]} pointerEvents={turned ? 'none' : 'auto'} accessibilityElementsHidden={turned} importantForAccessibility={turned ? 'no-hide-descendants' : 'auto'}>
             <Shell tint={tint} style={{ flex: 1 }}>
-              <View style={{ paddingHorizontal: 15, paddingTop: 12, gap: 5 }}>
+              {body && size.h > 0 && <BodyArt {...body} hidden={covered || turned} w={size.w} h={size.h} top={lying ? (small ? 74 : 78) + (clock ? (small ? ROLL / 2 : ROLL) : 0) : 50} bottom={low} tint={tint} />}
+              {side && <LinearGradient pointerEvents="none" colors={['#0B1424F0', '#0B1424D8', '#0B142400']} locations={[0, 0.7, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '56%' }} />}
+              <View onLayout={(e) => setHead(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 15, paddingTop: 12, gap: 5 }}>
                 <Row gap={8}>
                   <View style={[styles.chip, { backgroundColor: alpha(tint, 0.14), borderColor: alpha(tint, 0.45) }]}><T numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: tint }}>{view?.chip ?? 'Done'}</T></View>
-                  <T v="headline" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{view?.name ?? finished.name}</T>
+                  {side ? <View style={{ flex: 1 }} /> : <T v="headline" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{view?.name ?? finished.name}</T>}
                   <Press onPress={onMore} label="More options" hitSlop={6} style={styles.round}><Icon name="ellipsis" size={16} /></Press>
                   <Press onPress={() => onTurn(true)} label="See the exercise and its muscles" hitSlop={6} style={styles.round}><Icon name="arrow.triangle.2.circlepath" size={14} /></Press>
                 </Row>
-                {view && (
+                {side && view && (
+                  <View style={{ width: '46%', gap: small ? 3 : 6, paddingTop: small ? 0 : 4 }}>
+                    <T numberOfLines={small ? 2 : 3} style={{ fontSize: small ? 17 : 21, lineHeight: small ? 20 : 25, fontWeight: '700' }}>{view.name}</T>
+                    <View accessible accessibilityLabel={view.spoken}><T style={{ ...type.num, fontSize: 15, fontWeight: '600' }}>{view.ask}</T></View>
+                    {!(small && clock) && tip}{groupLine}
+                    {!!view.facts && <T numberOfLines={small ? 1 : 2} style={{ ...type.num, fontSize: 13, lineHeight: 17, color: colors.dim }}>{view.facts}</T>}
+                  </View>
+                )}
+                {!side && view && (
                   <Row gap={8} style={{ justifyContent: 'space-between' }}>
                     <View accessible accessibilityLabel={view.spoken} style={{ maxWidth: '65%' }}><T numberOfLines={1} style={{ ...type.num, fontSize: 15, fontWeight: '600' }}>{view.ask}</T></View>
                     {tip ?? groupLine}
                   </Row>
                 )}
-                {tip && groupLine}
-                {!!view?.facts && <T numberOfLines={small ? 1 : 2} style={{ ...type.num, fontSize: 13, lineHeight: 17, color: colors.dim }}>{view.facts}</T>}
+                {!side && tip && groupLine}
+                {!side && !!view?.facts && <T numberOfLines={small ? 1 : 2} style={{ ...type.num, fontSize: 13, lineHeight: 17, color: colors.dim }}>{view.facts}</T>}
               </View>
-              <View style={{ flex: 1, minHeight: 60 }} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setArt((s) => (s.w === width && s.h === height ? s : { w: width, h: height })); }}>
+              <View style={{ flex: 1, minHeight: side && !clock ? 0 : 60 }} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setArt((s) => (s.w === width && s.h === height ? s : { w: width, h: height })); }}>
                 {view && art.h > 0 && (
                   <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: art.w, height: art.h }, place]} pointerEvents="none">
-                    {body ? <BodyArt {...body} hidden={covered || turned} w={art.w} h={art.h} tint={tint} count={view.held ?? body.count} />
-                      : 'load' in view.art && <LoadArt load={view.art.load} w={art.w} h={art.h} />}
+                    {'load' in view.art && <LoadArt load={view.art.load} w={art.w} h={art.h} />}
                   </Animated.View>
                 )}
                 {!view && (
@@ -198,17 +211,25 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
                   <View style={{ paddingHorizontal: 15 }}><Rolling text={formatClock(view.held)} color={view.held >= (body?.lo ?? 0) ? colors.lime : colors.text} /></View>
                 ) : null}
               </View>
+              <View onLayout={(e) => setLow(e.nativeEvent.layout.height)}>
+              <View onLayout={(e) => setMakeup(e.nativeEvent.layout.height)}>
               {view && (made || view.pills.length > 0) && (
-                <Row gap={8} style={{ paddingHorizontal: 15, paddingTop: 4, paddingBottom: view.last ? 8 : 13, minHeight: 32, justifyContent: 'space-between' }}>
+                <Row gap={8} style={{ paddingHorizontal: 15, paddingTop: 4, paddingBottom: view.last ? 8 : 13, minHeight: 32, justifyContent: 'space-between', ...(side ? { flexDirection: 'column', alignItems: 'flex-start', width: '52%' } : null) }}>
                   <Makeup parts={view.load.parts} more={view.load.machine} />
-                  {view.pills.slice(0, 2).map((p) => (
-                    <Press key={p.text} onPress={p.onPress} label={p.label} hitSlop={4} style={{ maxWidth: view.pills.length > 1 ? 110 : 210 }}>
-                      <View style={[styles.pill, p.tint ? { borderColor: alpha(p.tint, 0.5) } : null]}>{p.icon && <Icon name={p.icon} size={11} color={p.tint ?? colors.dim} />}<T numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.tint ?? colors.text, flexShrink: 1 }}>{p.text}</T></View>
-                    </Press>
-                  ))}
+                  {view.pills.length > 0 && (
+                    <Row gap={side ? 6 : 8} style={side ? { width: '100%' } : null}>
+                      {view.pills.slice(0, 2).map((p) => (
+                        <Press key={p.text} onPress={p.onPress} label={p.label} hitSlop={4} style={{ flexShrink: 1, maxWidth: view.pills.length > 1 ? 110 : 210 }}>
+                          <View style={[styles.pill, p.tint ? { borderColor: alpha(p.tint, 0.5) } : null]}>{p.icon && <Icon name={p.icon} size={11} color={p.tint ?? colors.dim} />}<T numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.tint ?? colors.text, flexShrink: 1 }}>{p.text}</T></View>
+                        </Press>
+                      ))}
+                    </Row>
+                  )}
                 </Row>
               )}
-              {view?.last && <LastTime {...view.last} small={size.h < 330} onPress={() => onTurn(true)} />}
+              </View>
+              {last && (side ? <LastList {...last} room={head ? size.h - head - makeup - (clock ? ROLL : 0) - 4 : 0} onPress={() => onTurn(true)} /> : <LastTime {...last} small={size.h < 330} onPress={() => onTurn(true)} />)}
+              </View>
             </Shell>
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFill, rear]} pointerEvents={turned ? 'auto' : 'none'} accessibilityElementsHidden={!turned} importantForAccessibility={turned ? 'auto' : 'no-hide-descendants'}>

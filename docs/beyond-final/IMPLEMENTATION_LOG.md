@@ -296,3 +296,19 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
   (`domain/movement.ts`, `BodyArt.tsx`), in the ring that counts reps or seconds. Added weight hangs from a leather dip
   belt on its chain (pull-ups, chin-ups, dips), or stands beside the athlete. The worked muscles are on the card's back.
   One rep plays, then rests; holds and reduced motion are still.
+
+### After 1.0.83
+
+- The athlete was too small to see. Upright, he now stands close on the card's right, cut by its lower edge, with all
+  that is written down its left side: name, what is asked, the suggestion, what the weight is made of and last time's
+  sets, as many as fit (`LastList`). Lying down he is above last time's tiles, as before. The ring under him is gone.
+- He has a new body in the same chrome: every muscle modelled, hands and feet with their fingers and toes, a closed
+  helmet with only a red strap of light.
+- Only the push-up and the dip themselves move. A variant done another way is still, at its start; all that is
+  done on a pull-up bar is still at the top of the pull-up. He is never shown hanging with straight arms: that picture is
+  not in the app. Rows are at their top too.
+- Added weight lies on the back in a push-up or a plank and on the hips or thighs where it is put there, and is held
+  against the chest for squats and lunges.
+- The rest is pulled down with a finger to open the workout under it; it goes on in its button, which opens it again.
+  A small pull springs back (`RestLevel.tsx`).
+- The bar's collar is gone. When a wheel stops on another weight, all the plates come off and go on again.

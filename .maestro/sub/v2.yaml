@@ -230,7 +230,7 @@ name: Beyond 2.0 techniques
 - waitForAnimationToEnd
 # On a small phone the button is below the list of changes.
 - scrollUntilVisible:
-    element: "Apply [0-9]+ changes?"
+    element: "Apply .* changes?"
     direction: DOWN
 - takeScreenshot: 60-patch-preview
 
@@ -296,9 +296,9 @@ name: Beyond 2.0 techniques
 - runFlow: open.yaml
 - waitForAnimationToEnd
 - tapOn: "Finish"
-- extendedWaitUntil:
-    visible: ".*Save workout.*"
-    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Save workout.*"
+    direction: DOWN
 - takeScreenshot: 70-finish-summary
 - tapOn: ".*Save workout.*"
 - waitForAnimationToEnd

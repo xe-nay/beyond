@@ -22,18 +22,29 @@ const kg = (w: number) => PLATE_PICS.kg[w].src;
 test('every plate there is has its pictures, for the bar and for the belt', () => {
   for (const unit of ['kg', 'lb'] as const) for (const p of PLATES[unit]) {
     const pic = PLATE_PICS[unit][p.weight];
-    expect(pic?.src && pic.hang).toBeTruthy();
+    expect(pic?.src && pic.hang && pic.flat && pic.front).toBeTruthy();
     expect(pic.t).toBeGreaterThan(0.1);
   }
   expect(BELL_RINGS).toHaveLength(7);
 });
 
-test('a movement’s belt has a place for every frame', () => {
+test('belts and carried weights have a place in every frame, and every movement a way to carry one', () => {
   for (const m of Object.values(MOVES)) {
-    expect(m.n).toBeGreaterThan(0);
-    if (m.belt) expect(m.belt.at).toHaveLength(m.n);
+    for (const shot of Object.values(m)) {
+      const n = shot.n ?? 1;
+      if (shot.belt) expect(shot.belt.at).toHaveLength(n);
+      if (shot.on) expect(shot.on.at).toHaveLength(n);
+      // An iPhone draws no picture wider than 16384 pixels.
+      expect(n).toBeLessThanOrEqual(13);
+    }
   }
-  expect(Object.entries(MOVES).filter(([, m]) => m.belt).map(([k]) => k).sort()).toEqual(['chinup', 'dip', 'pullup']);
+  // Only what cannot be carried in the movement itself is shown standing with it.
+  const standing = Object.entries(MOVES).filter(([, m]) => !(m.first.belt ?? m.first.on ?? m.loaded?.on)).map(([name]) => name).sort();
+  expect(standing).toEqual(['bandrow', 'cobra', 'handstand', 'jack', 'lateral', 'press', 'pullapart']);
+  expect(MOVES.stand.loaded?.on).toBeTruthy();
+  // He is never seen hanging with straight arms: a pull-up has one picture, its top.
+  expect([Object.keys(MOVES.pullup), Object.keys(MOVES.chinup)]).toEqual([['first'], ['first']]);
+  expect(Object.entries(MOVES).filter(([, m]) => m.reps).map(([k]) => k).sort()).toEqual(['dip', 'pushup']);
 });
 
 test('the pictures stay small enough to download', () => {
@@ -58,9 +69,14 @@ test('dumbbells, kettlebells, fixed barbells and a stack carry their weight', ()
   expect(drawn(stack)).toContain(PIECES.pin.src);
 });
 
-test('added weight hangs from the belt on a pull-up and stands beside a push-up; none without any', () => {
-  const art = (id: string, addedKg: number) => drawn(<BodyArt e={byId[id]} w={375} h={250} tint="#40E0F0" count={8} lo={6} hi={10} per={1} addedKg={addedKg} unit="kg" band={false} />);
-  expect(art('pull-up', 0)).toEqual([MOVES.pullup.src]);
-  expect(art('pull-up', 22.5)).toEqual([MOVES.pullup.src, MOVES.pullup.belt!.src, PLATE_PICS.kg[20].hang, PLATE_PICS.kg[2.5].hang, PIECES.chain.src]);
-  expect(art('push-up', 22.5)).toEqual([MOVES.pushup.src, kg(20), kg(2.5)]);
+test('added weight hangs from the belt on a pull-up, lies on the back in a push-up and is held for a squat; none without any', () => {
+  const art = (id: string, addedKg: number) => drawn(<BodyArt e={byId[id]} w={375} h={420} top={50} bottom={100} tint="#40E0F0" per={1} addedKg={addedKg} unit="kg" band={false} />);
+  const { pullup, pushup, squat } = MOVES, on = PLATE_PICS.kg;
+  expect(art('pull-up', 0)).toEqual([pullup.first.src]);
+  expect(art('archer-pull-ups', 0)).toEqual([pullup.first.src]);
+  expect(art('dead-hang', 0)).toEqual([pullup.first.src]);
+  expect(art('pull-up', 22.5)).toEqual([pullup.first.src, pullup.first.belt!.src, on[20].hang, on[2.5].hang, PIECES.chain.src]);
+  expect(art('push-up', 22.5)).toEqual([pushup.reps!.src, on[20].flat, on[2.5].flat]);
+  expect(art('bodyweight-squat', 0)).toEqual([squat.first.src]);
+  expect(art('bodyweight-squat', 10)).toEqual([squat.loaded!.src, on[10].front, squat.loaded!.on!.over]);
 });

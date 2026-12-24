@@ -653,7 +653,7 @@ function WorkoutScreen() {
     if (restLeftNow > 0) pills.push({ text: `Rest ${formatClock(restLeftNow)}`, icon: 'timer', tint: colors.cyan, label: 'Back to the rest', onPress: () => { setEdit(null); setFolded(false); } });
     if (draft.technique && !editing) pills.push({ text: 'Skip step', icon: 'forward.end', onPress: skipStep }, { text: 'End chain', icon: 'xmark', onPress: () => endChain(draft, true) });
     if (profile?.unavailable) pills.push({ text: 'Machine unavailable', tint: colors.amber, icon: 'exclamationmark.triangle.fill', label: `${profile.name} is unavailable: swap the exercise or pick another machine`, onPress: () => goMachine() });
-    if (p.unilateral?.sideRestSeconds) pills.push({ text: `Rest between sides · ${p.unilateral.sideRestSeconds}s`, icon: 'timer', tint: colors.cyan, onPress: () => s.startRest(p.unilateral!.sideRestSeconds, p.exerciseId, session.id) });
+    if (p.unilateral?.sideRestSeconds) pills.push({ text: `Between sides · ${p.unilateral.sideRestSeconds}s`, label: `Rest between sides, ${p.unilateral.sideRestSeconds} seconds`, icon: 'timer', tint: colors.cyan, onPress: () => s.startRest(p.unilateral!.sideRestSeconds, p.exerciseId, session.id) });
     if (attach) pills.push({ text: attachment(attach)?.name ?? attach, label: `Handle: ${attachment(attach)?.full ?? attach}. Change it`, onPress: () => setSheet('handle') });
     if (mySetup || setup.length) pills.push({ text: mySetup || setup[0], icon: 'slider.horizontal.3', label: `Setup: ${[mySetup, ...setup].filter(Boolean).join(', ')}`, onPress: () => setSheet('setup') });
     else if (kind === 'stack' && !profile) pills.push({ text: 'Set the machine', icon: 'gearshape', label: 'Machine or equipment profile: set its weights', onPress: () => goMachine() });
@@ -665,7 +665,7 @@ function WorkoutScreen() {
       group: group ?? undefined, facts: lines.join('\n'),
       load: { machine: machineText, parts: loadParts({ kind, kg: kgOn, unit, count: shown.implements, bar, band: ex.equipment === 'band', share: share?.share, weighed }) },
       art: kind === 'bodyweight'
-        ? { body: { e: ex, count: holding ? heldNow : shown.reps, lo: range[0], hi: range[1], per: holding ? 5 : 1, addedKg: kgOn, unit, band: ex.equipment === 'band' } }
+        ? { body: { e: ex, lo: range[0], per: holding ? 5 : 1, addedKg: kgOn, unit, band: ex.equipment === 'band' } }
         : { load: { kind, kg: kgOn, unit, count: paired ? shown.implements : 1, bar, stack: kind === 'stack' ? choices : undefined } },
       tip, pills, last: lastView, held: shown.holdFrom ? heldNow : null,
     };

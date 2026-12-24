@@ -15,6 +15,10 @@ export interface LastPart { text: string; /** Now against then, with its unit: "
 const FIT = 4, ROOM = 313;
 /** One size for every tile, so the longest of them ("2×17.5 × 10") still fits beside the others. */
 const sizeFor = (sets: LastSet[]) => Math.min(14, ((ROOM - 6 * (sets.length - 1)) / sets.length - 8) / (0.54 * Math.max(...sets.map((x) => x.text.length))));
+/** What it shows, for VoiceOver. */
+const say = ({ title, note, parts, rirText }: { title: string; note?: string; parts: LastPart[]; rirText: string }) =>
+  `${title}: ${note ?? `${parts.map((c) => `${c.text}${c.diff !== '=' ? ` (now ${c.diff})` : ''}`).join(' by ')}, reps in reserve ${rirText}`}`;
+
 export function LastTime({ title, sets, parts, rir, rirText, beats, note, small, onPress }: {
   /** "Last time · Set 2 · 16 Dec" */
   title: string; sets: LastSet[]; parts: LastPart[]; rir: number | null; rirText: string; beats: boolean;
@@ -22,7 +26,6 @@ export function LastTime({ title, sets, parts, rir, rirText, beats, note, small,
   note?: string; small?: boolean; onPress: () => void;
 }) {
   const moved = parts.filter((c) => c.diff !== '=');
-  const spoken = note ?? `${parts.map((c) => `${c.text}${c.diff !== '=' ? ` (now ${c.diff})` : ''}`).join(' by ')}, reps in reserve ${rirText}`;
   const at = sets.findIndex((x) => x.now), from = Math.max(0, Math.min(at - 1, sets.length - FIT)), seen = sets.slice(from, from + FIT);
   const then = <T numberOfLines={1} style={[styles.then, { flexShrink: 1 }]}>{parts.map((c) => c.text).join(' × ')}</T>;
   const now = note ? null : (
@@ -32,7 +35,7 @@ export function LastTime({ title, sets, parts, rir, rirText, beats, note, small,
     </Row>
   );
   return (
-    <Press onPress={onPress} haptic={false} label={`${title}: ${spoken}`}>
+    <Press onPress={onPress} haptic={false} label={say({ title, note, parts, rirText })}>
       {note || small ? (
         <Row gap={8} style={[styles.strip, { height: 34, alignItems: 'center' }]}>
           <T numberOfLines={1} style={[styles.title, { flex: 1 }]}>{note ? `${title} · ${note}` : title}</T>
@@ -52,6 +55,24 @@ export function LastTime({ title, sets, parts, rir, rirText, beats, note, small,
           </Row>
         </View>
       )}
+    </Press>
+  );
+}
+
+/** The same down the left side, a line for each set. */
+export function LastList({ title, sets, parts, rirText, beats, note, room, onPress }: Omit<Parameters<typeof LastTime>[0], 'small'> & { /** Points high it may be. */ room: number }) {
+  const moved = parts.filter((c) => c.diff !== '='), at = sets.findIndex((x) => x.now), fit = Math.max(1, Math.min(FIT, Math.floor((room - 32) / 31))), tight = room < 63 && !note;
+  const from = Math.max(0, Math.min(fit > 1 ? at - 1 : at, sets.length - fit)), seen = note ? [] : sets.slice(from, from + fit);
+  // No room for one line: it is on the back of the card.
+  if (room < 43) return null;
+  return (
+    <Press onPress={onPress} haptic={false} label={say({ title, note, parts, rirText })} style={{ width: '52%', paddingHorizontal: 15, paddingBottom: 13, paddingTop: 4, gap: 5 }}>
+      {!tight && <Row gap={6}><T numberOfLines={2} style={[styles.title, { flexShrink: 1 }]}>{note ? `Last time · ${note}` : 'Last time'}</T>{!note && moved.map((c) => <T key={c.diff} style={[styles.diff, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>)}{beats && <T style={[styles.diff, { color: colors.lime }]}>▲</T>}</Row>}
+      {seen.map((x) => (
+        <Row key={x.id} gap={8} style={[{ height: 26, borderRadius: 9, paddingHorizontal: 9, justifyContent: 'space-between', backgroundColor: alpha('#FFFFFF', 0.045) }, x.now && styles.lit]}>
+          <T style={[styles.did, x.now && { color: colors.text, fontWeight: '700' }]}>{x.text}</T>{tight ? <T style={styles.title}>Last</T> : <Effort rir={x.rir} color={x.now ? colors.steel : alpha(colors.steel, 0.45)} />}
+        </Row>
+      ))}
     </Press>
   );
 }

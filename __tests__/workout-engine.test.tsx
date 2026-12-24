@@ -237,7 +237,7 @@ test('timed hold and one side at a time', () => {
   tick();
   open(/Bulgarian Split Squat/);
   expect(screen.getAllByText(/^Start with your left side/).length).toBeGreaterThan(0);
-  tap(/Rest between sides · 30s/);
+  tap(/^Between sides · 30s$/);
   expect(Math.round(restLeft())).toBe(30);
 });
 

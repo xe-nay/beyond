@@ -5,14 +5,22 @@ import { regionRoles } from './taxonomy.ts';
 import type { Exercise, Region } from './types.ts';
 
 export type Movement =
-  | 'pullup' | 'chinup' | 'kneeraise' | 'legraise' | 'lever' | 'dip' | 'benchdip' | 'row'
+  /** Still, at the top: he is never shown hanging with straight arms, whatever is done on the bar. */
+  | 'pullup' | 'chinup'
+  | 'lever' | 'dip' | 'benchdip'
+  /** At the top as well. */
+  | 'row'
   | 'pushup' | 'plank' | 'sideplank' | 'climber' | 'pike' | 'handstand'
   | 'crunch' | 'situp' | 'lyingleg' | 'vsit' | 'bridge' | 'superman' | 'birddog' | 'catcow' | 'child' | 'cobra' | 'sidelying' | 'sit'
   | 'squat' | 'jump' | 'lunge' | 'sidelunge' | 'stand' | 'hinge' | 'run' | 'jack'
   | 'press' | 'pullapart' | 'lateral' | 'bandrow';
 
 /** Where in the movement (0 its start, 1 its end) a hold is held. */
-interface Shown { move: Movement; hold: number }
+interface Shown {
+  move: Movement; hold: number;
+  /** Its reps are drawn moving: only the exercises the movement was made for, never a variant done another way. */
+  moves: boolean;
+}
 
 // In order: the first that fits. `hold` is left out where a hold is the start of the movement.
 const RULES: [RegExp, Movement, number?][] = [
@@ -21,14 +29,9 @@ const RULES: [RegExp, Movement, number?][] = [
   [/dragon flag/, 'lyingleg', 1],
   [/mountain pose|leg swing|front leg raises/, 'stand'],
   [/hip flexion with/, 'run'],
-  [/flexed arm hang/, 'chinup', 1],
-  [/dead hang|scapular pull/, 'pullup'],
-  [/hanging l-sit|ring l-sit/, 'legraise', 1],
-  [/hanging tuck/, 'kneeraise', 1],
-  [/(hanging|chair) knee raise/, 'kneeraise'],
-  [/hanging|chair leg raise|toes to bar/, 'legraise'],
-  [/chin-up|close-grip pull|gorilla chin|commando/, 'chinup', 1],
-  [/pull ?-?ups?\b|pullups?\b|muscle ?-?ups?/, 'pullup', 1],
+  [/captain|chair (knee|leg) raise|ring l-sit/, 'dip'],
+  [/chin-up|close-grip pull|gorilla chin|commando|flexed arm hang/, 'chinup'],
+  [/pull ?-?ups?\b|pullups?\b|muscle ?-?ups?|dead hang|scapular pull|hanging|toes to bar/, 'pullup'],
   [/bench dips|dip hold on bench|crab dips|reverse plank dips/, 'benchdip'],
   [/\bdips?\b|ring support/, 'dip'],
   [/face pull|inverted row|ring row|trx row|trx (bicep|y-fly)/, 'row'],
@@ -72,6 +75,8 @@ const RULES: [RegExp, Movement, number?][] = [
   [/good morning|deadlift|rdl|pull-through|forward fold|warrior iii|half moon|triangle|glute ham|half lift|leg curl/, 'hinge', 1],
   [/side bend|torso twist/, 'lateral', 1],
 ];
+/** The push-up and the dip themselves, with or without added weight. */
+const DRAWN = /^(weighted )?(push[- ]?ups?|(chest )?dips)$/;
 /** By the first muscle group worked, for a name that says nothing. */
 const BY_REGION: Partial<Record<Region, Movement>> = {
   chest: 'pushup', triceps: 'pushup', 'upper-back': 'bandrow', biceps: 'bandrow', deltoids: 'press', abs: 'crunch', obliques: 'crunch',
@@ -80,7 +85,7 @@ const BY_REGION: Partial<Record<Region, Movement>> = {
 
 export function movementOf(e: Exercise): Shown {
   const name = e.name.toLowerCase(), rule = RULES.find(([says]) => says.test(name));
-  if (rule) return { move: rule[1], hold: rule[2] ?? 0 };
+  if (rule) return { move: rule[1], hold: rule[2] ?? 0, moves: DRAWN.test(name) };
   const main = [...regionRoles(e)].find(([, role]) => role === 'primary')?.[0];
-  return { move: (main && BY_REGION[main]) ?? 'stand', hold: 0 };
+  return { move: (main && BY_REGION[main]) ?? 'stand', hold: 0, moves: false };
 }

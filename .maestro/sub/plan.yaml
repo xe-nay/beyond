@@ -24,7 +24,10 @@ name: Your plan, end to end
 # iOS may ask before a link opens the app.
 - runFlow: open.yaml
 - waitForAnimationToEnd
-- assertVisible: "Test Upper"
+# The app may still be opening.
+- extendedWaitUntil:
+    visible: "Test Upper"
+    timeout: 60000
 - takeScreenshot: 30-import-preview
 - tapOn: "Replace this period"
 - scrollUntilVisible:

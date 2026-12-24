@@ -13,7 +13,7 @@ const of = (name: string) => { const e = body.find((x) => x.name === name); asse
 
 test('the athlete makes the exercise’s own movement', () => {
   for (const [name, move] of Object.entries({
-    'Pull-Up': 'pullup', 'Weighted Pull-Up': 'pullup', 'Chin-Ups': 'chinup', 'Weighted Dips': 'dip', 'Bench Dips': 'benchdip', 'Hanging Leg Raise': 'legraise', 'Hanging Knee Raise': 'kneeraise',
+    'Pull-Up': 'pullup', 'Weighted Pull-Up': 'pullup', 'Chin-Ups': 'chinup', 'Weighted Dips': 'dip', 'Bench Dips': 'benchdip', 'Captain\'s Chair Leg Raise': 'dip',
     'Push-Up': 'pushup', 'Pike Push Ups': 'pike', 'Handstand Push Ups': 'handstand', Plank: 'plank', 'Side Plank': 'sideplank', 'Mountain Climbers': 'climber', 'Ring Row': 'row',
     Crunches: 'crunch', 'Sit-Ups': 'situp', 'Lying Leg Raise': 'lyingleg', 'V Ups': 'vsit', 'Glute Bridge': 'bridge', Superman: 'superman', 'Bird-Dog': 'birddog', Clamshells: 'sidelying',
     'Bodyweight Squat': 'squat', 'Jump Squat': 'jump', 'Walking Lunge': 'lunge', 'Side Lunge': 'sidelunge', 'Bodyweight Calf Raise': 'stand', 'Banded Good Morning': 'hinge', 'Jumping Jacks': 'jack',
@@ -22,11 +22,20 @@ test('the athlete makes the exercise’s own movement', () => {
 });
 
 test('a hold is held where it is hard', () => {
-  assert.equal(of('Dead Hang').hold, 0);
-  assert.deepEqual(of('Flexed Arm Hang'), { move: 'chinup', hold: 1 });
-  assert.deepEqual(of('Hanging L-Sit'), { move: 'legraise', hold: 1 });
   assert.equal(of('Wall Sit').hold, 1);
   assert.equal(of('Plank').hold, 0);
+});
+
+test('only the push-up and the dip move; a variant stays in its first position', () => {
+  assert.deepEqual(body.filter((e) => movementOf(e).moves).map((e) => e.name).sort(), ['Chest Dips', 'Push-Up', 'Pushups', 'Weighted Dips']);
+  for (const name of ['Bench Dips', 'Pike Push Ups', 'Handstand Push Ups']) assert.equal(of(name).moves, false, name);
+});
+
+test('all that is done on a pull-up bar shows the pull-up, whose only picture is its top', () => {
+  const bar = body.filter((e) => /pull-?\s?ups?\b|pullup|chin-up|muscle.?up|hang|scapular pull|toes to bar/i.test(e.name) && !/lever/i.test(e.name));
+  assert.ok(bar.length > 25);
+  assert.deepEqual(bar.filter((e) => !['pullup', 'chinup'].includes(movementOf(e).move)).map((e) => e.name), []);
+  for (const e of bar) assert.equal(movementOf(e).moves, false, e.name);
 });
 
 test('every body and band exercise has one, and one made by hand too', () => {
