@@ -8,7 +8,6 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming, Easing } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { formatClock } from '../../domain/intervals';
 import type { LoadParts } from '../../domain/deck';
 import type { Exercise, Unit } from '../../domain/types';
 import { innerSwipe, releaseInner } from '../../swipeGuard';
@@ -18,6 +17,8 @@ import { Icon, type IconName } from '../Icon';
 import { Press, Row, T } from '../ui';
 import { SUPER } from '../WorkoutCard';
 import { BodyArt, shotOf } from './BodyArt';
+import type { HoldClock } from './holdClock';
+import { ROLL, RollingTime } from './HoldTime';
 import { LastList, LastTime } from './LastTime';
 import { LoadArt, type Load } from './LoadArt';
 import { Makeup } from './Makeup';
@@ -35,37 +36,16 @@ export interface CardView {
   /** What is particular to this set, under what it asks for: which side first, the tempo, the steps after it. */
   facts: string;
   /** What the weight is made of, and the machine it is on. */
-  load: { parts: LoadParts; machine: string };
-  art: { load: Load } | { body: { e: Exercise; /** The least asked for, in reps or seconds. */ lo: number; per: 1 | 5; addedKg: number; unit: Unit } };
+  load: { parts: LoadParts; machine: string; /** Weight added where he does not carry it, in large: "+10 kg". */ added?: string };
+  art: { load: Load } | { body: { e: Exercise; per: 1 | 5; addedKg: number; unit: Unit } };
   /** The weight suggested, beside what the set asks for: "42.5 kg", "× 12 · RIR 1"; `spoken` in full. */
   tip?: { icon: IconName; big: string; text: string; spoken: string; use: boolean; onUse: () => void; onWhy: () => void };
   pills: { text: string; label?: string; icon?: IconName; tint?: string; onPress: () => void }[];
   /** Left out where there is nothing to compare with. */
   last?: Omit<Parameters<typeof LastTime>[0], 'onPress' | 'small'>;
-  /** Seconds held so far, while the hold timer runs. */
-  held: number | null;
+  /** The timer of a timed set while it runs, and its whole seconds. */
+  held?: { clock: HoldClock; now: number };
 }
-
-/** Rolling digits: each turns to its next value as on a counter. */
-function Rolling({ text, color }: { text: string; color: string }) {
-  const reduced = useReducedMotion();
-  return (
-    <View style={{ flexDirection: 'row' }} accessible accessibilityRole="timer" accessibilityLabel={text}>
-      {[...text].map((c, i) => (c === ':' ? <T key={`c${i}`} style={[styles.digit, { color, width: 16 }]}>:</T> : <Digit key={text.length - i} n={+c} color={color} still={reduced} />))}
-    </View>
-  );
-}
-function Digit({ n, color, still }: { n: number; color: string; still: boolean }) {
-  const y = useSharedValue(-n * ROLL);
-  useEffect(() => { y.set(still ? -n * ROLL : withTiming(-n * ROLL, { duration: 340, easing: OUT })); }, [n, still, y]);
-  const s = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
-  return (
-    <View style={{ height: ROLL, width: 36, overflow: 'hidden' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={s}>{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => <T key={d} style={[styles.digit, { color }]}>{d}</T>)}</Animated.View>
-    </View>
-  );
-}
-const ROLL = 60;
 
 function Shell({ tint, children, style }: { tint: string; children?: ReactNode; style?: object }) {
   return <LinearGradient colors={['#13243F', '#0B1220', '#070B14']} locations={[0, 0.52, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.75, y: 1 }} style={[styles.shell, { borderColor: alpha(tint, 0.4) }, style]}>{children}</LinearGradient>;
@@ -149,7 +129,7 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
   const spun = useAnimatedStyle(() => ({ transform: [{ rotate: `${-220 * turn.get()}deg` }] }));
   const rear = useAnimatedStyle(() => ({ transform: [{ perspective: 1600 }, { rotateY: `${interpolate(turn.get(), [0, 1], [-180, 0])}deg` }], opacity: turn.get() >= 0.5 ? 1 : 0 }));
 
-  const clock = view?.held !== null && view?.held !== undefined;
+  const clock = !!view?.held;
   const body = view && 'body' in view.art ? view.art.body : null;
   // Everything stands on the right of the card with the writing down the left; only who lies down has the whole width.
   const lying = !!body && !!shotOf(body).lies, side = !!view && !lying, last = view?.last;
@@ -190,6 +170,7 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
                     <View accessible accessibilityLabel={view.spoken}><T style={{ ...type.num, fontSize: 15, fontWeight: '600' }}>{view.ask}</T></View>
                     {!(small && clock) && tip}{groupLine}
                     {!!view.facts && <T numberOfLines={small ? 1 : 2} style={{ ...type.num, fontSize: 13, lineHeight: 17, color: colors.dim }}>{view.facts}</T>}
+                    {!!view.load.added && !(small && clock) && <T numberOfLines={1} style={{ ...type.num, fontSize: small ? 26 : 36, lineHeight: small ? 30 : 42, fontWeight: '800', letterSpacing: -1 }}>{view.load.added}</T>}
                   </View>
                 )}
                 {!side && view && (
@@ -208,9 +189,7 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
                     <T v="label" color={colors.dim} style={{ textAlign: 'center' }}>{finished.text}</T>
                   </View>
                 )}
-                {view?.held !== null && view?.held !== undefined ? (
-                  <View style={{ paddingHorizontal: 15 }}><Rolling text={formatClock(view.held)} color={view.held >= (body?.lo ?? 0) ? colors.lime : colors.text} /></View>
-                ) : null}
+                {view?.held && <View style={{ paddingHorizontal: 15 }}><RollingTime {...view.held} /></View>}
               </View>
               <View onLayout={(e) => setLow(e.nativeEvent.layout.height)}>
               <View onLayout={(e) => setMakeup(e.nativeEvent.layout.height)}>
@@ -253,6 +232,5 @@ const styles = StyleSheet.create({
   chip: { height: 26, paddingHorizontal: 10, borderRadius: 13, borderWidth: 1, justifyContent: 'center', maxWidth: 170 },
   round: { width: 32, height: 32, borderRadius: 16, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
   arrows: { position: 'absolute', right: 4, top: '46%', flexDirection: 'row' },
-  digit: { ...type.num, fontSize: 58, lineHeight: ROLL, height: ROLL, fontWeight: '700', letterSpacing: -1.5, textAlign: 'center' },
   pill: { height: 28, paddingHorizontal: 10, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#1A2536', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
 });

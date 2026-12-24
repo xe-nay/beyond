@@ -41,7 +41,9 @@ interface Entry { kg: number; warmup: boolean; technique?: StepKind; step?: numb
 
 const span = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
 /** The reps in reserve a set asks for; none on a timed exercise, unless its plan writes them for each set. */
-export const effortOf = (p: Prescription, t: SetTarget) => (t.hold && !p.setPlan ? null : t.rir);
+export const effortOf = (p: Prescription, t: SetTarget) => (t.hold && !holdRated(p) ? null : t.rir);
+/** Whether a set done for time is rated: only where the plan writes each set out, with its RIR. */
+export const holdRated = (p: Prescription) => !!p.setPlan;
 /** What a set asks for: "8–12" reps, or "30–45 s" for a hold. */
 export const askOf = (t: SetTarget) => (t.hold ? secondsSpan(t.hold.minSeconds, t.hold.maxSeconds) : span(t.minReps, t.maxReps));
 
@@ -187,6 +189,7 @@ export function loadParts(o: {
   kind: 'barbell' | 'dumbbell' | 'kettlebell' | 'stack' | 'bodyweight' | /** On a machine, no bar. */ 'plates'; kg: number; unit: Unit; count: 1 | 2; bar?: BarSetup; band?: boolean;
   /** Body weight exercises: the share of body weight moved, and the body weight in kg. */
   share?: number | null; weighed?: number | null;
+  /** Added weight written out, not as the plates he carries. */ written?: boolean;
 }): LoadParts {
   const { kg, unit } = o;
   const n = (v: number) => formatWeight(v, unit), w = (v: number) => `${n(v)} ${unit}`;
@@ -202,7 +205,7 @@ export function loadParts(o: {
   if (o.kind === 'dumbbell' || o.kind === 'kettlebell') return o.count === 2 ? { words: `Two, ${w(kg * 2)} in all`, lead: `${n(kg)} + ${n(kg)}`, plates: [], total: w(kg * 2) } : only(`One ${o.kind}`);
   if (o.kind === 'stack') return { words: '', plates: [] };
   const added = kg > 0 ? ` + ${w(kg)}` : kg < 0 ? ` − ${w(-kg)} of help` : '', carried = addedPlates(kg, unit);
-  const on = { plates: carried.plates, ...(kg < 0 ? { after: `− ${n(-kg)}` } : carried.rest > 0 ? { after: `+ ${carried.rest}` } : {}) };
+  const on = o.written && kg > 0 ? { plates: [], after: `+ ${w(kg)}` } : { plates: carried.plates, ...(kg < 0 ? { after: `− ${n(-kg)}` } : carried.rest > 0 ? { after: `+ ${carried.rest}` } : {}) };
   if (o.band) return { words: `Band${added}`, lead: 'Band', ...on };
   if (!o.share) return { words: `Body weight${added}`, lead: 'Body weight', ...on };
   const percent = `${Math.round(o.share * 100)}%`;

@@ -32,8 +32,9 @@ const OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
 interface NextSet { chip: string; text: string; tint: string }
 
-/** `folded`: the workout is open over it. `children` stands above the buttons (a coach's tip). */
-export function RestLevel({ name, next, folded, onFold, children }: { name: string; next: NextSet | null; folded: boolean; onFold: () => void; children?: ReactNode }) {
+/** `folded`: the workout is open over it. `children` stands above the buttons (a coach's tip); `room` is kept free under the time for what stands
+ * over the rest, and while that is there (`behind`) VoiceOver is with it, not here. */
+export function RestLevel({ name, next, folded, onFold, room = 0, behind = false, children }: { name: string; next: NextSet | null; folded: boolean; onFold: () => void; room?: number; behind?: boolean; children?: ReactNode }) {
   const rest = useRestClock();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
@@ -80,7 +81,7 @@ export function RestLevel({ name, next, folded, onFold, children }: { name: stri
           <Press onPress={onFold} label="Back to the workout, the rest goes on" hitSlop={8} style={[styles.round, { position: 'absolute', left: 0, top: 2, backgroundColor: on }]}><Icon name="chevron.down" size={18} color={ink} /></Press>
         </View>
         <View style={styles.falls} pointerEvents="none">{fall.map((s, k) => <Animated.View key={k} style={[{ marginTop: k ? -7 : 0 }, s]}><Icon name="chevron.down" size={22} color={ink} /></Animated.View>)}</View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingBottom: children ? TIP : 0 }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingBottom: Math.max(room, children ? TIP : 0) }}>
           <Press onPress={() => (rest.paused ? resumeRest() : pauseRest())} label={rest.paused ? `${time} left, paused. Resume the rest` : `${time} left. Pause the rest`} style={{ alignItems: 'center' }}>
             <Text allowFontScaling={false} numberOfLines={1} style={{ ...type.num, fontSize: size, lineHeight: size * 1.08, fontWeight: '700', letterSpacing: size * -0.03, color: ink, opacity: rest.paused ? 0.45 : 1 }}>{time}</Text>
             <View style={{ height: 20, justifyContent: 'center', opacity: 0.55 }}><Icon name={rest.paused ? 'play.fill' : 'pause.fill'} size={15} color={ink} /></View>
@@ -103,7 +104,7 @@ export function RestLevel({ name, next, folded, onFold, children }: { name: stri
     );
   };
   return (
-    <Animated.View entering={reduced ? undefined : FadeIn.duration(180)} exiting={reduced ? undefined : FadeOut.duration(180)} style={[StyleSheet.absoluteFill, { zIndex: 60 }]} accessibilityViewIsModal onAccessibilityEscape={onFold}>
+    <Animated.View entering={reduced ? undefined : FadeIn.duration(180)} exiting={reduced ? undefined : FadeOut.duration(180)} style={[StyleSheet.absoluteFill, { zIndex: 60 }]} accessibilityViewIsModal={!behind} accessibilityElementsHidden={behind} importantForAccessibility={behind ? 'no-hide-descendants' : 'auto'} onAccessibilityEscape={onFold}>
       <GestureDetector gesture={drag}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.black, overflow: 'hidden' }, pulled]}>
       {face(colors.text, alpha('#FFFFFF', 0.1))}

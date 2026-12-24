@@ -404,17 +404,18 @@ let waiting: ReturnType<typeof setTimeout> | null = null;
  * A countdown whose closing tone falls exactly at `at`. Loading the file and lowering the music take a moment on
  * the phone (done at the first beep, they made every beep late), so both are done as soon as this is called and
  * only `play` is left for the first beep. Begun late all the same (held up by a line, or little time left), it
- * starts inside the file, so each beep still falls on its second.
+ * starts inside the file, so each beep still falls on its second. Says whether there will be one.
  */
 export function countdownTo(at: number, seconds: number, ending: 'end' | 'phase') {
   const { sound, volume } = useStore.getState().timer;
-  if (!sound || volume <= 0) return;
+  if (!sound || volume <= 0) return false;
   if (waiting) clearTimeout(waiting);
   const { n, key, source } = countdownFile(seconds, ending);
   const from = at - n * 1000;
   try { const p = player(key, source); if (current !== p) p.seekTo(0).catch(() => {}); } catch {}
   waiting = setTimeout(() => { waiting = null; start(key, source, { from, most: n }); release(); }, Math.max(0, from - Date.now()));
   if (keeper) duck(true);
+  return true;
 }
 
 /** Clips of a pack the user kept in rotation (all of them when every clip was removed). */

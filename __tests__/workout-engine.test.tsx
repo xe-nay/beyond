@@ -42,7 +42,7 @@ const open = (name: RegExp) => { tap(name); };
 const press = (label: RegExp | string) => { fireEvent.press(screen.getAllByLabelText(label)[0]); aside(); };
 const turn = (wheel: RegExp, action: 'increment' | 'decrement') => fireEvent(screen.getAllByLabelText(wheel)[0], 'accessibilityAction', { nativeEvent: { actionName: action } });
 /** The value a wheel stands on. */
-const wheelAt = (wheel: RegExp) => screen.getAllByLabelText(wheel)[0].props.accessibilityValue.text;
+const wheelAt = (wheel: RegExp | string) => screen.getAllByLabelText(wheel)[0].props.accessibilityValue.text;
 
 function start(entryId: string) {
   const file = syntheticPlan(day);
@@ -229,13 +229,21 @@ test('timed hold and one side at a time', () => {
   start('lower');
   open(/^Plank$/);
   enter('plank', { kg: 0, warmup: false });
-  // The button is its timer: started, stopped, then the set is logged.
+  // One button, its timer: stopped, the set is logged, its rest runs, and its seconds are shown to be saved with its effort.
   press('Start');
   tick(41_000);
   press('Stop');
-  expect(draft('plank')!.seconds).toBe(41);
-  tap(/Complete set 1/);
+  // A second tap on Stop does not save it unseen.
+  press('Save 41 s');
+  expect(screen.queryAllByText('Save 41 s').length).toBeGreaterThan(0);
+  expect(restLeft()).toBeGreaterThan(0);
+  turn(/^Reps in reserve$/, 'increment');
+  turn(/^Reps in reserve$/, 'increment');
+  tick(500);
+  press('Save 41 s');
+  expect(screen.queryByText('Save 41 s')).toBeNull();
   const h = setsOf('plank')[0];
+  expect(h.rir).toBe(1);
   expect([h.seconds, h.reps, h.target?.holdSeconds]).toEqual([41, 0, [30, 45]]);
   tick();
   open(/Bulgarian Split Squat/);
@@ -252,8 +260,32 @@ test('a set timer forgotten on stops at the longest hold', () => {
   press('Start');
   tick(25 * 60_000);
   press('Stop');
-  tap(/Complete set 1/);
   expect(session().sets[0].seconds).toBe(600);
+});
+
+test('the beeps of a timed set are made ready before its target, once, and stop with it', () => {
+  const sound = require('../src/sound'), asked = jest.spyOn(sound, 'countdownTo'), cut = jest.spyOn(sound, 'stopCue');
+  S().startSession({ empty: true });
+  act(() => { S().addPlanExercise(session().id, 'plank'); });
+  const Workout = require('../app/workout').default;
+  render(<Workout />);
+  press('Start');
+  const from = Date.now();
+  // A double tap starts it and does not stop it.
+  tick(100);
+  press('Stop');
+  expect(session().sets).toHaveLength(0);
+  tick(23_800);
+  expect(asked).not.toHaveBeenCalled();
+  // Five beeps, and a second before them to load the sound and lower the music.
+  tick(200);
+  expect(asked.mock.calls).toEqual([[from + 30_000, 5, 'end']]);
+  cut.mockClear();
+  tick(2000);
+  press('Stop');
+  expect(cut).toHaveBeenCalled();
+  tick(60_000);
+  expect(asked).toHaveBeenCalledTimes(1);
 });
 
 test('an exercise that is done for time counts time without a plan saying so', () => {
@@ -266,20 +298,46 @@ test('an exercise that is done for time counts time without a plan saying so', (
   expect(screen.queryAllByLabelText('Reps')).toEqual([]);
   // Effort is the time itself: no reps in reserve on the card or the wheels.
   expect(screen.queryAllByLabelText('Reps in reserve')).toEqual([]);
+  // The wheel is the target: turned, the button is still Start, and nothing is logged.
+  expect(wheelAt('Seconds to go for')).toBe('30');
+  for (let i = 0; i < 15; i++) turn(/^Seconds to go for$/, 'increment');
+  expect(wheelAt('Seconds to go for')).toBe('45');
+  expect(screen.queryAllByText(/Complete set/)).toEqual([]);
+  expect(session().sets).toEqual([]);
   press('Start');
+  expect(screen.queryAllByLabelText('Type the numbers')).toEqual([]);
   tick(20_000);
+  // The target stays while it runs.
+  expect(wheelAt('Seconds to go for')).toBe('45');
   press('Stop');
-  // Not good enough: timed again.
-  press('Time it again');
+  expect(screen.getAllByText('of 45 s').length).toBeGreaterThan(0);
+  // Not good enough: thrown away, its rest with it, and done again to the same target.
+  tick(500);
+  press(/time it again$/);
+  expect(session().sets).toEqual([]);
+  expect(restLeft()).toBe(0);
+  expect(wheelAt('Seconds to go for')).toBe('45');
+  press('Start');
   tick(52_000);
   press('Stop');
-  tap(/Complete set 1/);
-  expect(session().sets.map((x) => [x.seconds, x.reps, x.rir])).toEqual([[52, 0, null]]);
+  // The rest runs already; getting up to the phone took two seconds.
+  expect(restLeft()).toBeGreaterThan(0);
+  expect(screen.getAllByText('+7 s').length).toBeGreaterThan(0);
+  tick(500);
+  turn(/^Seconds done$/, 'decrement');
+  turn(/^Seconds done$/, 'decrement');
+  press('Save 50 s');
+  expect(session().sets.map((x) => [x.seconds, x.reps, x.rir])).toEqual([[50, 0, null]]);
   tick();
-  // Typed instead: the tick beside the timer logs it.
-  act(() => { S().patchSession(session().id, { drafts: { plank: { ...session().drafts!.plank, seconds: 40 } } }); });
-  press('Complete set 2');
-  expect(session().sets[1].seconds).toBe(40);
+  // The rest is beside the button, as for every exercise; the next set starts from the same target.
+  expect(screen.getAllByLabelText(/^Rest, .* left\. Open it$/)).toHaveLength(1);
+  expect(wheelAt('Seconds to go for')).toBe('45');
+  // Without the timer: logged as it is set.
+  press('More options');
+  press(/^Log it without the timer/);
+  tick(500);
+  press('Save 45 s');
+  expect(session().sets[1].seconds).toBe(45);
   // Chosen in reps, it is counted.
   act(() => { S().patchPlan(session().id, 0, { hold: null }); });
   expect(screen.getAllByLabelText('Reps').length).toBeGreaterThan(0);

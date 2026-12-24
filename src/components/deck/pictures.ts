@@ -89,6 +89,6 @@ export const MOVES: Record<Movement, { first: Shot; reps?: Shot }> = {
     reps: { src: require('../../../assets/deck/dip-reps.webp'), w: 0.975, h: 1.574, n: 13, belt: { src: require('../../../assets/deck/dip-reps-belt.webp'), at: [[0.4394, 0.4772], [0.4407, 0.481], [0.4439, 0.4915], [0.4488, 0.5074], [0.455, 0.5274], [0.4622, 0.55], [0.4701, 0.5741], [0.4779, 0.5981], [0.4856, 0.6208], [0.4924, 0.6407], [0.4979, 0.6567], [0.5014, 0.6672], [0.5028, 0.6711]] } },
   },
   hero: {
-    first: { src: require('../../../assets/deck/hero.webp'), w: 0.84, h: 2.073, belt: { src: require('../../../assets/deck/hero-belt.webp'), at: [[0.4008, 0.5275]] } },
+    first: { src: require('../../../assets/deck/hero.webp'), w: 0.84, h: 2.073 },
   },
 };

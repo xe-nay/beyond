@@ -9,6 +9,8 @@ export type Hold = { minSeconds: number; maxSeconds: number };
 export const MOST_SECONDS = 600;
 export const LONGEST = 3600;
 export const mostHeld = (h?: Hold | null) => (h && h.maxSeconds >= 300 ? LONGEST : MOST_SECONDS);
+/** The whole seconds a timer started at `from` has run, both in ms: what its clock shows and what is logged. */
+export const ranFor = (from: number, now: number, most: number) => Math.min(most, Math.max(0, Math.floor((now - from) / 1000)));
 /** Reps from here up on a timed exercise were meant as seconds ("Plank, 3 × 30–60"); fewer say nothing about time. */
 const MEANT_SECONDS = 15;
 
