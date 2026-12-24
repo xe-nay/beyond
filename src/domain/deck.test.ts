@@ -92,6 +92,8 @@ test('the words: how a weight is made up, a planned set, a plan on one line', ()
   assert.equal(loadParts({ kind: 'barbell', kg: 64, unit: 'kg', count: 1, bar: { fixed: false, kg: 9 } }).words, '25 + 2.5 each side');
   assert.equal(loadParts({ kind: 'barbell', kg: 20, unit: 'kg', count: 1, bar: { fixed: false, kg: 20 } }).words, 'Empty bar');
   assert.equal(loadParts({ kind: 'dumbbell', kg: 22, unit: 'kg', count: 2 }).words, 'Two, 44 kg in all');
+  // Where he carries nothing, added weight is written, not drawn as plates.
+  assert.deepEqual(loadParts({ kind: 'bodyweight', kg: 32.5, unit: 'kg', count: 1, written: true }), { words: 'Body weight + 32.5 kg', lead: 'Body weight', plates: [], after: '+ 32.5 kg' });
   assert.equal(loadParts({ kind: 'bodyweight', kg: 10, unit: 'kg', count: 1, share: 0.95, weighed: 80 }).words, '95% of 80 kg + 10 kg = 86 kg moved');
   // What is carried on the body comes as plates, and what no plate makes is still said.
   const carried = loadParts({ kind: 'bodyweight', kg: 22.7, unit: 'kg', count: 1, share: 0.95, weighed: 80 });

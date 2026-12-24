@@ -349,3 +349,15 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - The athlete has a sculpted head in place of the helmet: square skull, brow, cheekbones, wide jaw, ears; the eyes are cut
   into it as headlight blades. Still no nose or mouth.
 - The rest's buttons take a tap during the dip that shows the workout under it.
+
+### After 1.0.86
+
+- Timed sets lagged at the least and the most they ask for. At those two moments a tone was played with nothing made ready:
+  the audio session was closed (which pauses every player), opened again to lower the music, and the same once more when the
+  tone ended, while the numbers waited for the same thread. The beeps are now the rest's countdown, asked for a second
+  before the first one, and the seconds run on the UI thread from the phone's clock.
+- The seconds wheel is the target, one button starts and stops, and it fills up to the target. Stopped, the set is logged,
+  the rest starts, and a card shows the seconds on a ring (a second lap for what is over the target): change them, rate the
+  set, save it, or throw it away and go again. The rest is where it is for every exercise.
+- Standing in his pose the athlete carries nothing; added weight is written on the card.
+- The app's icon, launch screen and summary card show his face, on the blue of the cards.

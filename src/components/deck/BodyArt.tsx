@@ -2,7 +2,7 @@
 // card to cut him: at the top of a pull-up, in a push-up, a plank or a dip, and for everything else standing in his pose
 // with a light behind him. Push-ups and dips move.
 // Added weight is carried the way it is in a gym: on a leather belt's chain, or flat on the back for a push-up or a
-// plank. A hold is held still; with reduced motion so is everything.
+// plank; standing in his pose he carries nothing, and the card writes it. A hold is held still; with reduced motion so is everything.
 import { memo, useEffect } from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, FadeInDown, FadeInUp, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';

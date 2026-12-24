@@ -16,6 +16,7 @@ import type { Region, Session, Unit } from '../domain/types';
 import { alpha, colors, plural, radius, space, type } from '../theme';
 import { BodyMap } from './BodyMap';
 import { faceAfter, settle } from './cardTurn';
+import { Picture } from './deck/Picture';
 import { Icon } from './Icon';
 import { Row, T } from './ui';
 
@@ -162,13 +163,9 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
   );
 }
 
+/** The app's mark: his face, as on the Home Screen. */
 function Mark() {
-  return (
-    <View style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 3, borderColor: colors.cyan, borderTopColor: 'transparent', transform: [{ rotate: '45deg' }] }} />
-      <View style={{ position: 'absolute', top: 0, right: 0, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.lime }} />
-    </View>
-  );
+  return <Picture src={require('../../assets/deck/mark.webp')} style={{ width: 30, height: 30 }} />;
 }
 
 const styles = StyleSheet.create({

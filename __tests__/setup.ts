@@ -1,3 +1,4 @@
+/// <reference types="node" />
 /// <reference types="jest" />
 // Phone-only modules, replaced by recordable fakes so the app's logic can run in Node.
 jest.mock('expo-notifications', () => ({
@@ -27,4 +28,6 @@ jest.mock('../modules/live-activity', () => ({
 }));
 // Animation libraries: their own official mocks.
 jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+// The library's own mock has no frames.
+jest.mock('react-native-reanimated/mock', () => ({ ...jest.requireActual('react-native-reanimated/mock'), useFrameCallback: () => ({ setActive: () => {}, isActive: false, callbackId: 0 }) }));
 jest.mock('react-native-reanimated', () => ({ ...require('react-native-reanimated/mock'), cubicBezier: () => 'ease' }));

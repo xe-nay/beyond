@@ -18,7 +18,7 @@ export function NumberPad({ title, sub, fields, start, rir, unknown, tint, actio
   title: string; sub: string; fields: PadField[]; start: string; rir: number | null; unknown: boolean; tint: string;
   /** The button at the bottom: "Complete set 2", "Save changes". */
   action: string;
-  onSet: (key: string, v: number) => void; onStep: (key: string, dir: 1 | -1) => void; onRir: (v: number | null, unknown?: boolean) => void; onDone: () => void; onClose: () => void;
+  onSet: (key: string, v: number) => void; onStep: (key: string, dir: 1 | -1) => void; /** Left out where effort is not rated. */ onRir?: (v: number | null, unknown?: boolean) => void; onDone: () => void; onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -26,8 +26,8 @@ export function NumberPad({ title, sub, fields, start, rir, unknown, tint, actio
   const [typed, setTyped] = useState('');
   const field = fields.find((f) => f.key === at);
   const go = (k: string) => { setAt(k); setTyped(''); };
-  const order = [...fields.map((f) => f.key), 'rir'];
-  const next = order[order.indexOf(at) + 1];
+  const order = [...fields.map((f) => f.key), ...(onRir ? ['rir'] : [])];
+  const next: string | undefined = order[order.indexOf(at) + 1];
   const type1 = (t: string) => {
     setTyped(t);
     const n = readTyped(t);
@@ -39,7 +39,7 @@ export function NumberPad({ title, sub, fields, start, rir, unknown, tint, actio
     if (c === '.') return typed.includes('.') ? undefined : type1(`${typed || '0'}.`);
     if (typed.replace('.', '').length < 5) type1((typed === '0' ? '' : typed) + c);
   };
-  const keys = ['1', '2', '3', '⌫', '4', '5', '6', '−', '7', '8', '9', '+', field?.decimals ? '.' : '', '0', 'next'];
+  const keys = ['1', '2', '3', '⌫', '4', '5', '6', '−', '7', '8', '9', '+', field?.decimals ? '.' : '', '0', next ? 'next' : ''];
   const cell = (k: string, name: string, text: string) => (
     <Press key={k} haptic={false} onPress={() => go(k)} style={{ flex: 1 }} label={`${name} ${text}`}>
       <View style={[styles.cell, k === at && { borderColor: tint, backgroundColor: alpha(tint, 0.12) }]}>
@@ -61,9 +61,9 @@ export function NumberPad({ title, sub, fields, start, rir, unknown, tint, actio
         </Row>
         <Row gap={6}>
           {fields.map((f) => cell(f.key, f.name, f.text))}
-          {cell('rir', 'RIR', unknown ? '?' : rir === null ? '–' : rir >= 5 ? '5+' : String(rir))}
+          {onRir && cell('rir', 'RIR', unknown ? '?' : rir === null ? '–' : rir >= 5 ? '5+' : String(rir))}
         </Row>
-        {at === 'rir' ? (
+        {at === 'rir' && onRir ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {RIR.map(([v, words]) => <Rir key={words} on={rir === v} text={v === 5 ? '5+' : String(v)} words={words} tint={tint} label={`${v === 5 ? '5 or more' : v} reps in reserve`} onPress={() => onRir(rir === v ? null : v)} />)}
             <Rir on={unknown && rir === null} text="?" words="not sure" tint={tint} label="Not assessed" onPress={() => onRir(null, !unknown)} />
@@ -73,14 +73,14 @@ export function NumberPad({ title, sub, fields, start, rir, unknown, tint, actio
           <>
             <Row gap={6}>
               {field.quick.map((q) => (
-                <Press key={q.value} onPress={() => { onSet(at, q.value); go(next); }} style={{ flex: 1 }} label={`${field.name} ${q.text}`}>
+                <Press key={q.value} onPress={() => { onSet(at, q.value); if (next) go(next); }} style={{ flex: 1 }} label={`${field.name} ${q.text}`}>
                   <View style={[styles.quick, q.value === field.on && typed === '' && { backgroundColor: alpha(tint, 0.2), borderColor: tint }]}><T numberOfLines={1} style={{ ...type.num, fontSize: 15, fontWeight: '600' }}>{q.text}</T></View>
                 </Press>
               ))}
             </Row>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {keys.map((c, i) => (c === '' ? <View key={i} style={{ width: '23.6%' }} /> : (
-                <Press key={i} onPress={() => (c === 'next' ? go(next) : press(c))} style={{ width: c === 'next' ? '48.8%' : '23.6%' }} label={{ '⌫': 'Delete', '−': 'One step less', '+': 'One step more', next: 'Next number', '.': 'Point' }[c] ?? c}>
+                <Press key={i} onPress={() => (c === 'next' ? next && go(next) : press(c))} style={{ width: c === 'next' ? '48.8%' : '23.6%' }} label={{ '⌫': 'Delete', '−': 'One step less', '+': 'One step more', next: 'Next number', '.': 'Point' }[c] ?? c}>
                   <View style={[styles.key, !/^[\d.]$/.test(c) && { backgroundColor: colors.surface2 }]}>
                     {c === 'next' ? <Row gap={6}><T v="headline" color={tint}>{next === 'rir' ? 'RIR' : fields.find((f) => f.key === next)?.name}</T><Icon name="chevron.right" size={12} color={tint} /></Row> : <T style={{ ...type.num, fontSize: 24, fontWeight: '500' }}>{c}</T>}
                   </View>

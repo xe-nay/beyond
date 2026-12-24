@@ -32,7 +32,9 @@ test('every plate there is has its pictures, for the bar and for the belt', () =
 test('added weight has a place on him in every frame of every movement', () => {
   for (const [name, m] of Object.entries(MOVES)) for (const shot of Object.values(m)) {
     const n = shot.n ?? 1;
-    expect((shot.belt ?? shot.on)?.at).toHaveLength(n);
+    // Standing in his pose he carries nothing.
+    if (name === 'hero') expect([shot.belt, shot.on]).toEqual([undefined, undefined]);
+    else expect((shot.belt ?? shot.on)?.at).toHaveLength(n);
     // An iPhone draws no picture wider than 16384 pixels.
     expect(n).toBeLessThanOrEqual(13);
     if (n > 1) expect(['pushup', 'dip']).toContain(name);
@@ -97,11 +99,12 @@ test('added weight hangs from his belt, or lies on his back in a push-up; none w
   expect(art('assisted-pull-ups', -20)).toEqual([pullup.first.src]);
   expect(art('push-up', 22.5)).toEqual([pushup.reps!.src, on[20].flat, on[2.5].flat]);
   expect(art('bodyweight-squat', 0)).toEqual([...aura, hero.first.src]);
-  expect(art('bodyweight-squat', 10)).toEqual([...aura, hero.first.src, hero.first.belt!.src, on[10].hang, PIECES.chain.src]);
+  // Standing in his pose he carries nothing: it is written.
+  expect(art('bodyweight-squat', 10)).toEqual([...aura, hero.first.src]);
 });
 
 test('nothing that carries a plate is without a size: iOS would leave it where the view it uses again was', () => {
-  for (const id of ['pull-up', 'push-up', 'bodyweight-squat', 'plank']) {
+  for (const id of ['pull-up', 'push-up', 'plank']) {
     const pics = render(athlete(id, 22.5)).UNSAFE_root.findAll((x) => (x.type as unknown) === 'Picture' && Object.values(PLATE_PICS.kg).some((p) => p.hang === x.props.source || p.flat === x.props.source));
     expect(pics).toHaveLength(2);
     for (const pic of pics) {

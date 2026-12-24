@@ -74,7 +74,23 @@ name: The drawings on the card, there and back
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: look-19b-plank-timed
+# Past its target.
+- extendedWaitUntil:
+    visible: "Nothing by this name"
+    timeout: 50000
+    optional: true
+- takeScreenshot: look-19b2-plank-over
 - tapOn: "Stop"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: look-19c-plank-done
+- tapOn: "Save .* s"
+- waitForAnimationToEnd:
+    timeout: 1500
+- tapOn: "Back to the workout.*"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: look-19d-plank-rest
 - tapOn: "Push-Up.*, .*"
 - waitForAnimationToEnd:
     timeout: 3500
@@ -87,3 +103,8 @@ name: The drawings on the card, there and back
 - waitForAnimationToEnd:
     timeout: 3500
 - takeScreenshot: look-22-push
+# The icon, where the phone put it.
+- pressKey: Home
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: look-29-icon

@@ -10,7 +10,7 @@ import { parseTrainingFile, weekTemplate } from './importer.ts';
 import { targetAt } from './planV2.ts';
 import { generateProgram } from './program.ts';
 import { repsText } from './sides.ts';
-import { askSeconds, countAs, counted, countInTime, eitherWay, heldFor, mostHeld, nextSeconds, withExercise } from './timed.ts';
+import { ranFor, askSeconds, countAs, counted, countInTime, eitherWay, heldFor, mostHeld, nextSeconds, withExercise } from './timed.ts';
 import type { Exercise, Prescription, Profile, Session } from './types.ts';
 
 const all = JSON.parse(readFileSync(new URL('../data/exercises.json', import.meta.url), 'utf8')) as Exercise[];
@@ -112,4 +112,8 @@ test('next time a little longer, and past the range once every set reached its e
   assert.equal(nextSeconds([58, 60], hold)!.seconds, 60);
   assert.equal(nextSeconds([60, 62], hold)!.seconds, 65);
   assert.equal(nextSeconds([600, 600], { minSeconds: 300, maxSeconds: 600 })!.title, 'Go for 10:00');
+});
+
+test('a timer runs in whole seconds, and stops where a forgotten one should', () => {
+  assert.deepEqual([999, 1000, 30_400, 30_999, 700_000, -50].map((ms) => ranFor(5000, 5000 + ms, 600)), [0, 1, 30, 30, 600, 0]);
 });
