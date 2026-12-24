@@ -228,7 +228,10 @@ name: Beyond 2.0 techniques
 - openLink: "beyond://import?text=%7B%22format%22%3A%22beyond-training-patch%22%2C%22version%22%3A1%2C%22programId%22%3A%22synthetic-all-techniques%22%2C%22baseRevision%22%3A1%2C%22operations%22%3A%5B%7B%22operation%22%3A%22addExtension%22%2C%22entryId%22%3A%22lower%22%2C%22exerciseId%22%3A%22leg-ext%22%2C%22setId%22%3A%22le-1%22%2C%22extension%22%3A%7B%22id%22%3A%22le-1-drop%22%2C%22type%22%3A%22dropSet%22%2C%22loadPercent%22%3A80%2C%22restBeforeSeconds%22%3A0%2C%22rir%22%3A1%2C%22maxReps%22%3A12%2C%22optional%22%3Atrue%7D%7D%2C%7B%22operation%22%3A%22removeExtension%22%2C%22entryId%22%3A%22lower%22%2C%22exerciseId%22%3A%22calves%22%2C%22setId%22%3A%22calf-1%22%2C%22extensionId%22%3A%22calf-myo%22%7D%5D%7D"
 - runFlow: open.yaml
 - waitForAnimationToEnd
-- assertVisible: ".*Apply.*"
+# On a small phone the button is below the list of changes.
+- scrollUntilVisible:
+    element: "Apply [0-9]+ changes?"
+    direction: DOWN
 - takeScreenshot: 60-patch-preview
 
 # Progress: radar (one set once per group, your targets), the body's three views, the strength rule.
