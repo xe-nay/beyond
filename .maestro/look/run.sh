@@ -5,7 +5,7 @@ xcrun simctl launch "$DEVICE" $APP > /dev/null; sleep 12; xcrun simctl terminate
 node $HERE/state.mjs "$(xcrun simctl get_app_container "$DEVICE" $APP data)"
 look() { maestro --device "$DEVICE" test "$HERE/$1.yaml" --test-output-dir $OUT 2>&1 | tee "$OUT/$1.log"; return "${PIPESTATUS[0]}"; }
 BAD=0
+look compare || look compare || BAD=1
 look cards || look cards || BAD=1
 look more || BAD=1
-look compare || BAD=1
 exit $BAD

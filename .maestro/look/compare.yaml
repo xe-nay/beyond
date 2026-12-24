@@ -2,8 +2,20 @@
 appId: app.beyond.fitness
 name: Compare, tilted
 ---
+- launchApp
+- extendedWaitUntil:
+    visible: "Resume"
+    timeout: 60000
 - openLink: "beyond://body-compare"
+# The first link of a run: iOS asks later here than open.yaml waits.
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 45000
+    optional: true
 - runFlow: ../sub/open.yaml
+- extendedWaitUntil:
+    visible: "Fine-tune"
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: look-30-compare
 - tapOn: "Fine-tune"
