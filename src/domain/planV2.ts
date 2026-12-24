@@ -407,7 +407,7 @@ export function parseV2(file: any, all: Exercise[], existing: Existing): ImportR
         exerciseId: e.id, occurrence: oid, sets: sets.length, minReps: first.minReps, maxReps: first.maxReps, rir: first.rir, restSeconds: first.restSeconds,
         loadKg: first.load.mode === 'fixedKg' ? first.load.kg : null,
         warmupSets: warmups.length, ...(warmups.length ? { warmups } : {}),
-        setPlan: sets, ...(countIn ? { hold: null } : {}),
+        setPlan: sets, ...(countIn && !sets.some((t) => t.hold) ? { hold: null } : {}),
         ...(priority ? { priority } : {}), ...(setup && Object.keys(setup).length ? { setup } : {}), ...(attachment ? { attachment } : {}),
         ...(notes ? { notes } : {}), ...(alternatives.length ? { alternatives } : {}),
         ...(unilateral ? { unilateral } : {}), ...(progression ? { progression } : {}),

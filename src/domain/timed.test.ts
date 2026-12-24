@@ -77,6 +77,7 @@ test('time or reps is the person\'s choice, also where each set is written out',
     assert.deepEqual([heldFor(reps), targetAt(reps, 2).hold ?? null, targetAt(reps, 2).maxReps], [undefined, null, 12]);
     assert.equal(counted(reps, e), reps); // and it stays so
     const time = { ...reps, ...countAs('time', reps, e) };
+    assert.deepEqual(planSets(time, [], (kg) => kg).working.map((w) => [w.reps, w.timed]), Array(3).fill(['30–60 s', true]));
     assert.deepEqual(targetAt(time, 2).hold, { minSeconds: 30, maxSeconds: 60 });
     assert.deepEqual(targetAt({ ...time, ...askSeconds(time, { minSeconds: 40, maxSeconds: 50 }) }, 2).hold, { minSeconds: 40, maxSeconds: 50 });
   }

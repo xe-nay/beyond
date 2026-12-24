@@ -73,7 +73,7 @@ export default function ExerciseDetail() {
               <Row key={`s${i}`} style={{ justifyContent: 'space-between' }}>
                 <Row gap={space.sm}>
                   <View style={[styles.badge, { borderColor: alpha(colors.cyan, 0.5) }]}><T v="caption" color={colors.cyan}>{i + 1}</T></View>
-                  <T v="callout">{w.reps}{prescription.hold ? '' : ` reps · RIR ${w.rir}`}</T>
+                  <T v="callout">{w.reps}{w.timed ? '' : ` reps · RIR ${w.rir}`}</T>
                 </Row>
                 <T v="headline" style={type.num}>{kg(sets.workKg)}</T>
               </Row>

@@ -637,7 +637,7 @@ export interface PlannedSets {
   workKg: number | null; // per dumbbell when two are used
   basis: string; // where the working weight comes from
   warmups: { kg: number | null; reps: number; share: number }[];
-  working: { reps: string; rir: number; restSeconds: number }[];
+  working: { reps: string; timed: boolean; rir: number; restSeconds: number }[];
 }
 
 /**
@@ -655,7 +655,10 @@ export function planSets(p: Prescription, sessions: Session[], round: (kg: numbe
     workKg,
     basis,
     warmups: ramp.map(([share, reps]) => ({ share, reps, kg: workKg === null ? null : round(scaled(workKg, share)) })),
-    working: Array.from({ length: p.sets }, (_, i) => ({ reps: (p.setPlan?.[i] ?? p).hold ? secondsSpan((p.setPlan?.[i] ?? p).hold!.minSeconds, (p.setPlan?.[i] ?? p).hold!.maxSeconds) : p.minReps === p.maxReps ? `${p.minReps}` : `${p.minReps}–${p.maxReps}`, rir: p.rir, restSeconds: p.restSeconds })),
+    working: Array.from({ length: p.sets }, (_, i) => {
+      const t = p.setPlan?.[i] ?? p;
+      return { reps: t.hold ? secondsSpan(t.hold.minSeconds, t.hold.maxSeconds) : t.minReps === t.maxReps ? `${t.minReps}` : `${t.minReps}–${t.maxReps}`, timed: !!t.hold, rir: t.rir, restSeconds: t.restSeconds };
+    }),
   };
 }
 
