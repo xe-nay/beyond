@@ -13,7 +13,7 @@ name: The drawings on the card
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: look-01-pull
-- tapOn: "Archer Push Ups, .*"
+- tapOn: "Archer Push Ups.*, .*"
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: look-02-push
