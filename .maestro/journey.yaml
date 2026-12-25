@@ -3,6 +3,7 @@ name: First run, workout, food, progress and cardio
 ---
 - launchApp:
     clearState: true
+- runFlow: sub/opening.yaml
 - takeScreenshot: 01-welcome
 - tapOn: "Your name"
 - inputText: "Test"

@@ -5,6 +5,7 @@ import { Alert, LogBox, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { takeFatal } from '../src/crashLog'; // keeps the message of an error that closes the app
+import { Opening } from '../src/components/Opening';
 import { RestEngine } from '../src/components/RestEngine';
 import '../src/gps'; // registers the background location task before iOS delivers updates
 import '../src/reminders'; // plans daily intake reminders and handles their buttons
@@ -119,6 +120,7 @@ export default function RootLayout() {
         <Gate />
         <RestEngine />
       </ThemeProvider>
+      <Opening />
     </GestureHandlerRootView>
   );
 }

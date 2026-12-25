@@ -37,14 +37,15 @@ let current: AudioPlayer | null = null;
 let ready = false;
 let cap: ReturnType<typeof setTimeout> | null = null;
 
-// Two ways to share the audio with other apps. "duck" lowers their music while a cue plays (and lets it
-// come back after); "mix" leaves it untouched, for the silent loop that keeps the app awake.
-let mode: 'duck' | 'mix' | null = null;
-async function audioMode(m: 'duck' | 'mix') {
+// Three ways to share the audio with other apps. "duck" lowers their music while a cue plays (and lets it
+// come back after); "mix" leaves it untouched, for the silent loop that keeps the app awake; "quiet" leaves it
+// untouched too and is silent when the phone is on silent, for the opening.
+let mode: 'duck' | 'mix' | 'quiet' | null = null;
+async function audioMode(m: 'duck' | 'mix' | 'quiet') {
   if (mode === m) return;
   mode = m;
   try {
-    await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: m === 'duck' ? 'duckOthers' : 'mixWithOthers', shouldPlayInBackground: true });
+    await setAudioModeAsync({ playsInSilentMode: m !== 'quiet', interruptionMode: m === 'duck' ? 'duckOthers' : 'mixWithOthers', shouldPlayInBackground: m !== 'quiet' });
   } catch {}
 }
 
@@ -83,6 +84,39 @@ export function touch(name: keyof typeof FX) {
     p.play();
     setTimeout(() => { p.seekTo(0).catch(() => {}); }, FX[name].ms);
   } catch {}
+}
+
+/** How long the opening waits for its sound to be heard before it goes on without it, in milliseconds. */
+const OPENING_WAIT = 900;
+/**
+ * The opening's sound, with the Sound switch and its volume. `heard` is called once, with how many seconds in it is, when
+ * it is really playing (iOS takes a moment to open the audio), or with 0 when there will be none. Returns how to end it.
+ */
+export function playOpening(heard: (seconds: number) => void) {
+  const { sound, volume } = useStore.getState().timer;
+  let p: AudioPlayer | null = null, sub: { remove(): void } | null = null, begun = false;
+  const begin = (seconds: number) => { if (!begun) { begun = true; clearTimeout(late); heard(seconds); } };
+  const stop = () => {
+    begun = true;
+    clearTimeout(late);
+    sub?.remove();
+    try { p?.pause(); p?.remove(); } catch {}
+    p = null;
+    if (mode === 'quiet') audioMode(keeper ? 'mix' : 'duck');
+  };
+  // Not heard in time: the opening goes on in silence, rather than with drums that fall beside the lines.
+  const late = setTimeout(() => { const go = !begun; stop(); if (go) heard(0); }, sound && volume > 0 && Platform.OS !== 'web' ? OPENING_WAIT : 0);
+  if (!sound || volume <= 0 || Platform.OS === 'web') return stop;
+  audioMode('quiet').then(() => {
+    if (begun) return;
+    try {
+      const mine = p = createAudioPlayer(require('../assets/sounds/opening.m4a'), { updateInterval: 50 });
+      mine.volume = volume;
+      sub = mine.addListener('playbackStatusUpdate', (st: any) => { if (st?.playing && st.currentTime > 0) begin(st.currentTime); });
+      mine.play();
+    } catch {}
+  });
+  return stop;
 }
 
 let keeper: AudioPlayer | null = null;
@@ -297,9 +331,10 @@ export function stopCue() {
   if (keeper) duck(false);
 }
 
-export function buzz(kind: 'tick' | 'end') {
+export function buzz(kind: 'tick' | 'end' | 'boom') {
   if (!useStore.getState().timer.haptics || Platform.OS === 'web') return;
   if (kind === 'tick') Haptics.selectionAsync().catch(() => {});
+  else if (kind === 'boom') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
   else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 }
 

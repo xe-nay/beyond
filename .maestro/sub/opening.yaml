@@ -1,0 +1,13 @@
+# After launchApp: his eyes open over the app for three and a half seconds, and take the first tap (it skips them). There is
+# none while a workout or cardio runs, so its start is not required, only that it is over.
+appId: app.beyond.fitness
+---
+- extendedWaitUntil:
+    visible:
+      id: "opening"
+    timeout: 8000
+    optional: true
+- extendedWaitUntil:
+    notVisible:
+      id: "opening"
+    timeout: 12000

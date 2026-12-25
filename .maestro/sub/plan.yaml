@@ -5,6 +5,7 @@ appId: app.beyond.fitness
 name: Your plan, end to end
 ---
 - launchApp
+- runFlow: opening.yaml
 # The journey ends with a cardio session running (CI photographs its Dynamic Island first). While it runs,
 # the walkthrough does not see iOS's "Open in Beyond?" prompt, so end it and discard it here.
 - runFlow:
