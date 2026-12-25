@@ -30,7 +30,7 @@ type Eye = (typeof EYES)[number];
 /** Drawn for a screen this wide, on a stage in its middle; from the middle to the middle of an eye. */
 const WIDE = 393, STAGE = 300, APART = 63.4;
 /** How much of an eye's light is its band; the rest is its lines. */
-const BAND = 0.35;
+const BAND = 0.39;
 
 const ease = (a: number, b: number, t: number) => { 'worklet'; const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 /** 1 the moment it happens, then dying away. */
