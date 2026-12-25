@@ -6,6 +6,7 @@ appId: app.beyond.fitness
 name: Beyond 2.0 techniques
 ---
 - launchApp
+- runFlow: opening.yaml
 # Refused files: not JSON; then a version 2 plan with a name that is not exact and an RIR of 7.
 - openLink: "beyond://import?text=%7B%22format%22"
 - runFlow: open.yaml

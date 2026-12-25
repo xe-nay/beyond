@@ -5,6 +5,7 @@ name: First run only
 ---
 - launchApp:
     clearState: true
+- runFlow: opening.yaml
 - tapOn: "Your name"
 - inputText: "Test"
 - repeat:
