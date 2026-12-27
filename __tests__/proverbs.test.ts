@@ -1,16 +1,14 @@
 import { proverbAfter, PROVERBS } from '../src/domain/proverbs';
 
-test('Yond speaks now and then: never after the first exercise, twice at most, never the same line twice before all were said', () => {
+test('Yond has a proverb after the first finished exercise of every workout, three at most, and says them all before one comes back', () => {
   const said: string[] = [];
   for (let n = 0; n < 60; n++) {
-    const day = Array.from({ length: 8 }, (_, k) => proverbAfter(n, k + 1));
-    expect(day[0]).toBeNull();
-    const lines = day.filter((p) => p !== null).map((p) => p.text);
-    expect(lines.length).toBeLessThanOrEqual(2);
-    said.push(...lines);
+    const lines = Array.from({ length: 8 }, (_, k) => proverbAfter(n, k + 1)).map((p) => p?.text);
+    expect(lines[0]).toBeTruthy();
+    const day = lines.filter((x) => x !== undefined);
+    expect(day.length).toBe(3);
+    said.push(...day);
   }
-  // Some workouts stay quiet or get one line; over 60 of them he speaks often enough to be met.
-  expect(said.length).toBeGreaterThan(50);
-  for (let i = 0; i + 24 < said.length; i++) expect(new Set(said.slice(i, i + 12)).size).toBe(12);
-  expect(new Set(PROVERBS.map((p) => p.text)).size).toBe(36);
+  for (let i = 0; i + 48 <= said.length; i++) expect(new Set(said.slice(i, i + 48)).size).toBe(48);
+  expect(new Set(PROVERBS.map((p) => p.text)).size).toBe(48);
 });

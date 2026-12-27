@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
-import { Bell } from '../../../src/components/Bell';
-import { DayFlash, shortDate } from '../../../src/components/DayFlash';
+import { Hero } from '../../../src/components/Hero';
+import { DayFlash } from '../../../src/components/DayFlash';
 import { DailyIntake } from '../../../src/components/DailyIntake';
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { NutritionCard } from '../../../src/components/NutritionCard';
@@ -21,6 +21,7 @@ import { alpha, colors, mealTint, radius, space, type } from '../../../src/theme
 import { useDaySwipe } from '../../../src/useDaySwipe';
 import { InnerSlider } from '../../../src/components/InnerSlider';
 import { DayByMeal } from '../../../src/components/DayByMeal';
+import { MealWord } from '../../../src/components/MealWord';
 import { MealBlock } from '../../../src/components/MealBlock';
 import { confirmRemove } from '../../../src/confirm';
 import { blockKey, blocks, mealShares, percents } from '../../../src/domain/foodDay';
@@ -65,10 +66,10 @@ export default function Food() {
   return (
     <GestureDetector gesture={swipe}>
     <View style={{ flex: 1 }}>
-    <Screen>
-      <Stack.Screen options={{ title: offset === 0 ? 'Food' : shortDate(date), headerRight: () => <Bell /> }} />
+    <Screen bleed>
+      <Hero title="Food" pose="shake" />
       {/* Day switcher */}
-      <Row style={{ justifyContent: 'space-between', marginTop: -space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
         <Press onPress={() => go(-1)} hitSlop={10}><Icon name="chevron.left" size={16} color={colors.dim} /></Press>
         {/* Two taps on the date go back to today. */}
         <Press haptic={false} label="Day; tap twice for today" onPress={() => { const now = Date.now(); if (now - lastTap.current < 400) setOffset(0); lastTap.current = now; }}>
@@ -199,6 +200,7 @@ export default function Food() {
       <T v="caption" color={colors.faint} style={{ textAlign: 'center', textTransform: 'none' }}>Food data from Open Food Facts (ODbL)</T>
       </Animated.View>
     </Screen>
+    <MealWord />
     <DayFlash date={date} />
     </View>
     </GestureDetector>

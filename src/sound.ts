@@ -8,10 +8,12 @@ import * as Speech from 'expo-speech';
 import { AppState, Platform } from 'react-native';
 
 import type { Cue } from './domain/types';
+import { yondSays } from './domain/yondVoice';
 import { downloadVoice, voiceUri } from './storage';
 import { useStore } from './store';
 import { countdownSound, installSounds } from './notifySounds';
 import { pack, type Clip } from './voices';
+import { recorded, secondsOf, yondLine } from './yondLine';
 
 const S = {
   tick: require('../assets/sounds/tick.wav'),
@@ -323,6 +325,7 @@ export function stopCue() {
   gen++;
   if (waiting) { clearTimeout(waiting); waiting = null; }
   try { Speech.stop(); } catch {}
+  try { yond?.pause(); } catch {}
   try {
     current?.pause();
   } catch {}
@@ -345,45 +348,48 @@ export function play(name: Sound) {
   start(name, S[name], { still: () => name !== 'tick' || Date.now() - at <= 1000 });
 }
 
-// English male iPhone voices, most natural first. The novelty voices (Grandpa, Rocko...) are left out.
+// The phone's voice, for the camera and for a sentence with a word Yond never recorded: an English male one, most natural first. Naming it matters:
+// asking only for "en-US" can fall back to the phone's own language voice (a French voice reading English).
 const MALE = ['Evan', 'Nathan', 'Aaron', 'Arthur', 'Daniel', 'Tom', 'Alex', 'Oliver', 'Gordon', 'Rishi', 'Fred'];
-const isEnglish = (v: Speech.Voice) => /^en[-_]/i.test(v.language);
 const maleRank = (v: Speech.Voice) => {
   const i = MALE.findIndex((n) => v.name.startsWith(n));
   return (i < 0 ? 100 : i) - (v.quality === Speech.VoiceQuality.Enhanced ? 50 : 0);
 };
-
-let voices: Speech.Voice[] | null = null;
-/** The phone's English voices, male ones first (better quality first among them). */
-export async function englishVoices() {
-  if (!voices?.length) {
-    try {
-      voices = (await Speech.getAvailableVoicesAsync()).filter(isEnglish).sort((a, b) => maleRank(a) - maleRank(b) || a.name.localeCompare(b.name));
-    } catch {
-      voices = [];
-    }
-  }
-  return voices;
-}
-
-/**
- * The voice to speak with: the one picked in settings, else the best English male voice. Naming the
- * voice matters: asking only for "en-US" can fall back to the phone's own language voice (a French
- * voice reading English).
- */
+let phoneVoice: string | undefined;
 async function voiceFor() {
-  const all = await englishVoices();
-  const picked = useStore.getState().timer.voiceId;
-  return (all.find((v) => v.identifier === picked) ?? all.find((v) => maleRank(v) < 100) ?? all.find((v) => v.language === 'en-US') ?? all[0])?.identifier;
+  if (phoneVoice) return phoneVoice;
+  try {
+    const all = (await Speech.getAvailableVoicesAsync()).filter((v) => /^en[-_]/i.test(v.language)).sort((a, b) => maleRank(a) - maleRank(b) || a.name.localeCompare(b.name));
+    phoneVoice = (all.find((v) => maleRank(v) < 100) ?? all.find((v) => v.language === 'en-US') ?? all[0])?.identifier;
+  } catch {}
+  return phoneVoice;
 }
-englishVoices();
+
+let yond: AudioPlayer | null = null;
+/** Plays a line put together from his recordings, and resolves when it is over or was stopped. */
+async function sayRecorded(clips: string[], g: number, volume: number) {
+  const uri = await yondLine(clips);
+  if (g !== gen) return;
+  await new Promise<void>((resolve) => {
+    // One player says line after line: until this one is heard, the news it brings may be the end of the one before.
+    let begun = false, sub: { remove(): void } | null = null;
+    const done = () => { clearTimeout(t); sub?.remove(); quietAt = Date.now(); resolve(); };
+    const t = setTimeout(done, (secondsOf(clips) + 2) * 1000);
+    try {
+      if (yond) yond.replace(uri); else yond = createAudioPlayer(uri, { updateInterval: 100 });
+      yond.volume = volume;
+      sub = yond.addListener('playbackStatusUpdate', (st: any) => { if (st?.playing && !st.didJustFinish) begun = true; if (g !== gen || (begun && (st?.didJustFinish || (st?.playing === false && !st?.isBuffering)))) done(); });
+      yond.play();
+    } catch { done(); }
+  });
+}
 
 /**
- * Speaks a short line in an English iPhone voice, after the line or sound before it has finished, and
- * resolves once it has been said in full (or was stopped). Music dips while it talks and comes back up
+ * Says a short line after the line or sound before it has finished: `yond` in his own voice (domain/yondVoice.ts), which is
+ * cardio's alone, otherwise in the phone's. It resolves once it has been said in full (or was stopped). Music dips while it talks and comes back up
  * when nothing else is playing.
  */
-export function say(text: string, opts: { latest?: boolean } = {}): Promise<void> {
+export function say(text: string, opts: { latest?: boolean; yond?: boolean } = {}): Promise<void> {
   const { sound, volume } = useStore.getState().timer;
   if (!sound || volume <= 0) return Promise.resolve();
   buzz('end');
@@ -399,26 +405,30 @@ export function say(text: string, opts: { latest?: boolean } = {}): Promise<void
     if (current && current !== players.get('silence')) await finished(current);
     // The silent clip would close the session in the middle of the line when it ends.
     else if (current) { try { current.pause(); } catch {} current = null; quietAt = Date.now(); }
-    const voice = await voiceFor();
-    if (g !== gen) return;
-    if (keeper) await duck(true);
-    else await openSession();
-    if (g !== gen) return;
-    await new Promise<void>((resolve) => {
-      // Never wait forever on a lost callback: about half a second a word, and some margin.
-      const t = setTimeout(resolve, (text.split(/\s+/).length * 0.5 + 3) * 1000);
-      const done = () => { clearTimeout(t); resolve(); };
-      try {
-        Speech.speak(text, { language: 'en-US', voice, rate: 0.95, volume, useApplicationAudioSession: true, onDone: done, onStopped: done, onError: done });
-      } catch { done(); }
-    });
+    for (const part of opts.yond ? yondSays(text, recorded) : [{ words: text }]) {
+      if (g !== gen) return;
+      const voice = 'words' in part ? await voiceFor() : undefined;
+      if (g !== gen) return;
+      if (keeper) await duck(true);
+      else await openSession();
+      if (g !== gen) return;
+      if ('clips' in part) { await sayRecorded(part.clips, g, volume); continue; }
+      await new Promise<void>((resolve) => {
+        // Never wait forever on a lost callback: about half a second a word, and some margin.
+        const t = setTimeout(resolve, (part.words.split(/\s+/).length * 0.5 + 3) * 1000);
+        const done = () => { clearTimeout(t); resolve(); };
+        try {
+          Speech.speak(part.words, { language: 'en-US', voice, rate: 0.95, pitch: opts.yond ? 0.8 : 1, volume, useApplicationAudioSession: true, onDone: done, onStopped: done, onError: done });
+        } catch { done(); }
+      });
+    }
   }).catch(() => {}).finally(() => { speaking--; release(); });
   lane = mine;
   return mine;
 }
 
-/** About how long a line takes to say (the cardio coach starts one only if it ends before a countdown). */
-export const lineSeconds = (text: string) => text.split(/\s+/).length * 0.42 + 0.8;
+/** How long a line takes to say (the cardio coach starts one only if it ends before a countdown): his recordings are known, the phone's voice is guessed. */
+export const lineSeconds = (text: string) => yondSays(text, recorded).reduce((n, x) => n + ('clips' in x ? secondsOf(x.clips) + 0.3 : x.words.split(/\s+/).length * 0.42 + 0.8), 0);
 
 /** One file holding N ticks and the closing tone; N is rounded down to an available length. */
 const countdownFile = (seconds: number, ending: 'end' | 'phase') => {

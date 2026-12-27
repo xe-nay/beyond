@@ -56,6 +56,15 @@ const CHROME = [[0, '#FFFFFF'], [0.38, '#E6ECF1'], [0.72, '#BCC6D0'], [1, '#8996
 const RED = [[0, '#FF8468'], [0.3, '#FF4632'], [0.62, '#EC2A18'], [1, '#A3170C']] as const;
 const stops = (s: readonly (readonly [number, string])[]) => s.map(([o, c]) => <Stop key={o} offset={o} stopColor={c} />);
 
+/**
+ * Light from the top edge to the bottom one, leaning `x` of the width on its way (from the right when under 0). In points of
+ * the box: given as shares of it, iOS draws the light along the slant instead, and a wide button is bright left and dark right.
+ */
+function slope(w: number, h: number, x: number) {
+  const d = 1 + x * x, ax = x / (d * w), ay = 1 / (d * h), n = ax * ax + ay * ay, from = x < 0 ? w : 0;
+  return { gradientUnits: 'userSpaceOnUse' as const, x1: from, y1: 0, x2: from + ax / n, y2: ay / n };
+}
+
 /** A plain rectangle: flat to be read, or raised (lighter, lit along its top edge) to be pressed. */
 const Plain = ({ raised }: { raised?: boolean }) => (
   <View pointerEvents="none" style={[StyleSheet.absoluteFill, raised ? styles.raised : styles.flat]}>{raised && <View style={styles.rim} />}</View>
@@ -76,8 +85,8 @@ function Lit({ tone, corner, tint, side }: { tone: Tone; corner: number; tint?: 
       {w > 0 && h > 0 && (
         <Svg width={w} height={h}>
           <Defs>
-            <LinearGradient id={`${id}e`} x1={side === 'right' ? '1' : '0'} y1="0" x2={side === 'right' ? '0' : '1'} y2="1">{stops(on ? LIVE : EDGE)}</LinearGradient>
-            <LinearGradient id={`${id}f`} x1="0" y1="0" x2={solid ? '0.06' : '0.4'} y2="1">{stops(tone === 'chrome' ? CHROME : tone === 'red' ? RED : quiet ? RAISED : STEEL)}</LinearGradient>
+            <LinearGradient id={`${id}e`} {...slope(w, h, side === 'right' ? -1 : 1)}>{stops(on ? LIVE : EDGE)}</LinearGradient>
+            <LinearGradient id={`${id}f`} {...slope(w, h, solid ? 0.06 : 0.4)}>{stops(tone === 'chrome' ? CHROME : tone === 'red' ? RED : quiet ? RAISED : STEEL)}</LinearGradient>
             {on && <RadialGradient id={`${id}a`} gradientUnits="userSpaceOnUse" cx={from} cy="0" r={230}><Stop offset="0" stopColor={light} stopOpacity={0.42} /><Stop offset="1" stopColor={light} stopOpacity="0" /></RadialGradient>}
             {on && <RadialGradient id={`${id}b`} gradientUnits="userSpaceOnUse" cx={to} cy={h} r={220}><Stop offset="0" stopColor={light} stopOpacity={0.24} /><Stop offset="1" stopColor={light} stopOpacity="0" /></RadialGradient>}
           </Defs>
@@ -106,7 +115,7 @@ export function Shape({ fill, line, width = 1, dashed, corner = radius.md, lit, 
       return (
         <>
           {(many || glow) && <Defs>
-            {many && <LinearGradient id={`${id}f`} x1="0" y1="0" x2="0.75" y2="1">{many.map((x, k) => <Stop key={k} offset={k / (many.length - 1)} stopColor={x} />)}</LinearGradient>}
+            {many && <LinearGradient id={`${id}f`} {...slope(w, h, 0.75)}>{many.map((x, k) => <Stop key={k} offset={k / (many.length - 1)} stopColor={x} />)}</LinearGradient>}
             {glow && <RadialGradient id={`${id}g`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={Math.max(150, w * 0.6)}><Stop offset="0" stopColor={glow} stopOpacity={0.3} /><Stop offset="1" stopColor={glow} stopOpacity="0" /></RadialGradient>}
           </Defs>}
           <Path d={d} fill={many ? `url(#${id}f)` : (fill as string) ?? 'none'} />

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../src/components/Icon';
 import { SummaryCard } from '../src/components/SummaryCard';
 import { Button, Press, Row, T } from '../src/components/ui';
+import { YondPop } from '../src/components/YondPop';
 import { useTalk } from '../src/components/YondTalk';
 import { exercise } from '../src/catalog';
 import { personalRecords } from '../src/domain/calc';
@@ -36,7 +37,8 @@ export default function Finish() {
   const cardWidth = Math.min(width - space.xl * 2, 380);
 
   return (
-    <ScrollView style={{ backgroundColor: colors.black }} contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl, paddingHorizontal: space.xl, gap: space.lg, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: colors.black }}>
+    <ScrollView contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl, paddingHorizontal: space.xl, gap: space.lg, alignItems: 'center' }}>
       {/* Back into the workout, nothing saved or lost: first on the screen, where a way back is looked for. */}
       <Press onPress={back} hitSlop={8} label="Back to the workout" style={{ alignSelf: 'flex-start', height: 44, paddingLeft: 12, paddingRight: 18, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface2 }}>
         <Icon name="chevron.left" size={15} color={colors.cyan} />
@@ -45,7 +47,6 @@ export default function Finish() {
       <Animated.View entering={reduced ? undefined : FadeInDown.duration(380).springify().dampingRatio(0.8)}>
         <SummaryCard session={{ ...session, finishedAt }} prs={prs} unit={s.profile.unit} width={cardWidth} />
       </Animated.View>
-      {!!yond && <View style={{ alignSelf: 'stretch', marginTop: 16 }}>{yond}</View>}
       <Animated.View entering={reduced ? undefined : FadeIn.delay(450).duration(300)}>
         <Row gap={6}><Icon name="arrow.left.arrow.right" size={12} color={colors.faint} /><T v="label" color={colors.faint}>Swipe the card to turn it</T></Row>
       </Animated.View>
@@ -78,5 +79,7 @@ export default function Finish() {
         ])}><T v="label" color={colors.red}>Discard</T></Press>
       </Row>
     </ScrollView>
+    {yond && <YondPop key={yond.talk.id} says={yond} />}
+    </View>
   );
 }

@@ -6,7 +6,7 @@ import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { Icon, type IconName } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
 import { Mark, Words } from '../src/components/Charts';
-import { Box } from '../src/components/Panel';
+import { Box, type Side } from '../src/components/Panel';
 import { Card, Chip, Press, Row, Screen, Segmented, T } from '../src/components/ui';
 import { allViews, baselineOf, checkpoints, filterCheckpoints, NO_FILTER, POSES, poseName, standardized, tracks, type Checkpoint, type TimelineFilter } from '../src/domain/bodyStudio';
 import { DAY } from '../src/domain/dates';
@@ -57,9 +57,9 @@ function Tracks({ width, from, baseline }: { width: number; from: string; baseli
   );
 }
 
-function Action({ icon, title, detail, onPress, tint }: { icon: IconName; title: string; detail: string; onPress: () => void; tint?: boolean }) {
+function Action({ icon, title, detail, onPress, tint, side }: { side: Side; icon: IconName; title: string; detail: string; onPress: () => void; tint?: boolean }) {
   return (
-    <Press onPress={onPress} style={[styles.action, tint && { backgroundColor: alpha(colors.cyan, 0.14) }]} label={title}>
+    <Press onPress={onPress} side={side} style={[styles.action, tint && { backgroundColor: alpha(colors.cyan, 0.14) }]} label={title}>
       <Icon name={icon} size={22} color={colors.cyan} />
       <View style={{ gap: 2 }}><T v="headline">{title}</T><T v="footnote" color={colors.dim}>{detail}</T></View>
     </Press>
@@ -181,9 +181,9 @@ export default function BodyStudio() {
               ) : <T v="footnote" color={colors.dim}>Photos hidden (Body Studio settings).</T>}
             </Card>
             <Row gap={space.sm} style={{ alignItems: 'stretch' }}>
-              <Action icon="camera.fill" title="Photos" detail="Guided session" tint onPress={() => router.push('/photo-session')} />
-              <Action icon="ruler.fill" title="Measure" detail="Optional" onPress={() => router.push('/measure')} />
-              <Action icon="arrow.left.arrow.right" title="Compare" detail="Any two dates" onPress={() => router.push('/body-compare')} />
+              <Action icon="camera.fill" side="left" title="Photos" detail="Guided session" tint onPress={() => router.push('/photo-session')} />
+              <Action icon="ruler.fill" side="middle" title="Measure" detail="Optional" onPress={() => router.push('/measure')} />
+              <Action icon="arrow.left.arrow.right" side="right" title="Compare" detail="Any two dates" onPress={() => router.push('/body-compare')} />
             </Row>
             {!s.bodyPrefs.hide.evidence && (
               <Press onPress={() => router.push('/body-evidence')} style={styles.row} label="Body evidence">

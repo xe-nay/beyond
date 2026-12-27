@@ -241,7 +241,7 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 
 - The set to do is a card: its load drawn (bar and plates, dumbbells, kettlebell, fixed bar, stack, or the body
   for body-weight exercises), the same set last time under it with its reps in reserve and the difference with
-  what is entered. Swiped sideways it turns over (picture, muscles, all of last time); thrown up it logs.
+  what is entered. Swiped sideways it turns over (picture, muscles, all of last time).
 - Tiles above for every warm-up, set and chained step; a logged one is tapped to change it. The changes are kept
   apart until saved, so the next set's numbers and the Lock Screen do not move.
 - Weight, reps and RIR are wheels; a long press or the keyboard button opens a pad to type any number.
@@ -275,7 +275,7 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
   Measured on an optimised web build slowed 4 times: 4 to 8 frames a second before, 30 to 42 after.
 - The wheels' sounds have their own switch, in the card's options and with the timer's sounds.
 - The rest's line runs down without a light at its end.
-- A button pressed, or the card thrown up, while a wheel still rolls stops it first (`stopWheels`), so the set
+- A button pressed while a wheel still rolls stops it first (`stopWheels`), so the set
   keeps the value that was seen.
 
 ### After 1.0.82
@@ -283,7 +283,7 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - The wheels still lagged on the phone and could stop between two numbers. Nothing is told while a wheel rolls: the
   value is handed on once, when it stands still, and the wheel lines up exactly on it. The start position no longer
   changes while it rolls, which made iOS reset the scroll view mid-way (`Wheel.tsx`). Two wheels stopped together
-  both count, and a card thrown up mid-roll logs what the wheels show.
+  both count, and a set logged mid-roll takes what the wheels show.
 - The rest has a screen of its own (`RestLevel.tsx`): the colour of the next set drains as it runs, with the time, what
   comes next and three buttons. Tapping the next set puts it aside; it goes on in a button.
 - A machine made for an exercise with earlier sets takes them as it is made, or later: they are listed by machine with
@@ -361,3 +361,19 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
   set, save it, or throw it away and go again. The rest is where it is for every exercise.
 - Standing in his pose the athlete carries nothing; added weight is written on the card.
 - The app's icon, launch screen and summary card show his face, on the blue of the cards.
+
+### After 1.0.88
+
+- Yond is the app's character. What he has to say takes the whole screen (`YondPop`): he comes out of the dark, says one thing,
+  you answer and he is gone. The workout card carries no strip of his. Over a rest he stands under the level (`YondBand`).
+  He never comes over a running set, typed numbers, the drops of a set or a rest put aside.
+- A proverb after the first finished exercise of every workout, three at most. A superset counts as one exercise. Without an
+  automatic rest it comes on its own.
+- He is asked by tapping him on Today: the lift, what to eat, the week. A word after a meal, and the muscles behind the
+  others on Progress. How much he talks is in Profile.
+- His recorded voice (`yondVoice`, `yondLine`, `scripts/voice`) is cardio's alone; the photo camera keeps the phone's.
+- Every tab opens on him, with its title in chrome (`Hero`). Food is drawn in blades. Cuts only where the eye should go.
+- The rest is a level that cools from green to red, with lightning at the end; the cardio timer changes colour with each phase.
+- A machine belongs to one exercise, and earlier records can be given to a machine. The target RIR is on the set before it is done.
+- On iOS a light given as shares of a box runs along the slant: every box and button now gets it in points (`Panel.slope`).
+- `scripts/live` runs the app on an iPhone simulator on a GitHub Mac, driven from Windows.

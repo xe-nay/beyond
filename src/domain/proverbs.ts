@@ -18,6 +18,10 @@ export const PROVERBS: Proverb[] = [
     'Stand still long enough and the noise gets tired.',
     'Let them wonder how. Never explain when.',
     'You are as old as your last brave thing.',
+    'Nobody claps in the dark. Work there anyway.',
+    'What broke you is now part of the frame.',
+    'Be hard to impress and easy to respect.',
+    'Peace is expensive. Pay it.',
     'Calm is not quiet. Calm is loaded.'),
   ...say('love',
     'Who loves you never needs you smaller.',
@@ -29,6 +33,10 @@ export const PROVERBS: Proverb[] = [
     'Give your time before your words.',
     'A heart is not weak because it was open.',
     'Forgive. Then lock the gate.',
+    'The right one will not ask you to shrink your fire.',
+    'Protect what you love quietly.',
+    'If you have to beg for it, it is not love.',
+    'Love someone like you train: on the bad days too.',
     'Love is the rep you do when nobody counts.',
     'Be the place someone gets to put the armour down.',
     'Miss them. Do not go back for the pain.'),
@@ -41,6 +49,10 @@ export const PROVERBS: Proverb[] = [
     'Both roads scare you? Take the one you would tell stories about.',
     'Doubt can walk beside you. Never in front.',
     'Choose the hard thing early. It goes quiet after.',
+    'When it is clear, move. When it is not, wait. Never beg.',
+    'Say no once. Say it well.',
+    'Regret weighs more than any plate.',
+    'The door you fear is usually yours.',
     'Ask the you who has to live with it.',
     'Nobody misses a door they closed on purpose.',
     'A slow yes is a no with manners.',
@@ -48,15 +60,15 @@ export const PROVERBS: Proverb[] = [
 ];
 
 /** At most this many in one workout. */
-const MOST = 2;
-/** A fixed shuffle: 36 lines, a step of 23 meets each of them once before any comes back, and changes subject on the way. */
+const MOST = 3;
+/** A fixed shuffle: 48 lines, a step of 23 meets each of them once before any comes back, and changes subject on the way. */
 const STEP = 23;
-/** Whether he speaks after the `k`th finished exercise (from 1) of workout number `n`: about two times in five, never after the first. */
-const speaks = (n: number, k: number) => k > 1 && (n * 7 + k * 11 + n * k) % 5 < 2;
+/** Whether he speaks after the `k`th finished exercise (from 1) of workout number `n`: after the first one always, then about every second time. */
+const speaks = (n: number, k: number) => k === 1 || (n + k) % 2 === 0;
 
 /** What Yond says now that `done` exercises of this workout are finished, or nothing. `workouts`: how many were finished before this one. */
 export function proverbAfter(workouts: number, done: number): Proverb | null {
-  if (!speaks(workouts, done)) return null;
+  if (done < 1 || !speaks(workouts, done)) return null;
   let before = 0;
   for (let k = 1; k < done; k++) if (speaks(workouts, k)) before++;
   return before < MOST ? PROVERBS[((workouts * MOST + before) * STEP) % PROVERBS.length] : null;

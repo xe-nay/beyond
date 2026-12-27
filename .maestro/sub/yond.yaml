@@ -1,0 +1,13 @@
+# When Yond has something to say he takes the screen: he is sent away.
+appId: app.beyond.fitness
+---
+- repeat:
+    while:
+      visible:
+        id: "yond-pop"
+    times: 3
+    commands:
+      - tapOn:
+          text: "Skip|Got it"
+          optional: true
+      - waitForAnimationToEnd

@@ -52,6 +52,8 @@ export async function readUri(uri: string) {
 }
 
 // The browser plays clips straight from the web.
+export const cacheBytes = (_name: string, bytes: Uint8Array) => URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'audio/mpeg' }));
+export const readBytes = async (uri: string) => new Uint8Array(await (await fetch(uri)).arrayBuffer());
 export const voiceUri = (_id: string): string | null => null;
 export async function downloadVoice(_id: string, url: string) {
   return url;

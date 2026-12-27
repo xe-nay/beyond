@@ -22,7 +22,8 @@ import { Overview } from '../src/components/deck/Overview';
 import { SetTiles, Tile, type TileView } from '../src/components/deck/SetTiles';
 import { Sheet } from '../src/components/deck/Sheet';
 import { RestButton, RestLevel } from '../src/components/deck/RestLevel';
-import { useTalk } from '../src/components/YondTalk';
+import { YondPop } from '../src/components/YondPop';
+import { useTalk, YondBand } from '../src/components/YondTalk';
 import { proverbAfter, type Proverb } from '../src/domain/proverbs';
 import { bigStepLine, heard, holdLine, PAIN, painIn, proverbLine, remember, restLine, ruleLine, startLine, talkOf, warmLine, weightLine, type Line, type Talk, type WeightAsk } from '../src/domain/yond';
 import { RirWheel, type Effort } from '../src/components/deck/RirWheel';
@@ -97,7 +98,8 @@ function WorkoutScreen() {
     return Math.max(0, x ? currentExercise(x)?.index ?? 0 : 0);
   });
   // What Yond says over the rest after a finished exercise, now and then.
-  const [proverb, setProverb] = useState<Proverb | null>(null);
+  /** What he says after a finished exercise; `rest`: over the rest that follows it, and only that one. */
+  const [proverb, setProverb] = useState<{ line: Proverb; rest: boolean } | null>(null);
   // Pain was told: he stops everything else. The exercise he was asked about, and the weights already talked over.
   const [hurts, setHurts] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
@@ -266,6 +268,8 @@ function WorkoutScreen() {
   };
   /** The weight of this set is talked over: he said it once, or you chose your own. */
   const spot = `${key}|${done.length}`;
+  /** A weight you kept once is not brought up again in this exercise. */
+  const refused = (to: number) => `${key}>${to}`;
   const settle = (what = spot) => setSettled((x) => (x.includes(what) ? x : [...x, what]));
   // A number of the set on screen: the next one's, or the logged one's being changed.
   const change = (patch: Partial<Draft>) => {
@@ -479,8 +483,10 @@ function WorkoutScreen() {
     const anyLeft = plan.some((_, i) => left(i) > 0);
     if (s.timer.autoStart && left(index) >= 0 && anyLeft) s.startRest(group ? roundRest(group, p, setNo) + extra : rest, p.exerciseId, session.id);
     if (left(index) <= 0) {
-      // The exercise is done and there is a rest to fill: now and then Yond has a line for it.
-      if (s.timer.autoStart && anyLeft && s.timer.proverbs !== false) setProverb(proverbAfter(history.length, plan.filter((_, i) => left(i) <= 0).length));
+      // An exercise is done, and the exercises of a superset are one: now and then Yond has a line for it.
+      const units = [...new Set(plan.map((x, i) => x.superset ?? i))], done = (u: string | number) => plan.every((x, i) => (x.superset ?? i) !== u || left(i) <= 0);
+      const line = anyLeft && s.timer.proverbs !== false && done(p.superset ?? index) ? proverbAfter(history.length, units.filter(done).length) : null;
+      setProverb(line && { line, rest: s.timer.autoStart });
       const nextIdx = plan.findIndex((_, i) => i > index && left(i) > 0);
       if (nextIdx >= 0) setTimeout(() => setIndex(nextIdx), 350);
     }
@@ -661,8 +667,8 @@ function WorkoutScreen() {
   const hurt = painIn(session).length > 0, before = prevAt(0);
   // The weight he means for this set: from a set done today, or the start last time's sets give.
   const said = (to: number, from: WorkoutSet, when: WeightAsk['when'], reps: number, now0 = current): WeightAsk => ({
-    key, now: kgSaid(now0), to: kgSaid(to), up: to > now0, warmup: !!draft.warmup, from: `${kgSaid(from.loadKg)} × ${from.reps}`, left: from.rir === null ? null : rirText(from.rir), when, goal: `${reps} reps, ${rirNext} left` });
-  const other: { line: Line; to: number; stay: number } | null = !now || editing || hurt || holding || !p ? null
+    key, name: ex!.name, now: kgSaid(now0), to: kgSaid(to), up: to > now0, warmup: !!draft.warmup, from: `${kgSaid(from.loadKg)} × ${from.reps}`, left: from.rir === null ? null : rirText(from.rir), when, goal: `${reps} reps, ${rirNext} left` });
+  const other: { line: Line; to: number; stay: number } | null = !now || editing || hurt || holding || draft.technique || !p ? null
     : aim ? (aim.kg === current ? null : { line: weightLine(said(aim.kg, aim.from, aim.when === 'last' ? 'last' : 'today', aim.reps)), to: aim.kg, stay: current })
     : !advice || advice.nextKg === null || !before ? null
     : advice.kind === 'confirm' && current !== advice.nextKg ? { line: bigStepLine(key, kgSaid(advice.nextKg), kgSaid(current), undefined, advice.basis), to: advice.nextKg, stay: current }
@@ -721,7 +727,7 @@ function WorkoutScreen() {
     if (restLeftNow > 0) pills.push({ text: `Rest ${formatClock(restLeftNow)}`, icon: 'timer', tint: colors.cyan, label: 'Back to the rest', onPress: () => { setEdit(null); setFolded(false); } });
     if (draft.technique && !editing) pills.push({ text: 'Skip step', icon: 'forward.end', onPress: skipStep }, { text: 'End chain', icon: 'xmark', onPress: () => endChain(draft, true) });
     if (profile?.unavailable) pills.push({ text: 'Machine unavailable', tint: colors.amber, icon: 'exclamationmark.triangle.fill', label: `${profile.name} is unavailable: swap the exercise or pick another machine`, onPress: () => goMachine() });
-    if (p.unilateral?.sideRestSeconds) pills.push({ text: `Between sides · ${p.unilateral.sideRestSeconds}s`, label: `Rest between sides, ${p.unilateral.sideRestSeconds} seconds`, icon: 'timer', tint: colors.cyan, onPress: () => s.startRest(p.unilateral!.sideRestSeconds, p.exerciseId, session.id) });
+    if (p.unilateral?.sideRestSeconds) pills.push({ text: `Between sides · ${p.unilateral.sideRestSeconds}s`, label: `Rest between sides, ${p.unilateral.sideRestSeconds} seconds`, icon: 'timer', tint: colors.cyan, onPress: () => restNow(p.unilateral!.sideRestSeconds) });
     if (attach) pills.push({ text: attachment(attach)?.name ?? attach, label: `Handle: ${attachment(attach)?.full ?? attach}. Change it`, onPress: () => setSheet('handle') });
     if (mySetup || setup.length) pills.push({ text: mySetup || setup[0], icon: 'slider.horizontal.3', label: `Setup: ${[mySetup, ...setup].filter(Boolean).join(', ')}`, onPress: () => setSheet('setup') });
     else if (kind === 'stack' && !profile && ex.load !== 'thing') pills.push({ text: 'Set the machine', icon: 'gearshape', label: 'Machine or equipment profile: set its weights', onPress: () => goMachine() });
@@ -736,7 +742,7 @@ function WorkoutScreen() {
       art: drawn === 'athlete'
         ? { body: { e: ex, per: holding ? 5 : 1, addedKg: kind === 'bodyweight' ? kgOn : 0, unit } }
         : { load: { kind: drawn === 'plates' ? 'plates' : kind, kg: kgOn, unit, count: paired ? shown.implements : 1, bar, stack: kind === 'stack' ? choices : undefined } },
-      ...(other || onAsk ? { yond: { lit: !!other && !settled.includes(spot), onPress: () => setAsked(asked === key ? null : key),
+      ...(other || onAsk ? { yond: { lit: !!other && !settled.includes(spot) && !settled.includes(refused(other.to)), onPress: () => setAsked(asked === key ? null : key),
         label: `Ask Yond: ${other ? `${kgSaid(other.to)} for ${aim?.reps ?? tgt?.minReps ?? workReps} reps at RIR ${rirNext}` : onAsk!.say}` } } : {}),
       pills, last: lastView, ...(running ? { held: { clock, now: ran } } : {}),
     };
@@ -792,6 +798,8 @@ function WorkoutScreen() {
   const day = today(), checked = s.checks.find((c) => c.date === day);
   const noted = (what: string, answer: string) => s.set({ yond: remember(useStore.getState().yond, what, day, answer) });
   /** Pain on this exercise: kept with the workout, its sets too, and what is left of it goes. */
+  /** A rest you start yourself: what he had for the one before is past. */
+  const restNow = (seconds: number) => { setProverb(null); s.startRest(seconds, p!.exerciseId, session.id); };
   const painHere = (id: string) => {
     setHurts(false);
     if (id === 'close') return;
@@ -807,9 +815,14 @@ function WorkoutScreen() {
   const night = !hurt && warmLogged > 0 && !draft.warmup && !session.sets.some((x) => !x.warmup) ? warmLine(checked) : null;
   const longerRest = !hurt && p && !doneWork.length ? restLine(history, p, p.exerciseId) : null;
   // One thing at a time: pain, then what this set needs, then what can wait.
+  // The rest has the whole screen, unless it is put aside or a logged set is being changed.
+  const restOpen = resting && !folded && !editing && !!ex;
+  // Nothing comes over a set you are in, numbers you are typing, the drops of a set or a rest you put aside; tapped, he answers there too.
+  const busy = !restOpen && (running || !!pad || !!sheet || !!held || ((resting || !!draft.technique) && asked !== key));
   const talk: Talk | null = !p || editing ? null
     : hurts ? talkOf(PAIN, painHere)
-    : hurt ? null
+    : hurt || busy ? null
+    : proverb && proverb.rest === restOpen ? talkOf(proverbLine(proverb.line), () => setProverb(null))
     : night && !heard(s.yond, night.key, day) ? talkOf(night, (id) => {
       noted(night.key, id);
       if (id === 'heavy') setDraft({ kg: snap(draft.kg - stepAt(draft.kg)) });
@@ -817,16 +830,13 @@ function WorkoutScreen() {
       if (id === 'pain') setHurts(true);
     })
     : coach ? talkOf(ruleLine(`${coach.rule}:${key}`, coach.text, coachChange, coach.why, coach.source === 'app'), (id) => answer(coach, id === 'take'))
-    : other && (asked === key || !settled.includes(spot)) ? talkOf(other.line, (id) => { settle(); setAsked(null); if (id !== 'close') takeAim(id === 'take' ? other.to : other.stay); })
+    : other && (asked === key || (!settled.includes(spot) && !settled.includes(refused(other.to)))) ? talkOf(other.line, (id) => { settle(); if (id !== 'take') settle(refused(other.to)); setAsked(null); if (id !== 'close') takeAim(id === 'take' ? other.to : other.stay); })
     : asked === key && onAsk ? talkOf(onAsk, () => setAsked(null))
     : longerRest && !heard(s.yond, longerRest.key, day) ? talkOf(longerRest, (id) => {
       noted(longerRest.key, id);
       if (id === 'take') s.patchPlan(session.id, idx, { restSeconds: p.restSeconds + 60, ...(p.setPlan ? { setPlan: p.setPlan.map((t) => ({ ...t, restSeconds: t.restSeconds + 60 })) } : {}) });
-    })
-    : proverb && resting ? talkOf(proverbLine(proverb), () => setProverb(null)) : null;
-  // The rest has the whole screen, unless it is put aside or a logged set is being changed.
-  const restOpen = resting && !folded && !editing && !!ex;
-  const yond = useTalk(talk, restOpen);
+    }) : null;
+  const yond = useTalk(talk);
   const nextSet = view && !editing && card ? { chip: view.chip, text: `${kgText(kgOn)}${kgText(kgOn) === formatWeight(kgOn, unit) ? ` ${unit}` : ''}${card.ask ? ` × ${card.ask}` : ''}` } : null;
   const canChain = !!doneWork.length && !draft.technique && !editing;
   /** The tiles of any exercise, for the whole workout at once: its logged sets and what is still asked. */
@@ -888,7 +898,6 @@ function WorkoutScreen() {
                 actions={[{ icon: 'pencil', label: 'Edit the sets', onPress: goSets }, { icon: 'arrow.left.arrow.right', label: 'Swap the exercise', onPress: () => goSwap(idx) }, { icon: 'info.circle', label: 'About the exercise', onPress: () => router.push(`/exercise/${ex.id}`) }]}
                 last={last && { date: shortDate(last.date), rows: lastRows(last.sets).map(({ x, tag, tone }) => ({ id: x.id, tag, tint: tone, text: `${doneText(x)}${x.variant ? ` · ${x.variant}` : ''}`, rir: x.rir, now: then?.set.id === x.id })) }}
                 lines={[...(startWith ? [startWith] : []), ...(mySetup ? [`Your setup: ${mySetup}`] : []), ...(setup.length ? [setup.join(' · ')] : [])]} />} />
-            {!restOpen && yond && <View style={[styles.talk, hurts && styles.whole]}>{yond}</View>}
           </View>
           {view ? wheels : (
             // Every set is logged: one more, or a chain on the last one.
@@ -916,7 +925,7 @@ function WorkoutScreen() {
               : <Button style={{ flex: 1 }} kind="secondary" title={nextUp >= 0 ? 'Next exercise' : 'Finish the workout'} icon={nextUp >= 0 ? 'chevron.right' : 'checkmark'} onPress={() => (nextUp >= 0 ? open(nextUp) : router.push('/finish'))} />}
           </Row></View>
 
-          <RestLevel name={`${ex.name}${repeated ? ` #${place + 1}` : ''}`} next={nextSet} folded={folded || !!editing} onFold={() => setFolded(true)} onHurt={() => { setHeld(null); setHurts(true); }} room={held ? HELD_ROOM : 0} behind={!!held}>{!held && yond}</RestLevel>
+          <RestLevel name={`${ex.name}${repeated ? ` #${place + 1}` : ''}`} next={nextSet} folded={folded || !!editing} onFold={() => setFolded(true)} onHurt={() => { setHeld(null); setHurts(true); }} room={held ? HELD_ROOM : 0} behind={!!held || hurts}>{!held && yond && !hurts && <YondBand says={yond} />}</RestLevel>
 
           {held && <HeldCard key={held.id} held={held} items={held.seconds > MOST_SECONDS || longest === LONGEST ? HOUR : SECONDS} tint={colors.cyan} dim={!restOpen} onSave={saveHeld} onAgain={againHeld} />}
 
@@ -940,7 +949,7 @@ function WorkoutScreen() {
                 }} />}
                 {paired && <Option icon="dumbbell.fill" title={kind === 'dumbbell' ? 'Dumbbells' : 'Kettlebells'} right={<Segmented<1 | 2> value={shown.implements} options={[{ value: 1, label: 'One' }, { value: 2, label: 'Two' }]} onChange={(n) => change({ implements: n })} />} />}
                 {oneSide && !holding && <Option icon="arrow.left.arrow.right" title="Sides" right={<Segmented<'same' | 'own'> value={split ? 'own' : 'same'} options={[{ value: 'same', label: 'Same weight' }, { value: 'own', label: 'Each its own' }]} onChange={(v) => change(v === 'own' ? { kgR: shown.kg, side: 'r' } : { kgR: undefined, side: undefined })} />} />}
-                {!!p.unilateral?.sideRestSeconds && <Option icon="timer" title="Rest between sides" value={`${p.unilateral.sideRestSeconds}s`} onPress={() => { s.startRest(p.unilateral!.sideRestSeconds, p.exerciseId, session.id); setSheet(null); }} />}
+                {!!p.unilateral?.sideRestSeconds && <Option icon="timer" title="Rest between sides" value={`${p.unilateral.sideRestSeconds}s`} onPress={() => { restNow(p.unilateral!.sideRestSeconds); setSheet(null); }} />}
                 {!!editing && <Option icon="exclamationmark.triangle.fill" title="My form broke" value="no weight or record from it" right={<Toggle value={!!done.find((x) => x.id === editing)?.loose} onChange={(v) => s.updateSet(session.id, editing, { loose: v || undefined })} />} />}
                 {!!editing && plan.length > 1 && <Option icon="arrow.turn.down.right" title="Move this set to another exercise" onPress={() => setSheet('move')} />}
                 {!!editing && <Option icon="trash" tint={colors.red} title="Delete this set" onPress={deleteEdited} />}
@@ -964,7 +973,7 @@ function WorkoutScreen() {
                 <Option icon="list.bullet" title="All exercises and sets" onPress={() => setSheet('overview')} />
                 <Option icon="plus" title="Add an exercise" onPress={addExercise} />
                 <Option icon="lightbulb" title="Tips today" value={String((session.adjustments ?? []).length + (coach ? 1 : 0))} onPress={() => setSheet('tips')} />
-                <Option icon="timer" title="Start a rest" value={formatClock(targetAt(p, Math.min(doneWork.length, p.sets - 1)).restSeconds)} onPress={() => { s.startRest(targetAt(p, Math.min(doneWork.length, p.sets - 1)).restSeconds, p.exerciseId, session.id); setSheet(null); }} />
+                <Option icon="timer" title="Start a rest" value={formatClock(targetAt(p, Math.min(doneWork.length, p.sets - 1)).restSeconds)} onPress={() => { restNow(targetAt(p, Math.min(doneWork.length, p.sets - 1)).restSeconds); setSheet(null); }} />
                 {optional.length > 0 && <Option icon="clock" title="Short on time" value={`leave out ${optional.length} optional · ≈${saves} min`} onPress={leaveOut} />}
                 <Option icon={s.timer.wheelSounds === false ? 'speaker.slash.fill' : 'speaker.wave.2.fill'} title="Wheel sounds" right={<Toggle value={s.timer.wheelSounds !== false} onChange={(v) => s.setTimer({ wheelSounds: v })} />} />
                 <Option icon="scalemass.fill" title="Units" right={<Segmented<'kg' | 'lb'> value={unit} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} onChange={(to) => {
@@ -1030,6 +1039,7 @@ function WorkoutScreen() {
           )}
         </>
       )}
+      {yond && (hurts || !restOpen) && <YondPop key={yond.talk.id} says={yond} />}
     </View>
   );
 }
@@ -1062,8 +1072,4 @@ const styles = StyleSheet.create({
   square: { width: 54, height: 52, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   extra: { flex: 1, height: 104, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center', gap: 8 },
   input: { paddingVertical: 11, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 15 },
-  // Pain takes the whole card.
-  whole: { top: 14, justifyContent: 'center', backgroundColor: '#07080A' },
-  // The lower part of the card, from edge to edge.
-  talk: { position: 'absolute', left: space.lg, right: space.lg, bottom: 0, zIndex: 30, borderTopWidth: 1, borderTopColor: colors.hairlineStrong },
 });

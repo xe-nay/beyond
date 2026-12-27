@@ -5,7 +5,7 @@ import { screenOptions } from '../../../src/nav';
 export default function Layout() {
   return (
     <Stack screenOptions={screenOptions}>
-      <Stack.Screen name="index" options={{ title: 'Food', headerLargeTitle: true }} />
+      <Stack.Screen name="index" options={{ title: 'Food', headerShown: false }} />
     </Stack>
   );
 }

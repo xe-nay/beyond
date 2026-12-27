@@ -23,6 +23,7 @@ jest.mock('react-native-reanimated', () => {
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useLocalSearchParams: () => ({}) }));
 
 import { Wheel } from '../src/components/deck/Wheel';
+import { PROVERBS } from '../src/domain/proverbs';
 import { syntheticPlan } from '../src/domain/syntheticPlan';
 
 const day = today();
@@ -206,6 +207,24 @@ test('superset: the transition after the first member, the round rest after the 
   enter('pushdown', { kg: 25, reps: 11, rir: 1, warmup: false });
   tap(/Complete set 1/);
   expect(Math.round(restLeft())).toBe(90);
+});
+
+test.each([true, false])('a superset is one exercise for his proverb, which comes with its rest or, without one (automatic rest: %s), on its own', (auto) => {
+  start('upper');
+  act(() => { S().setTimer({ autoStart: auto }); for (const k of ['curl', 'pushdown']) S().patchPlan(session().id, entry(k), { sets: 1, setPlan: undefined }); });
+  const said = () => PROVERBS.filter((x) => screen.queryAllByText(x.text, { includeHiddenElements: true }).length).length;
+  open(/Incline Dumbbell Curl/);
+  enter('curl', { kg: 10, reps: 11, rir: 1, warmup: false });
+  tap(/Complete set 1/);
+  expect(said()).toBe(0); // the pushdown is still to come
+  tick();
+  enter('pushdown', { kg: 25, reps: 11, rir: 1, warmup: false });
+  fireEvent.press(screen.getAllByText(/Complete set 1/)[0]);
+  expect(said()).toBe(1);
+  expect(!!screen.queryByTestId('yond-pop')).toBe(!auto);
+  if (auto) aside(); else fireEvent.press(screen.getByText('Got it'));
+  tick();
+  expect(said()).toBe(0);
 });
 
 test('unknown RIR is logged as not assessed, never as the plan’s RIR', () => {

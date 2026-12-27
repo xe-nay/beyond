@@ -19,7 +19,7 @@ Built-in voice cues, all CC0 (public domain), from Freesound:
 - "Let's Go (male)" and "Ready Set Go! (male)" by dastudiospr (sounds 529817, 529843)
 - "\"To War!\" Assault Drill Sergeant Shout" by qubodup (sound 161967)
 
-Timer beeps are synthesised by `scripts/make-sounds.mjs`. The "on pace" line in cardio is spoken by the iPhone's built-in voice.
+Timer beeps are synthesised by `scripts/make-sounds.mjs`. Yond's voice in cardio is made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT), and given its metal by `scripts/voice/dsp.py`; the model itself is not part of the app. What he never recorded is spoken by the iPhone's built-in voice.
 
 The optional coach voice packs are not part of this repository or the app package. The app downloads them onto the user's own device on request, for personal use, from public soundboards (myinstants.com, Voicemod Tuna).
 

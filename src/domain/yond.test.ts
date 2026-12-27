@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Prescription, RecoveryCheck, Session, WorkoutSet } from './types.ts';
-import { bigStepLine, eased, easeAfter, easeOn, lineToday, PAIN, proteinIdeas, painIn, recordLine, remember, restLine, warmLine, weekChange, weightLine, type Today, type YondMemory } from './yond.ts';
+import { behind, bigStepLine, eased, easeAfter, easeOn, eatLine, liftLine, lineToday, mealLine, myWeek, PAIN, proteinIdeas, painIn, recordLine, remember, restLine, warmLine, weekChange, weightLine, type Today, type YondMemory } from './yond.ts';
 
 const day = (n: number) => `2030-01-${String(n).padStart(2, '0')}`;
 const set = (reps: number, kg: number, x: Partial<WorkoutSet> = {}) => ({ id: `${reps}${kg}${Math.random()}`, exerciseId: 'row', loadKg: kg, reps, rir: 2, warmup: false, completedAt: '2030-01-01T10:00:00Z', restSeconds: null, ...x }) as WorkoutSet;
@@ -96,8 +96,8 @@ test('pain: the stop, a way to end, where to go; no other exercise and no name f
   assert.deepEqual(painIn({ skipped: [{ id: 'row', at: '', reason: 'pain' }, { id: 'b', at: '', reason: 'short on time' }] }), ['row']);
 });
 test('another weight is said with where it comes from, and is always yours to refuse', () => {
-  const l = weightLine({ key: 'row', now: '80 kg', to: '82.5 kg', up: true, warmup: false, from: '80 kg × 10', left: '4', when: 'today', goal: '8–10 reps, 2 left' });
-  assert.deepEqual([l.say, l.answers!.map((a) => a.text)], ['More. You have it.', ['80 kg', '82.5 kg']]);
+  const l = weightLine({ key: 'row', name: 'Row', now: '80 kg', to: '82.5 kg', up: true, warmup: false, from: '80 kg × 10', left: '4', when: 'today', goal: '8–10 reps, 2 left' });
+  assert.deepEqual([l.say, l.answers!.map((a) => a.text)], ['82.5 kg for the next set.', ['Load 82.5 kg', 'Keep 80 kg']]);
   assert.match(bigStepLine('row', '12 kg', '10 kg', 9, '')!.say, /big step/);
 });
 test('one record after the session, a real weight before an estimate', () => {
@@ -113,4 +113,30 @@ test('the week against the four before it needs all four', () => {
 test('ideas for protein come from your own foods, in an amount you can eat', () => {
   const f = (name: string, protein: number, kcal: number) => ({ name, basis: 'g', per100: { protein, kcal } });
   assert.deepEqual(proteinIdeas([f('Rice', 7, 350), f('Chicken', 31, 165), f('Skyr', 11, 63), f('Butter', 1, 717)], 48), ['Chicken, 155 g', 'Skyr, 435 g']);
+});
+
+test('he answers from what was logged, and says so when nothing was', () => {
+  const goal = { kcal: 2400, protein: 160 };
+  assert.equal(eatLine({ eaten: { kcal: 0, protein: 0 }, goal, ideas: [] }).say, 'Nothing logged yet.');
+  const l = eatLine({ eaten: { kcal: 1400, protein: 90 }, goal, ideas: ['Skyr, 200 g'] });
+  assert.deepEqual([l.say, l.more], ['70 g of protein left.', '1,000 kcal left today.\nSkyr, 200 g']);
+  assert.equal(eatLine({ eaten: { kcal: 2600, protein: 170 }, goal, ideas: ['Skyr, 200 g'] }).more, '200 kcal over your goal.');
+  assert.equal(liftLine({ name: 'Bench press', title: 'Go to 82.5 kg', basis: 'All sets at the top.' }, false).more, 'Go to 82.5 kg. All sets at the top.');
+  assert.equal(liftLine(null, true).say, 'Done for today.');
+  assert.equal(myWeek({ date: day(20), sessions: [], names: () => '' }).say, 'No session logged this week.');
+  assert.match(myWeek({ date: day(20), sessions: [done(day(18))], names: () => '' }).say, /1|one/i);
+});
+test('a meal gets its grams and the day, no grade, and a snack gets nothing', () => {
+  assert.equal(mealLine(4, 90, 160), null);
+  assert.deepEqual([mealLine(38, 90, 160)!.say, mealLine(38, 90, 160)!.more], ['38 g protein logged.', '90 of 160 g today.']);
+  assert.equal(mealLine(38, 170, 160)!.more, '170 g today. Goal reached.');
+});
+test('a muscle is behind only against four whole weeks of your own', () => {
+  const at = (k: number, legs: number) => ({ ...done(`2030-02-${String(28 - k).padStart(2, '0')}`), legs }) as unknown as Session;
+  const setsOf = (l: Session[]) => ({ legs: l.reduce((n, s) => n + (s as unknown as { legs: number }).legs, 0), chest: 8 * l.length });
+  const past = [at(8, 14), at(15, 14), at(22, 14), at(27, 0), { ...at(1, 14), date: '2030-01-28' }];
+  assert.deepEqual(behind([at(1, 9), ...past], '2030-02-28', setsOf), { key: 'legs', now: 9, usual: 14 });
+  assert.equal(behind([at(1, 12), ...past], '2030-02-28', setsOf), null);
+  assert.equal(behind(past, '2030-02-28', setsOf), null, 'no session in the last seven days');
+  assert.equal(behind([at(1, 9), ...past.slice(0, 2)], '2030-02-28', setsOf), null);
 });

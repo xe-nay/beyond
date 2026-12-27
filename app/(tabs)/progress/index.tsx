@@ -1,11 +1,13 @@
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { byId, exercise } from '../../../src/catalog';
 import { ExerciseImage } from '../../../src/components/ExerciseImage';
 import { Radar } from '../../../src/components/Radar';
-import { Bell } from '../../../src/components/Bell';
+import { Chrome } from '../../../src/components/Chrome';
+import { Figure, useStage } from '../../../src/components/Figure';
+import { Hero } from '../../../src/components/Hero';
 import { CardioStats } from '../../../src/components/CardioStats';
 import { MuscleViews } from '../../../src/components/MuscleViews';
 import { BarChart, LineChart } from '../../../src/components/Charts';
@@ -19,10 +21,11 @@ import { groupSets, regionSets } from '../../../src/domain/taxonomy';
 import { formatClock } from '../../../src/domain/intervals';
 import { formatWeight, toDisplay } from '../../../src/domain/plates';
 import type { Region } from '../../../src/domain/types';
-import { useStore } from '../../../src/store';
-import { alpha, colors, radius, space, type } from '../../../src/theme';
+import { today, useStore } from '../../../src/store';
+import { alpha, colors, fonts, radius, space, type } from '../../../src/theme';
 import { allViews } from '../../../src/domain/bodyStudio';
 import { waistOf } from '../../../src/domain/body';
+import { behind } from '../../../src/domain/yond';
 
 const LEVELS = [
   { value: 'beginner', label: 'Basic' }, { value: 'intermediate', label: 'More' }, { value: 'advanced', label: 'Deep' }, { value: 'expert', label: 'Expert' },
@@ -65,6 +68,7 @@ export default function Progress() {
   // No universal target: only the weekly targets you set per group (times the weeks shown).
   const own = s.profile.volumeTargets ?? {};
   const grouped = groupSets(inRange, byId, GROUPS);
+  const him = useStage('back'), late = behind(done, today(), (x) => groupSets(x, byId, GROUPS)), lateName = GROUPS.find((g) => g.key === late?.key)?.label ?? '';
   const axes = detail === 'basic'
     ? GROUPS.map((g) => ({ key: g.key, label: g.label, value: Math.round(grouped[g.key] * 10) / 10 }))
     : REGIONS.filter((r) => r !== 'neck').map((r) => ({ key: r, label: REGION_NAMES[r], value: Math.round(sets[r] * 10) / 10 }));
@@ -96,8 +100,8 @@ export default function Progress() {
   const tone = fatigue.status === 'Ready' ? colors.lime : fatigue.status === 'Not enough data' ? colors.dim : colors.amber;
 
   return (
-    <Screen>
-      <Stack.Screen options={{ headerRight: () => <Bell /> }} />
+    <Screen bleed>
+      <Hero title="Progress" pose="flexside" />
       <Segmented options={LEVELS as any} value={s.analyticsLevel} onChange={(v) => s.set({ analyticsLevel: v as any })} />
 
       <Segmented options={PERIODS as any} value={period} onChange={(v) => setPeriod(v as any)} />
@@ -116,6 +120,16 @@ export default function Progress() {
           <T v="footnote" color={colors.faint}>Weight × reps over every working set; two dumbbells count twice. Consistency {consistency}/8 weeks.</T>
         </View>
       </Card>
+
+      {late && (
+        <Card style={{ minHeight: 158, justifyContent: 'center', overflow: 'hidden' }}>
+          <View style={{ width: '56%', gap: 6 }}>
+            <Chrome style={{ fontFamily: fonts.title, fontSize: 24, lineHeight: 27 }}>{`${lateName} ${lateName.endsWith('s') ? 'are' : 'is'} behind.`}</Chrome>
+            <T v="label" color={colors.dim}>{late.now} sets in 7 days. You usually do {late.usual}.</T>
+          </View>
+          <View pointerEvents="none" style={{ position: 'absolute', right: -14, top: 6 }}><Figure pic={him} width={196} /></View>
+        </Card>
+      )}
 
       <Section title="Muscles">
         <MuscleViews done={done} inRange={inRange} sets={sets} width={inner} unit={unit} />

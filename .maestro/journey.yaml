@@ -39,6 +39,7 @@ name: First run, workout, food, progress and cardio
     point: "15%, 43%"
 - waitForAnimationToEnd
 - takeScreenshot: 05c-calendar-back-to-today
+- runFlow: sub/yond.yaml
 - tapOn: "Train"
 - waitForAnimationToEnd
 - tapOn:
@@ -78,7 +79,6 @@ name: First run, workout, food, progress and cardio
 - extendedWaitUntil:
     visible: ".*Complete set 1.*"
     timeout: 10000
-# No scrolling here: a swipe up over the card logs the set.
 - takeScreenshot: 07-barbell
 - tapOn: ".*Complete set 1.*"
 - tapOn:
@@ -91,7 +91,9 @@ name: First run, workout, food, progress and cardio
     optional: true
 - waitForAnimationToEnd
 - takeScreenshot: 08b-rest-aside
+- runFlow: sub/yond.yaml
 - tapOn: "Finish"
+- runFlow: sub/yond.yaml
 - extendedWaitUntil:
     visible: ".*Save workout.*"
     timeout: 10000
@@ -102,6 +104,7 @@ name: First run, workout, food, progress and cardio
 - waitForAnimationToEnd
 - takeScreenshot: 10-card-back
 - tapOn: ".*Save workout.*"
+- runFlow: sub/yond.yaml
 - tapOn: "Food"
 - takeScreenshot: 11-food
 - tapOn: "Progress"

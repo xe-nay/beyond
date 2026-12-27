@@ -15,6 +15,7 @@ import type { Region, Session, Unit } from '../domain/types';
 import { alpha, colors, plural, radius, space, type } from '../theme';
 import { BodyMap } from './BodyMap';
 import { faceAfter, settle } from './cardTurn';
+import { Figure, useStage } from './Figure';
 import { Icon } from './Icon';
 import { YondHead } from './YondHead';
 import { Box, Shape } from './Panel';
@@ -42,6 +43,7 @@ export function describeBefore(p: PR, unit: Unit) {
 
 export function SummaryCard({ session, prs, unit, width }: { session: Session; prs: PR[]; unit: Unit; width: number }) {
   const reduced = useReducedMotion();
+  const him = useStage('double');
   const turn = useSharedValue(0); // 0 = front, 1 = back
   const start = useSharedValue(0);
   const height = width * 1.38;
@@ -93,6 +95,8 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
         <Animated.View style={[styles.side, front]}>
           {face(
             <>
+              {/* Him behind the numbers, in the dark. */}
+              <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', opacity: 0.3 }}><Figure pic={him} width={height * 0.8 * him.w / him.h} /></View>
               {/* The name takes the room left beside the logo and wraps there: a long one never pushes the logo off the card. */}
               <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <View style={{ flex: 1, minWidth: 0 }}>

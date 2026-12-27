@@ -85,7 +85,7 @@ jobs:
           get "$BAGUETTE" "$BAGUETTE_SHA"
           get "$CLOUDFLARED" "$CLOUDFLARED_SHA"
           find "$HOME/live-tools" -maxdepth 3 | head -30
-          for t in baguette cloudflared; do dirname "$(find "$HOME/live-tools" -name $t -type f | head -1)" >> "$GITHUB_PATH"; done
+          for t in baguette cloudflared; do dirname "$(find "$HOME/live-tools" -iname $t -type f | head -1)" >> "$GITHUB_PATH"; done
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Boot the iPhone and install the app

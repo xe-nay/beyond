@@ -28,16 +28,16 @@ const FIRST = 880, EVERY = 125, DARK = 1800, BURST = 2000, LEAVE = 3040, GONE = 
 const EYES = [{ side: -1, spark: 220, order: [3, 0, 5, 1, 6, 2, 4] }, { side: 1, spark: 300, order: [2, 5, 0, 4, 1, 6, 3] }] as const;
 type Eye = (typeof EYES)[number];
 /** Drawn for a screen this wide, on a stage in its middle; from the middle to the middle of an eye. */
-export const WIDE = 393, STAGE = 300, APART = 63.4;
+const WIDE = 393, STAGE = 300, APART = 63.4;
 /** How much of an eye's light is its band; the rest is its lines. */
 const BAND = 0.39;
 
 export const ease = (a: number, b: number, t: number) => { 'worklet'; const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 /** 1 the moment it happens, then dying away. */
 export const fall = (t: number, at: number, ms: number) => { 'worklet'; return t < at ? 0 : Math.exp((at - t) / ms); };
-export const slow = (x: number) => { 'worklet'; return 1 - (1 - Math.min(1, Math.max(0, x))) ** 3; };
+const slow = (x: number) => { 'worklet'; return 1 - (1 - Math.min(1, Math.max(0, x))) ** 3; };
 /** A lamp that stutters before it holds. */
-export const spark = (t: number, at: number) => { 'worklet'; const q = t - at; return q < 0 ? 0 : q < 38 ? 1 : q < 95 ? 0.08 : q < 130 ? 0.75 : q < 190 ? 0.2 : 1; };
+const spark = (t: number, at: number) => { 'worklet'; const q = t - at; return q < 0 ? 0 : q < 38 ? 1 : q < 95 ? 0.08 : q < 130 ? 0.75 : q < 190 ? 0.2 : 1; };
 const lineAt = (i: number) => { 'worklet'; return FIRST + i * EVERY; };
 /** What was lit before the dark, going out. */
 const before = (t: number) => { 'worklet'; return t >= BURST ? 0 : 1 - ease(DARK, DARK + 40, t); };
@@ -59,10 +59,10 @@ const auraLevel = (t: number, at: number) => {
 const glowLevel = (t: number) => { 'worklet'; return 1.67 * (t < BURST ? 0.1 * ease(FIRST, 1660, t) * before(t) : 0.1 + 0.52 * fall(t, BURST, 420) + 0.3 * breath(t)); };
 
 /** A picture on the stage: `x` and `y` from its middle. */
-export const box = (x: number, y: number, width: number, height: number): ViewStyle => ({ position: 'absolute', left: WIDE / 2 + x - width / 2, top: STAGE / 2 + y - height / 2, width, height });
+const box = (x: number, y: number, width: number, height: number): ViewStyle => ({ position: 'absolute', left: WIDE / 2 + x - width / 2, top: STAGE / 2 + y - height / 2, width, height });
 
 /** A picture that is only lit, `level` 0 to 1 at each moment; `white`, how white-hot it is. */
-export function Light({ t, src, level, white, style }: { t: SharedValue<number>; src: number; level: (t: number) => number; white?: (t: number) => number; style: ViewStyle }) {
+function Light({ t, src, level, white, style }: { t: SharedValue<number>; src: number; level: (t: number) => number; white?: (t: number) => number; style: ViewStyle }) {
   const lit = useAnimatedStyle(() => ({ opacity: Math.min(1, level(t.get())) }));
   const hot = useAnimatedStyle(() => ({ opacity: white ? white(t.get()) : 0 }));
   return (

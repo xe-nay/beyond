@@ -1,12 +1,15 @@
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type Insets, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier, Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withSpring, withTiming, useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import { useStore } from '../store';
 import { swipedRecently } from '../swipeGuard';
 import { alpha, colors, radius, space, type } from '../theme';
+import { Figure, useStage } from './Figure';
 import { Icon, type IconName } from './Icon';
 import { Box, cutOf, Field, MovingBox, On, Panel, sideOf, type Side } from './Panel';
 
@@ -17,16 +20,17 @@ const OUTER = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'widt
 export const tap = () => Platform.OS !== 'web' && Haptics.selectionAsync().catch(() => {});
 export const thud = () => Platform.OS !== 'web' && Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
-export function Screen({ children, style, padded = true, ref }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean; ref?: Ref<ScrollView> }) {
+export function Screen({ children, style, padded = true, bleed, ref }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean; /** It starts under the status bar (its first child is a Hero). */ bleed?: boolean; ref?: Ref<ScrollView> }) {
   // Room for the tab bar, and for the live session dock above it while a session is open.
   const live = useStore((s) => !!s.cardioRun || s.sessions.some((x) => x.id === s.activeSession && !x.finishedAt));
-  return (
+  const { top } = useSafeAreaInsets();
+  const page = (
     <ScrollView
       ref={ref}
       // iOS does not count the title bar in the scroll range, and would stop with the page's top behind it.
       scrollToOverflowEnabled={!!ref}
       style={{ flex: 1, backgroundColor: colors.black }}
-      contentInsetAdjustmentBehavior="automatic"
+      contentInsetAdjustmentBehavior={bleed ? 'never' : 'automatic'}
       contentContainerStyle={[padded && { padding: space.lg, paddingBottom: live ? 190 : 120, gap: space.lg }, style]}
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
@@ -34,6 +38,8 @@ export function Screen({ children, style, padded = true, ref }: { children: Reac
       {children}
     </ScrollView>
   );
+  // What scrolls up fades out under the clock.
+  return bleed ? <View style={{ flex: 1 }}>{page}<LinearGradient pointerEvents="none" colors={[colors.black, 'transparent']} locations={[0.35, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 10 }} /></View> : page;
 }
 
 export function T({ children, style, v = 'body', color, numberOfLines, fit }: { children: ReactNode; style?: StyleProp<TextStyle>; v?: keyof typeof type; color?: string; numberOfLines?: number; /** One line, a little smaller where it would not fit. */ fit?: boolean }) {
@@ -233,10 +239,11 @@ export function Bar({ value, max, color = colors.cyan, height = 6 }: { value: nu
   );
 }
 
-export function Empty({ icon, title, detail, action }: { icon: IconName; title: string; detail?: string; action?: ReactNode }) {
+/** Nothing here yet: he waits, sitting. */
+export function Empty({ title, detail, action }: { title: string; detail?: string; action?: ReactNode }) {
   return (
     <View style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xxl }}>
-      <Box style={styles.emptyIcon}><Icon name={icon} size={26} color={colors.cyan} /></Box>
+      <Figure pic={useStage('sit')} width={150} />
       <T v="headline">{title}</T>
       {detail && <T v="label" color={colors.dim} style={{ textAlign: 'center', maxWidth: 280 }}>{detail}</T>}
       {action}
@@ -318,7 +325,6 @@ export const styles = StyleSheet.create({
   knobLit: { position: 'absolute', left: -2, top: -2, width: 16, height: 16, shadowOpacity: 0.7, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 32, borderRadius: radius.pill, backgroundColor: colors.surface2, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
-  emptyIcon: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.cyanSoft, alignItems: 'center', justifyContent: 'center' },
   step: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
 });
 

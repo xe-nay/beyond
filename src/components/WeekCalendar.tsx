@@ -11,6 +11,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { importedUntil, programCovers } from '../schedule';
 import { activeProgram, today, useStore } from '../store';
 import { alpha, colors, space, type, radius } from '../theme';
+import { YondEye } from './Blades';
 import { Icon } from './Icon';
 import { Box } from './Panel';
 import { Press, Row, T } from './ui';
@@ -95,16 +96,25 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
     }
   };
 
-  const renderDay = useCallback(({ item }: { item: number }) => {
-    const day = addDays(base, item);
-    const iso = today(day);
-    const wd = (day.getDay() + 6) % 7;
+  /** What a day holds: a workout or cardio done, or still planned. */
+  const stateOf = (day: Date) => {
+    const iso = today(day), wd = (day.getDay() + 6) % 7;
     const trained = s.sessions.some((x) => x.finishedAt && x.date === iso) || s.cardio.some((c) => c.completed && c.date === iso);
     const planned = iso >= todayIso && (
       s.sessions.some((x) => !x.startedAt && !x.missed && x.date === iso) ||
       s.cardio.some((c) => !c.completed && c.plan && c.date === iso) ||
       (!!program?.days.some((p) => p.weekday === wd) && programCovers(s, iso, until))
     );
+    return { trained, planned };
+  };
+  const week = Array.from({ length: 7 }, (_, i) => stateOf(addDays(base, i - ((base.getDay() + 6) % 7))));
+  const did = week.filter((x) => x.trained).length, of = week.filter((x) => x.trained || x.planned).length;
+
+  const renderDay = useCallback(({ item }: { item: number }) => {
+    const day = addDays(base, item);
+    const iso = today(day);
+    const wd = (day.getDay() + 6) % 7;
+    const { trained, planned } = stateOf(day);
     const isToday = iso === todayIso;
     const chosen = !!selected && iso === selected;
     const first = day.getDate() === 1;
@@ -135,7 +145,7 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
   return (
     <View style={{ gap: space.md }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <Press haptic={false} onPress={() => tap()}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <Animated.View key={`${centre.getMonth()}-${centre.getFullYear()}`} entering={FadeIn.duration(180)}>
             <Row gap={6} style={{ alignItems: 'baseline' }}>
               <T v="title3">{MONTHS[centre.getMonth()]}</T>
@@ -146,6 +156,8 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
             <Press haptic={false} onPress={goToday} style={{ paddingHorizontal: 12, height: 28, borderRadius: radius.md, justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.14) }}>
               <T v="footnote" color={colors.cyan}>Today</T>
             </Press>
+          ) : of > 0 ? (
+            <Row gap={space.sm}><T v="headline" style={type.num}>{did} of {of} this week</T><YondEye lit={did} width={50} /></Row>
           ) : null}
         </Row>
       </Press>

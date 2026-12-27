@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Alert, Platform, TextInput } from 'react-native';
+import { Hero } from '../../../src/components/Hero';
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { Box } from '../../../src/components/Panel';
 import { Card, Chip, Divider, Press, Row, Screen, Section, Segmented, T } from '../../../src/components/ui';
@@ -29,7 +30,8 @@ export default function Profile() {
     ]);
   };
   return (
-    <Screen>
+    <Screen bleed>
+      <Hero title="You" pose="calm" />
       <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Box style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.cyanSoft, alignItems: 'center', justifyContent: 'center' }}>
           <T v="title" color={colors.cyan}>{(p.name || 'B').slice(0, 1).toUpperCase()}</T>

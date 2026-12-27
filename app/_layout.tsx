@@ -68,6 +68,7 @@ export default function RootLayout() {
       <ThemeProvider value={theme}>
         <StatusBar style="light" />
         <Stack screenOptions={screenOptions} screenLayout={({ children, options }) => <SheetGround ground={StyleSheet.flatten(options.contentStyle)?.backgroundColor as string} sheet={options.presentation === 'formSheet'}>{children}</SheetGround>}>
+          <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }} />
