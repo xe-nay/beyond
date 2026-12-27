@@ -1,6 +1,7 @@
-// The rest, over the whole workout: his eyes run it down (Visor), green when it starts and red when it is time to work, over the
-// time, what comes next and three buttons. Tap the time to pause it; pull the screen down, tap the next set or the arrow for the
-// workout under it, while the rest goes on: a new rest dips once to show it. Put aside, the rest is a button in the same colour.
+// The rest, over the whole workout: the screen is full of light and its level sinks as the rest runs (Level), under everything that
+// stands on it, what Yond says too; green when it starts, red when it is time to work. Over it the time, what comes next and three
+// buttons. Tap the time to pause it; pull the screen down, tap the next set or the arrow for the workout under it, while the rest
+// goes on: a new rest dips once to show it. Put aside, the rest is a button in the same colour.
 import { useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -13,8 +14,8 @@ import { useStore } from '../../store';
 import { alpha, colors, radius, type } from '../../theme';
 import { settle } from '../cardTurn';
 import { Icon } from '../Icon';
+import { Level, restColor } from '../Level';
 import { Press, T } from '../ui';
-import { Glow, restColor, Visor, visorHeight } from '../Visor';
 import { YondMark } from '../YondHead';
 import { useRestClock } from './restClock';
 
@@ -70,9 +71,8 @@ export function RestLevel({ name, next, folded, onFold, onHurt, room = 0, behind
   const gone = 1 - Math.min(1, rest.left / Math.max(1, rest.total)), color = restColor(gone);
   const time = formatClock(rest.left);
   const size = Math.min(time.length > 5 ? 84 : time.length > 4 ? 104 : 128, width * 0.33);
-  // His eyes from edge to edge, or as large as what stands around them leaves.
-  const taken = Math.max(room, children ? TIP : 0), left = height - insets.top - Math.max(insets.bottom, 12) - 122 - taken - size * 1.08 - 128, eyes = Math.min(width, left / visorHeight(1));
-  const ink = colors.text, on = alpha('#FFFFFF', 0.1), soft = { color: colors.dim };
+  const taken = Math.max(room, children ? TIP : 0);
+  const ink = colors.text, on = alpha('#FFFFFF', 0.1), soft = { color: colors.text, opacity: 0.72 };
   const face = (
       <View style={{ flex: 1, paddingTop: insets.top + 6, paddingBottom: Math.max(insets.bottom, 12) + 8, paddingHorizontal: 20 }}>
         <View style={{ height: 44, justifyContent: 'center' }}>
@@ -82,7 +82,6 @@ export function RestLevel({ name, next, folded, onFold, onHurt, room = 0, behind
         </View>
         <View style={styles.falls} pointerEvents="none">{fall.map((s, k) => <Animated.View key={k} style={[{ marginTop: k ? -7 : 0 }, s]}><Icon name="chevron.down" size={22} color={ink} /></Animated.View>)}</View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingBottom: taken }}>
-          {eyes > 150 && <Visor width={eyes} gone={rest.f} tint={color} anger={gone} running={!rest.paused} phase="rest" strike={rest.final && rest.left <= 5 ? Math.ceil(rest.left) : null} />}
           <Press onPress={() => (rest.paused ? resumeRest() : pauseRest())} label={rest.paused ? `${time} left, paused. Resume the rest` : `${time} left. Pause the rest`} style={{ alignItems: 'center' }}>
             <Text allowFontScaling={false} numberOfLines={1} style={{ ...type.num, fontSize: size, lineHeight: size * 1.08, fontWeight: '700', letterSpacing: size * -0.03, color: ink, opacity: rest.paused ? 0.45 : 1 }}>{time}</Text>
             <View style={{ height: 20, justifyContent: 'center', opacity: 0.55 }}><Icon name={rest.paused ? 'play.fill' : 'pause.fill'} size={15} color={ink} /></View>
@@ -107,7 +106,7 @@ export function RestLevel({ name, next, folded, onFold, onHurt, room = 0, behind
     <Animated.View entering={reduced ? undefined : FadeIn.duration(180)} exiting={reduced ? undefined : FadeOut.duration(180)} style={[StyleSheet.absoluteFill, { zIndex: 60 }]} accessibilityViewIsModal={!behind} accessibilityElementsHidden={behind} importantForAccessibility={behind ? 'no-hide-descendants' : 'auto'} onAccessibilityEscape={onFold}>
       <GestureDetector gesture={drag}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.black, overflow: 'hidden' }, pulled]}>
-      <Glow width={width} tint={color} />
+      <Level gone={rest.f} color={color} strike={rest.final && !rest.paused && rest.left <= 5 ? Math.ceil(rest.left) : null} />
       {face}
       {children && <View style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12) + 74 }}>{children}</View>}
       </Animated.View>

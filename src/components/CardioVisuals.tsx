@@ -1,5 +1,5 @@
 // The live cardio screen's parts: the session as one line, the same on the card of a planned one, and the row of buttons with
-// hold-to-end. The timer itself is his eyes (Visor).
+// hold-to-end. The timer itself is the level (Level).
 import * as Haptics from 'expo-haptics';
 import { type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -9,13 +9,13 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { PhaseKind } from '../domain/intervals';
 import { alpha, colors } from '../theme';
 import { Frame, Panel, type Side, type Tone } from './Panel';
-import { PHASE } from './Visor';
+import { PHASE } from './Level';
 
 /** The whole session as one line, cut at every phase, each as long as it lasts. In the colours of the phases; while it runs (`index`) what is done is steel and what is to come is dim. */
 export function SessionLine({ phases, index, height = 4 }: { phases: { kind: PhaseKind; seconds: number }[]; index?: number; height?: number }) {
-  const color = (k: PhaseKind, i: number) => (index === undefined ? PHASE[k].a : i === index ? PHASE[k].a : i < index ? '#5A6570' : alpha(PHASE[k].a, 0.28));
+  const color = (k: PhaseKind, i: number) => (index === undefined ? PHASE[k].a : i === index ? PHASE[k].a : i < index ? '#8E99A5' : alpha(PHASE[k].a, 0.4));
   return (
-    <View style={{ flexDirection: 'row', gap: phases.length > 40 ? 1 : 3, height }} accessible={false} importantForAccessibility="no-hide-descendants">
+    <View style={[{ flexDirection: 'row', gap: phases.length > 40 ? 1 : 3, height }, index !== undefined && { height: height + 6, padding: 3, backgroundColor: 'rgba(0,0,0,0.6)' }]} accessible={false} importantForAccessibility="no-hide-descendants">
       {phases.map((x, i) => <View key={i} style={{ flexGrow: x.seconds, flexBasis: 0, backgroundColor: color(x.kind, i) }} />)}
     </View>
   );
@@ -26,6 +26,8 @@ export function RunButton({ side, flex, tone = 'quiet', hold, onPress, label, ch
   const s = useSharedValue(1), fill = useSharedValue(0);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));
   const rise = useAnimatedStyle(() => ({ transform: [{ translateY: TALL_ROW * (1 - fill.get()) }] }));
+  // The black of the cut corners, only over the red that rises under a finger.
+  const held = useAnimatedStyle(() => ({ opacity: fill.get() > 0 ? 1 : 0 }));
   const done = () => {
     if (Platform.OS !== 'web') (hold ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning) : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)).catch(() => {});
     onPress();
@@ -42,7 +44,7 @@ export function RunButton({ side, flex, tone = 'quiet', hold, onPress, label, ch
       }}>
       <Animated.View style={[{ height: TALL_ROW, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, st]}>
         <Panel tone={tone} side={side} corner={18} />
-        {hold && <><Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent, opacity: 0.7 }, rise]} /><Frame corner={18} side={side} /></>}
+        {hold && <><Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent, opacity: 0.7 }, rise]} /><Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, held]}><Frame corner={18} side={side} /></Animated.View></>}
         {children}
       </Animated.View>
     </Pressable>

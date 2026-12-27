@@ -824,9 +824,9 @@ function WorkoutScreen() {
       if (id === 'take') s.patchPlan(session.id, idx, { restSeconds: p.restSeconds + 60, ...(p.setPlan ? { setPlan: p.setPlan.map((t) => ({ ...t, restSeconds: t.restSeconds + 60 })) } : {}) });
     })
     : proverb && resting ? talkOf(proverbLine(proverb), () => setProverb(null)) : null;
-  const yond = useTalk(talk);
   // The rest has the whole screen, unless it is put aside or a logged set is being changed.
   const restOpen = resting && !folded && !editing && !!ex;
+  const yond = useTalk(talk, restOpen);
   const nextSet = view && !editing && card ? { chip: view.chip, text: `${kgText(kgOn)}${kgText(kgOn) === formatWeight(kgOn, unit) ? ` ${unit}` : ''}${card.ask ? ` × ${card.ask}` : ''}` } : null;
   const canChain = !!doneWork.length && !draft.technique && !editing;
   /** The tiles of any exercise, for the whole workout at once: its logged sets and what is still asked. */
@@ -888,7 +888,7 @@ function WorkoutScreen() {
                 actions={[{ icon: 'pencil', label: 'Edit the sets', onPress: goSets }, { icon: 'arrow.left.arrow.right', label: 'Swap the exercise', onPress: () => goSwap(idx) }, { icon: 'info.circle', label: 'About the exercise', onPress: () => router.push(`/exercise/${ex.id}`) }]}
                 last={last && { date: shortDate(last.date), rows: lastRows(last.sets).map(({ x, tag, tone }) => ({ id: x.id, tag, tint: tone, text: `${doneText(x)}${x.variant ? ` · ${x.variant}` : ''}`, rir: x.rir, now: then?.set.id === x.id })) }}
                 lines={[...(startWith ? [startWith] : []), ...(mySetup ? [`Your setup: ${mySetup}`] : []), ...(setup.length ? [setup.join(' · ')] : [])]} />} />
-            {!restOpen && yond && <View style={styles.talk}>{yond}</View>}
+            {!restOpen && yond && <View style={[styles.talk, hurts && styles.whole]}>{yond}</View>}
           </View>
           {view ? wheels : (
             // Every set is logged: one more, or a chain on the last one.
@@ -1062,6 +1062,8 @@ const styles = StyleSheet.create({
   square: { width: 54, height: 52, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   extra: { flex: 1, height: 104, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center', gap: 8 },
   input: { paddingVertical: 11, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 15 },
+  // Pain takes the whole card.
+  whole: { top: 14, justifyContent: 'center', backgroundColor: '#07080A' },
   // The lower part of the card, from edge to edge.
   talk: { position: 'absolute', left: space.lg, right: space.lg, bottom: 0, zIndex: 30, borderTopWidth: 1, borderTopColor: colors.hairlineStrong },
 });

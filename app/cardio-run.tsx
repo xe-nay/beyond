@@ -7,7 +7,8 @@ import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RunButton, SessionLine } from '../src/components/CardioVisuals';
-import { Glow, PHASE, useGone, Visor } from '../src/components/Visor';
+import { Level, PHASE, useGone } from '../src/components/Level';
+import { Lightning } from '../src/components/Lightning';
 import { Icon } from '../src/components/Icon';
 import { Button, Press, Row, Stepper, T } from '../src/components/ui';
 import { elapsed, formatClock, pause, phaseTitle, position, resume, skip, timeline, totalSeconds } from '../src/domain/intervals';
@@ -149,29 +150,27 @@ export default function CardioRun() {
     set(paused ? resume({ banked: run.banked, resumedAt: null }) : pause({ banked: run.banked, resumedAt: run.resumedAt }));
   };
   const cue = cueWords(pos.phase?.cue), settings = settingsText(pos.phase?.settings), pace = outdoor && pos.phase?.pace ? formatPaceRange(pos.phase.pace, run.plan.paceUnit ?? 'km') : '';
-  const hot = kind === 'work';
   return (
     <View style={{ flex: 1, backgroundColor: colors.black }}>
-      <Glow width={width} tint={look.a} />
+      <Level gone={gone} color={look.a} strike={final && !paused && pos.remaining <= 5 ? Math.ceil(pos.remaining) : null} />
       <View style={{ flex: 1, paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.sm, paddingHorizontal: space.lg }}>
         <Row style={{ height: 40, justifyContent: 'space-between' }}>
           <Press onPress={() => router.back()} label="Minimize" hitSlop={8} style={{ width: 72, height: 40, justifyContent: 'center' }}><Icon name="chevron.down" size={18} /></Press>
           <T v="headline">{run.plan.activity}</T>
-          <T color={colors.dim} style={{ ...type.num, width: 72, textAlign: 'right', fontSize: 15 }}>{formatClock(t)}</T>
+          <T color={SOFT} style={{ ...type.num, width: 72, textAlign: 'right', fontSize: 15 }}>{formatClock(t)}</T>
         </Row>
 
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Visor width={width} gone={gone} tint={look.a} anger={kind === 'work' ? 1 : kind === 'warmup' ? 0.4 : 0} running={!paused} phase={pos.index} strike={final ? Math.ceil(pos.remaining) : null} />
           <Digits value={formatClock(pos.remaining)} final={!!final} second={Math.ceil(pos.remaining)} width={width} dim={paused} />
-          <T v="title3" color={look.a} numberOfLines={1}>{paused ? 'Paused' : title}</T>
+          <T v="title3" numberOfLines={1}>{paused ? 'Paused' : title}</T>
           {/* What to keep to in this phase: how it should feel, the pace outside, the settings on a machine; its line is always kept, so nothing moves from phase to phase. */}
-          <T v="headline" style={{ marginTop: space.lg, textAlign: 'center' }}>{cue || (pace ? '' : ' ')}{cue && pace ? ' · ' : ''}{!!pace && <T v="headline" color={verdict === 'slow' ? colors.amber : verdict === 'fast' ? colors.cyan : look.a} style={type.num}>{pace}</T>}</T>
+          <T v="headline" style={{ marginTop: space.lg, textAlign: 'center' }}>{cue || (pace ? '' : ' ')}{cue && pace ? ' · ' : ''}{!!pace && verdict !== 'on' && <T v="headline">{verdict === 'slow' ? 'Faster, ' : 'Slower, '}</T>}{!!pace && <T v="headline" color={colors.text} style={type.num}>{pace}</T>}</T>
           {!!settings && <T v="headline" style={{ ...type.num, marginTop: space.sm, textAlign: 'center' }}>{settings}</T>}
           {outdoor && (
             <Row gap={space.xxl} style={{ marginTop: space.xxl }}>
               <Metric value={(live.meters / 1000).toFixed(2)} unit="km" />
               <Metric value={formatPace(livePace)} unit="/km" />
-              {gpsMode === 'off' && <T v="footnote" color={colors.faint}>GPS off</T>}
+              {gpsMode === 'off' && <T v="footnote" color={SOFT}>GPS off</T>}
             </Row>
           )}
         </View>
@@ -179,30 +178,35 @@ export default function CardioRun() {
         <View style={{ gap: space.sm, marginBottom: space.xl }}>
           <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
             <View style={{ flex: 1 }}>
-              <T v="footnote" color={colors.dim}>{next ? 'Next' : 'Last phase'}</T>
+              <T v="footnote" color={SOFT}>{next ? 'Next' : 'Last phase'}</T>
               {next && <T v="headline" numberOfLines={2} style={type.num}>{next.step ? phaseTitle(run.plan, next) : PHASE[next.kind].label} {formatClock(next.seconds)}{[settingsText(next.settings), next.pace && outdoor ? formatPaceRange(next.pace, run.plan.paceUnit ?? 'km') : cueWords(next.cue)].filter(Boolean).map((x) => ` · ${x}`).join('')}</T>}
             </View>
-            <T color={colors.dim} style={{ ...type.num, fontSize: 15 }}>{formatClock(Math.max(0, total - t))} left</T>
+            <T color={SOFT} style={{ ...type.num, fontSize: 15 }}>{formatClock(Math.max(0, total - t))} left</T>
           </Row>
           <SessionLine phases={phases} index={pos.index} />
         </View>
 
         <Row gap={space.sm}>
           <RunButton side="left" flex={1} hold label="End session" onPress={end}><Icon name="stop.fill" size={20} /></RunButton>
-          <RunButton side="middle" flex={2} tone={hot ? 'red' : 'chrome'} label={paused ? 'Resume' : 'Pause'} onPress={togglePause}><Icon name={paused ? 'play.fill' : 'pause.fill'} size={30} color={hot ? '#FFFFFF' : colors.black} /></RunButton>
+          <RunButton side="middle" flex={2} tone="chrome" label={paused ? 'Resume' : 'Pause'} onPress={togglePause}><Icon name={paused ? 'play.fill' : 'pause.fill'} size={30} color={colors.black} /></RunButton>
           <RunButton side="right" flex={1} label="Skip to next step" onPress={() => { stopCue(); set(skip({ banked: run.banked, resumedAt: run.resumedAt }, phases)); }}><Icon name="forward.fill" size={20} /></RunButton>
         </Row>
-        <T v="footnote" color={colors.faint} style={{ marginTop: space.sm }}>Hold stop to end</T>
+        <T v="footnote" color={SOFT} style={{ marginTop: space.sm }}>Hold stop to end</T>
       </View>
+      {/* Time to work. */}
+      {kind === 'work' && pos.index > 0 && !paused && pos.phase!.seconds - pos.remaining < 1.2 && <Lightning key={pos.index} />}
     </View>
   );
 }
+
+/** Quieter words on the colour of the phase. */
+const SOFT = 'rgba(255,255,255,0.75)';
 
 function Metric({ value, unit }: { value: string; unit: string }) {
   return (
     <Row gap={4} style={{ alignItems: 'baseline' }}>
       <T v="title" style={type.num}>{value}</T>
-      <T v="footnote" color={colors.dim}>{unit}</T>
+      <T v="footnote" color={SOFT}>{unit}</T>
     </Row>
   );
 }

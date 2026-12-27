@@ -8,7 +8,7 @@ import { AppState } from 'react-native';
 import { exercise } from '../catalog';
 import { awake, buzz, cancelEnd, COUNTDOWN_READY, countdownTo, playCountdown, playVoice, preloadVoices, scheduleEnd, stopCue } from '../sound';
 import { useStore } from '../store';
-import { RestFury, useFuryReady } from './RestFury';
+import { Lightning } from './Lightning';
 
 export function RestEngine() {
   const rest = useStore((s) => s.rest);
@@ -16,11 +16,11 @@ export function RestEngine() {
   const fired = useRef(false);
   const last = useRef<number | null>(null);
   const ended = useRef(false);
-  // Over while the workout is in front: his eyes send you back to it.
+  // Over while the workout is in front: lightning sends you back to it.
   const inWorkout = usePathname() === '/workout', here = useRef(inWorkout);
   useEffect(() => { here.current = inWorkout; }, [inWorkout]);
-  const [fury, setFury] = useState(false), ready = useFuryReady(inWorkout);
-  const calm = useCallback(() => setFury(false), []);
+  const [struck, setStruck] = useState(false);
+  const calm = useCallback(() => setStruck(false), []);
 
   useEffect(() => {
     // Moved during its countdown (15 seconds more): the beeps for the old end stop.
@@ -59,7 +59,7 @@ export function RestEngine() {
           else if (!fired.current || countdown === 0) playCountdown(0, 'end');
         }
         if (shown) buzz('end');
-        if (shown && here.current && remaining > -1.5) setFury(true);
+        if (shown && here.current && remaining > -1.5) setStruck(true);
         ended.current = true;
         cancelEnd();
         useStore.getState().stopRest();
@@ -70,5 +70,5 @@ export function RestEngine() {
     return () => clearInterval(id);
   }, [rest.endsAt, countdown, cue]);
 
-  return fury && ready ? <RestFury done={calm} /> : null;
+  return struck ? <Lightning done={calm} /> : null;
 }

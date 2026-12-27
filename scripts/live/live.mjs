@@ -28,9 +28,13 @@ if (cmd === 'up') {
   let run;
   for (let i = 0; i < 480; i++) {
     await nap(15_000);
-    run ??= JSON.parse(sh('gh', ['run', 'list', '--workflow', 'live.yml', '--commit', sha, '-L', '1', '--json', 'databaseId']))[0]?.databaseId;
-    if (!run) continue;
-    const r = JSON.parse(sh('gh', ['run', 'view', `${run}`, '--json', 'status,conclusion']));
+    // GitHub not answering once is no reason to stop waiting.
+    let r;
+    try {
+      run ??= JSON.parse(sh('gh', ['run', 'list', '--workflow', 'live.yml', '--commit', sha, '-L', '1', '--json', 'databaseId']))[0]?.databaseId;
+      if (!run) continue;
+      r = JSON.parse(sh('gh', ['run', 'view', `${run}`, '--json', 'status,conclusion']));
+    } catch { continue; }
     if (r.status === 'completed') { console.log(sh('gh', ['run', 'view', `${run}`, '--log-failed']).slice(-6000)); process.exit(1); }
     const dir = mkdtempSync(join(tmpdir(), 'live-'));
     try { sh('gh', ['run', 'download', `${run}`, '-n', 'session', '-D', dir], { stdio: 'pipe' }); } catch { continue; }

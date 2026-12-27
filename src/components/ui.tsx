@@ -267,7 +267,7 @@ export function readTyped(text: string, clock = false) {
  * − value +. Tap the value to type it instead; `clock` reads what is typed as minutes or M:SS
  * (for values kept in seconds).
  */
-export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, format = (v: number) => String(v), label, big, clock }: {
+export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, format = (v: number) => String(Math.round(v * 100) / 100), label, big, clock }: {
   value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; format?: (v: number) => string; label?: string; big?: boolean; clock?: boolean;
 }) {
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v * 1000) / 1000));

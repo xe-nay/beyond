@@ -14,7 +14,7 @@ import { elapsed, formatClock, phaseTitle, position, timeline } from '../domain/
 import { settingsText } from '../domain/machines';
 import { useStore } from '../store';
 import { alpha, colors, radius, space, type } from '../theme';
-import { PHASE } from './Visor';
+import { PHASE, restColor } from './Level';
 import { Icon } from './Icon';
 import { MovingBox } from './Panel';
 import { Press, T } from './ui';
@@ -80,15 +80,16 @@ export function WorkoutDock() {
     const warm = now?.of ? warmupAhead(session, now.index, useStore.getState().sessions.filter((x) => x.finishedAt)) : null;
     if (resting) {
       const remaining = rest.endsAt ? Math.max(0, (rest.endsAt - Date.now()) / 1000) : (rest.paused ?? 0) / 1000;
+      const heat = restColor(rest.total ? 1 - remaining / rest.total : 1);
       body = (
         <View style={styles.row}>
           <Press onPress={() => router.push('/workout')} haptic={false} style={[styles.row, { flex: 1, padding: 0 }]}>
-            <YondLevel size={40} left={rest.total ? remaining / rest.total : 0} />
+            <YondLevel size={40} left={rest.total ? remaining / rest.total : 0} color={heat} />
             <View style={{ flex: 1 }}>
-              <T v="footnote" color={colors.cyan}>{rest.paused !== null ? 'Rest paused' : 'Rest'}{warm ? ` · next warm-up ${warm.n}/${warm.of}` : now?.of ? ` · next set ${now.set}/${now.of}` : ''}</T>
+              <T v="footnote" color={heat}>{rest.paused !== null ? 'Rest paused' : 'Rest'}{warm ? ` · next warm-up ${warm.n}/${warm.of}` : now?.of ? ` · next set ${now.set}/${now.of}` : ''}</T>
               <T v="headline" numberOfLines={1}>{name}</T>
             </View>
-            <T v="title3" color={colors.cyan} style={type.num}>{formatClock(remaining)}</T>
+            <T v="title3" color={heat} style={type.num}>{formatClock(remaining)}</T>
           </Press>
           <Press onPress={() => useStore.getState().stopRest()} style={styles.skip} hitSlop={6}>
             <Icon name="forward.fill" size={13} color={colors.cyan} />
