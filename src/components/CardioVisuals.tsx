@@ -1,28 +1,29 @@
-// The live cardio screen's visuals: activity-style rings driven on the UI thread, phase-coloured
-// ambient light with a breathing guide in recovery, round dots, glass buttons and hold-to-end.
-import { BlurView } from 'expo-blur';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+// The live cardio screen's visuals: a gauge of steel blades that runs out on the UI thread, light in the phase's
+// colour with a breathing guide in recovery, the whole session as a skyline of blades, cut steel buttons and hold-to-end.
 import * as Haptics from 'expo-haptics';
 import { useEffect, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation, Easing, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { PhaseKind } from '../domain/intervals';
-import { alpha, colors } from '../theme';
+import { colors } from '../theme';
+import { Frame, MovingBox, Panel } from './Panel';
 
+/** Red is work, chrome is breath; warming up heats towards the red and cooling down turns to steel. */
 export const PHASE: Record<PhaseKind, { a: string; b: string; glow: string; label: string }> = {
-  warmup: { a: '#FFB340', b: '#FFD60A', glow: '#B8741A', label: 'Warm-up' },
-  work: { a: '#40E0F0', b: '#2F7BFF', glow: '#1FA8C9', label: 'Work' },
-  recovery: { a: '#C2F95C', b: '#34C759', glow: '#6FBF2E', label: 'Recover' },
-  cooldown: { a: '#7D8BFF', b: '#40E0F0', glow: '#4B5BD6', label: 'Cool-down' },
+  warmup: { a: '#FFB09C', b: '#FF6A4A', glow: '#7E3423', label: 'Warm-up' },
+  work: { a: '#FF3B2A', b: '#C2150A', glow: '#C2221A', label: 'Work' },
+  recovery: { a: '#E9EFF5', b: '#8F9AA5', glow: '#6B7682', label: 'Recover' },
+  cooldown: { a: '#A9B4BF', b: '#59636E', glow: '#3E4751', label: 'Cool-down' },
 };
 
 const ACircle = Animated.createAnimatedComponent(Circle);
-const glassOK = Platform.OS === 'ios' && isLiquidGlassAvailable();
+/** Blades in the gauge, and the dark cut between two of them, in points. */
+const BLADES = 60, CUT = 3;
 
 /**
  * A ring that drains from `from` to empty over `seconds`, animated entirely on the UI thread.
@@ -41,38 +42,37 @@ function useDrain(from: number, seconds: number, running: boolean, key: string |
 export function PhaseRings({ size, kind, phaseLeft, phaseSeconds, sessionLeft, sessionSeconds, running, phaseKey, children }: {
   size: number; kind: PhaseKind; phaseLeft: number; phaseSeconds: number; sessionLeft: number; sessionSeconds: number; running: boolean; phaseKey: number; children?: ReactNode;
 }) {
-  const outerW = 22, innerW = 10, gap = 8;
-  const rO = (size - outerW) / 2;
-  const rI = rO - outerW / 2 - gap - innerW / 2;
-  const cO = 2 * Math.PI * rO;
-  const cI = 2 * Math.PI * rI;
-  const c = size / 2;
+  const wide = 30, thin = 3, c = size / 2;
+  const rO = c - wide / 2 - 6, rI = rO - wide / 2 - 12;
+  const cO = 2 * Math.PI * rO, cI = 2 * Math.PI * rI, pitch = cO / BLADES;
   // Fractions remaining; they count down linearly to the end of the phase / session.
   const phase = useDrain(phaseSeconds ? phaseLeft / phaseSeconds : 0, phaseLeft, running, `${phaseKey}`);
   const session = useDrain(sessionSeconds ? sessionLeft / sessionSeconds : 0, sessionLeft, running, `${phaseKey}`);
   const outer = useAnimatedProps(() => ({ strokeDashoffset: cO * (1 - phase.get()) }));
   const inner = useAnimatedProps(() => ({ strokeDashoffset: cI * (1 - session.get()) }));
-  // The glowing tip sits where the outer ring ends.
-  const tip = useAnimatedProps(() => {
-    const ang = -Math.PI / 2 + 2 * Math.PI * phase.get();
-    return { cx: c + rO * Math.cos(ang), cy: c + rO * Math.sin(ang), opacity: phase.get() > 0.01 ? 1 : 0 };
-  });
-  const p = PHASE[kind];
+  // The edge of what is left: one white-hot blade.
+  const tip = useAnimatedStyle(() => ({ opacity: phase.get() > 0.004 ? 1 : 0, transform: [{ rotate: `${360 * phase.get()}deg` }] }));
+  const p = PHASE[kind], turn = { rotation: -90, origin: `${c}, ${c}` };
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Defs>
-          <LinearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={p.a} />
-            <Stop offset="1" stopColor={p.b} />
-          </LinearGradient>
+          <LinearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={p.a} /><Stop offset="1" stopColor={p.b} /></LinearGradient>
+          <LinearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#F3F7FA" /><Stop offset="0.3" stopColor="#4A535D" /><Stop offset="0.62" stopColor="#1B2026" /><Stop offset="0.88" stopColor="#6E7986" /><Stop offset="1" stopColor="#E9EFF5" /></LinearGradient>
+          <LinearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.5" /><Stop offset="0.42" stopColor="#FFFFFF" stopOpacity="0.04" /><Stop offset="0.5" stopColor="#000000" stopOpacity="0.42" /><Stop offset="1" stopColor="#000000" stopOpacity="0" /></LinearGradient>
         </Defs>
-        <Circle cx={c} cy={c} r={rO} stroke={alpha(p.a, 0.14)} strokeWidth={outerW} fill="none" />
-        <Circle cx={c} cy={c} r={rI} stroke="rgba(255,255,255,0.08)" strokeWidth={innerW} fill="none" />
-        <ACircle cx={c} cy={c} r={rO} stroke="url(#ring)" strokeWidth={outerW} fill="none" strokeLinecap="round" strokeDasharray={cO} animatedProps={outer} rotation={-90} origin={`${c}, ${c}`} />
-        <ACircle cx={c} cy={c} r={rI} stroke="rgba(255,255,255,0.85)" strokeWidth={innerW} fill="none" strokeLinecap="round" strokeDasharray={cI} animatedProps={inner} rotation={-90} origin={`${c}, ${c}`} />
-        <ACircle r={outerW / 2 - 3} fill="#FFFFFF" animatedProps={tip} />
+        <Circle cx={c} cy={c} r={c - 1} stroke="url(#rim)" strokeWidth={1.5} fill="#07080A" fillOpacity={0.72} />
+        <Circle cx={c} cy={c} r={rO} stroke="#1E242B" strokeWidth={wide} fill="none" />
+        <ACircle cx={c} cy={c} r={rO} stroke="url(#ring)" strokeWidth={wide} fill="none" strokeDasharray={cO} animatedProps={outer} {...turn} />
+        <Circle cx={c} cy={c} r={rO} stroke="url(#gloss)" strokeWidth={wide} fill="none" />
+        {/* The cuts between the blades, over everything, so the edge that moves is cut too. */}
+        <Circle cx={c} cy={c} r={rO} stroke="#07080A" strokeWidth={wide + 1} fill="none" strokeDasharray={[CUT, pitch - CUT]} strokeDashoffset={CUT / 2} {...turn} />
+        <Circle cx={c} cy={c} r={rI} stroke="#262C33" strokeWidth={thin} fill="none" />
+        <ACircle cx={c} cy={c} r={rI} stroke="#DDE5EC" strokeWidth={thin} fill="none" strokeDasharray={cI} animatedProps={inner} {...turn} />
       </Svg>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center' }, tip]}>
+        <View style={{ marginTop: 2, width: 4, height: wide + 8, backgroundColor: '#FFFFFF', shadowColor: p.a, shadowOpacity: 1, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }} />
+      </Animated.View>
       {children}
     </View>
   );
@@ -113,25 +113,45 @@ export function Ambient({ kind, pulseKey }: { kind: PhaseKind; pulseKey: number 
         </Animated.View>
       ))}
       <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', marginTop: -60 }]}>
-        <Animated.View style={[{ width: 320, height: 320, borderRadius: 160, borderWidth: 2, borderColor: PHASE[kind].a }, ring]} />
+        <MovingBox style={{ width: 320, height: 320, borderRadius: 60, borderWidth: 3, borderColor: PHASE[kind].a }} moving={ring} />
       </View>
     </View>
   );
 }
 
-/** One dot per round: done (filled), current (a stretched pill), upcoming (outline). */
+/** How tall a phase stands in the skyline. */
+const TALL: Record<PhaseKind, number> = { warmup: 0.55, work: 1, recovery: 0.36, cooldown: 0.42 };
+/** The whole session to scale, each phase a slanted blade as wide as it is long and as tall as it is hard. `at`: how far in it is (0 to 1), what is done goes dark. */
+export function Skyline({ phases, height = 44, at }: { phases: { kind: PhaseKind; seconds: number }[]; height?: number; at?: number }) {
+  const total = phases.reduce((n, x) => n + x.seconds, 0) || 1, W = 1000, lean = 60 * (height / 44) * 0.16, gap = Math.min(6, 240 / phases.length);
+  const starts = phases.map((_, i) => (phases.slice(0, i).reduce((n, q) => n + q.seconds, 0) / total) * W);
+  return (
+    <View style={{ height }} accessible={false} importantForAccessibility="no-hide-descendants">
+      <Svg width="100%" height={height} viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none">
+        <Defs>{(Object.keys(PHASE) as PhaseKind[]).map((k) => <LinearGradient key={k} id={`sky-${k}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={PHASE[k].a} /><Stop offset="1" stopColor={PHASE[k].b} stopOpacity={0.55} /></LinearGradient>)}</Defs>
+        {phases.map((p, i) => {
+          const a = starts[i], w = (p.seconds / total) * W;
+          const top = height * (1 - TALL[p.kind]), l = Math.min(lean, w * 0.4), done = at !== undefined && (a + w) / W <= at + 0.0005;
+          return <Path key={i} d={`M${a + l} ${top}H${Math.max(a + l + 1, a + w - gap)}L${Math.max(a + 1, a + w - gap - l)} ${height}H${a}Z`} fill={done ? '#2A3037' : `url(#sky-${p.kind})`} />;
+        })}
+        {at !== undefined && <Rect x={Math.min(W - 6, at * W)} y={0} width={6} height={height} fill="#FFFFFF" />}
+      </Svg>
+    </View>
+  );
+}
+
+/** One blade per round: done (chrome), current (wide, in the phase's colour), ahead (dark steel). */
 export function RoundDots({ rounds, current, done, tint }: { rounds: number; current: number; done: number; tint: string }) {
   if (rounds <= 1) return null;
   return (
-    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', maxWidth: 300 }}>
+    <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', maxWidth: 300 }}>
       {Array.from({ length: rounds }, (_, i) => {
         const isDone = i < done;
         const isCur = i + 1 === current;
         return (
           <View key={i} style={[{
-            height: 8, borderRadius: 4, width: isCur ? 26 : 8,
-            backgroundColor: isCur ? tint : isDone ? 'rgba(255,255,255,0.75)' : 'transparent',
-            borderWidth: isCur || isDone ? 0 : 1.5, borderColor: 'rgba(255,255,255,0.25)',
+            height: 12, width: isCur ? 30 : 9, transform: [{ skewX: '-18deg' }],
+            backgroundColor: isCur ? tint : isDone ? '#DDE5EC' : '#2A3037',
             transitionProperty: ['width', 'backgroundColor'], transitionDuration: 320,
           } as any]} />
         );
@@ -140,43 +160,35 @@ export function RoundDots({ rounds, current, done, tint }: { rounds: number; cur
   );
 }
 
-/** A glass surface: real Liquid Glass on iOS 26, blur before that, translucent on the web. */
+/** A steel plate that holds what the session says now. */
 export function Glass({ children, style, round }: { children: ReactNode; style?: StyleProp<ViewStyle>; round?: boolean }) {
-  const shape = [styles.glass, round && { borderRadius: 999 }, style];
-  if (glassOK) return <GlassView glassEffectStyle="regular" colorScheme="dark" style={shape}>{children}</GlassView>;
-  if (Platform.OS === 'ios') return <BlurView intensity={50} tint="systemThinMaterialDark" style={shape}>{children}</BlurView>;
-  return <View style={[shape, styles.webGlass]}>{children}</View>;
+  return <View style={style}><Panel tone={round ? 'quiet' : 'steel'} corner={round ? 10 : 14} />{children}</View>;
 }
 
-/** A round icon button; `label` is what VoiceOver reads, since the icon alone says nothing. */
-export function GlassButton({ size, onPress, children, tint, label }: { size: number; onPress: () => void; children: ReactNode; tint?: string; label: string }) {
+/** A cut steel icon button, red or chrome when it is the main one; `label` is what VoiceOver reads, since the icon alone says nothing. */
+export function GlassButton({ size, onPress, children, tone = 'quiet', label }: { size: number; onPress: () => void; children: ReactNode; tone?: 'quiet' | 'red' | 'chrome'; label: string }) {
   const s = useSharedValue(1);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPressIn={() => s.set(withTiming(0.92, { duration: 110 }))}
-      onPressOut={() => s.set(withSpring(1, { duration: 380, dampingRatio: 0.55 }))}
+      onPressIn={() => s.set(withTiming(0.95, { duration: 110 }))}
+      onPressOut={() => s.set(withSpring(1, { duration: 380, dampingRatio: 0.8 }))}
       onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }}>
-      <Animated.View style={st}>
-        {tint ? (
-          <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tint, alignItems: 'center', justifyContent: 'center', shadowColor: tint, shadowOpacity: 0.5, shadowRadius: 18 }}>{children}</View>
-        ) : (
-          <Glass round style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>{children}</Glass>
-        )}
+      <Animated.View style={[{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }, st]}>
+        <Panel tone={tone} corner={size * 0.24} />
+        {children}
       </Animated.View>
     </Pressable>
   );
 }
 
-/** Hold for 0.8 s to confirm; a ring fills around the button while held. With VoiceOver (or Switch Control),
+/** Hold for 0.8 s to confirm; it fills with red from below while held. With VoiceOver (or Switch Control),
  * a double-tap is already deliberate, so it confirms at once; a finger on the screen still has to hold. */
 export function HoldButton({ size, onConfirm, children, label }: { size: number; onConfirm: () => void; children: ReactNode; label: string }) {
   const fill = useSharedValue(0);
-  const r = size / 2 - 2;
-  const c = 2 * Math.PI * r;
-  const props = useAnimatedProps(() => ({ strokeDashoffset: c * (1 - fill.get()) }));
+  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: size * (1 - fill.get()) }] }));
   const done = () => {
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     onConfirm();
@@ -196,17 +208,12 @@ export function HoldButton({ size, onConfirm, children, label }: { size: number;
         cancelAnimation(fill);
         fill.set(withTiming(0, { duration: 200 }));
       }}>
-      <Glass round style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-        <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-          <ACircle cx={size / 2} cy={size / 2} r={r} stroke={colors.red} strokeWidth={3} fill="none" strokeLinecap="round" strokeDasharray={c} animatedProps={props} rotation={-90} origin={`${size / 2}, ${size / 2}`} />
-        </Svg>
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <Panel tone="quiet" corner={size * 0.24} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent, opacity: 0.6 }, rise]} />
+        <Frame corner={size * 0.24} />
         {children}
-      </Glass>
+      </View>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  glass: { borderRadius: 22, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.16)' },
-  webGlass: { backgroundColor: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(20px) saturate(160%)' } as any,
-});

@@ -1,14 +1,16 @@
 // What an exercise works, at the top of it in a workout, beside its picture: the body lit by level
 // (brightest where it leads), cut down to where the work is. Swipe it, or tap it, to turn between the
 // front and the back. Hold it to open the detail: a panel grown out of the body itself with the
-// movement, the whole body front and back (what leads lights first, then what works hard, then what
-// helps) and every part named with its level; picking one makes it pulse on the body. Drag down, tap
+// movement and the body close up where the work is, its finer parts apart and each named with its level
+// (what leads lights first, then what works hard, then what helps); picking a name makes it pulse. Drag down, tap
 // outside or the cross to close: it shrinks back into its place. With Reduce Motion it only fades.
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, Extrapolation } from 'react-native-reanimated';
+import Svg, { G, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -16,11 +18,13 @@ import { anatomy, PART_NAMES, type Anatomy, type Part } from '../domain/anatomy'
 import type { Level } from '../domain/backFocus';
 import type { Exercise } from '../domain/types';
 import { useStore } from '../store';
-import { alpha, colors, radius, space } from '../theme';
-import { AnatomyBody, focusBox, SHADES } from './AnatomyBody';
+import { colors, radius, space } from '../theme';
+import { AnatomyBody, focusBox, partSpots, SHADES } from './AnatomyBody';
 import { ExerciseImage } from './ExerciseImage';
 import { Icon } from './Icon';
-import { Press, Row, T } from './ui';
+import { Mark } from './Charts';
+import { Box, MovingBox } from './Panel';
+import { Press, Row, Segmented, T } from './ui';
 
 const LEVEL_NAMES: Record<Level, string> = { 3: 'Leads', 2: 'Works hard', 1: 'Helps' };
 const FOOT = 20; // the page dots and the side's name under the body
@@ -52,7 +56,7 @@ export function MusclePanel({ e, attachment, width, height }: { e: Exercise; att
   };
   return (
     <>
-    <View ref={anchor} collapsable={false} style={[styles.panelBox, { width, height, opacity: from ? 0 : 1 }]}>
+    <Box ref={anchor} collapsable={false} style={[styles.panelBox, { width, height, opacity: from ? 0 : 1 }]}>
       <ScrollView
         ref={pager}
         horizontal
@@ -72,15 +76,15 @@ export function MusclePanel({ e, attachment, width, height }: { e: Exercise; att
             accessibilityRole="button"
             accessibilityLabel={`Muscles worked, ${i ? 'back' : 'front'}: ${lead.join(', ')}. Tap to turn, hold for the detail`}
             style={{ width, height: bodyH + space.sm, paddingTop: space.sm }}>
-            <AnatomyBody parts={a.parts} sex={sex} box={b.box} width={width} height={bodyH} reveal={e.id + (attachment ?? '')} />
+            <AnatomyBody fine parts={a.parts} sex={sex} box={b.box} width={width} height={bodyH} reveal={e.id + (attachment ?? '')} />
           </Pressable>
         ))}
       </ScrollView>
       <Row gap={5} style={{ height: FOOT, justifyContent: 'center' }}>
-        {[0, 1].map((i) => <View key={i} style={{ width: i === page ? 12 : 5, height: 5, borderRadius: 3, backgroundColor: i === page ? colors.cyan : colors.surface3 }} />)}
+        {[0, 1].map((i) => <View key={i} style={{ width: i === page ? 12 : 5, height: 5, borderRadius: 1, backgroundColor: i === page ? colors.cyan : colors.surface3 }} />)}
         <T v="footnote" color={colors.faint} style={{ fontSize: 11, marginLeft: 4 }}>{page ? 'Back' : 'Front'} · hold for detail</T>
       </Row>
-    </View>
+    </Box>
     {from && <MuscleSheet e={e} a={a} sex={sex} from={from} onClose={() => setFrom(null)} />}
     </>
   );
@@ -89,52 +93,49 @@ export function MusclePanel({ e, attachment, width, height }: { e: Exercise; att
 function Bars({ n }: { n: Level }) {
   return (
     <Row gap={3}>
-      {([1, 2, 3] as const).map((i) => <View key={i} style={{ width: 16, height: 5, borderRadius: 3, backgroundColor: i <= n ? SHADES[n] : colors.surface3 }} />)}
+      {([1, 2, 3] as const).map((i) => <View key={i} style={{ width: 14, height: 4, borderRadius: 1, backgroundColor: i <= n ? SHADES[n] : colors.surface3 }} />)}
     </Row>
   );
 }
 
-/** The body front and back lit by level, the levels' key, and every part with its level; tap one to find it. */
+const LINE = 46; // the least height a name keeps for itself
+/** The close view: the body cut down to where the work is, its finer parts apart, each lit part named beside it with its level. Tap a name to find it. */
 export function MuscleDetail({ a, sex, width }: { a: Anatomy; sex: 'male' | 'female'; width: number }) {
   const [selected, setSelected] = useState<Part | null>(null);
-  const levels = ([3, 2, 1] as Level[]).filter((l) => a.parts.some(([, x]) => x === l));
+  const [view, setView] = useState<'front' | 'rear'>(() => focusBox(a.parts, sex).view);
+  const spots = useMemo(() => ({ front: partSpots(a.parts, sex, 'front'), rear: partSpots(a.parts, sex, 'rear') }), [a, sex]);
+  const here = spots[view], figure = Math.round(width * 0.6);
+  const height = Math.round(Math.max(figure * 1.4, here.length * LINE + 8));
+  const { box } = focusBox(a.parts, sex, figure / height, view), k = figure / box[2];
+  // Each name as near the height of its part as the names around it leave room for.
+  const names = here.map((s) => ({ ...s, x: (s.at[0] - box[0]) * k, y: (s.at[1] - box[1]) * k, top: 0 })).sort((p, q) => p.y - q.y);
+  names.forEach((n, i) => { n.top = Math.max(n.y - LINE / 2, i ? names[i - 1].top + LINE : 0); });
+  for (let i = names.length - 1, end = height; i >= 0; end = names[i].top, i--) names[i].top = Math.min(names[i].top, end - LINE);
   return (
     <View style={{ gap: space.md }}>
-      <View style={{ alignItems: 'center' }}>
-        <AnatomyBody parts={a.parts} sex={sex} view="both" width={width} reveal="open" selected={selected} />
-        <View style={styles.views} pointerEvents="none">
-          <T v="caption" color={colors.faint}>Front</T>
-          <T v="caption" color={colors.faint}>Back</T>
-        </View>
+      {spots.front.length > 0 && spots.rear.length > 0 && (
+        <Segmented options={[{ value: 'front', label: 'Front' }, { value: 'rear', label: 'Back' }]} value={view} onChange={(v) => { setSelected(null); setView(v); }} />
+      )}
+      <View style={{ width, height }}>
+        <AnatomyBody fine parts={a.parts} sex={sex} box={box} width={figure} height={height} reveal={view} selected={selected} />
+        <LinearGradient colors={['rgba(13,15,19,0)', '#0D0F13']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} pointerEvents="none" style={{ position: 'absolute', left: figure * 0.78, width: figure * 0.23, top: 0, bottom: 0 }} />
+        <Svg width={width} height={height} style={{ position: 'absolute' }} pointerEvents="none">
+          {names.map((n) => {
+            const y = n.top + 15, on = !selected || selected === n.part;
+            return <G key={n.part} opacity={on ? 1 : 0.25}><Path d={`M${n.x} ${n.y}L${figure - 2} ${y}H${figure + 8}`} stroke="#FFFFFF" strokeWidth={1} fill="none" /><Mark x={n.x} y={n.y} r={2.6} fill="#FFFFFF" /></G>;
+          })}
+        </Svg>
+        {names.map((n) => (
+          <Press key={n.part} haptic={false} onPress={() => setSelected(selected === n.part ? null : n.part)} label={`${PART_NAMES[n.part]}: ${LEVEL_NAMES[n.level]}`} style={{ position: 'absolute', left: figure + 13, right: 0, top: n.top, height: LINE, opacity: selected && selected !== n.part ? 0.4 : 1 }}>
+            <T v="label" color={n.level === 3 ? colors.text : colors.dim} numberOfLines={2} style={{ minHeight: 30, fontSize: 13, lineHeight: 15, paddingTop: 6 }}>{PART_NAMES[n.part]}</T>
+            <Bars n={n.level} />
+          </Press>
+        ))}
       </View>
       <Row gap={space.md} style={{ justifyContent: 'center' }}>
-        {([3, 2, 1] as Level[]).map((l) => (
-          <Row key={l} gap={6}>
-            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: SHADES[l] }} />
-            <T v="footnote" color={colors.dim}>{LEVEL_NAMES[l]}</T>
-          </Row>
-        ))}
+        {([3, 2, 1] as Level[]).map((l) => <Row key={l} gap={6}><Bars n={l} /><T v="footnote" color={colors.dim}>{LEVEL_NAMES[l]}</T></Row>)}
       </Row>
-      {levels.map((l) => (
-        <View key={l} style={{ gap: 2 }}>
-          <T v="caption" color={colors.faint}>{LEVEL_NAMES[l]}</T>
-          {a.parts.filter(([, x]) => x === l).map(([part]) => {
-            const on = selected === part;
-            return (
-              <Press key={part} haptic={false} onPress={() => setSelected(on ? null : part)} label={`${PART_NAMES[part]}: ${LEVEL_NAMES[l]}`}>
-                <Row style={[styles.part, on && { backgroundColor: alpha(colors.lime, 0.1) }]}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: on ? colors.lime : SHADES[l] }} />
-                  <T v="label" color={on ? colors.text : l === 3 ? colors.text : colors.dim} style={{ flex: 1 }}>{PART_NAMES[part]}</T>
-                  <Bars n={l} />
-                </Row>
-              </Press>
-            );
-          })}
-        </View>
-      ))}
-      <T v="footnote" color={colors.faint}>
-        {a.source ? `${a.source}. ` : ''}Tap a muscle to find it on the body. Shades show how much each part works, an estimate from the exercise’s muscles{a.source ? ' and the studies named' : ''}.
-      </T>
+      <T v="footnote" color={colors.faint}>An estimate from the exercise’s muscles{a.source ? `. ${a.source}` : ''}.</T>
     </View>
   );
 }
@@ -184,14 +185,14 @@ function MuscleSheet({ e, a, sex, from, onClose }: { e: Exercise; a: Anatomy; se
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.72)' }, scrim]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
         </Animated.View>
-        <Animated.View
+        <MovingBox
           onLayout={(ev) => {
             panelH.set(ev.nativeEvent.layout.height);
             if (started.current) return;
             started.current = true;
             k.set(reduced ? withTiming(1, { duration: 200 }) : withSpring(1, { dampingRatio: 1, duration: 460 }));
           }}
-          style={[styles.panel, { left, top, width: panelW, maxHeight: maxH }, panel]}>
+          style={[styles.panel, { left, top, width: panelW, maxHeight: maxH }]} moving={panel}>
           <GestureDetector gesture={pan}>
             <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.md }}>
               <View style={styles.grabber} />
@@ -208,7 +209,7 @@ function MuscleSheet({ e, a, sex, from, onClose }: { e: Exercise; a: Anatomy; se
           <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: space.md }} showsVerticalScrollIndicator={false}>
             <MuscleDetail a={a} sex={sex} width={bodyW} />
           </ScrollView>
-        </Animated.View>
+        </MovingBox>
       </GestureHandlerRootView>
     </Modal>
   );
@@ -217,9 +218,7 @@ function MuscleSheet({ e, a, sex, from, onClose }: { e: Exercise; a: Anatomy; se
 const styles = StyleSheet.create({
   panelBox: { borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
   panel: { position: 'absolute', borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.hairlineStrong, overflow: 'hidden' },
-  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.surface3 },
+  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 1, backgroundColor: colors.surface3 },
   thumb: { width: 60, height: 60, borderRadius: radius.sm, overflow: 'hidden' },
-  close: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  views: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-around' },
-  part: { gap: space.sm, paddingVertical: 9, paddingHorizontal: space.sm, borderRadius: radius.sm },
+  close: { width: 28, height: 28, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
 });

@@ -571,7 +571,7 @@ test('last time on the front of the card: the same set with its RIR, and the dif
   act(() => { S().set({ sessions: [old, ...S().sessions] } as never); });
   open(/Seated Cable Row/);
   enter('row', { kg: 55, reps: 11, rir: null, warmup: false });
-  expect(screen.getAllByText(/^Last time · Mon/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/^Last · Mon/).length).toBeGreaterThan(0);
   expect(screen.getAllByLabelText(/Last time · Set 1.*50.*12.*2/).length).toBe(1);
   tap(/Complete set 1/);
   tick();

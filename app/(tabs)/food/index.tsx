@@ -10,6 +10,7 @@ import { DayFlash, shortDate } from '../../../src/components/DayFlash';
 import { DailyIntake } from '../../../src/components/DailyIntake';
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { NutritionCard } from '../../../src/components/NutritionCard';
+import { Box } from '../../../src/components/Panel';
 import { Card, Chip, Press, Row, Screen, Section, T } from '../../../src/components/ui';
 import { daysBetween } from '../../../src/domain/dates';
 import { macroEnergy, mealTotal } from '../../../src/domain/nutrition';
@@ -125,10 +126,10 @@ export default function Food() {
             <View style={{ width: space.sm }} />
             {recent.map((f) => (
               <Press key={f.id} onPress={() => router.push({ pathname: '/food/[id]', params: { id: f.id, date } })} style={{ width: 104, gap: 6 }}>
-                <View style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: f.image ? '#F3F5F9' : colors.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+                <Box style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: f.image ? '#F3F5F9' : colors.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
                   {f.image ? <Image source={f.image} style={{ width: 104, height: 104 }} contentFit="contain" cachePolicy="disk" /> : <Icon name="fork.knife" size={26} color={colors.dim} />}
                   {f.favorite && <View style={{ position: 'absolute', top: 6, right: 6 }}><Icon name="star.fill" size={12} color={colors.amber} /></View>}
-                </View>
+                </Box>
                 <T v="label" numberOfLines={2}>{f.name}</T>
               </Press>
             ))}
@@ -146,7 +147,7 @@ export default function Food() {
         return (
           <View key={m.value} style={{ gap: space.sm }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 4 }}>
-              <Row gap={8}><View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: mealTint[m.value] }} /><T v="caption" color={colors.faint}>{m.label}</T></Row>
+              <Row gap={8}><View style={{ width: 9, height: 9, borderRadius: 1, backgroundColor: mealTint[m.value] }} /><T v="caption" color={colors.faint}>{m.label}</T></Row>
               {kcal > 0 && (
                 <View style={{ alignItems: 'flex-end' }}>
                   <T v="label" style={type.num}>{kcal} kcal</T>
@@ -158,7 +159,7 @@ export default function Food() {
               {kcal > 0 && (
                 <View style={{ paddingHorizontal: space.sm, paddingTop: space.xs, paddingBottom: space.sm, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.hairline, marginBottom: space.xs }} accessibilityLabel={`${m.label}: ${Math.round(share.n.protein)} g protein, ${Math.round(share.n.carbs)} g carbs, ${Math.round(share.n.fat)} g fat`}>
                   <View style={{ flexDirection: 'row', gap: 2, height: 6 }}>
-                    {([['p', e3.protein, colors.protein], ['c', e3.carbs, colors.carbs], ['f', e3.fat, colors.fat]] as const).filter(([, v]) => v > 0).map(([k, v, c]) => <View key={k} style={{ flex: v, backgroundColor: c, borderRadius: 3 }} />)}
+                    {([['p', e3.protein, colors.protein], ['c', e3.carbs, colors.carbs], ['f', e3.fat, colors.fat]] as const).filter(([, v]) => v > 0).map(([k, v, c]) => <Box key={k} style={{ flex: v, backgroundColor: c, borderRadius: radius.sm }} />)}
                   </View>
                   <Row gap={space.md}>
                     <T v="footnote" color={colors.dim}><T v="footnote" style={[type.num, { fontWeight: '600' }]}>{Math.round(share.n.protein)} g</T> protein</T>
@@ -209,9 +210,9 @@ function EntryRow({ e, onPress }: { e: FoodEntry; onPress: () => void }) {
   return (
     <Press onPress={onPress} haptic={false} style={planned ? { opacity: 0.6 } : undefined}>
       <Row style={{ padding: space.sm }}>
-        <View style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: '#F3F5F9', overflow: 'hidden' }}>
+        <Box style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: e.image ? '#F3F5F9' : colors.surface2, overflow: 'hidden' }}>
           {e.image ? <Image source={e.image} style={{ flex: 1 }} contentFit="contain" cachePolicy="disk" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.15) }}><Icon name="fork.knife" size={16} color={colors.cyan} /></View>}
-        </View>
+        </Box>
         <View style={{ flex: 1 }}>
           <T v="headline" numberOfLines={1}>{e.name}</T>
           <T v="label" color={planned ? colors.amber : colors.dim} numberOfLines={1}>{[planned ? `Planned ${e.time}` : e.time, e.from ?? e.brand, `${Math.round(e.amount)} ${e.basis}`].filter(Boolean).join(' · ')}</T>

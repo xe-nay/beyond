@@ -6,12 +6,13 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Icon } from '../../src/components/Icon';
 import { WhenPanel } from '../../src/components/WhenPanel';
 import { MacroDonut, MacroLegend, NutriScore } from '../../src/components/Nutrition';
+import { Box, Field } from '../../src/components/Panel';
 import { Button, Chip, Divider, Press, Row, Segmented, T, tap } from '../../src/components/ui';
 import { scale, servingOf } from '../../src/domain/nutrition';
 import type { Meal } from '../../src/domain/types';
 import { MEALS, mealNow } from '../../src/meals';
 import { clock, isPlanned, today, useStore } from '../../src/store';
-import { alpha, colors, radius, space, type } from '../../src/theme';
+import { colors, radius, space, type } from '../../src/theme';
 
 export default function FoodSheet() {
   const params = useLocalSearchParams<{ id: string; entry?: string; date?: string; meal?: string }>();
@@ -97,7 +98,7 @@ export default function FoodSheet() {
         </Row>
 
         {/* Amount */}
-        <View style={styles.panel}>
+        <Box style={styles.panel}>
           {serving && (
             <Segmented options={[{ value: 'serving', label: own?.label ? `${own.label} · ${serving} ${unit}` : `Serving · ${serving} ${unit}` }, { value: 'amount', label: unit === 'ml' ? 'Millilitres' : 'Grams' }]}
               value={mode} onChange={(m) => { setTyped(null); setMode(m as 'serving' | 'amount'); }} />
@@ -128,10 +129,10 @@ export default function FoodSheet() {
           {servingEdit ? (
             <View style={{ gap: space.sm }}>
               <Row gap={space.sm}>
-                <TextInput value={servingEdit.size} onChangeText={(t) => setServingEdit({ ...servingEdit, size: t })} autoFocus keyboardType="decimal-pad" placeholder={unit === 'ml' ? 'ml' : 'g'} placeholderTextColor={colors.faint}
+                <Field value={servingEdit.size} onChangeText={(t) => setServingEdit({ ...servingEdit, size: t })} autoFocus keyboardType="decimal-pad" placeholder={unit === 'ml' ? 'ml' : 'g'} placeholderTextColor={colors.faint}
                   style={[styles.field, type.num, { width: 90, textAlign: 'center' }]} />
                 <T v="label" color={colors.dim}>{unit}</T>
-                <TextInput value={servingEdit.label} onChangeText={(t) => setServingEdit({ ...servingEdit, label: t })} placeholder="Name it (1 bar, 1 bowl), optional" placeholderTextColor={colors.faint}
+                <Field value={servingEdit.label} onChangeText={(t) => setServingEdit({ ...servingEdit, label: t })} placeholder="Name it (1 bar, 1 bowl), optional" placeholderTextColor={colors.faint}
                   style={[styles.field, { flex: 1 }]} />
               </Row>
               <Row gap={space.sm}>
@@ -153,7 +154,7 @@ export default function FoodSheet() {
               </Row>
             </Press>
           )}
-        </View>
+        </Box>
 
         <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
           {MEALS.map((x) => <Chip key={x.value} label={x.label} active={meal === x.value} onPress={() => { tap(); setMeal(x.value); setMealPicked(true); }} />)}
@@ -166,7 +167,7 @@ export default function FoodSheet() {
         {entry && <Button kind="danger" icon="trash" title="Remove from diary" onPress={() => { s.deleteEntry(entry.id); router.back(); }} />}
 
         {/* Facts */}
-        <View style={styles.panel}>
+        <Box style={styles.panel}>
           <Row style={{ justifyContent: 'space-between' }}>
             <T v="headline">Nutrition facts</T>
             <T v="label" color={colors.faint}>{Math.round(amount)} {unit}</T>
@@ -178,7 +179,7 @@ export default function FoodSheet() {
               <T v={sub ? 'label' : 'body'} color={sub ? colors.dim : colors.text} style={type.num}>{v === null || v === undefined ? '—' : `${v} ${u}`}</T>
             </Row>
           ))}
-        </View>
+        </Box>
         <T v="caption" color={colors.faint} style={{ textAlign: 'center', textTransform: 'none' }}>
           {food.barcode ? `${food.barcode} · ` : ''}Open Food Facts, community data. Check the label if something looks off.
         </T>
@@ -188,9 +189,9 @@ export default function FoodSheet() {
 }
 
 const styles = StyleSheet.create({
-  hero: { height: 220, backgroundColor: '#F3F5F9', alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: 'hidden' },
-  fav: { position: 'absolute', top: 18, right: 18, width: 38, height: 38, borderRadius: 19, backgroundColor: alpha('#FFFFFF', 0.85), alignItems: 'center', justifyContent: 'center' },
+  hero: { height: 220, backgroundColor: '#F3F5F9', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  fav: { position: 'absolute', top: 18, right: 18, width: 38, height: 38, borderRadius: radius.md, backgroundColor: '#0D0F13', alignItems: 'center', justifyContent: 'center' },
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
-  step: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
   field: { paddingVertical: 10, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface3, color: colors.text, fontSize: 16 },
 });

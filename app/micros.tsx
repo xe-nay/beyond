@@ -75,7 +75,7 @@ export default function Micros() {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', height: 14, borderRadius: 7, backgroundColor: colors.surface2, overflow: 'hidden' },
+  bar: { flexDirection: 'row', height: 14, borderRadius: 1, backgroundColor: colors.surface2, overflow: 'hidden' },
   open: { borderWidth: 1, borderColor: colors.amber, borderStyle: 'dashed', backgroundColor: alpha(colors.amber, 0.12) },
   limit: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: colors.red },
 });

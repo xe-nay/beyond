@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { confirmRemove } from '../../src/confirm';
 import { Icon } from '../../src/components/Icon';
 import { MacroDonut, MacroLegend } from '../../src/components/Nutrition';
 import { WhenPanel } from '../../src/components/WhenPanel';
+import { Box, Field } from '../../src/components/Panel';
 import { Button, Chip, Press, Row, T, tap } from '../../src/components/ui';
 import { blockKey } from '../../src/domain/foodDay';
 import { mealItem, mealTotal } from '../../src/domain/nutrition';
@@ -79,21 +79,21 @@ export default function MealSheet() {
       </Row>
 
       {/* Every food of the meal, in one panel */}
-      <View style={[styles.panel, { paddingVertical: space.sm, gap: 0 }]}>
+      <Box style={[styles.panel, { paddingVertical: space.sm, gap: 0 }]}>
         {base.items.map((x, i) => {
           const off = out.has(i);
           return (
             <Row key={`${x.foodId}${i}`} gap={space.md} style={{ paddingVertical: space.sm, opacity: off ? 0.4 : 1 }}>
-              <View style={[styles.thumb, !!x.image && { backgroundColor: '#F3F5F9' }]}>
+              <Box style={[styles.thumb, !!x.image && { backgroundColor: '#F3F5F9' }]}>
                 {x.image ? <Image source={x.image} style={{ width: 36, height: 36 }} contentFit="contain" cachePolicy="disk" /> : <Icon name="fork.knife" size={13} color={colors.cyan} />}
-              </View>
+              </Box>
               <View style={{ flex: 1 }}>
                 <T v="headline" numberOfLines={1} style={off && { textDecorationLine: 'line-through' }}>{x.name}</T>
                 <T v="footnote" color={colors.dim} style={type.num}>{off ? 'Left out' : `${Math.round((x.per100.kcal * amountOf(i)) / 100)} kcal`}</T>
               </View>
               {!off && (
                 <Row gap={4}>
-                  <TextInput value={typed[i] ?? showAmount(x.amount)} onChangeText={(t) => setTyped({ ...typed, [i]: t })} keyboardType="decimal-pad" selectTextOnFocus style={[styles.amount, type.num]} />
+                  <Field value={typed[i] ?? showAmount(x.amount)} onChangeText={(t) => setTyped({ ...typed, [i]: t })} keyboardType="decimal-pad" selectTextOnFocus style={[styles.amount, type.num]} />
                   <T v="label" color={colors.dim} style={{ width: 20 }}>{x.basis}</T>
                 </Row>
               )}
@@ -103,7 +103,7 @@ export default function MealSheet() {
             </Row>
           );
         })}
-      </View>
+      </Box>
       {changed && saved && (
         <Row style={{ justifyContent: 'space-between' }}>
           <T v="footnote" color={colors.dim}>{editing ? 'Changed in this log.' : 'Changed for this time only.'}</T>
@@ -127,7 +127,7 @@ export default function MealSheet() {
 
 const styles = StyleSheet.create({
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
-  round: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  thumb: { width: 36, height: 36, borderRadius: 9, overflow: 'hidden', backgroundColor: alpha(colors.cyan, 0.12), alignItems: 'center', justifyContent: 'center' },
+  round: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 36, height: 36, borderRadius: radius.md, overflow: 'hidden', backgroundColor: alpha(colors.cyan, 0.12), alignItems: 'center', justifyContent: 'center' },
   amount: { minWidth: 58, paddingVertical: 7, paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, fontSize: 16, textAlign: 'right' },
 });

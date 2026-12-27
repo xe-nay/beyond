@@ -151,10 +151,10 @@ function Sheet({ page, index, total, width, x, W }: { page: Page; index: number;
 }
 
 const styles = StyleSheet.create({
-  paper: { backgroundColor: '#FFFFFF', borderRadius: 6, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
+  paper: { backgroundColor: '#FFFFFF', overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
   title: { fontWeight: '700', color: '#0B1220' },
   sub: { color: '#6B7280' },
-  h: { flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#12B5C8' },
+  h: { flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#E0291B' },
   hText: { fontWeight: '600', color: '#111827', flexShrink: 1 },
   hRight: { color: '#4B5563' },
   row: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E5E7EB' },

@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, AppState, Linking, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import Svg, { Line, Path } from 'react-native-svg';
 
 import { BodyCameraView, bodyCamera, signalsOf, type BodyCameraHandle, type CameraStatus } from '../modules/body-camera';
 import { Icon, type IconName } from '../src/components/Icon';
 import { chrome } from '../src/components/overlayChrome';
 import { PrivacyGate } from '../src/components/PrivacyGate';
+import { Box, cut } from '../src/components/Panel';
 import { Button, Press, Row, T } from '../src/components/ui';
 import { allViews, baselineOf, defaultQueue, POSES, PROTOCOL } from '../src/domain/bodyStudio';
 import { assess, currentPose, ISSUE_TEXT, keptStandardized, needsReview, startCapture, step, type Capture, type Cue, type Event, secondsLeft } from '../src/domain/capture';
@@ -21,6 +22,7 @@ import { play, say, stopCue } from '../src/sound';
 import { deleteTemp, photoUri } from '../src/storage';
 import { useStore } from '../src/store';
 import { alpha, colors, radius, space } from '../src/theme';
+import { Photo } from '../src/components/Photo';
 
 /** Event time (handlers and timers, never during render). */
 const clock = () => Date.now();
@@ -37,7 +39,7 @@ function PoseTrack({ c }: { c: Capture }) {
         const now = i === c.index && c.phase.kind !== 'final';
         return (
           <View key={p} style={{ flex: 1, gap: 5, alignItems: 'center', opacity: skipped ? 0.4 : 1 }} accessible accessibilityLabel={`${shortOf(p)}: ${done ? 'taken' : skipped ? 'skipped' : now ? 'now' : 'next'}`}>
-            <View style={{ alignSelf: 'stretch', height: 4, borderRadius: 2, backgroundColor: done ? colors.lime : now ? alpha(colors.cyan, 0.55) : 'rgba(255,255,255,0.18)' }} />
+            <View style={{ alignSelf: 'stretch', height: 4, borderRadius: 1, backgroundColor: done ? colors.lime : now ? alpha(colors.cyan, 0.55) : 'rgba(255,255,255,0.18)' }} />
             <T numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: done ? colors.lime : now ? colors.text : colors.faint }}>{shortOf(p).replace(/ relaxed$/, '')}</T>
           </View>
         );
@@ -58,16 +60,16 @@ function Review({ c, dispatch, onSave, saving }: { c: Capture; dispatch: (e: Eve
         {c.queue.map((pose) => {
           const shot = c.shots.find((x) => x.pose === pose);
           if (!shot) return (
-            <View key={pose} style={[styles.reviewTile, { width: w, height: w * 1.45, justifyContent: 'center' }]}>
+            <Box key={pose} style={[styles.reviewTile, { width: w, height: w * 1.45, justifyContent: 'center' }]}>
               <T v="footnote" color={colors.faint} style={{ textAlign: 'center' }}>{shortOf(pose)}{'\n'}skipped</T>
               <Press onPress={() => dispatch({ type: 'retake', pose })} label={`Take ${shortOf(pose)}`}><T v="label" color={colors.cyan} style={{ textAlign: 'center', paddingTop: space.sm }}>Take it</T></Press>
-            </View>
+            </Box>
           );
           const reason = needsReview(shot.quality);
           const state = shot.accepted === false ? 'unstandardized' : keptStandardized(shot) ? 'kept' : 'check';
           return (
-            <View key={pose} style={[styles.reviewTile, { width: w }, state === 'check' && { borderColor: colors.amber }, state === 'kept' && { borderColor: alpha(colors.lime, 0.5) }]}>
-              <Image source={shot.uri} style={{ width: '100%', height: w * 1.3, borderRadius: radius.sm }} contentFit="cover" accessibilityLabel={shortOf(pose)} />
+            <Box key={pose} style={[styles.reviewTile, { width: w }, state === 'check' && { borderColor: colors.amber }, state === 'kept' && { borderColor: alpha(colors.lime, 0.5) }]}>
+              <Photo source={shot.uri} style={{ width: '100%', height: w * 1.3 }} accessibilityLabel={shortOf(pose)} />
               <T v="footnote" numberOfLines={1}>{shortOf(pose)}</T>
               <T v="footnote" color={state === 'check' ? colors.amber : state === 'kept' ? colors.lime : colors.faint} numberOfLines={2}>
                 {state === 'check' ? `${reason}: keep it?` : state === 'kept' ? (shot.accepted && reason ? `Kept (${reason.toLowerCase()})` : 'Kept') : 'Unstandardized'}
@@ -77,7 +79,7 @@ function Review({ c, dispatch, onSave, saving }: { c: Capture; dispatch: (e: Eve
                 {state !== 'kept' && <Press onPress={() => dispatch({ type: 'accept', pose, accepted: true })} label={`Keep ${shortOf(pose)}`} style={styles.mini}><T v="footnote" color={colors.lime}>Keep</T></Press>}
                 {state !== 'unstandardized' && <Press onPress={() => dispatch({ type: 'accept', pose, accepted: false })} label={`Keep ${shortOf(pose)} as unstandardized`} style={styles.mini}><T v="footnote" color={colors.dim}>Unstd.</T></Press>}
               </Row>
-            </View>
+            </Box>
           );
         })}
       </Row>
@@ -268,7 +270,7 @@ export default function BodyCapture() {
       <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
         {/* the pose to stand in: dashed amber until the checks pass, then solid lime */}
         <Path d={outline(pose, width / 2, top + margin, (frameH - margin * 2) / 200)} stroke={a.ready ? colors.lime : colors.amber} strokeWidth={a.ready ? 2.5 : 2}
-          strokeDasharray={a.ready ? undefined : '6 6'} strokeOpacity={0.9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          strokeDasharray={a.ready ? undefined : '6 6'} strokeOpacity={0.9} fill="none" />
         {/* the feet line: the margin the photo keeps under the feet */}
         <Line x1={left + 12} x2={left + frameW - 12} y1={top + frameH - margin} y2={top + frameH - margin} stroke="#ffffff" strokeOpacity={0.25} strokeDasharray="3 7" />
         {/* the level: the iPhone camera's horizon, two halves tilting with the phone, one lime line when straight */}
@@ -291,10 +293,10 @@ export default function BodyCapture() {
       </View>
       {/* One thing to do, only while something is off; the countdown speaks for itself. */}
       {c.phase.kind !== 'countdown' && (!a.ready || !c.settings.auto || c.settings.timed) && (
-        <View style={[styles.cue, { top: insets.top + 74 }]} accessibilityLiveRegion="polite">
+        <Box style={[styles.cue, { top: insets.top + 74 }]} accessibilityLiveRegion="polite">
           {!a.ready && <Icon name={CUE_ICON[a.issues[0]] ?? 'exclamationmark.circle'} size={14} color={colors.amber} />}
           <T v="headline" color={a.ready ? colors.lime : colors.text}>{a.ready ? c.settings.timed ? 'One press, then every pose' : 'Ready: press the shutter' : ISSUE_TEXT[a.issues[0]]}</T>
-        </View>
+        </Box>
       )}
       {(status?.status === 'interrupted' || c.error) && (
         <T v="footnote" color={colors.amber} style={[styles.note, { top: insets.top + 118 }]}>{status?.status === 'interrupted' ? `Camera paused (${status.message})` : c.error}</T>
@@ -314,9 +316,9 @@ export default function BodyCapture() {
       {/* The four checks as icons: one person, framing, level, light. */}
       <View style={[styles.checks, { top: top + frameH * 0.32 }]} accessible accessibilityLabel={`${CHECKS.map(([label, ok]) => `${label} ${ok(a.issues) ? 'fine' : 'not yet'}`).join(', ')}; ${level ? 'phone level' : `phone tilted ${Math.round(Math.abs(roll))} degrees`}`}>
         {CHECKS.map(([label, ok, icon]) => (
-          <View key={label} style={[styles.check, { borderColor: ok(a.issues) ? colors.lime : colors.amber }]}>
+          <Box key={label} style={[styles.check, { borderColor: ok(a.issues) ? colors.lime : colors.amber }]}>
             <Icon name={icon} size={15} color={ok(a.issues) ? colors.lime : colors.amber} />
-          </View>
+          </Box>
         ))}
       </View>
       {c.phase.kind === 'countdown' && (
@@ -333,16 +335,15 @@ export default function BodyCapture() {
         {c.phase.kind === 'countdown' ? (
           <Press onPress={() => dispatch({ type: 'cancel' })} style={styles.shutter} label="Stop the countdown">
             <Svg width={84} height={84} style={StyleSheet.absoluteFill}>
-              <Circle cx={42} cy={42} r={39} stroke="rgba(255,255,255,0.25)" strokeWidth={4} fill="none" />
-              <Circle cx={42} cy={42} r={39} stroke={colors.lime} strokeWidth={4} fill="none" strokeLinecap="round"
-                strokeDasharray={`${2 * Math.PI * 39}`} strokeDashoffset={2 * Math.PI * 39 * (1 - shownSeconds / Math.max(1, c.settings.countdownSeconds))} rotation={-90} origin="42, 42" />
+              <Path d={RIM} stroke="rgba(255,255,255,0.25)" strokeWidth={4} fill="none" />
+              <Path d={RIM} stroke={colors.accent} strokeWidth={4} fill="none" strokeDasharray={`${ROUND}`} strokeDashoffset={ROUND * (1 - shownSeconds / Math.max(1, c.settings.countdownSeconds))} />
             </Svg>
-            <View style={styles.stop} />
+            <Box style={styles.stop} />
           </Press>
         ) : (
           <Press onPress={() => dispatch({ type: 'shutter', at: clock() })} style={styles.shutter} label="Take the photo" disabled={c.phase.kind === 'capturing'}>
-            <Svg width={84} height={84} style={StyleSheet.absoluteFill}><Circle cx={42} cy={42} r={39} stroke={a.ready ? colors.lime : 'rgba(255,255,255,0.85)'} strokeWidth={4} fill="none" /></Svg>
-            <View style={[styles.shutterIn, !a.ready && { opacity: 0.45 }]} />
+            <Svg width={84} height={84} style={StyleSheet.absoluteFill}><Path d={RIM} stroke={a.ready ? colors.accent : 'rgba(255,255,255,0.85)'} strokeWidth={4} fill="none" /></Svg>
+            <Box style={[styles.shutterIn, !a.ready && { opacity: 0.45 }]} />
           </Press>
         )}
         {c.phase.kind === 'countdown'
@@ -354,6 +355,8 @@ export default function BodyCapture() {
   );
 }
 
+/** The shutter's rim, cut like everything else, and its length. */
+const RIM = cut(84, 84, 20, 3), ROUND = 4 * 78 - (4 - 2 * Math.SQRT2) * (20 - 2 * 3 * 0.29);
 /** The countdowns offered on the camera; any other length is set before the session. */
 const SECONDS = [3, 5, 10, 15, 20];
 /** What to do for each issue, as an icon beside the one instruction. */
@@ -388,23 +391,23 @@ function outline(pose: string, cx: number, y0: number, k: number) {
 
 const styles = StyleSheet.create({
   track: { flex: 1, paddingHorizontal: 4 },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(20,23,29,0.55)', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
-  close: { position: 'absolute', right: space.lg, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  cue: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: 'rgba(20,23,29,0.66)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
+  round: { width: 40, height: 40, borderRadius: radius.lg, backgroundColor: 'rgba(13,15,19,0.55)', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
+  close: { position: 'absolute', right: space.lg, width: 44, height: 44, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  cue: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 40, borderRadius: radius.lg, backgroundColor: 'rgba(13,15,19,0.66)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
   note: { position: 'absolute', alignSelf: 'center', textAlign: 'center', paddingHorizontal: space.lg },
   checks: { position: 'absolute', right: 14, gap: 10 },
-  check: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,23,29,0.5)' },
+  check: { width: 36, height: 36, borderRadius: radius.lg, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(13,15,19,0.5)' },
   tool: { borderColor: 'rgba(255,255,255,0.22)' },
   toolOn: { borderColor: colors.cyan },
   countdown: { position: 'absolute', alignSelf: 'center', top: '36%', alignItems: 'center' },
   count: { fontSize: 120, lineHeight: 130, fontWeight: '200', color: colors.text, letterSpacing: -4, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 24 },
   hold: { fontSize: 15, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase', color: colors.lime, marginTop: -6 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 70, paddingHorizontal: space.xxl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  thumb: { width: 50, height: 64, borderRadius: 10, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2 },
+  thumb: { width: 50, height: 64, borderRadius: radius.md, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2 },
   thumbOn: { borderColor: colors.cyan },
   shutter: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
-  shutterIn: { width: 66, height: 66, borderRadius: 33, backgroundColor: '#ffffff' },
-  stop: { width: 30, height: 30, borderRadius: 8, backgroundColor: colors.amber },
+  shutterIn: { width: 64, height: 64, borderRadius: 15, backgroundColor: '#ffffff' },
+  stop: { width: 30, height: 30, borderRadius: radius.md, backgroundColor: colors.amber },
   side: { width: 50, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4 },
   reviewTile: { backgroundColor: colors.surface, borderRadius: radius.md, padding: 6, gap: 4, borderWidth: 1.5, borderColor: 'transparent' },
   mini: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.surface2 },

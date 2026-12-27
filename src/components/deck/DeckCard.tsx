@@ -1,11 +1,11 @@
 // The card in the middle: the set now, its load drawn, last time's same set over the wheels. Swipe it sideways
 // to turn it over (the exercise, its muscles, every set of last time); throw it up to log the set. Logged, a copy
 // flies to its tile and the next card comes forward. The rest has the screen to itself (RestLevel).
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming, Easing } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { LoadParts } from '../../domain/deck';
@@ -14,6 +14,7 @@ import { innerSwipe, releaseInner } from '../../swipeGuard';
 import { alpha, colors, radius, type } from '../../theme';
 import { faceAfter, settle } from '../cardTurn';
 import { Icon, type IconName } from '../Icon';
+import { Box, cut, On, Shape } from '../Panel';
 import { Press, Row, T } from '../ui';
 import { SUPER } from '../WorkoutCard';
 import { BodyArt, shotOf } from './BodyArt';
@@ -47,9 +48,22 @@ export interface CardView {
   held?: { clock: HoldClock; now: number };
 }
 
+/** How much is cut off the card. */
+const CORNER = 18;
 function Shell({ tint, children, style }: { tint: string; children?: ReactNode; style?: object }) {
-  return <LinearGradient colors={['#13243F', '#0B1220', '#070B14']} locations={[0, 0.52, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.75, y: 1 }} style={[styles.shell, { borderColor: alpha(tint, 0.4) }, style]}>{children}</LinearGradient>;
+  return <View style={[styles.shell, style]}>
+    <Shape fill={['#1B2026', '#0D0F13', '#08090B']} line={alpha(tint, 0.42)} lit={alpha(tint, 0.9)} glow={tint} corner={CORNER} />
+    <On ground="#14171C">{children}</On>
+  </View>;
 }
+
+/** Behind the words, over what stands on the card: dark on the left, gone by the middle, inside the cut of the card. */
+const Shade = ({ w, h }: { w: number; h: number }) => (
+  <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Defs><SvgGradient id="shade" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#0D0F13" stopOpacity={0.94} /><Stop offset="0.39" stopColor="#0D0F13" stopOpacity={0.85} /><Stop offset="0.56" stopColor="#0D0F13" stopOpacity={0} /></SvgGradient></Defs>
+    <Path d={cut(w, h, CORNER, 1)} fill="url(#shade)" />
+  </Svg>
+);
 
 export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn, back, onLog, onMore, covered }: {
   /** The set to do or being changed; null once every set is logged. */
@@ -156,10 +170,10 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
             <Shell tint={tint} style={{ flex: 1 }}>
               {body && size.h > 0 && <BodyArt {...body} hidden={covered || turned} w={size.w} h={size.h} top={lying ? (small ? 74 : 78) + (clock ? (small ? ROLL / 2 : ROLL) : 0) : 50} bottom={low} tint={tint} />}
               {view && 'load' in view.art && size.h > 0 && <LoadArt load={view.art.load} w={size.w} h={size.h} />}
-              {side && <LinearGradient pointerEvents="none" colors={['#0B1424F0', '#0B1424D8', '#0B142400']} locations={[0, 0.7, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '56%' }} />}
+              {side && size.h > 0 && <Shade w={size.w} h={size.h} />}
               <View onLayout={(e) => setHead(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 15, paddingTop: 12, gap: 5 }}>
                 <Row gap={8}>
-                  <View style={[styles.chip, { backgroundColor: alpha(tint, 0.14), borderColor: alpha(tint, 0.45) }]}><T numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: tint }}>{view?.chip ?? 'Done'}</T></View>
+                  <Box style={[styles.chip, { backgroundColor: alpha(tint, 0.14), borderColor: alpha(tint, 0.45) }]}><T numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: tint }}>{view?.chip ?? 'Done'}</T></Box>
                   {side ? <View style={{ flex: 1 }} /> : <T v="headline" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{view?.name ?? finished.name}</T>}
                   <Press onPress={onMore} label="More options" hitSlop={6} style={styles.round}><Icon name="ellipsis" size={16} /></Press>
                   <Press onPress={() => onTurn(true)} label="See the exercise and its muscles" hitSlop={6} style={styles.round}><Animated.View style={spun}><Icon name="arrow.triangle.2.circlepath" size={14} /></Animated.View></Press>
@@ -200,7 +214,7 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
                     <Row gap={side ? 6 : 8} style={side ? { width: '100%', flexDirection: 'column', alignItems: 'flex-start' } : null}>
                       {view.pills.slice(0, side && small ? 1 : 2).map((p) => (
                         <Press key={p.text} onPress={p.onPress} label={p.label} hitSlop={4} style={{ flexShrink: 1, maxWidth: view.pills.length > 1 && !side ? 110 : 210 }}>
-                          <View style={[styles.pill, p.tint ? { borderColor: alpha(p.tint, 0.5) } : null]}>{p.icon && <Icon name={p.icon} size={11} color={p.tint ?? colors.dim} />}<T numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.tint ?? colors.text, flexShrink: 1 }}>{p.text}</T></View>
+                          <Box style={[styles.pill, p.tint ? { borderColor: alpha(p.tint, 0.5) } : null]}>{p.icon && <Icon name={p.icon} size={11} color={p.tint ?? colors.dim} />}<T numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: p.tint ?? colors.text, flexShrink: 1 }}>{p.text}</T></Box>
                         </Press>
                       ))}
                     </Row>
@@ -228,9 +242,9 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
 }
 
 const styles = StyleSheet.create({
-  shell: { borderRadius: radius.xl, borderWidth: 1, overflow: 'hidden' },
-  chip: { height: 26, paddingHorizontal: 10, borderRadius: 13, borderWidth: 1, justifyContent: 'center', maxWidth: 170 },
-  round: { width: 32, height: 32, borderRadius: 16, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
+  shell: { overflow: 'hidden' },
+  chip: { height: 26, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1, justifyContent: 'center', maxWidth: 170 },
+  round: { width: 32, height: 32, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
   arrows: { position: 'absolute', right: 4, top: '46%', flexDirection: 'row' },
-  pill: { height: 28, paddingHorizontal: 10, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#1A2536', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  pill: { height: 28, paddingHorizontal: 10, borderRadius: radius.sm, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#1B2026', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
 });

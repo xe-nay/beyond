@@ -7,6 +7,7 @@ import { percents } from '../domain/foodDay';
 import { macroEnergy, macroSplit } from '../domain/nutrition';
 import type { Nutrients } from '../domain/types';
 import { alpha, colors, radius, type } from '../theme';
+import { Box } from './Panel';
 import { Row, T } from './ui';
 
 const ACircle = Animated.createAnimatedComponent(Circle);
@@ -87,12 +88,12 @@ export function MacroLegend({ n, targets }: { n: Nutrients; targets?: { protein:
       {items.map(([k, v, c, t, kc]) => (
         <View key={k} style={{ gap: 5 }}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Row gap={6}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} /><T v="label" color={colors.dim}>{k}</T></Row>
+            <Row gap={6}><View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: c }} /><T v="label" color={colors.dim}>{k}</T></Row>
             <T v="label" style={type.num}>{Math.round(v)}{t ? <T v="label" color={colors.faint}> / {t} g</T> : <T v="label" color={colors.dim}> g · {Math.round(kc)} kcal</T>}</T>
           </Row>
           {t !== undefined && (
-            <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.surface3, overflow: 'hidden' }}>
-              <View style={[{ height: 5, borderRadius: 3, backgroundColor: c, width: `${Math.min(100, (v / t) * 100)}%`, transitionProperty: 'width', transitionDuration: 500 } as any]} />
+            <View style={{ height: 5, borderRadius: 1, backgroundColor: colors.surface3, overflow: 'hidden' }}>
+              <View style={[{ height: 5, borderRadius: 1, backgroundColor: c, width: `${Math.min(100, (v / t) * 100)}%`, transitionProperty: 'width', transitionDuration: 500 } as any]} />
             </View>
           )}
         </View>
@@ -160,15 +161,15 @@ export function MacroColumn({ n, targets }: { n: Nutrients; targets: { protein: 
       {items.map(([k, g, kc, c, t, p]) => (
         <View key={k} style={{ gap: 3 }} accessibilityLabel={`${k} ${Math.round(g)} of ${t} grams, ${Math.round(kc)} kcal, ${p}% of the calories`}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Row gap={6} style={{ flexShrink: 1 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} /><T v="footnote" color={colors.dim} numberOfLines={1}>{k}</T></Row>
+            <Row gap={6} style={{ flexShrink: 1 }}><View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: c }} /><T v="footnote" color={colors.dim} numberOfLines={1}>{k}</T></Row>
             <T v="footnote" color={colors.dim} style={type.num}>{p}%</T>
           </Row>
           <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6 }}>
             <T v="headline" style={type.num}>{Math.round(g)}<T v="footnote" color={colors.faint}> / {t} g</T></T>
             <T v="footnote" color={colors.dim} style={type.num}>{Math.round(kc)} kcal</T>
           </Row>
-          <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' }}>
-            <View style={{ height: 4, borderRadius: 2, backgroundColor: c, width: `${t > 0 ? Math.min(100, (g / t) * 100) : 0}%` }} />
+          <View style={{ height: 4, borderRadius: 1, backgroundColor: colors.surface3, overflow: 'hidden' }}>
+            <View style={{ height: 4, borderRadius: 1, backgroundColor: c, width: `${t > 0 ? Math.min(100, (g / t) * 100) : 0}%` }} />
           </View>
         </View>
       ))}
@@ -182,9 +183,9 @@ export function NutriScore({ grade }: { grade: string | null }) {
   return (
     <Row gap={2} style={{ padding: 3, borderRadius: radius.sm, backgroundColor: alpha('#FFFFFF', 0.08) }}>
       {['a', 'b', 'c', 'd', 'e'].map((g) => (
-        <View key={g} style={{ width: g === grade ? 24 : 16, height: g === grade ? 24 : 18, borderRadius: 5, backgroundColor: SCORE[g], opacity: g === grade ? 1 : 0.45, alignItems: 'center', justifyContent: 'center' }}>
+        <Box key={g} style={{ width: g === grade ? 24 : 16, height: g === grade ? 24 : 18, borderRadius: radius.md, backgroundColor: SCORE[g], opacity: g === grade ? 1 : 0.45, alignItems: 'center', justifyContent: 'center' }}>
           <T style={{ fontSize: g === grade ? 14 : 10, fontWeight: '800' }} color="#FFFFFF">{g.toUpperCase()}</T>
-        </View>
+        </Box>
       ))}
     </Row>
   );

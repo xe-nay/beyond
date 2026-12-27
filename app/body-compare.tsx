@@ -11,6 +11,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Icon } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
 import { bodyCamera } from '../modules/body-camera';
+import { Box } from '../src/components/Panel';
 import { Button, Chip, Press, Row, Screen, Segmented, T } from '../src/components/ui';
 import { allViews, baselineOf, compareMatch, IDENTITY, placement, POSES, SCALE, sizedByHand, standardized, TILT, TURN, type ShownView } from '../src/domain/bodyStudio';
 import type { PoseId } from '../src/domain/types';
@@ -46,7 +47,7 @@ function Dial({ label, text, live, which, max, onSet }: { label: string; text: s
     <Row gap={6}>
       <Press onPress={() => step(-1)} style={styles.end} label={`${label}, one degree less`}><Icon name="minus" size={14} color={colors.cyan} /></Press>
       <GestureDetector gesture={drag}>
-        <View style={styles.dial} onLayout={(e) => wide.set(Math.max(1, e.nativeEvent.layout.width - 28))}
+        <Box style={styles.dial} onLayout={(e) => wide.set(Math.max(1, e.nativeEvent.layout.width - 28))}
           accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
           <View style={styles.ticks} pointerEvents="none">
@@ -54,7 +55,7 @@ function Dial({ label, text, live, which, max, onSet }: { label: string; text: s
           </View>
           <Animated.View style={[styles.knob, knob]} pointerEvents="none" />
           <T v="footnote" color={colors.dim} style={styles.dialText}>{text}</T>
-        </View>
+        </Box>
       </GestureDetector>
       <Press onPress={() => step(1)} style={styles.end} label={`${label}, one degree more`}><Icon name="plus" size={14} color={colors.cyan} /></Press>
     </Row>
@@ -242,7 +243,7 @@ export default function BodyCompare() {
         )}
 
         <GestureDetector gesture={Gesture.Simultaneous(pinch, pan2, pan1)}>
-          <View style={[styles.frame, { width: W, height: H }]}>
+          <Box style={[styles.frame, { width: W, height: H }]}>
             {/* Both photos stay loaded in every mode, each in a frame of its own. Its own, or a photo tilted in depth would cut
                 through the other one (iOS sorts what shares a frame by depth); loaded, or it would come in unzoomed. In split
                 the cut is the first one's frame, so it stays on the line whatever the zoom. */}
@@ -252,10 +253,10 @@ export default function BodyCompare() {
             <Animated.View style={[styles.pane, { height: H, zIndex: mode === 'overlay' ? 1 : 2, opacity: mode === 'blink' && second ? 0 : 1 }, split && { backgroundColor: colors.surface }, clip]}>
               <Animated.View style={[{ width: W, height: H }, styleA]}>{photo(a)}</Animated.View>
             </Animated.View>
-            {mode === 'split' && <Animated.View style={[styles.divider, { height: H }, bar]} pointerEvents="none"><View style={styles.handle}><Icon name="arrow.left.arrow.right" size={14} color={colors.black} /></View></Animated.View>}
-            <View style={[styles.tag, { left: 8, backgroundColor: alpha(colors.cyan, 0.2) }]} pointerEvents="none"><T v="footnote" color={colors.cyan}>{dateOf(aId) ? dayLabel(dateOf(aId)!) : ''}</T></View>
-            <View style={[styles.tag, { right: 8, backgroundColor: alpha(colors.lime, 0.2) }]} pointerEvents="none"><T v="footnote" color={colors.lime}>{dateOf(bId) ? dayLabel(dateOf(bId)!) : ''}</T></View>
-          </View>
+            {mode === 'split' && <Animated.View style={[styles.divider, { height: H }, bar]} pointerEvents="none"><Box style={styles.handle}><Icon name="arrow.left.arrow.right" size={14} color={colors.black} /></Box></Animated.View>}
+            <Box style={[styles.tag, { left: 8, backgroundColor: alpha(colors.black, 0.72) }]} pointerEvents="none"><T v="footnote" color={colors.cyan}>{dateOf(aId) ? dayLabel(dateOf(aId)!) : ''}</T></Box>
+            <Box style={[styles.tag, { right: 8, backgroundColor: alpha(colors.black, 0.72) }]} pointerEvents="none"><T v="footnote" color={colors.lime}>{dateOf(bId) ? dayLabel(dateOf(bId)!) : ''}</T></Box>
+          </Box>
         </GestureDetector>
         {!align && <T v="footnote" color={colors.faint} style={{ textAlign: 'center' }}>
           {mode === 'split' ? 'Pinch or drag on a side to move that photo · drag the line to compare' : `Pinch or drag with two fingers to move the ${together ? 'two photos' : target === 'a' ? 'first photo' : 'second photo'}`}
@@ -310,9 +311,9 @@ export default function BodyCompare() {
           <View style={{ gap: space.sm }}>
             <Row gap={6} style={{ flexWrap: 'wrap' }}>
               {match.items.map((i) => (
-                <View key={i.key} style={[styles.match, { backgroundColor: alpha(i.status === 'same' ? colors.lime : i.status === 'different' ? colors.amber : colors.steel, 0.16) }]} accessible accessibilityLabel={`${i.label}: ${i.status}. ${i.detail}`}>
+                <Box key={i.key} style={[styles.match, { backgroundColor: alpha(i.status === 'same' ? colors.lime : i.status === 'different' ? colors.amber : colors.steel, 0.16) }]} accessible accessibilityLabel={`${i.label}: ${i.status}. ${i.detail}`}>
                   <T v="footnote" color={i.status === 'same' ? colors.lime : i.status === 'different' ? colors.amber : colors.dim}>{i.status === 'same' ? '✓' : i.status === 'different' ? '≠' : '?'} {i.label}</T>
-                </View>
+                </Box>
               ))}
             </Row>
             <T v="footnote" color={match.comparable ? colors.dim : colors.amber}>
@@ -359,13 +360,13 @@ const styles = StyleSheet.create({
   // In split solid as well, so the second photo never shows through around a zoomed-out first photo.
   pane: { position: 'absolute', top: 0, left: 0, overflow: 'hidden' },
   divider: { position: 'absolute', top: 0, zIndex: 3, width: 2, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
-  handle: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  handle: { width: 36, height: 36, borderRadius: radius.lg, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   tag: { position: 'absolute', top: 8, zIndex: 3, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   match: { borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4 },
-  end: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  dial: { flex: 1, height: 44, borderRadius: 14, backgroundColor: colors.surface, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  end: { width: 44, height: 44, borderRadius: radius.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  dial: { flex: 1, height: 44, borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   ticks: { position: 'absolute', left: 13, right: 13, top: 5, flexDirection: 'row', justifyContent: 'space-between' },
-  knob: { position: 'absolute', top: 4, width: 4, height: 18, borderRadius: 2, backgroundColor: colors.lime },
+  knob: { position: 'absolute', top: 4, width: 4, height: 18, borderRadius: radius.sm, backgroundColor: colors.lime },
   dialText: { position: 'absolute', bottom: 3, textAlign: 'center' },
   hold: { minHeight: 56, borderRadius: radius.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 });

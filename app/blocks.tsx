@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { exercise } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Button, Chip, Press, Row, Stepper, T, Toggle } from '../src/components/ui';
 import { confirmRemove } from '../src/confirm';
 import { weekOf } from '../src/domain/taxonomy';
@@ -97,7 +98,7 @@ function Editor({ value, onClose }: { value: TrainingBlock; onClose: () => void 
           </Row>
         </Row>
         {b.weeks.map((w, i) => (
-          <View key={i} style={[styles.week, w.deload && { borderColor: alpha(colors.amber, 0.5) }]}>
+          <Box key={i} style={[styles.week, w.deload && { borderColor: alpha(colors.amber, 0.5) }]}>
             <Row style={{ justifyContent: 'space-between' }}>
               <T v="headline">Week {i + 1}{w.deload ? ' · deload' : ''}</T>
               <Row gap={space.sm}><T v="footnote" color={colors.dim}>Deload</T><Toggle value={w.deload} onChange={(v) => save({ ...b, weeks: b.weeks.map((x, j) => (j === i ? { ...x, deload: v } : x)) })} /></Row>
@@ -110,7 +111,7 @@ function Editor({ value, onClose }: { value: TrainingBlock; onClose: () => void 
                 <Stepper label="Reps in reserve" value={w.rirDelta} min={-2} max={3} format={(v) => (v > 0 ? `+${v}` : String(v))} onChange={(v) => save({ ...b, weeks: b.weeks.map((x, j) => (j === i ? { ...x, rirDelta: v } : x)) })} />
               </Row>
             )}
-          </View>
+          </Box>
         ))}
         <T v="footnote" color={colors.faint}>Changes are from each workout’s imported plan: 0 keeps it as planned. Nothing goes up by itself from week to week.</T>
       </View>
@@ -142,7 +143,7 @@ function Editor({ value, onClose }: { value: TrainingBlock; onClose: () => void 
         </View>
       )}
 
-      <View style={styles.panel}>
+      <Box style={styles.panel}>
         <T v="caption" color={colors.faint}>Apply</T>
         {b.from < today() && (
           <Row gap={space.sm}>
@@ -160,7 +161,7 @@ function Editor({ value, onClose }: { value: TrainingBlock; onClose: () => void 
         ))}
         {preview.changes.length > 12 && <T v="footnote" color={colors.faint}>and {preview.changes.length - 12} more</T>}
         <Button kind="lime" icon="checkmark" title={applied !== null ? `Applied to ${applied}` : 'Apply to the plan'} disabled={!preview.changes.length} onPress={() => setApplied(s.applyBlock(b.id, fromDate))} />
-      </View>
+      </Box>
     </ScrollView>
   );
 }
@@ -169,6 +170,6 @@ const styles = StyleSheet.create({
   item: { padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, minHeight: 56 },
   week: { gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
   panel: { gap: space.sm, backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 22, fontWeight: '700', color: colors.text, paddingVertical: 6 },
 });

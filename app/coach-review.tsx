@@ -41,7 +41,7 @@ export default function CoachReview() {
         <T v="caption" color={colors.dim}>Week of {week.from} · how complete the data is</T>
         <Row style={{ justifyContent: 'space-around' }}>
           {cards.map((c) => (
-            <View key={c.key} style={{ alignItems: 'center', gap: 4, width: '24%' }} accessible accessibilityLabel={`${c.label}: ${c.detail}`}>
+            <View key={c.key} style={{ alignItems: 'center', gap: 4, flex: 1 }} accessible accessibilityLabel={`${c.label}: ${c.detail}`}>
               <Ring size={64} stroke={7} progress={c.of ? c.done / c.of : 0} color={c.key === 'recovery' && c.detail.includes('stale') ? colors.amber : colors.lime}>
                 <T v="footnote">{c.key === 'body' ? (c.done ? '✓' : '—') : `${c.done}/${c.of}`}</T>
               </Ring>

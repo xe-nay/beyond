@@ -31,7 +31,7 @@ export default function Finish() {
   return (
     <ScrollView style={{ backgroundColor: colors.black }} contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl, paddingHorizontal: space.xl, gap: space.lg, alignItems: 'center' }}>
       {/* Back into the workout, nothing saved or lost: first on the screen, where a way back is looked for. */}
-      <Press onPress={back} hitSlop={8} label="Back to the workout" style={{ alignSelf: 'flex-start', height: 44, paddingLeft: 12, paddingRight: 18, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface2 }}>
+      <Press onPress={back} hitSlop={8} label="Back to the workout" style={{ alignSelf: 'flex-start', height: 44, paddingLeft: 12, paddingRight: 18, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface2 }}>
         <Icon name="chevron.left" size={15} color={colors.cyan} />
         <T v="headline" color={colors.cyan}>Back to workout</T>
       </Press>

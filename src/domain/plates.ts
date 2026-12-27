@@ -26,28 +26,28 @@ export interface Plate {
   thickness: number; // relative
 }
 
-// Competition colours (IWF) for kilograms; plain iron greys for pounds, as most gyms use.
+// The colours of the rings on his plates (assets/deck): red, chrome, deep red, steel.
 export const PLATES: Record<Unit, Plate[]> = {
   kg: [
-    { weight: 25, color: '#E5383B', height: 1, thickness: 1 },
-    { weight: 20, color: '#2F6BFF', height: 1, thickness: 0.9 },
-    { weight: 15, color: '#F2C230', height: 1, thickness: 0.78 },
-    { weight: 10, color: '#2FBF71', height: 1, thickness: 0.66 },
-    { weight: 5, color: '#E8ECF2', height: 0.74, thickness: 0.5 },
-    { weight: 2.5, color: '#E5383B', height: 0.62, thickness: 0.42 },
-    { weight: 2, color: '#2F6BFF', height: 0.58, thickness: 0.4 },
-    { weight: 1.5, color: '#F2C230', height: 0.54, thickness: 0.36 },
+    { weight: 25, color: '#E0291B', height: 1, thickness: 1 },
+    { weight: 20, color: '#D5DDE5', height: 1, thickness: 0.9 },
+    { weight: 15, color: '#8E1A12', height: 1, thickness: 0.78 },
+    { weight: 10, color: '#7C8894', height: 1, thickness: 0.66 },
+    { weight: 5, color: '#E9EFF5', height: 0.74, thickness: 0.5 },
+    { weight: 2.5, color: '#E0291B', height: 0.62, thickness: 0.42 },
+    { weight: 2, color: '#A9B4BF', height: 0.58, thickness: 0.4 },
+    { weight: 1.5, color: '#8E1A12', height: 0.54, thickness: 0.36 },
     { weight: 1.25, color: '#B7C0CC', height: 0.5, thickness: 0.34 },
-    { weight: 1, color: '#2FBF71', height: 0.48, thickness: 0.3 },
-    { weight: 0.5, color: '#E8ECF2', height: 0.42, thickness: 0.26 },
+    { weight: 1, color: '#7C8894', height: 0.48, thickness: 0.3 },
+    { weight: 0.5, color: '#E9EFF5', height: 0.42, thickness: 0.26 },
   ],
   lb: [
-    { weight: 45, color: '#3A4558', height: 1, thickness: 1 },
-    { weight: 35, color: '#3A4558', height: 0.92, thickness: 0.9 },
-    { weight: 25, color: '#3A4558', height: 0.8, thickness: 0.74 },
-    { weight: 10, color: '#4A566B', height: 0.62, thickness: 0.5 },
-    { weight: 5, color: '#56637A', height: 0.5, thickness: 0.42 },
-    { weight: 2.5, color: '#63718A', height: 0.42, thickness: 0.34 },
+    { weight: 45, color: '#E0291B', height: 1, thickness: 1 },
+    { weight: 35, color: '#D5DDE5', height: 0.92, thickness: 0.9 },
+    { weight: 25, color: '#8E1A12', height: 0.8, thickness: 0.74 },
+    { weight: 10, color: '#7C8894', height: 0.62, thickness: 0.5 },
+    { weight: 5, color: '#A9B4BF', height: 0.5, thickness: 0.42 },
+    { weight: 2.5, color: '#E9EFF5', height: 0.42, thickness: 0.34 },
   ],
 };
 

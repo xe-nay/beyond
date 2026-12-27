@@ -8,6 +8,7 @@ import { Icon } from '../src/components/Icon';
 import { chrome } from '../src/components/overlayChrome';
 import { PrivacyGate } from '../src/components/PrivacyGate';
 import { ZoomPhoto } from '../src/components/ZoomPhoto';
+import { Box } from '../src/components/Panel';
 import { Press, T } from '../src/components/ui';
 import { allViews, poseName } from '../src/domain/bodyStudio';
 import { dayLabel } from '../src/meals';
@@ -79,10 +80,10 @@ export default function PhotoViewer() {
         <View style={[chrome.top, { top: insets.top + space.sm, justifyContent: 'space-between' }]}>
           <Press onPress={() => router.back()} style={chrome.round} label="Close"><Icon name="xmark" size={16} /></Press>
           {shown && (
-            <View style={styles.caption}>
+            <Box style={styles.caption}>
               <T v="headline" numberOfLines={1}>{poseName(shown.view.pose)}</T>
               <T v="footnote" color={colors.dim}>{dayLabel(shown.date)} · {index + 1} of {photos.length}</T>
-            </View>
+            </Box>
           )}
           {shown && bodyCamera.available() ? (
             <Press onPress={save} disabled={saving} style={chrome.round} label={hide ? 'Save to Photos with your face hidden' : 'Save to Photos'}>
@@ -107,6 +108,6 @@ export default function PhotoViewer() {
 }
 
 const styles = StyleSheet.create({
-  caption: { flex: 1, alignItems: 'center', backgroundColor: 'rgba(20,23,29,0.75)', borderRadius: radius.lg, paddingHorizontal: space.md, paddingVertical: 6 },
+  caption: { flex: 1, alignItems: 'center', backgroundColor: 'rgba(13,15,19,0.75)', borderRadius: radius.lg, paddingHorizontal: space.md, paddingVertical: 6 },
   bottom: { position: 'absolute', left: space.lg, right: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

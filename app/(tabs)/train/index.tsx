@@ -5,6 +5,7 @@ import { exercise } from '../../../src/catalog';
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { HistoryMap } from '../../../src/components/HistoryMap';
 import { PlanRibbon } from '../../../src/components/PlanRibbon';
+import { Box } from '../../../src/components/Panel';
 import { Button, Card, Empty, Press, Row, Shortcut, Screen, Section, T } from '../../../src/components/ui';
 import { formatClock, totalSeconds } from '../../../src/domain/intervals';
 import { dayLabel } from '../../../src/meals';
@@ -43,9 +44,9 @@ export default function Train() {
         // An imported plan is running: it is the program, so the template stays out of the way.
         <Section title="Your plan" action={<Press onPress={() => router.push('/templates')}><T v="label" color={colors.cyan}>Programs</T></Press>}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: alpha(colors.lime, 0.14), alignItems: 'center', justifyContent: 'center' }}>
+            <Box style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: alpha(colors.lime, 0.14), alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="calendar" size={18} color={colors.lime} />
-            </View>
+            </Box>
             <View style={{ flex: 1 }}>
               <T v="headline">Planned until {dayLabel(plan)}</T>
               <T v="label" color={colors.dim}>{plural(planned.filter((x) => x.kind === 'strength').length, 'workout')} · {plural(planned.filter((x) => x.kind === 'cardio').length, 'cardio session')} to go</T>
@@ -67,14 +68,14 @@ export default function Train() {
             </Press>
             {program.days.map((d) => (
               <Row key={d.id} style={{ paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: 0.5, borderTopColor: colors.hairline }}>
-                <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Box style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                   <T v="caption" color={colors.cyan}>{WD[d.weekday]}</T>
-                </View>
+                </Box>
                 <View style={{ flex: 1 }}>
                   <T v="headline">{d.name}</T>
                   <T v="label" color={colors.dim} numberOfLines={1}>{d.exercises.map((x) => exercise(x.exerciseId)?.name).join(' · ')}</T>
                 </View>
-                <Press onPress={() => start({ dayId: d.id })} label={`Start ${d.name}`} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: alpha(colors.cyan, 0.15), alignItems: 'center', justifyContent: 'center' }}>
+                <Press onPress={() => start({ dayId: d.id })} label={`Start ${d.name}`} style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.15), alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="play.fill" size={14} color={colors.cyan} />
                 </Press>
               </Row>

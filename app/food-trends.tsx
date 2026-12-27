@@ -1,15 +1,17 @@
 import { useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Alert, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Defs, Line, Path, Pattern, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Defs, Line, Path, Pattern, Rect } from 'react-native-svg';
 
+import { Mark, Words } from '../src/components/Charts';
+import { Box } from '../src/components/Panel';
 import { Button, Card, Press, Row, Screen, Segmented, T } from '../src/components/ui';
 import { addDays, dayOfWeek } from '../src/domain/dates';
 import { weightTrend } from '../src/domain/energy';
 import { type Eaten, foodTrends, PROTEIN_BAND } from '../src/domain/foodTrends';
 import { formatWeight } from '../src/domain/plates';
 import { clock, foodDaysOf, intakeNutrients, isPlanned, latestWeight, today, useStore } from '../src/store';
-import { colors, radius, space, type } from '../src/theme';
+import { alpha, colors, radius, space, type } from '../src/theme';
 
 /**
  * Food trends over 7 to 90 days. Every finished day with food counts (today is drawn hatched until it ends);
@@ -38,7 +40,7 @@ const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 function Src({ k }: { k: Source }) {
   const [title, text] = SOURCES[k];
   return (
-    <Press onPress={() => Alert.alert(title, text)} haptic={false} hitSlop={8} label={`Source: ${title}`} style={{ backgroundColor: 'rgba(64, 224, 240, 0.1)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 }}>
+    <Press onPress={() => Alert.alert(title, text)} haptic={false} hitSlop={8} label={`Source: ${title}`} style={{ backgroundColor: alpha(colors.cyan, 0.1), borderRadius: radius.md, paddingHorizontal: 7, paddingVertical: 3 }}>
       <T style={{ fontSize: 11, fontWeight: '600' }} color={colors.cyan}>{title.split(' · ')[0]} ›</T>
     </Press>
   );
@@ -99,15 +101,15 @@ export default function FoodTrends() {
             <Pattern id="stripe" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><Rect width={3} height={6} fill={colors.cyan} /></Pattern>
           </Defs>
           <Line x1={0} x2={W} y1={Y(s.targets.kcal)} y2={Y(s.targets.kcal)} stroke={colors.lime} strokeDasharray="4 4" strokeOpacity={0.7} />
-          <SvgText x={W} y={Y(s.targets.kcal) - 4} fill={colors.lime} fontSize={10} textAnchor="end">target {n0(s.targets.kcal)}</SvgText>
-          {t.totals.map((d, i) => d.logged && <Rect key={d.date} x={i * (bw + gap)} y={Y(d.kcal)} width={bw} height={H - 18 - Y(d.kcal)} rx={Math.min(4, bw / 2)} fill={d.complete ? colors.cyan : 'url(#stripe)'} opacity={d.complete ? 1 : 0.75} />)}
+          <Words x={W} y={Y(s.targets.kcal) - 4} fill={colors.lime} fontSize={10} textAnchor="end">target {n0(s.targets.kcal)}</Words>
+          {t.totals.map((d, i) => d.logged && <Rect key={d.date} x={i * (bw + gap)} y={Y(d.kcal)} width={bw} height={H - 18 - Y(d.kcal)} fill={d.complete ? colors.cyan : 'url(#stripe)'} opacity={d.complete ? 1 : 0.75} />)}
           {t.totals.map((d, i) => !d.logged && <Rect key={`m${d.date}`} x={i * (bw + gap)} y={H - 20} width={bw} height={2} fill={colors.surface3} />)}
-          {days.map((d, i) => dayTick(i) !== '' && <SvgText key={`l${d}`} x={i * (bw + gap) + bw / 2} y={H - 4} fill={weekend(i) ? colors.dim : colors.faint} fontSize={9} fontWeight={weekend(i) ? '700' : '400'} textAnchor="middle">{dayTick(i)}</SvgText>)}
+          {days.map((d, i) => dayTick(i) !== '' && <Words key={`l${d}`} x={i * (bw + gap) + bw / 2} y={H - 4} fill={weekend(i) ? colors.dim : colors.faint} fontSize={9} fontWeight={weekend(i) ? '700' : '400'} textAnchor="middle">{dayTick(i)}</Words>)}
         </Svg>
         {t.weekend.weekend !== null && t.weekend.weekday !== null && (
-          <View style={{ backgroundColor: colors.surface2, borderRadius: radius.md, padding: space.md }}>
+          <Box style={{ backgroundColor: colors.surface2, borderRadius: radius.md, padding: space.md }}>
             <T v="footnote" color={colors.dim}>Weekend days <T v="footnote" style={type.num}>{n0(t.weekend.weekend)}</T> vs weekdays <T v="footnote" style={type.num}>{n0(t.weekend.weekday)}</T> kcal: <T v="footnote" style={[type.num, { fontWeight: '600' }]}>{t.weekend.weekend - t.weekend.weekday >= 0 ? '+' : '−'}{n0(Math.abs(t.weekend.weekend - t.weekend.weekday))} kcal</T> on Saturday and Sunday ({t.weekend.weekendDays} and {t.weekend.weekdayDays} days)</T>
-          </View>
+          </Box>
         )}
         <Row style={{ justifyContent: 'space-between' }}><T v="footnote" color={colors.faint} style={{ flex: 1 }}>Today is hatched until it ends; empty days are gaps, not zero.</T><Src k="racette" /></Row>
       </Card>
@@ -117,8 +119,8 @@ export default function FoodTrends() {
         <Big value={trend.kgPerWeek === null ? '—' : `${trend.kgPerWeek < 0 ? '−' : '+'}${formatWeight(Math.abs(trend.kgPerWeek), unit)}`} unit={trend.kgPerWeek === null ? 'not enough weigh-ins' : `${unit} a week`} />
         {weighs.length > 0 && (
           <Svg width={W} height={74} accessibilityLabel={`${weighs.length} weigh-ins in ${range} days`}>
-            {weighs.length > 1 && trend.kgPerWeek !== null && <Path d={`M${X(di(weighs[0].date))} ${WY(weighs[0].weightKg!)} L${X(di(weighs[weighs.length - 1].date))} ${WY(weighs[0].weightKg! + (trend.kgPerWeek / 7) * (di(weighs[weighs.length - 1].date) - di(weighs[0].date)))}`} stroke={colors.lime} strokeWidth={3} strokeLinecap="round" />}
-            {weighs.map((b) => <Circle key={b.id} cx={X(di(b.date))} cy={WY(b.weightKg!)} r={3.5} fill={colors.surface} stroke={colors.lime} strokeWidth={1.8} />)}
+            {weighs.length > 1 && trend.kgPerWeek !== null && <Path d={`M${X(di(weighs[0].date))} ${WY(weighs[0].weightKg!)} L${X(di(weighs[weighs.length - 1].date))} ${WY(weighs[0].weightKg! + (trend.kgPerWeek / 7) * (di(weighs[weighs.length - 1].date) - di(weighs[0].date)))}`} stroke={colors.lime} strokeWidth={3} />}
+            {weighs.map((b) => <Mark key={b.id} x={X(di(b.date))} y={WY(b.weightKg!)} r={3.5} fill={colors.surface} stroke={colors.lime} strokeWidth={1.8} />)}
           </Svg>
         )}
         <T v="footnote" color={colors.faint}>Day-to-day weight moves with water and food; only the trend over weeks is read.</T>
@@ -135,11 +137,11 @@ export default function FoodTrends() {
                 const PY = (v: number) => 112 - ((v - bottom) / (top - bottom)) * 104;
                 return (
                   <>
-                    <Rect x={0} y={PY(PROTEIN_BAND[1])} width={W} height={PY(PROTEIN_BAND[0]) - PY(PROTEIN_BAND[1])} rx={6} fill={colors.cyanSoft} />
-                    <SvgText x={W - 4} y={PY(PROTEIN_BAND[1]) + 12} fill={colors.dim} fontSize={10} textAnchor="end">{PROTEIN_BAND[1]}</SvgText>
-                    <SvgText x={W - 4} y={PY(PROTEIN_BAND[0]) - 4} fill={colors.dim} fontSize={10} textAnchor="end">{PROTEIN_BAND[0]} g/kg</SvgText>
-                    {p.perDayKg.map((v, i) => v !== null && <Circle key={days[i]} cx={X(i)} cy={PY(Math.max(bottom, v))} r={short ? 5 : 3} fill={t.totals[i].complete ? colors.cyan : 'none'} stroke={t.totals[i].complete ? colors.surface : colors.cyan} strokeWidth={t.totals[i].complete ? 2 : 1.5} />)}
-                    {days.map((d, i) => dayTick(i) !== '' && <SvgText key={`p${d}`} x={X(i)} y={128} fill={colors.faint} fontSize={9} textAnchor="middle">{dayTick(i)}</SvgText>)}
+                    <Rect x={0} y={PY(PROTEIN_BAND[1])} width={W} height={PY(PROTEIN_BAND[0]) - PY(PROTEIN_BAND[1])} fill={colors.cyanSoft} />
+                    <Words x={W - 4} y={PY(PROTEIN_BAND[1]) + 12} fill={colors.dim} fontSize={10} textAnchor="end">{PROTEIN_BAND[1]}</Words>
+                    <Words x={W - 4} y={PY(PROTEIN_BAND[0]) - 4} fill={colors.dim} fontSize={10} textAnchor="end">{PROTEIN_BAND[0]} g/kg</Words>
+                    {p.perDayKg.map((v, i) => v !== null && <Mark key={days[i]} x={X(i)} y={PY(Math.max(bottom, v))} r={short ? 5 : 3} fill={t.totals[i].complete ? colors.cyan : 'none'} stroke={t.totals[i].complete ? colors.surface : colors.cyan} strokeWidth={t.totals[i].complete ? 2 : 1.5} />)}
+                    {days.map((d, i) => dayTick(i) !== '' && <Words key={`p${d}`} x={X(i)} y={128} fill={colors.faint} fontSize={9} textAnchor="middle">{dayTick(i)}</Words>)}
                   </>
                 );
               })()}
@@ -152,11 +154,11 @@ export default function FoodTrends() {
             <Big value={p.mealsMean === null ? '—' : p.mealsMean.toFixed(1)} unit={`meals a day with ${p.mealMin} g or more`} />
             <Svg width={W} height={92} accessibilityLabel={`Meals with ${p.mealMin} grams of protein or more, each day`}>
               <Line x1={0} x2={W} y1={76 - 3.5 * 14} y2={76 - 3.5 * 14} stroke={colors.lime} strokeDasharray="3 4" strokeOpacity={0.6} />
-              <SvgText x={W} y={76 - 3.5 * 14 - 4} fill={colors.lime} fontSize={10} textAnchor="end">4 a day</SvgText>
+              <Words x={W} y={8} fill={colors.lime} fontSize={10} textAnchor="end">4 a day</Words>
               {p.meals.map((m, i) => (short
-                ? Array.from({ length: 5 }, (_, k) => <Circle key={`${days[i]}${k}`} cx={X(i)} cy={72 - k * 14} r={5} fill={m !== null && k < m ? (t.totals[i].complete ? colors.cyan : 'none') : colors.surface3} stroke={m !== null && k < m && !t.totals[i].complete ? colors.cyan : 'none'} strokeWidth={1.5} />)
-                : m !== null && <Rect key={days[i]} x={X(i) - Math.max(1, bw / 2)} y={77 - Math.min(5, m) * 14} width={Math.max(2, bw)} height={Math.min(5, m) * 14} rx={1} fill={colors.cyan} opacity={t.totals[i].complete ? 1 : 0.5} />))}
-              {days.map((d, i) => dayTick(i) !== '' && <SvgText key={`q${d}`} x={X(i)} y={90} fill={colors.faint} fontSize={9} textAnchor="middle">{dayTick(i)}</SvgText>)}
+                ? Array.from({ length: 5 }, (_, k) => <Mark key={`${days[i]}${k}`} x={X(i)} y={72 - k * 14} r={5} fill={m !== null && k < m ? (t.totals[i].complete ? colors.cyan : 'none') : colors.surface3} stroke={m !== null && k < m && !t.totals[i].complete ? colors.cyan : 'none'} strokeWidth={1.5} />)
+                : m !== null && <Rect key={days[i]} x={X(i) - Math.max(1, bw / 2)} y={77 - Math.min(5, m) * 14} width={Math.max(2, bw)} height={Math.min(5, m) * 14} fill={colors.cyan} opacity={t.totals[i].complete ? 1 : 0.5} />))}
+              {days.map((d, i) => dayTick(i) !== '' && <Words key={`q${d}`} x={X(i)} y={90} fill={colors.faint} fontSize={9} textAnchor="middle">{dayTick(i)}</Words>)}
             </Svg>
             <T v="footnote" color={colors.dim}>{p.mealMin} g is 0.4 g per kg of your weight; foods eaten within 30 minutes count as one meal. <T v="footnote">{p.daysWith4} of {t.complete} days</T> had four or more.</T>
           </Card>
@@ -167,10 +169,10 @@ export default function FoodTrends() {
               <Big value={String(t.afterTraining.filter((a) => a.ok).length)} unit={`of ${t.afterTraining.length} workout${t.afterTraining.length === 1 ? '' : 's'}`} />
               <Row gap={6} style={{ flexWrap: 'wrap' }}>
                 {t.afterTraining.slice(-12).map((a, i) => (
-                  <View key={`${a.date}${i}`} accessibilityLabel={`${a.date}: ${a.protein} g within 2 hours`} style={{ width: 40, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: a.ok ? colors.cyanSoft : colors.surface2, borderWidth: 1, borderColor: a.ok ? colors.cyan : colors.hairline }}>
+                  <Box key={`${a.date}${i}`} accessibilityLabel={`${a.date}: ${a.protein} g within 2 hours`} style={{ width: 40, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: a.ok ? colors.cyanSoft : colors.surface2, borderWidth: 1, borderColor: a.ok ? colors.cyan : colors.hairline }}>
                     <T style={{ fontSize: 13 }} color={a.ok ? colors.cyan : colors.faint}>{a.ok ? '✓' : '–'}</T>
                     <T style={{ fontSize: 10 }} color={colors.dim}>{new Date(`${a.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}</T>
-                  </View>
+                  </Box>
                 ))}
               </Row>
               <T v="footnote" color={colors.dim}>Workouts followed by {p.mealMin} g of protein or more within 2 hours of finishing (supplements count).</T>
@@ -188,8 +190,8 @@ export default function FoodTrends() {
         <Card style={{ gap: space.sm }}>
           <Head title="Training days vs rest days" right={<Src k="issn" />} />
           <Row gap={space.lg}>
-            <Row gap={6}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.cyan }} /><T v="footnote" color={colors.dim}>Training · {t.trainingVsRest.training.days} days</T></Row>
-            <Row gap={6}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.steel }} /><T v="footnote" color={colors.dim}>Rest · {t.trainingVsRest.rest.days} days</T></Row>
+            <Row gap={6}><View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: colors.cyan }} /><T v="footnote" color={colors.dim}>Training · {t.trainingVsRest.training.days} days</T></Row>
+            <Row gap={6}><View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: colors.steel }} /><T v="footnote" color={colors.dim}>Rest · {t.trainingVsRest.rest.days} days</T></Row>
           </Row>
           {([['Calories', 'kcal', (v: number) => n0(v)], ['Carbs g/kg', 'carbsPerKg', (v: number) => v.toFixed(1)], ['Protein g/kg', 'proteinPerKg', (v: number) => v.toFixed(1)]] as const).map(([name, k, f]) => {
             const a = t.trainingVsRest.training[k], b = t.trainingVsRest.rest[k];
@@ -200,7 +202,7 @@ export default function FoodTrends() {
                 <T v="footnote">{name}</T>
                 {[[a, colors.cyan, colors.text], [b, colors.steel, colors.dim]].map(([v, c, ink], j) => (
                   <Row key={j} gap={space.sm}>
-                    <View style={{ flex: 1, height: 10 }}><View style={{ width: `${((v as number) / m) * 100}%`, height: 10, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: c as string }} /></View>
+                    <View style={{ flex: 1, height: 10 }}><View style={{ width: `${((v as number) / m) * 100}%`, height: 10, backgroundColor: c as string }} /></View>
                     <T v="footnote" color={ink as string} style={[type.num, { width: 50, textAlign: 'right' }]}>{f(v as number)}</T>
                   </Row>
                 ))}
@@ -258,7 +260,7 @@ export default function FoodTrends() {
             {[[`After < 6 h · ${t.sleep.short.days}`, t.sleep.short.kcal!, colors.cyan], [`After 7 h + · ${t.sleep.long.days}`, t.sleep.long.kcal!, colors.steel]].map(([label, v, c]) => (
               <Row key={label as string} gap={space.sm}>
                 <T v="footnote" color={colors.dim} style={{ width: 104 }}>{label}</T>
-                <View style={{ flex: 1, height: 10 }}><View style={{ width: `${((v as number) / (Math.max(t.sleep.short.kcal!, t.sleep.long.kcal!) || 1)) * 100}%`, height: 10, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: c as string }} /></View>
+                <View style={{ flex: 1, height: 10 }}><View style={{ width: `${((v as number) / (Math.max(t.sleep.short.kcal!, t.sleep.long.kcal!) || 1)) * 100}%`, height: 10, backgroundColor: c as string }} /></View>
                 <T v="footnote" style={[type.num, { width: 50, textAlign: 'right' }]}>{n0(v as number)}</T>
               </Row>
             ))}
@@ -284,19 +286,19 @@ function Tile({ name, value, unit, note, series, refLine, warn, k }: { name: str
   const lo = Math.min(...vals) * 0.92, hi = Math.max(...vals) * 1.05 || 1, h = 34;
   const SX = (i: number) => 3 + (series.length > 1 ? (i / (series.length - 1)) * (w - 6) : 0), SY = (v: number) => h - 3 - ((v - lo) / (hi - lo || 1)) * (h - 6);
   return (
-    <View style={{ flex: 1, minWidth: 0, backgroundColor: colors.surface2, borderRadius: radius.md, padding: 10, gap: 4 }} onLayout={(e) => setW(e.nativeEvent.layout.width - 20)}>
+    <Box style={{ flex: 1, minWidth: 0, backgroundColor: colors.surface2, borderRadius: radius.md, padding: 10, gap: 4 }} onLayout={(e) => setW(e.nativeEvent.layout.width - 20)}>
       <T v="footnote" color={colors.dim}>{name}</T>
       <T style={[type.num, { fontSize: 22, fontWeight: '700' }]} color={warn ? colors.amber : colors.text}>{value} <T v="footnote" color={colors.dim}>{unit}</T></T>
       {w > 0 && pts.length > 1 && (
         <Svg width={w} height={h}>
           {refLine !== undefined && <Line x1={0} x2={w} y1={SY(refLine)} y2={SY(refLine)} stroke={colors.amber} strokeDasharray="3 3" strokeOpacity={0.8} />}
-          <Path d={pts.map(([i, v], j) => `${j ? 'L' : 'M'}${SX(i)} ${SY(v)}`).join(' ')} fill="none" stroke={colors.cyan} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-          <Circle cx={SX(pts[pts.length - 1][0])} cy={SY(pts[pts.length - 1][1])} r={3} fill={colors.cyan} />
+          <Path d={pts.map(([i, v], j) => `${j ? 'L' : 'M'}${SX(i)} ${SY(v)}`).join(' ')} fill="none" stroke={colors.cyan} strokeWidth={2} />
+          <Mark x={SX(pts[pts.length - 1][0])} y={SY(pts[pts.length - 1][1])} r={3} fill={colors.cyan} />
         </Svg>
       )}
       <T v="footnote" color={colors.faint} style={{ fontSize: 12, flex: 1 }}>{note}</T>
       <View style={{ alignSelf: 'flex-start' }}><Src k={k} /></View>
-    </View>
+    </Box>
   );
 }
 
@@ -310,16 +312,16 @@ function DayClock({ days, eaten, checks, W }: { days: string[]; eaten: Eaten[]; 
     <Svg width={W} height={H} accessibilityLabel="When you ate, any caffeine and your sleep, one row a day">
       {[6, 9, 12, 15, 18, 21, 24].map((h) => [
         <Line key={`g${h}`} x1={TX(h)} x2={TX(h)} y1={top - 6} y2={H - 4} stroke={colors.hairline} />,
-        <SvgText key={`t${h}`} x={TX(h)} y={10} fill={colors.faint} fontSize={9} textAnchor="middle">{String(h % 24).padStart(2, '0')}</SvgText>,
+        <Words key={`t${h}`} x={TX(h)} y={10} fill={colors.faint} fontSize={9} textAnchor="middle">{String(h % 24).padStart(2, '0')}</Words>,
       ])}
       {days.map((d, i) => {
         const y = top + i * rowH;
         const woke = checks.find((c) => c.date === d)?.sleepEnd, slept = checks.find((c) => c.date === addDays(d, 1))?.sleepStart;
         const wakeH = woke ? hours(woke, d) : null, bedH = slept ? hours(slept, d) : null;
         return [
-          <SvgText key={`l${d}`} x={0} y={y + 4} fill={[0, 6].includes(dayOfWeek(d)) ? colors.dim : colors.faint} fontSize={9}>{`${LETTER[dayOfWeek(d)]} ${Number(d.slice(8))}`}</SvgText>,
-          wakeH !== null && wakeH > T0 && <Rect key={`w${d}`} x={TX(T0)} y={y - 3} width={TX(Math.min(wakeH, T0 + span)) - TX(T0)} height={7} rx={3} fill={colors.surface3} />,
-          bedH !== null && bedH < T0 + span && <Rect key={`b${d}`} x={TX(Math.max(T0, bedH))} y={y - 3} width={x1 - TX(Math.max(T0, bedH))} height={7} rx={3} fill={colors.surface3} />,
+          <Words key={`l${d}`} x={0} y={y + 4} fill={[0, 6].includes(dayOfWeek(d)) ? colors.dim : colors.faint} fontSize={9}>{`${LETTER[dayOfWeek(d)]} ${Number(d.slice(8))}`}</Words>,
+          wakeH !== null && wakeH > T0 && <Rect key={`w${d}`} x={TX(T0)} y={y - 3} width={TX(Math.min(wakeH, T0 + span)) - TX(T0)} height={7} fill={colors.surface3} />,
+          bedH !== null && bedH < T0 + span && <Rect key={`b${d}`} x={TX(Math.max(T0, bedH))} y={y - 3} width={x1 - TX(Math.max(T0, bedH))} height={7} fill={colors.surface3} />,
           ...Object.values(eaten.filter((e) => e.date === d && e.time).reduce<Record<string, Eaten>>((acc, e) => {
             const k = `${e.time}${(e.nutrients.micro?.caffeine ?? 0) > 0 ? 'c' : ''}`;
             acc[k] = acc[k] ? { ...acc[k], nutrients: { ...acc[k].nutrients, kcal: acc[k].nutrients.kcal + e.nutrients.kcal } } : e;
@@ -330,7 +332,7 @@ function DayClock({ days, eaten, checks, W }: { days: string[]; eaten: Eaten[]; 
             const cx = TX(Math.min(h, T0 + span));
             return (e.nutrients.micro?.caffeine ?? 0) > 0
               ? <Path key={`c${d}${j}`} d={`M${cx} ${y - 5} L${cx + 4} ${y} L${cx} ${y + 5} L${cx - 4} ${y}Z`} fill={colors.surface} stroke={colors.text} strokeWidth={1.4} />
-              : e.nutrients.kcal > 0 ? <Circle key={`f${d}${j}`} cx={cx} cy={y} r={2.2 + Math.sqrt(e.nutrients.kcal) / 7} fill={colors.cyan} stroke={colors.surface} strokeWidth={1.5} /> : null;
+              : e.nutrients.kcal > 0 ? <Mark key={`f${d}${j}`} x={cx} y={y} r={2.2 + Math.sqrt(e.nutrients.kcal) / 7} fill={colors.cyan} stroke={colors.surface} strokeWidth={1.5} /> : null;
           }),
         ];
       })}

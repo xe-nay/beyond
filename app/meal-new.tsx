@@ -1,10 +1,10 @@
-import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Image } from 'expo-image';import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '../src/components/Icon';
 import { MacroDonut, MacroLegend } from '../src/components/Nutrition';
+import { Box, Field } from '../src/components/Panel';
 import { Button, Press, Row, T, tap } from '../src/components/ui';
 import { mealItem, mealTotal } from '../src/domain/nutrition';
 import type { Meal, MealItem } from '../src/domain/types';
@@ -68,12 +68,12 @@ export default function MealNew() {
         <T v="footnote" color={colors.dim}>{old ? 'Rename it, change amounts, or untick a food to leave it out.' : `From ${dayLabel(date).toLowerCase() === 'today' ? 'today' : dayLabel(date)}: tick what went in, at the amounts you ate.`}</T>
       </View>
 
-      <TextInput value={name} onChangeText={setName} placeholder="Meal name (Usual breakfast, Post-workout…)" placeholderTextColor={colors.faint} style={styles.name} returnKeyType="done" />
+      <Field value={name} onChangeText={setName} placeholder="Meal name (Usual breakfast, Post-workout…)" placeholderTextColor={colors.faint} style={styles.name} returnKeyType="done" />
 
       {!rows.length ? (
-        <View style={styles.panel}>
+        <Box style={styles.panel}>
           <T v="callout" color={colors.dim}>Nothing logged {dayLabel(date).toLowerCase() === 'today' ? 'today' : `on ${dayLabel(date)}`} yet. Log the foods first, or swipe the Food tab to the day you ate them.</T>
-        </View>
+        </Box>
       ) : (
         <>
           {/* The total of what is ticked */}
@@ -82,7 +82,7 @@ export default function MealNew() {
             <MacroLegend n={total} />
           </Row>
 
-          <View style={[styles.panel, { paddingVertical: space.sm, gap: 0 }]}>
+          <Box style={[styles.panel, { paddingVertical: space.sm, gap: 0 }]}>
             {rows.map((r, i) => {
               // A small heading where a meal of the day starts.
               const head = r.slot && r.slot !== rows[i - 1]?.slot;
@@ -100,12 +100,12 @@ export default function MealNew() {
                   <Row gap={space.md} style={{ paddingVertical: space.sm, opacity: on ? 1 : 0.5 }}>
                     <Press onPress={() => toggle(r.key)} haptic={false} style={{ flex: 1 }} label={`${on ? 'Leave out' : 'Add'} ${r.item.name}`}>
                       <Row gap={space.md}>
-                        <View style={[styles.check, on && { backgroundColor: colors.lime, borderColor: colors.lime }]}>
+                        <Box style={[styles.check, on && { backgroundColor: colors.lime, borderColor: colors.lime }]}>
                           {on && <Icon name="checkmark" size={12} color={colors.black} />}
-                        </View>
-                        <View style={[styles.thumb, !!r.item.image && { backgroundColor: '#F3F5F9' }]}>
+                        </Box>
+                        <Box style={[styles.thumb, !!r.item.image && { backgroundColor: '#F3F5F9' }]}>
                           {r.item.image ? <Image source={r.item.image} style={{ width: 36, height: 36 }} contentFit="contain" cachePolicy="disk" /> : <Icon name="fork.knife" size={13} color={colors.cyan} />}
-                        </View>
+                        </Box>
                         <View style={{ flex: 1 }}>
                           <T v="headline" numberOfLines={1}>{r.item.name}</T>
                           <T v="footnote" color={colors.dim} style={type.num}>{Math.round((r.item.per100.kcal * amountOf(r)) / 100)} kcal</T>
@@ -113,7 +113,7 @@ export default function MealNew() {
                       </Row>
                     </Press>
                     <Row gap={4}>
-                      <TextInput
+                      <Field
                         value={typed[r.key] ?? showAmount(r.item.amount)}
                         onChangeText={(t) => { setTyped({ ...typed, [r.key]: t }); if (!on) setPicked(new Set(picked).add(r.key)); }}
                         keyboardType="decimal-pad" selectTextOnFocus
@@ -125,7 +125,7 @@ export default function MealNew() {
                 </View>
               );
             })}
-          </View>
+          </Box>
         </>
       )}
 
@@ -137,7 +137,7 @@ export default function MealNew() {
 const styles = StyleSheet.create({
   name: { paddingVertical: 13, paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, fontSize: 17, fontWeight: '600' },
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
-  check: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
-  thumb: { width: 36, height: 36, borderRadius: 9, overflow: 'hidden', backgroundColor: alpha(colors.cyan, 0.12), alignItems: 'center', justifyContent: 'center' },
+  check: { width: 22, height: 22, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 36, height: 36, borderRadius: radius.md, overflow: 'hidden', backgroundColor: alpha(colors.cyan, 0.12), alignItems: 'center', justifyContent: 'center' },
   amount: { minWidth: 58, paddingVertical: 7, paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, fontSize: 16, textAlign: 'right' },
 });

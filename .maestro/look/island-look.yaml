@@ -1,0 +1,29 @@
+# Out of the app: the small island, the large one, then the notification.
+appId: app.beyond.fitness
+---
+- pressKey: Home
+- extendedWaitUntil:
+    visible: "nothing, only time to see it"
+    timeout: 4000
+    optional: true
+- longPressOn:
+    point: "50%, 3%"
+- extendedWaitUntil:
+    visible: "nothing, only time to see it"
+    timeout: 4000
+    optional: true
+- tapOn:
+    point: "50%, 75%"
+- swipe:
+    start: "15%, 0%"
+    end: "15%, 85%"
+    duration: 500
+- extendedWaitUntil:
+    visible: "nothing, only time to see it"
+    timeout: 5000
+    optional: true
+- takeScreenshot: island-notification
+- swipe:
+    start: "50%, 99%"
+    end: "50%, 10%"
+    duration: 300

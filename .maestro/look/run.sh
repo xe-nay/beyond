@@ -8,6 +8,11 @@ xcrun simctl terminate "$DEVICE" $APP; sleep 1
 node $HERE/state.mjs "$(xcrun simctl get_app_container "$DEVICE" $APP data)"
 look() { maestro --device "$DEVICE" test "$HERE/$1.yaml" --test-output-dir $OUT 2>&1 | tee "$OUT/$1.log"; return "${PIPESTATUS[0]}"; }
 BAD=0
+film() { xcrun simctl io "$DEVICE" recordVideo --codec=h264 --force "$OUT/$1.mp4" > /dev/null 2>&1 & REC=$!; sleep 2; look "$1"; local rc=$?; kill -INT $REC; wait $REC || true; return $rc; }
+look tour || BAD=1
+film island || BAD=1
+xcrun simctl terminate "$DEVICE" $APP; sleep 1
+node $HERE/state.mjs "$(xcrun simctl get_app_container "$DEVICE" $APP data)"
 look compare || look compare || BAD=1
 look cards || look cards || BAD=1
 look more || BAD=1

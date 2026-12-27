@@ -1,10 +1,10 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';import { useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '../src/components/Icon';
+import { Box, Field } from '../src/components/Panel';
 import { Button, Chip, Press, Row, Segmented, Stepper, T } from '../src/components/ui';
 import type { Equipment, Experience, Goal, Unit } from '../src/domain/types';
 import { startingTargets } from '../src/domain/nutrition';
@@ -44,7 +44,7 @@ export default function Onboarding() {
     <View key="name" style={styles.step}>
       <T v="largeTitle">Welcome to Beyond</T>
       <T color={colors.dim}>What should we call you?</T>
-      <TextInput value={p.name} onChangeText={(name) => up({ name })} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.input} autoFocus returnKeyType="next" onSubmitEditing={() => setStep(1)} />
+      <Field value={p.name} onChangeText={(name) => up({ name })} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.input} autoFocus returnKeyType="next" onSubmitEditing={() => setStep(1)} />
       <Segmented options={[{ value: 'kg', label: 'Kilograms' }, { value: 'lb', label: 'Pounds' }]} value={p.unit} onChange={(unit) => up({ unit: unit as Unit })} />
     </View>,
     <View key="goal" style={styles.step}>
@@ -72,12 +72,12 @@ export default function Onboarding() {
     </View>,
     <View key="week" style={styles.step}>
       <T v="largeTitle">Your week</T>
-      <View style={styles.panel}>
+      <Box style={styles.panel}>
         <Stepper label="Days per week" value={p.days} onChange={(days) => up({ days })} min={1} max={7} big />
-      </View>
-      <View style={styles.panel}>
+      </Box>
+      <Box style={styles.panel}>
         <Stepper label="Minutes per session" value={p.minutes} onChange={(minutes) => up({ minutes })} step={5} min={20} max={150} big />
-      </View>
+      </Box>
     </View>,
     <View key="gear" style={styles.step}>
       <T v="largeTitle">Equipment</T>
@@ -97,15 +97,15 @@ export default function Onboarding() {
       <T v="largeTitle">About you</T>
       <T color={colors.dim}>Optional. Used only to estimate a starting calorie target.</T>
       <Segmented options={[{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }]} value={p.sex ?? 'male'} onChange={(sex) => up({ sex: sex as 'male' | 'female' })} />
-      <View style={styles.panel}>
+      <Box style={styles.panel}>
         <Row>
           <Stepper label="Born" value={p.birthYear ?? 1995} onChange={(birthYear) => up({ birthYear })} min={1930} max={2015} />
           <Stepper label="Height cm" value={p.heightCm ?? 175} onChange={(heightCm) => up({ heightCm })} min={120} max={230} />
         </Row>
-      </View>
-      <View style={styles.panel}>
+      </Box>
+      <Box style={styles.panel}>
         <Stepper label={`Weight ${p.unit}`} value={weight} onChange={setWeight} step={0.5} min={30} max={400} big format={(v) => v.toFixed(1)} />
-      </View>
+      </Box>
       <Press onPress={() => setSkipBody(!skipBody)} haptic={false}>
         <Row gap={6} style={{ justifyContent: 'center' }}>
           {skipBody && <Icon name="checkmark" size={13} color={colors.cyan} />}
@@ -153,5 +153,5 @@ const styles = StyleSheet.create({
   tileOn: { borderColor: alpha(colors.cyan, 0.6), backgroundColor: alpha(colors.cyan, 0.08) },
   option: { flexDirection: 'row', alignItems: 'center', padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
   panel: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg },
-  dot: { height: 4, borderRadius: 2 },
+  dot: { height: 4, borderRadius: 1 },
 });

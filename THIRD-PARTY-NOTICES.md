@@ -29,5 +29,6 @@ The weights and the athlete on the workout card were made for Beyond in [Blender
 
 ## Libraries
 
-- [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter), MIT
+- [Open-Muscle-Map](https://github.com/PerspicaciousGuy/Open-Muscle-Map), MIT, for the muscles of the flat body: `src/data/muscle-map/LICENSE`
+- [Chakra Petch](https://github.com/cadsondemak/Chakra-Petch) (the titles' typeface), SIL Open Font License 1.1: `assets/fonts/ChakraPetch-OFL.txt`
 - Expo, React Native, Reanimated, Gesture Handler, react-native-svg, Zustand: MIT

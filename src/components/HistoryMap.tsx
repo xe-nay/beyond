@@ -115,7 +115,7 @@ export function HistoryMap({ sessions, cardio, today, unit }: { sessions: Sessio
                     return (
                       <Press key={d} disabled={!tap} haptic={false} onPress={() => setSel(d)} hitSlop={2}
                         label={`${nice(d)}: ${n ? plural(n, 'set') : runOnly ? 'cardio' : plan ? `planned, ${[...plan.strength, ...plan.cardio].join(', ')}` : future ? 'nothing planned' : 'rest'}`}
-                        style={{ width: CELL, height: CELL, borderRadius: 5,
+                        style={{ width: CELL, height: CELL, borderRadius: 1,
                           backgroundColor: future ? 'transparent' : fill[level(n)],
                           borderWidth: on ? 2 : plan ? 1.5 : runOnly ? 1.5 : d === today ? 1.5 : future ? 0.5 : 0,
                           borderStyle: plan && !on ? 'dashed' : 'solid',
@@ -130,11 +130,11 @@ export function HistoryMap({ sessions, cardio, today, unit }: { sessions: Sessio
       </Row>
       <Row gap={4} style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         <T v="caption" color={colors.faint} style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none' }}>Fewer sets</T>
-        {fill.map((f, i) => <View key={i} style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: f }} />)}
+        {fill.map((f, i) => <View key={i} style={{ width: 10, height: 10, borderRadius: 1, backgroundColor: f }} />)}
         <T v="caption" color={colors.faint} style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none' }}>More</T>
-        <View style={{ width: 10, height: 10, borderRadius: 2, borderWidth: 1.5, borderColor: colors.lime, marginLeft: 6 }} />
+        <View style={{ width: 10, height: 10, borderRadius: 1, borderWidth: 1.5, borderColor: colors.lime, marginLeft: 6 }} />
         <T v="caption" color={colors.faint} style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none' }}>Cardio</T>
-        <View style={{ width: 10, height: 10, borderRadius: 2, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.cyan, marginLeft: 6 }} />
+        <View style={{ width: 10, height: 10, borderRadius: 1, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.cyan, marginLeft: 6 }} />
         <T v="caption" color={colors.faint} style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none' }}>Planned</T>
       </Row>
 

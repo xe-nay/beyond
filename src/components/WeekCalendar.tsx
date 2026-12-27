@@ -10,8 +10,9 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { importedUntil, programCovers } from '../schedule';
 import { activeProgram, today, useStore } from '../store';
-import { alpha, colors, space, type } from '../theme';
+import { alpha, colors, space, type, radius } from '../theme';
 import { Icon } from './Icon';
+import { Box } from './Panel';
 import { Press, Row, T } from './ui';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -116,16 +117,16 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
         if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
       }} style={{ width: cell, alignItems: 'center', gap: 6 }}>
         <T v="caption" color={isToday ? colors.cyan : first ? colors.dim : colors.faint}>{first ? MONTHS[day.getMonth()].slice(0, 3) : LETTERS[wd]}</T>
-        <View style={{ padding: 2, borderRadius: 23, borderWidth: 2, borderColor: chosen && !isToday ? colors.text : chosen ? colors.cyan : 'transparent' }}>
-        <View style={{
-          width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
+        <Box style={{ padding: 2, borderRadius: radius.md, borderWidth: 2, borderColor: chosen && !isToday ? colors.text : chosen ? colors.cyan : 'transparent' }}>
+        <Box style={{
+          width: 38, height: 38, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
           backgroundColor: trained ? colors.lime : isToday ? colors.cyanSoft : colors.surface,
           borderWidth: !trained && (isToday || planned) ? 1.5 : 0,
           borderColor: isToday ? colors.cyan : colors.hairlineStrong,
         }}>
           {trained ? <Icon name="checkmark" size={14} color={colors.black} /> : <T v="label" color={isToday ? colors.cyan : chosen ? colors.text : iso < todayIso ? colors.faint : colors.dim} style={type.num}>{day.getDate()}</T>}
-        </View>
-        </View>
+        </Box>
+        </Box>
       </Press>
     );
   }, [cell, s.sessions, s.cardio, program, todayIso, until, selected, onSelect]);
@@ -142,7 +143,7 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
             </Row>
           </Animated.View>
           {away ? (
-            <Press haptic={false} onPress={goToday} style={{ paddingHorizontal: 12, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.14) }}>
+            <Press haptic={false} onPress={goToday} style={{ paddingHorizontal: 12, height: 28, borderRadius: radius.md, justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.14) }}>
               <T v="footnote" color={colors.cyan}>Today</T>
             </Press>
           ) : null}

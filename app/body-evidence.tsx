@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Line, Path, Rect } from 'react-native-svg';
 
 import { byId } from '../src/catalog';
+import { Mark, Words } from '../src/components/Charts';
+import { Box } from '../src/components/Panel';
 import { Button, Card, Press, Row, Screen, Segmented, T } from '../src/components/ui';
 import { median, sameContext, type SiteChange } from '../src/domain/body';
 import { formatWeight } from '../src/domain/plates';
@@ -28,7 +30,7 @@ function Dots({ e }: { e: RegionEvidence }) {
     <Row gap={5}>
       {STREAMS.map((s) => {
         const on = (e[s.key] as Stream).available;
-        return <View key={s.key} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: on ? s.color : 'transparent', borderWidth: 1.5, borderColor: on ? s.color : colors.surface3 }} />;
+        return <View key={s.key} style={{ width: 10, height: 10, borderRadius: 1, backgroundColor: on ? s.color : 'transparent', borderWidth: 1.5, borderColor: on ? s.color : colors.surface3 }} />;
       })}
     </Row>
     </View>
@@ -51,11 +53,11 @@ function SiteChart({ change, width }: { change: SiteChange; width: number }) {
     <Svg width={width} height={120} accessibilityLabel={`${change.side === 'center' ? '' : `${change.side} side, `}from ${change.first.cm} to ${change.last.cm} centimetres. ${change.why}.`}>
       {change.limit !== null && <Rect x={30} y={Y(change.first.cm + band)} width={width - 40} height={Y(change.first.cm - band) - Y(change.first.cm + band)} fill={alpha(colors.steel, 0.16)} />}
       <Line x1={30} x2={width - 10} y1={Y(change.first.cm)} y2={Y(change.first.cm)} stroke={colors.steel} strokeDasharray="3 3" />
-      {rows.flatMap((r) => r.values.map((v, i) => <Circle key={`${r.date}-${i}`} cx={X(r.date)} cy={Y(v)} r={2.2} fill={colors.cyan} fillOpacity={0.5} />))}
+      {rows.flatMap((r) => r.values.map((v, i) => <Mark key={`${r.date}-${i}`} x={X(r.date)} y={Y(v)} r={2.2} fill={colors.cyan} fillOpacity={0.5} />))}
       <Path d={rows.map((r, i) => `${i ? 'L' : 'M'}${X(r.date)} ${Y(median(r.values)!)}`).join(' ')} stroke={colors.cyan} strokeWidth={2} fill="none" />
-      <SvgText x={26} y={Y(change.first.cm) + 4} fill={colors.faint} fontSize={10} textAnchor="end">{change.first.cm.toFixed(1)}</SvgText>
-      <SvgText x={30} y={118} fill={colors.faint} fontSize={10}>{dayLabel(change.first.date)}</SvgText>
-      <SvgText x={width - 10} y={118} fill={colors.faint} fontSize={10} textAnchor="end">{dayLabel(change.last.date)}</SvgText>
+      <Words x={26} y={Y(change.first.cm) + 4} fill={colors.faint} fontSize={10} textAnchor="end">{change.first.cm.toFixed(1)}</Words>
+      <Words x={30} y={118} fill={colors.faint} fontSize={10}>{dayLabel(change.first.date)}</Words>
+      <Words x={width - 10} y={118} fill={colors.faint} fontSize={10} textAnchor="end">{dayLabel(change.last.date)}</Words>
     </Svg>
   );
 }
@@ -79,9 +81,9 @@ export default function BodyEvidence() {
     <Screen style={{ gap: space.md }}>
       <Segmented options={[{ value: 4, label: '4 weeks' }, { value: 8, label: '8 weeks' }, { value: 12, label: '12 weeks' }]} value={weeks} onChange={setWeeks} />
       <Row gap={space.md} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
-        {STREAMS.map((x) => <Row key={x.key} gap={4}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x.color }} /><T v="footnote" color={colors.dim}>{x.label}</T></Row>)}
+        {STREAMS.map((x) => <Row key={x.key} gap={4}><View style={{ width: 9, height: 9, borderRadius: 1, backgroundColor: x.color }} /><T v="footnote" color={colors.dim}>{x.label}</T></Row>)}
       </Row>
-      <T v="footnote" color={colors.faint} style={{ textAlign: 'center' }}>A filled dot means there is data, not that it is strong evidence.</T>
+      <T v="footnote" color={colors.faint} style={{ textAlign: 'center' }}>A filled mark means there is data, not that it is strong evidence.</T>
       {list.map((e) => {
         const def = BODY_REGIONS.find((r) => r.id === e.region)!;
         const isOpen = open === e.region;
@@ -104,14 +106,14 @@ export default function BodyEvidence() {
                   );
                 })}
                 {e.size.changes.map((c) => (
-                  <View key={`${c.site}${c.side}`} style={styles.site}>
+                  <Box key={`${c.site}${c.side}`} style={styles.site}>
                     <Row style={{ justifyContent: 'space-between' }}>
                       <T v="caption" color={colors.dim}>{c.side === 'center' ? def.name : `${c.side === 'left' ? 'Left' : 'Right'}`}</T>
                       <T v="label">{c.first.cm.toFixed(1)} → {c.last.cm.toFixed(1)} cm ({c.delta > 0 ? '+' : ''}{c.delta.toFixed(1)})</T>
                     </Row>
                     {c.first.date !== c.last.date && <SiteChart change={c} width={width - space.lg * 4 - space.md * 2} />}
                     <T v="footnote" color={colors.dim}>{c.why}. A girth includes bone, muscle, water and fat: not muscle alone.</T>
-                  </View>
+                  </Box>
                 ))}
                 {e.performance.exercises.map((x) => (
                   <Row key={x.exerciseId} style={{ justifyContent: 'space-between' }}>
@@ -119,14 +121,14 @@ export default function BodyEvidence() {
                     <T v="footnote">{formatWeight(x.first, s.profile.unit)} → {formatWeight(x.last, s.profile.unit)} {s.profile.unit} est.</T>
                   </Row>
                 ))}
-                <View style={[styles.next, { gap: space.sm }]}>
+                <Box style={[styles.next, { gap: space.sm }]}>
                   <T v="caption" color={colors.cyan}>Suggestion for your coach review</T>
                   <T v="label">{sug.text}</T>
                   <T v="caption" color={colors.dim}>What would change this</T>
                   {sug.changes.map((c) => <T key={c} v="footnote" color={colors.dim}>· {c}</T>)}
                   <T v="footnote" color={colors.faint}>Nothing changes in your plan from here: decisions are made and confirmed in the coach review.</T>
                   <Button small kind="secondary" title="Volume targets" onPress={() => router.push('/volume-targets')} />
-                </View>
+                </Box>
               </View>
             )}
           </Card>

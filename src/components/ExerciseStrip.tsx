@@ -16,6 +16,7 @@ import { alpha, colors, radius, space } from '../theme';
 import { ExerciseImage } from './ExerciseImage';
 import { menu } from './holdMenu';
 import { Icon } from './Icon';
+import { Box } from './Panel';
 import { Press, T } from './ui';
 
 interface Props {
@@ -80,20 +81,20 @@ export function ExerciseStrip({ session, index, onSelect, onMove, onRemove, onAd
             onSelect={() => onSelect(i)} onMenu={() => options(i)} onLift={setDragging}
             onDrop={(dx) => onMove(i, dropIndex(chips.current.slice(0, plan.length), i, dx))}
             onMove={(to) => onMove(i, to)} onRemove={() => onRemove(i)}>
-            <View style={[styles.chip, i === index && styles.chipOn]}>
-              {e && <ExerciseImage exercise={e} thumb style={{ width: 28, height: 28, borderRadius: 8 }} />}
+            <Box style={[styles.chip, i === index && styles.chipOn]}>
+              {e && <ExerciseImage exercise={e} thumb style={{ width: 28, height: 28, borderRadius: radius.md }} />}
               <View>
                 <T v="label" numberOfLines={1} style={{ maxWidth: 110, fontWeight: '600' }} color={i === index ? colors.text : colors.dim}>{name}</T>
                 <T v="caption" color={full ? colors.lime : colors.faint}>{n}/{x.sets}{nth ? ` · #${nth + 1}` : ''}{x.superset ? ` · ${groupLabel(plan, x.superset)}` : ''}
                   {kinds.length ? <T v="caption" color={colors.amber}> · +{kinds.map((k) => STEP_LABEL[k].short).join(' ')}</T> : null}
                 </T>
               </View>
-            </View>
+            </Box>
           </Movable>
         );
       })}
       <Press onPress={onAdd} style={[styles.chip, styles.addChip]} label="Add an exercise">
-        <View style={styles.addIcon}><Icon name="plus" size={14} color={colors.black} /></View>
+        <Box style={styles.addIcon}><Icon name="plus" size={14} color={colors.black} /></Box>
         <T v="footnote" color={colors.cyan} style={{ fontWeight: '600' }}>Add</T>
       </Press>
     </ScrollView>
@@ -158,6 +159,6 @@ const styles = StyleSheet.create({
   lift: { shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowRadius: 12, shadowOpacity: 0 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: 6, paddingRight: space.md, height: 46, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
   addChip: { borderStyle: 'dashed', borderColor: alpha(colors.cyan, 0.45), backgroundColor: alpha(colors.cyan, 0.06) },
-  addIcon: { width: 28, height: 28, borderRadius: 8, backgroundColor: colors.cyan, alignItems: 'center', justifyContent: 'center' },
+  addIcon: { width: 28, height: 28, borderRadius: radius.md, backgroundColor: colors.cyan, alignItems: 'center', justifyContent: 'center' },
   chipOn: { borderColor: alpha(colors.cyan, 0.6), backgroundColor: alpha(colors.cyan, 0.08) },
 });

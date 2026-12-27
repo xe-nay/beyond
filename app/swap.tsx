@@ -6,13 +6,14 @@ import { byId, EQUIPMENT_LABEL, exercises } from '../src/catalog';
 import { regionsOf } from '../src/domain/taxonomy';
 import { ExerciseImage } from '../src/components/ExerciseImage';
 import { Icon } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Press, Row, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
 import { fingerprint, substitutes } from '../src/domain/program';
 import { keyOf } from '../src/domain/steps';
 import { usePlanned } from '../src/planned';
 import { useStore } from '../src/store';
-import { alpha, colors, space } from '../src/theme';
+import { alpha, colors, space, radius } from '../src/theme';
 
 /** Swap an exercise in the running session for one hitting the same muscles with your equipment. */
 export default function Swap() {
@@ -65,9 +66,9 @@ export default function Swap() {
               {/* How it compares, item by item: same, different, or not known. Never a made-up overall score. */}
               <Row gap={3} style={{ flexWrap: 'wrap', marginTop: 2 }}>
                 {fingerprint(e, item, s.profile.equipment).map((f) => (
-                  <View key={f.key} style={{ borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2, backgroundColor: alpha(f.match === 'same' ? colors.lime : f.match === 'different' ? colors.amber : colors.steel, 0.16) }} accessible accessibilityLabel={`${f.label}: ${f.match}`}>
+                  <Box key={f.key} style={{ borderRadius: radius.md, paddingHorizontal: 5, paddingVertical: 2, backgroundColor: alpha(f.match === 'same' ? colors.lime : f.match === 'different' ? colors.amber : colors.steel, 0.16) }} accessible accessibilityLabel={`${f.label}: ${f.match}`}>
                     <T v="caption" color={f.match === 'same' ? colors.lime : f.match === 'different' ? colors.amber : colors.dim} style={{ textTransform: 'none', fontSize: 11 }}>{f.match === 'same' ? '✓' : f.match === 'different' ? '≠' : '?'} {f.label}</T>
-                  </View>
+                  </Box>
                 ))}
               </Row>
             </View>

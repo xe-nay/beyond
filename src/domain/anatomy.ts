@@ -53,6 +53,9 @@ const PART_REGION: Record<Part, Region> = {
   calves: 'calves', soleus: 'calves', tibialis: 'tibialis', neck: 'neck',
 };
 
+/** The muscle group a part belongs to. */
+export const regionOf = (p: Part) => PART_REGION[p];
+
 /** Parts a muscle group lights when the exercise names nothing more precise. */
 const REGION_PARTS: Record<Region, Part[]> = {
   chest: ['upperChest', 'lowerChest'], deltoids: ['frontDelts', 'sideDelts'], biceps: ['biceps', 'brachialis'], triceps: ['triceps'],

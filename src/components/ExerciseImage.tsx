@@ -1,6 +1,6 @@
 // Exercise picture. With a start and a peak frame it loops between them, which reads as a slow
-// demonstration of the movement. Images are cached on disk after the first view.
-import { Image } from 'expo-image';
+// demonstration of the movement. Every picture is shown in Yond's colours (`Toned`): the pictures themselves
+// stay as their authors made them.
 import { useEffect } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -8,8 +8,8 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import type { Exercise } from '../domain/types';
 import { colors, radius } from '../theme';
 import { Icon } from './Icon';
-
-const AImage = Animated.createAnimatedComponent(Image);
+import { Box } from './Panel';
+import { Toned } from './Toned';
 
 export function ExerciseImage({ exercise, style, animate = true, thumb }: { exercise: Exercise; style?: StyleProp<ViewStyle>; animate?: boolean; thumb?: boolean }) {
   const reduced = useReducedMotion();
@@ -24,23 +24,22 @@ export function ExerciseImage({ exercise, style, animate = true, thumb }: { exer
   }, [loop]);
   const top = useAnimatedStyle(() => ({ opacity: fade.get() }));
 
-  // RepDB illustrations sit on white; photos are full-bleed. Both get the same rounded frame.
-  const illustration = exercise.src === 'r';
+  const tone = exercise.src === 'r' ? 'drawing' : 'photo';
   return (
-    <View style={[styles.frame, illustration && { backgroundColor: '#F3F5F9' }, style]}>
+    <Box style={[styles.frame, style]}>
       {a ? (
         <>
-          <Image source={a} style={StyleSheet.absoluteFill} contentFit={illustration ? 'contain' : 'cover'} cachePolicy="disk" transition={150} recyclingKey={a} />
-          {loop && <AImage source={b} style={[StyleSheet.absoluteFill, top]} contentFit={illustration ? 'contain' : 'cover'} cachePolicy="disk" />}
+          <Toned uri={a} tone={tone} />
+          {loop && <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.black }, top]}><Toned uri={b} tone={tone} /></Animated.View>}
         </>
       ) : (
         <View style={styles.placeholder}><Icon name="figure.strengthtraining.traditional" size={thumb ? 20 : 40} color={colors.faint} /></View>
       )}
-    </View>
+    </Box>
   );
 }
 
 const styles = StyleSheet.create({
-  frame: { overflow: 'hidden', borderRadius: radius.md, backgroundColor: colors.surface2 },
+  frame: { overflow: 'hidden', borderRadius: radius.md, backgroundColor: colors.black, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   placeholder: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -16,7 +16,7 @@ import { settingsText } from './domain/machines';
 import { cueWords } from './domain/track';
 import { useStore, type State } from './store';
 
-const PHASE_COLOR = { warmup: '#FFB340', work: '#40E0F0', recovery: '#C2F95C', cooldown: '#7D8BFF' } as const;
+const PHASE_COLOR = { warmup: '#FFB09C', work: '#FF3B2A', recovery: '#E9EFF5', cooldown: '#A9B4BF' } as const;
 const ACTIVITY: Record<string, string> = { Running: 'figure.run', Walking: 'figure.walk', Cycling: 'bicycle', Rowing: 'figure.rower', Swimming: 'figure.pool.swim', HIIT: 'figure.highintensity.intervaltraining' };
 
 /**
@@ -119,7 +119,7 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
         // The exercise; its next set is in the tiles under it.
         subtitle: `Next: ${name}`,
         symbol: 'timer',
-        accent: '#40E0F0',
+        accent: '#FF3B2A',
         endsAt: s.rest.endsAt,
         total: s.rest.total,
         // With the phone locked the app may not get to update the island when the rest ends, so the
@@ -137,7 +137,7 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
       title: session.name,
       subtitle: name,
       symbol: 'dumbbell.fill',
-      accent: '#C2F95C',
+      accent: '#DDE5EC',
       startedAt: session.startedAt ? Date.parse(session.startedAt) : Date.now(),
       total: 0,
       ...tilesOf(nextSet(session, s.profile.unit, history)),

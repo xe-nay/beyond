@@ -241,7 +241,7 @@ export function reportHtml(pages: Page[]) {
     .page:last-child { page-break-after: auto; break-after: auto; }
     .title { font-size: 17pt; font-weight: 700; margin: 2pt 0 2pt; color: #0B1220; }
     .sub { font-size: 9pt; color: #6B7280; margin-bottom: 8pt; }
-    .h { display: flex; justify-content: space-between; font-size: 11pt; font-weight: 650; margin: 8pt 0 4pt; padding-bottom: 3pt; border-bottom: 1.2pt solid #12B5C8; }
+    .h { display: flex; justify-content: space-between; font-size: 11pt; font-weight: 650; margin: 8pt 0 4pt; padding-bottom: 3pt; border-bottom: 1.2pt solid #E0291B; }
     .h .r { font-weight: 500; color: #4B5563; font-size: 9pt; }
     .row { display: flex; padding: 2.4pt 0; border-bottom: 0.5pt solid #E5E7EB; }
     .row span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 4pt; }

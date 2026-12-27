@@ -9,9 +9,10 @@ import { formatClock, phaseTitle, plannedKm, segmentsOf, timeline, totalSeconds,
 import type { CardioSession, PaceRange } from '../domain/types';
 import { confirmRemove } from '../confirm';
 import { today, useStore } from '../store';
-import { alpha, colors, space, type } from '../theme';
-import { PHASE } from './CardioVisuals';
+import { colors, space, type } from '../theme';
+import { PHASE, Skyline } from './CardioVisuals';
 import { Icon, type IconName } from './Icon';
+import { Panel } from './Panel';
 import { Button, Press, Row, T } from './ui';
 import { Head, Shell } from './WorkoutCard';
 
@@ -61,20 +62,19 @@ export function CardioPlanCard({ c, canStart }: { c: CardioSession; canStart: bo
             tint={colors.cyan}
           />
         </View>
-        <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.14) }}>
+        <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <Panel corner={12} />
           <Icon name={ACTIVITY_ICON[c.activity] ?? 'figure.run'} size={22} color={colors.cyan} />
         </View>
       </Row>
 
       {/* The session to scale: each phase's share of the total time, in its colour */}
-      <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 }}>
-        {phases.map((x, i) => <View key={i} style={{ flex: x.seconds, backgroundColor: PHASE[x.kind].a, opacity: x.kind === 'warmup' || x.kind === 'cooldown' ? 0.6 : 1 }} />)}
-      </View>
+      <Skyline phases={phases} height={56} />
 
       <View style={{ gap: space.sm }}>
         {rows.map((x) => (
           <Row key={x.key} style={{ alignItems: 'flex-start' }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: PHASE[x.kind].a }} />
+            <View style={{ width: 5, height: 14, marginTop: 4, transform: [{ skewX: '-14deg' }], backgroundColor: PHASE[x.kind].a }} />
             <View style={{ flex: 1 }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <T v="headline">{x.label}</T>
@@ -97,7 +97,7 @@ export function CardioPlanCard({ c, canStart }: { c: CardioSession; canStart: bo
           {phases.map((x, i) => (
             <Row key={i} style={{ alignItems: 'flex-start' }}>
               <T v="footnote" color={colors.faint} style={[type.num, { width: 22 }]}>{i + 1}</T>
-              <View style={{ width: 6, height: 6, borderRadius: 3, marginTop: 6, backgroundColor: PHASE[x.kind].a }} />
+              <View style={{ width: 4, height: 11, marginTop: 4, transform: [{ skewX: '-14deg' }], backgroundColor: PHASE[x.kind].a }} />
               <View style={{ flex: 1 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <T v="callout">{phaseTitle(p, x)} · {formatClock(x.seconds)}</T>

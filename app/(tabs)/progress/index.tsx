@@ -133,7 +133,7 @@ export default function Progress() {
         <Card style={{ alignItems: 'center' }}>
           <Radar axes={axes} target={targets} max={radarMax} size={Math.min(inner + space.lg, 380)} selected={region} onSelect={(k) => REGIONS.includes(k as Region) && setRegion(k as Region)} />
           <Row gap={space.lg}>
-            <Row gap={6}><View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: alpha(colors.cyan, 0.5), borderWidth: 1.5, borderColor: colors.cyan }} /><T v="footnote" color={colors.dim}>Sets done</T></Row>
+            <Row gap={6}><View style={{ width: 10, height: 10, borderRadius: 1, backgroundColor: alpha(colors.cyan, 0.5), borderWidth: 1.5, borderColor: colors.cyan }} /><T v="footnote" color={colors.dim}>Sets done</T></Row>
             {targets?.some((t) => t) && <Row gap={6}><View style={{ width: 14, height: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lime }} /><T v="footnote" color={colors.dim}>Your targets</T></Row>}
           </Row>
           <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0, textAlign: 'center' }}>
@@ -188,7 +188,7 @@ export default function Progress() {
             </Row>
             {fatigue.signals.map((sig) => (
               <Row key={sig.label} style={{ alignItems: 'flex-start' }}>
-                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.amber, marginTop: 7 }} />
+                <View style={{ width: 6, height: 6, borderRadius: 1, backgroundColor: colors.amber, marginTop: 7 }} />
                 <View style={{ flex: 1 }}>
                   <T v="headline">{sig.label}</T>
                   <T v="label" color={colors.dim}>{sig.basis}</T>

@@ -6,8 +6,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { SlideInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alpha, colors, space, type } from '../../theme';
+import { alpha, colors, space, type, radius } from '../../theme';
 import { Icon } from '../Icon';
+import { Box, SheetBack } from '../Panel';
 import { Button, Press, readTyped, Row, T } from '../ui';
 
 export interface PadField { key: string; name: string; /** As shown when not being typed. */ text: string; quick: { value: number; text: string }[]; decimals?: boolean; on: number | null }
@@ -42,16 +43,17 @@ export function NumberPad({ title, sub, fields, start, rir, unknown, tint, actio
   const keys = ['1', '2', '3', '⌫', '4', '5', '6', '−', '7', '8', '9', '+', field?.decimals ? '.' : '', '0', next ? 'next' : ''];
   const cell = (k: string, name: string, text: string) => (
     <Press key={k} haptic={false} onPress={() => go(k)} style={{ flex: 1 }} label={`${name} ${text}`}>
-      <View style={[styles.cell, k === at && { borderColor: tint, backgroundColor: alpha(tint, 0.12) }]}>
+      <Box style={[styles.cell, k === at && { borderColor: tint, backgroundColor: alpha(tint, 0.12) }]}>
         <T numberOfLines={1} style={{ fontSize: 11, color: colors.faint, fontWeight: '600' }}>{name}</T>
         <T numberOfLines={1} style={{ ...type.num, fontSize: text.length > 5 ? 18 : 24, fontWeight: '700' }}>{k === at && typed !== '' ? typed : text}</T>
-      </View>
+      </Box>
     </Press>
   );
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 60, justifyContent: 'flex-end' }]} accessibilityViewIsModal>
       <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close the number pad" />
       <Animated.View entering={reduced ? undefined : SlideInDown.duration(260)} style={[styles.pad, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
+        <SheetBack fill="#0C0E12" line={colors.hairlineStrong} />
         <Row>
           <View style={{ flex: 1 }}>
             <T v="headline" numberOfLines={1}>{title}</T>
@@ -74,16 +76,16 @@ export function NumberPad({ title, sub, fields, start, rir, unknown, tint, actio
             <Row gap={6}>
               {field.quick.map((q) => (
                 <Press key={q.value} onPress={() => { onSet(at, q.value); if (next) go(next); }} style={{ flex: 1 }} label={`${field.name} ${q.text}`}>
-                  <View style={[styles.quick, q.value === field.on && typed === '' && { backgroundColor: alpha(tint, 0.2), borderColor: tint }]}><T numberOfLines={1} style={{ ...type.num, fontSize: 15, fontWeight: '600' }}>{q.text}</T></View>
+                  <Box style={[styles.quick, q.value === field.on && typed === '' && { backgroundColor: alpha(tint, 0.2), borderColor: tint }]}><T numberOfLines={1} style={{ ...type.num, fontSize: 15, fontWeight: '600' }}>{q.text}</T></Box>
                 </Press>
               ))}
             </Row>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {keys.map((c, i) => (c === '' ? <View key={i} style={{ width: '23.6%' }} /> : (
                 <Press key={i} onPress={() => (c === 'next' ? next && go(next) : press(c))} style={{ width: c === 'next' ? '48.8%' : '23.6%' }} label={{ '⌫': 'Delete', '−': 'One step less', '+': 'One step more', next: 'Next number', '.': 'Point' }[c] ?? c}>
-                  <View style={[styles.key, !/^[\d.]$/.test(c) && { backgroundColor: colors.surface2 }]}>
+                  <Box style={[styles.key, !/^[\d.]$/.test(c) && { backgroundColor: colors.surface2 }]}>
                     {c === 'next' ? <Row gap={6}><T v="headline" color={tint}>{next === 'rir' ? 'RIR' : fields.find((f) => f.key === next)?.name}</T><Icon name="chevron.right" size={12} color={tint} /></Row> : <T style={{ ...type.num, fontSize: 24, fontWeight: '500' }}>{c}</T>}
-                  </View>
+                  </Box>
                 </Press>
               )))}
             </View>
@@ -98,18 +100,18 @@ export function NumberPad({ title, sub, fields, start, rir, unknown, tint, actio
 function Rir({ on, text, words, tint, label, onPress }: { on: boolean; text: string; words: string; tint: string; label: string; onPress: () => void }) {
   return (
     <Press onPress={onPress} label={label} style={{ width: '23.6%' }}>
-      <View style={[styles.key, { height: 62 }, on && { backgroundColor: tint }]}>
+      <Box style={[styles.key, { height: 62 }, on && { backgroundColor: tint }]}>
         <T style={{ ...type.num, fontSize: 22, fontWeight: '700', color: on ? colors.black : colors.text }}>{text}</T>
         <T numberOfLines={1} style={{ fontSize: 11, color: on ? colors.black : colors.dim }}>{words}</T>
-      </View>
+      </Box>
     </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: { gap: space.sm + 2, padding: space.lg, borderTopLeftRadius: 30, borderTopRightRadius: 30, backgroundColor: '#101318', borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.hairlineStrong, shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 24, shadowOffset: { width: 0, height: -8 } },
-  x: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  cell: { height: 58, borderRadius: 14, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: alpha('#FFFFFF', 0.05), alignItems: 'center', justifyContent: 'center' },
-  quick: { height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center' },
-  key: { height: 50, borderRadius: 14, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
+  pad: { gap: space.sm + 2, padding: space.lg, overflow: 'hidden' },
+  x: { width: 32, height: 32, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  cell: { height: 58, borderRadius: radius.md, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: alpha('#FFFFFF', 0.05), alignItems: 'center', justifyContent: 'center' },
+  quick: { height: 36, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center' },
+  key: { height: 50, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
 });

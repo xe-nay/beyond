@@ -9,7 +9,7 @@ export const sheet = {
   presentation: 'formSheet',
   headerShown: false,
   sheetGrabberVisible: true,
-  sheetCornerRadius: 32,
+  sheetCornerRadius: 0, // the cut of its corner is drawn by SheetGround
   contentStyle: { backgroundColor: colors.surface },
 } as const;
 

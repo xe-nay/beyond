@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { longDate } from '../src/components/DayDetail';
 import { ACTIVITY_ICON } from '../src/components/CardioPlanCard';
 import { Icon, type IconName } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Press, Row, Segmented, T } from '../src/components/ui';
 import { PRESETS } from '../src/cardioPresets';
 import { formatClock, totalSeconds } from '../src/domain/intervals';
@@ -79,9 +80,9 @@ export default function PlanDay() {
           <T v="caption" color={colors.faint}>{g.title}</T>
           {g.items.map((x) => (
             <Press key={x.key} onPress={x.add} label={`Plan ${x.title}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.hairline }}>
-              <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(kind === 'cardio' ? colors.lime : colors.cyan, 0.14) }}>
+              <Box style={{ width: 34, height: 34, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(kind === 'cardio' ? colors.lime : colors.cyan, 0.14) }}>
                 <Icon name={x.icon} size={15} color={kind === 'cardio' ? colors.lime : colors.cyan} />
-              </View>
+              </Box>
               <View style={{ flex: 1 }}>
                 <T v="headline" numberOfLines={1}>{x.title}</T>
                 <T v="footnote" color={colors.dim} numberOfLines={1}>{x.sub}</T>

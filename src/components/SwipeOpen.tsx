@@ -8,6 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { innerSwipe, releaseInner } from '../swipeGuard';
 import { colors } from '../theme';
 import { Icon, type IconName } from './Icon';
+import { Shape } from './Panel';
 
 const OPEN = 84; // how far left, in points, opens it
 
@@ -44,12 +45,13 @@ export function SwipeOpen({ children, onOpen, background = 'transparent', icon =
     opacity: interpolate(-x.get(), [8, OPEN * 0.7], [0, 1], Extrapolation.CLAMP),
     transform: [{ scale: interpolate(-x.get(), [OPEN * 0.6, OPEN, OPEN * 1.3], [0.8, 1.15, 1.25], Extrapolation.CLAMP) }],
   }));
-  const eyeTint = useAnimatedStyle(() => ({ backgroundColor: x.get() <= -OPEN ? tint : colors.surface3 }));
+  const eyeTint = useAnimatedStyle(() => ({ opacity: x.get() <= -OPEN ? 1 : 0 }));
 
   return (
     <View>
       <View style={[StyleSheet.absoluteFill, { alignItems: 'flex-end', justifyContent: 'center' }]} pointerEvents="none">
-        <Animated.View style={[{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginRight: 6 }, eye, eyeTint]}>
+        <Animated.View style={[{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center', marginRight: 6 }, eye]}>
+          <Shape fill={colors.surface3} /><Animated.View style={[StyleSheet.absoluteFill, eyeTint]}><Shape fill={tint} /></Animated.View>
           <Icon name={icon} size={15} color={colors.text} />
         </Animated.View>
       </View>

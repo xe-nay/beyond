@@ -236,7 +236,7 @@ public class LiveActivityModule: Module {
       title: s["title"] as? String ?? "",
       subtitle: s["subtitle"] as? String ?? "",
       symbol: s["symbol"] as? String ?? "dumbbell.fill",
-      accent: s["accent"] as? String ?? "#40E0F0",
+      accent: s["accent"] as? String ?? "#FF3B2A",
       startedAt: date(s["startedAt"]),
       endsAt: date(s["endsAt"]),
       total: s["total"] as? Double ?? 0,

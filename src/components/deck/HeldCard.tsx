@@ -14,6 +14,7 @@ import { Button, Press, Row, T } from '../ui';
 import { NumberPad } from './NumberPad';
 import { RirWheel, type Effort } from './RirWheel';
 import { stopWheels, Wheel } from './Wheel';
+import { MovingBox } from '../Panel';
 
 const ACircle = Animated.createAnimatedComponent(Circle);
 const OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -28,7 +29,7 @@ function Lap({ share, color, still }: { share: number; color: string; still: boo
   const on = useSharedValue(still ? share : 0);
   useEffect(() => { on.set(still ? share : withDelay(120, withTiming(share, { duration: 620, easing: OUT }))); }, [share, still, on]);
   const props = useAnimatedProps(() => ({ strokeDashoffset: LAP * (1 - on.get()), opacity: on.get() > 0.002 ? 1 : 0 }));
-  return <ACircle cx={RING / 2} cy={RING / 2} r={R} stroke={color} strokeWidth={WIDE} fill="none" strokeLinecap="round" strokeDasharray={LAP} animatedProps={props} />;
+  return <ACircle cx={RING / 2} cy={RING / 2} r={R} stroke={color} strokeWidth={WIDE} fill="none" strokeDasharray={LAP} animatedProps={props} />;
 }
 
 /** How high the card stands from the bottom of the screen: the rest over it keeps clear. */
@@ -58,7 +59,7 @@ export function HeldCard({ held, items, tint, dim, onSave, onAgain }: {
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 70, justifyContent: 'flex-end' }]} pointerEvents="box-none">
       {dim && <Animated.View entering={reduced ? undefined : FadeIn.duration(180)} exiting={reduced ? undefined : FadeOut.duration(140)} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.62)' }]} />}
-      <Animated.View pointerEvents={ready ? 'auto' : 'box-only'} exiting={reduced ? undefined : FadeOut.duration(140)} style={[styles.card, { marginBottom: Math.max(insets.bottom, 12), borderColor: alpha(over >= 0 ? colors.lime : tint, 0.55) }, rise]} accessibilityViewIsModal>
+      <MovingBox pointerEvents={ready ? 'auto' : 'box-only'} exiting={reduced ? undefined : FadeOut.duration(140)} style={[styles.card, { marginBottom: Math.max(insets.bottom, 12), borderColor: alpha(over >= 0 ? colors.lime : tint, 0.55) }]} moving={rise} accessibilityViewIsModal>
         <Row gap={10}>
           <View style={{ width: RING, height: RING, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityLiveRegion="polite" accessibilityLabel={`${held.chip}, ${held.name}: ${seconds} seconds of ${held.target}`}>
             <Svg width={RING} height={RING} style={[StyleSheet.absoluteFill, { transform: [{ rotate: '-90deg' }] }]}>
@@ -76,7 +77,7 @@ export function HeldCard({ held, items, tint, dim, onSave, onAgain }: {
           <Press onPress={onAgain} label="Throw this one away and time it again" style={styles.square}><Icon name="arrow.counterclockwise" size={19} /></Press>
           <Button style={{ flex: 1 }} kind="lime" icon="checkmark" title={`Save ${seconds} s`} onPress={() => setSaving(true)} />
         </Row></View>
-      </Animated.View>
+      </MovingBox>
       {pad && (
         <NumberPad title={held.chip} sub={held.name} start={pad} tint={tint} action={`Save ${seconds} s`}
           fields={[{ key: 'seconds', name: 'seconds', text: String(seconds), on: seconds, quick: [-5, -3, 0, 3, 5].map((d) => Math.max(0, held.seconds + d)).filter((v, i, a) => a.indexOf(v) === i).map((v) => ({ value: v, text: `${v}s` })) }]}
@@ -89,7 +90,7 @@ export function HeldCard({ held, items, tint, dim, onSave, onAgain }: {
 }
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 10, padding: 14, gap: 14, borderRadius: radius.xl + 6, borderWidth: 1, backgroundColor: '#101B2E', transformOrigin: 'bottom', shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 26, shadowOffset: { width: 0, height: 10 } },
+  card: { marginHorizontal: 10, padding: 14, gap: 14, borderRadius: radius.xl, borderWidth: 1, backgroundColor: '#12151A', transformOrigin: 'bottom', shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 26, shadowOffset: { width: 0, height: 10 } },
   big: { ...type.num, color: colors.text, fontSize: 44, lineHeight: 47, fontWeight: '700', letterSpacing: -1.6 },
   square: { width: 54, height: 52, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
 });

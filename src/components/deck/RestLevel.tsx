@@ -16,10 +16,11 @@ import { alpha, colors, radius, type } from '../../theme';
 import { settle } from '../cardTurn';
 import { Icon } from '../Icon';
 import { Press, T } from '../ui';
+import { YondMark } from '../YondHead';
 import { useRestClock } from './restClock';
 
 /** Words on the colour. */
-const INK = '#04171B';
+const INK = '#0B0304';
 /** Room kept for a coach's tip over the buttons, so it never covers what comes next. */
 const TIP = 200;
 /** How far a new rest dips to show the workout under it, in points. */
@@ -66,7 +67,7 @@ export function RestLevel({ name, next, folded, onFold, room = 0, behind = false
   /** One arrow after the other as it comes down. */
   const falls = (k: number) => () => { 'worklet'; return { opacity: interpolate(pull.get(), [k * 12, k * 12 + 16, 150, 220], [0, 0.9 - k * 0.2, 0.9 - k * 0.2, 0], 'clamp'), transform: [{ translateY: interpolate(pull.get(), [0, DIP], [-8, 0], 'clamp') }] }; };
   const fall = [useAnimatedStyle(falls(0)), useAnimatedStyle(falls(1)), useAnimatedStyle(falls(2))];
-  const pulled = useAnimatedStyle(() => ({ transform: [{ translateY: pull.get() }], borderRadius: Math.min(radius.xl, pull.get() / 4) }));
+  const pulled = useAnimatedStyle(() => ({ transform: [{ translateY: pull.get() }] }));
   if (!open) return null;
 
   const color = rest.final ? colors.lime : next?.tint ?? colors.cyan;
@@ -125,7 +126,7 @@ export function RestButton({ onPress }: { onPress: () => void }) {
   const back = useAnimatedStyle(() => ({ transform: [{ translateX: rest.f.get() * WIDE }] }));
   if (!rest.active) return null;
   const time = formatClock(rest.left);
-  const face = (ink: string) => <View style={styles.face}><Icon name="timer" size={17} color={ink} /><T style={[styles.act, { color: ink, opacity: rest.paused ? 0.55 : 1 }]}>{time}</T></View>;
+  const face = (ink: string) => <View style={styles.face}><YondMark ink={ink} /><T style={[styles.act, { color: ink, opacity: rest.paused ? 0.55 : 1 }]}>{time}</T></View>;
   return (
     <Press onPress={onPress} label={`Rest, ${time} left${rest.paused ? ', paused' : ''}. Open it`} style={styles.level}>
       {face(colors.text)}
@@ -138,12 +139,12 @@ export function RestButton({ onPress }: { onPress: () => void }) {
 
 const styles = StyleSheet.create({
   colour: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
-  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   falls: { position: 'absolute', left: 0, right: 0, top: '15%', alignItems: 'center' },
-  level: { width: WIDE, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: colors.surface2 },
+  level: { width: WIDE, height: 52, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface2 },
   run: { position: 'absolute', left: 0, top: 0, width: WIDE, height: 52, overflow: 'hidden' },
   face: { width: WIDE, height: 52, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
-  side: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
-  skip: { flex: 1, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
+  side: { width: 58, height: 58, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  skip: { flex: 1, height: 58, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   act: { ...type.num, fontSize: 17, fontWeight: '700' },
 });

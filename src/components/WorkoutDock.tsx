@@ -4,7 +4,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown, LinearTransition, useReducedMotion } from 'react-native-reanimated';
+import { FadeInDown, FadeOutDown, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { exercise } from '../catalog';
 import { straight, warmupAhead } from '../domain/calc';
@@ -16,7 +16,9 @@ import { useStore } from '../store';
 import { alpha, colors, radius, space, type } from '../theme';
 import { PHASE } from './CardioVisuals';
 import { Icon } from './Icon';
-import { Press, Ring, T } from './ui';
+import { MovingBox } from './Panel';
+import { Press, T } from './ui';
+import { YondHead, YondLevel } from './YondHead';
 
 /**
  * The exercise being worked on: the one open on the workout screen while it has sets left, else the next
@@ -63,9 +65,7 @@ export function WorkoutDock() {
     const look = PHASE[pos.phase?.kind ?? 'cooldown'];
     body = (
       <Press onPress={() => router.push('/cardio-run')} haptic={false} style={styles.row}>
-        <Ring size={40} stroke={4} progress={pos.phase ? pos.remaining / pos.phase.seconds : 0} color={look.a}>
-          <Icon name="figure.run" size={14} color={look.a} />
-        </Ring>
+        <YondLevel size={40} left={pos.phase ? pos.remaining / pos.phase.seconds : 0} color={look.a} />
         <View style={{ flex: 1 }}>
           <T v="footnote" color={pos.phase ? look.a : colors.lime}>{!pos.phase ? 'Finished · tap to save' : run.resumedAt === null ? 'Paused' : pos.phase.step ? phaseTitle(run.plan, pos.phase) : `${look.label}${pos.phase.round && run.plan.rounds > 1 ? ` ${pos.phase.round}/${run.plan.rounds}` : ''}`}</T>
           <T v="headline" numberOfLines={1}>{run.plan.activity}{settingsText(pos.phase?.settings) ? ` · ${settingsText(pos.phase?.settings)}` : pos.phase?.cue ? ` · ${pos.phase.cue}` : ''}</T>
@@ -83,9 +83,7 @@ export function WorkoutDock() {
       body = (
         <View style={styles.row}>
           <Press onPress={() => router.push('/workout')} haptic={false} style={[styles.row, { flex: 1, padding: 0 }]}>
-            <Ring size={40} stroke={4} progress={rest.total ? remaining / rest.total : 0} color={colors.cyan}>
-              <Icon name="timer" size={14} color={colors.cyan} />
-            </Ring>
+            <YondLevel size={40} left={rest.total ? remaining / rest.total : 0} />
             <View style={{ flex: 1 }}>
               <T v="footnote" color={colors.cyan}>{rest.paused !== null ? 'Rest paused' : 'Rest'}{warm ? ` · next warm-up ${warm.n}/${warm.of}` : now?.of ? ` · next set ${now.set}/${now.of}` : ''}</T>
               <T v="headline" numberOfLines={1}>{name}</T>
@@ -101,7 +99,7 @@ export function WorkoutDock() {
       const since = session.startedAt ? (Date.now() - Date.parse(session.startedAt)) / 1000 : 0;
       body = (
         <Press onPress={() => router.push('/workout')} haptic={false} style={styles.row}>
-          <View style={styles.icon}><Icon name="dumbbell.fill" size={15} color={colors.black} /></View>
+          <YondHead size={40} />
           <View style={{ flex: 1 }}>
             <T v="footnote" color={colors.lime}>{warm ? `Warm-up ${warm.n} of ${warm.of}` : now?.of ? `Set ${now.set} of ${now.of}` : 'In progress'}</T>
             <T v="headline" numberOfLines={1}>{name}</T>
@@ -113,19 +111,18 @@ export function WorkoutDock() {
   }
 
   return (
-    <Animated.View
+    <MovingBox
       entering={reduced ? undefined : FadeInDown.duration(240)}
       exiting={reduced ? undefined : FadeOutDown.duration(160)}
       layout={reduced ? undefined : LinearTransition.duration(200)}
       style={styles.dock}>
       {body}
-    </Animated.View>
+    </MovingBox>
   );
 }
 
 const styles = StyleSheet.create({
-  dock: { borderRadius: radius.xl, backgroundColor: 'rgba(30, 34, 42, 0.94)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.16)', marginBottom: space.sm, overflow: 'hidden' },
+  dock: { borderRadius: radius.xl, backgroundColor: '#14171C', borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(colors.accent, 0.45), marginBottom: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 10, paddingHorizontal: space.md },
-  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  skip: { width: 36, height: 36, borderRadius: 18, backgroundColor: alpha(colors.cyan, 0.16), alignItems: 'center', justifyContent: 'center', marginRight: space.md },
+  skip: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.16), alignItems: 'center', justifyContent: 'center', marginRight: space.md },
 });

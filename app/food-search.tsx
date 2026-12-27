@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 
 import { Icon } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Press, Row, T } from '../src/components/ui';
 import { basicFoods, searchBasics } from '../src/basicFoods';
 import { fdcSearch } from '../src/domain/fdc';
@@ -96,9 +97,9 @@ export default function FoodSearch() {
         return (
         <Press onPress={() => choose(item)} style={{ paddingHorizontal: space.xl }}>
           <Row style={{ paddingVertical: space.sm }}>
-            <View style={[styles.thumb, !!item.image && { backgroundColor: '#F3F5F9' }]}>
+            <Box style={[styles.thumb, !!item.image && { backgroundColor: '#F3F5F9' }]}>
               {item.image ? <Image source={item.image} style={{ width: 48, height: 48 }} contentFit="contain" cachePolicy="disk" /> : <Icon name="fork.knife" size={18} color={colors.dim} />}
-            </View>
+            </Box>
             <View style={{ flex: 1 }}>
               <T v="headline" numberOfLines={1}>{item.name}</T>
               <T v="label" color={colors.dim} numberOfLines={1}>{item.brand ?? 'Unbranded'}</T>
@@ -125,5 +126,5 @@ export default function FoodSearch() {
 const styles = StyleSheet.create({
   header: { padding: space.xl, paddingBottom: space.md, gap: space.md, backgroundColor: colors.surface },
   search: { height: 50, borderRadius: radius.md, backgroundColor: colors.surface2, paddingHorizontal: space.md },
-  thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: colors.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
 });

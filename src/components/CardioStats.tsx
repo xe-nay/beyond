@@ -6,9 +6,10 @@ import { DAY } from '../domain/dates';
 import { formatClock } from '../domain/intervals';
 import { formatPace } from '../domain/track';
 import { latestWeight, useStore } from '../store';
-import { alpha, colors, space, type } from '../theme';
+import { alpha, colors, space, type, radius } from '../theme';
 import { BarChart } from './Charts';
 import { Icon } from './Icon';
+import { Box } from './Panel';
 import { Card, Row, Section, Stat, T } from './ui';
 
 
@@ -61,8 +62,8 @@ export function CardioStats({ range, monday, weeks, labels }: { range: number[];
           <T v="headline">This week</T>
           <T v="headline" color={week.equivalent >= 150 ? colors.lime : colors.text} style={type.num}>{Math.round(week.equivalent)} <T v="footnote" color={colors.dim}>/ 150 min</T></T>
         </Row>
-        <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.surface3, overflow: 'hidden' }}>
-          <View style={{ width: `${share * 100}%`, height: 10, borderRadius: 5, backgroundColor: week.equivalent >= 150 ? colors.lime : colors.cyan }} />
+        <View style={{ height: 10, borderRadius: 1, backgroundColor: colors.surface3, overflow: 'hidden' }}>
+          <View style={{ width: `${share * 100}%`, height: 10, borderRadius: 1, backgroundColor: week.equivalent >= 150 ? colors.lime : colors.cyan }} />
           <View style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2, backgroundColor: colors.black }} />
         </View>
         <T v="footnote" color={colors.faint}>{week.moderate} min moderate + {week.vigorous} min vigorous (×2). WHO: 150–300 min a week; the mark is 150.</T>
@@ -98,9 +99,9 @@ export function CardioStats({ range, monday, weeks, labels }: { range: number[];
         <T v="headline">What it means</T>
         {notes.map((n, i) => (
           <Row key={i} style={{ alignItems: 'flex-start' }}>
-            <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(n.tone === 'good' ? colors.lime : n.tone === 'watch' ? colors.amber : colors.cyan, 0.14) }}>
+            <Box style={{ width: 26, height: 26, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(n.tone === 'good' ? colors.lime : n.tone === 'watch' ? colors.amber : colors.cyan, 0.14) }}>
               <Icon name={n.tone === 'good' ? 'checkmark' : n.tone === 'watch' ? 'exclamationmark' : 'info'} size={12} color={n.tone === 'good' ? colors.lime : n.tone === 'watch' ? colors.amber : colors.cyan} />
-            </View>
+            </Box>
             <View style={{ flex: 1, gap: 2 }}>
               <T v="callout" style={{ fontWeight: '600' }}>{n.title}</T>
               <T v="footnote" color={colors.dim}>{n.detail}</T>

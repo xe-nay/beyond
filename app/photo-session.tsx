@@ -1,13 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
-
+import { Alert, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { G, Line, Path, Rect } from 'react-native-svg';
+import { Words } from '../src/components/Charts';
 import { bodyCamera } from '../modules/body-camera';
+import { PlateBody } from '../src/components/AnatomyBody';
 import { Icon } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
+import { Field } from '../src/components/Panel';
 import { Button, Card, Chip, Press, Row, Screen, Segmented, Stepper, T, Toggle } from '../src/components/ui';
 import { defaultQueue, POSES } from '../src/domain/bodyStudio';
 import type { CaptureSetup, PoseId } from '../src/domain/types';
@@ -15,36 +16,38 @@ import { savePhotos } from '../src/savePhotos';
 import { stagePhoto } from '../src/storage';
 import { uid, useStore } from '../src/store';
 import { colors, radius, space } from '../src/theme';
+import { Photo } from '../src/components/Photo';
 
 // What the person enters; the camera, lens and orientation are filled in from the camera itself when photos are taken.
 const EMPTY: CaptureSetup = { camera: 'unknown', zoom: null, orientation: 'unknown', heightCm: null, distanceCm: null, lighting: null, clothing: null, beforeTraining: true };
 
 /** The last session drawn to scale: the phone on its stand, the floor mark, the light. Unknown values say so. */
-function SetupDrawing({ setup, width }: { setup: CaptureSetup; width: number }) {
+const NONE = () => undefined;
+function SetupDrawing({ setup, width, sex }: { setup: CaptureSetup; width: number; sex: 'male' | 'female' }) {
   const H = 170, floor = 140;
   const phoneX = 50, personX = width - 70;
   const phoneY = floor - 58;
   const cm = (v: number | null) => (v === null ? '?' : v >= 100 ? `${(v / 100).toFixed(2).replace(/0$/, '')} m` : `${v} cm`);
   return (
+    <View>
     <Svg width={width} height={H} accessibilityLabel={`Phone at ${cm(setup.heightCm)} high, ${cm(setup.distanceCm)} from the floor mark, rear camera at 1×, portrait.`}>
       <Line x1={8} y1={floor} x2={width - 8} y2={floor} stroke={colors.surface3} strokeWidth={2} />
-      <G stroke={colors.steel} strokeWidth={2} strokeLinecap="round">
+      <G stroke={colors.steel} strokeWidth={2}>
         <Line x1={phoneX} y1={phoneY + 18} x2={phoneX - 12} y2={floor} /><Line x1={phoneX} y1={phoneY + 18} x2={phoneX + 12} y2={floor} /><Line x1={phoneX} y1={phoneY + 18} x2={phoneX} y2={floor} />
       </G>
-      <Rect x={phoneX - 6} y={phoneY - 4} width={12} height={22} rx={3} fill={colors.cyan} />
+      <Rect x={phoneX - 6} y={phoneY - 4} width={12} height={22} fill={colors.cyan} />
       <Path d={`M${phoneX + 6} ${phoneY + 6} L${personX - 10} 24 M${phoneX + 6} ${phoneY + 6} L${personX - 10} ${floor}`} stroke={colors.cyan} strokeOpacity={0.35} strokeDasharray="3 4" />
       <G stroke={colors.lime} strokeWidth={1.2}><Line x1={22} y1={phoneY + 6} x2={22} y2={floor} /><Line x1={17} y1={phoneY + 6} x2={27} y2={phoneY + 6} /><Line x1={17} y1={floor} x2={27} y2={floor} /></G>
-      <SvgText x={14} y={(phoneY + floor) / 2 + 4} fill={setup.heightCm === null ? colors.faint : colors.lime} fontSize={11} fontWeight="700" textAnchor="middle" rotation={-90} origin={`14, ${(phoneY + floor) / 2}`}>{cm(setup.heightCm)}</SvgText>
-      {/* a neutral standing figure */}
-      <Circle cx={personX} cy={34} r={9} fill={colors.surface3} />
-      <Path d={`M${personX - 12} 50 Q${personX} 44 ${personX + 12} 50 L${personX + 9} 96 L${personX + 6} ${floor} L${personX + 1} ${floor} L${personX} 100 L${personX - 1} ${floor} L${personX - 6} ${floor} L${personX - 9} 96 Z`} fill={colors.surface3} />
-      <G stroke={colors.amber} strokeWidth={2} strokeLinecap="round"><Line x1={personX - 6} y1={floor + 6} x2={personX + 6} y2={floor + 12} /><Line x1={personX + 6} y1={floor + 6} x2={personX - 6} y2={floor + 12} /></G>
+      <Words x={14} y={(phoneY + floor) / 2 + 4} fill={setup.heightCm === null ? colors.faint : colors.lime} fontSize={11} fontWeight="700" textAnchor="middle" rotation={-90} origin={`14, ${(phoneY + floor) / 2}`}>{cm(setup.heightCm)}</Words>
+      <G stroke={colors.amber} strokeWidth={2}><Line x1={personX - 6} y1={floor + 6} x2={personX + 6} y2={floor + 12} /><Line x1={personX + 6} y1={floor + 6} x2={personX - 6} y2={floor + 12} /></G>
       <G stroke={colors.lime} strokeWidth={1.2}><Line x1={phoneX} y1={floor + 20} x2={personX} y2={floor + 20} /><Line x1={phoneX} y1={floor + 15} x2={phoneX} y2={floor + 25} /><Line x1={personX} y1={floor + 15} x2={personX} y2={floor + 25} /></G>
-      <Rect x={(phoneX + personX) / 2 - 26} y={floor + 12} width={52} height={16} rx={8} fill={colors.surface} />
-      <SvgText x={(phoneX + personX) / 2} y={floor + 24} fill={setup.distanceCm === null ? colors.faint : colors.lime} fontSize={11} fontWeight="700" textAnchor="middle">{cm(setup.distanceCm)}</SvgText>
-      <SvgText x={phoneX + 14} y={phoneY - 10} fill={colors.dim} fontSize={10}>Rear · 1× · portrait</SvgText>
-      {setup.lighting ? <SvgText x={(phoneX + personX) / 2} y={16} fill={colors.dim} fontSize={10} textAnchor="middle">{setup.lighting}</SvgText> : null}
+      <Rect x={(phoneX + personX) / 2 - 26} y={floor + 12} width={52} height={16} fill={colors.surface} />
+      <Words x={(phoneX + personX) / 2} y={floor + 24} fill={setup.distanceCm === null ? colors.faint : colors.lime} fontSize={11} fontWeight="700" textAnchor="middle">{cm(setup.distanceCm)}</Words>
+      <Words x={phoneX + 14} y={phoneY - 10} fill={colors.dim} fontSize={10}>Rear · 1× · portrait</Words>
+      {setup.lighting ? <Words x={(phoneX + personX) / 2} y={16} fill={colors.dim} fontSize={10} textAnchor="middle">{setup.lighting}</Words> : null}
     </Svg>
+    <View pointerEvents="none" style={{ position: 'absolute', left: personX - 30, top: floor - 120 }}><PlateBody level={NONE} sex={sex} view="front" height={120} /></View>
+    </View>
   );
 }
 
@@ -81,7 +84,7 @@ function ImportPhotos({ onDone }: { onDone: () => void }) {
       <Row gap={space.sm} style={{ flexWrap: 'wrap' }}>
         {items.map((it) => (
           <Press key={it.id} onPress={() => setItems(items.map((x) => (x.id === it.id ? { ...x, pose: cycle(x.pose) } : x)))} style={{ width: 92, gap: 4 }} label={`Pose: ${POSES.find((p) => p.id === it.pose)!.name}. Tap to change.`}>
-            <Image source={it.uri} style={{ width: 92, height: 122, borderRadius: radius.sm }} contentFit="cover" />
+            <Photo source={it.uri} style={{ width: 92, height: 122 }} />
             <T v="footnote" color={it.pose === 'unknown' ? colors.faint : colors.cyan} numberOfLines={1}>{POSES.find((p) => p.id === it.pose)!.short}</T>
           </Press>
         ))}
@@ -123,12 +126,12 @@ export default function PhotoSessionSetup() {
       <Screen style={{ gap: space.md, paddingBottom: 140 }}>
         <Card style={{ gap: space.sm }}>
           <Row style={{ justifyContent: 'space-between' }}><T v="caption" color={colors.dim}>{p.setup ? 'Last session' : 'Your setup'}</T><T v="caption" color={colors.faint}>as you entered it</T></Row>
-          <SetupDrawing setup={setup} width={width - space.lg * 4} />
+          <SetupDrawing sex={s.profile.sex === 'female' ? 'female' : 'male'} setup={setup} width={width - space.lg * 4} />
           <T v="footnote" color={colors.dim}>Same spot, same light, similar clothes, before training and at a similar time of day. The phone does not measure these: enter them, or leave them as not measured.</T>
           {known(setup.heightCm, (heightCm) => setSetup({ ...setup, heightCm }), 'Phone height', 110)}
           {known(setup.distanceCm, (distanceCm) => setSetup({ ...setup, distanceCm }), 'Phone to floor mark', 240)}
-          <TextInput value={setup.lighting ?? ''} onChangeText={(t) => setSetup({ ...setup, lighting: t || null })} placeholder="Light · e.g. same spot, window light" placeholderTextColor={colors.faint} style={styles.input} />
-          <TextInput value={setup.clothing ?? ''} onChangeText={(t) => setSetup({ ...setup, clothing: t || null })} placeholder="Clothing · e.g. black shorts" placeholderTextColor={colors.faint} style={styles.input} />
+          <Field value={setup.lighting ?? ''} onChangeText={(t) => setSetup({ ...setup, lighting: t || null })} placeholder="Light · e.g. same spot, window light" placeholderTextColor={colors.faint} style={styles.input} />
+          <Field value={setup.clothing ?? ''} onChangeText={(t) => setSetup({ ...setup, clothing: t || null })} placeholder="Clothing · e.g. black shorts" placeholderTextColor={colors.faint} style={styles.input} />
           <Row style={{ justifyContent: 'space-between', minHeight: 44 }}><T v="label">Before training</T><Toggle value={setup.beforeTraining === true} onChange={(v) => setSetup({ ...setup, beforeTraining: v })} /></Row>
         </Card>
 
@@ -178,6 +181,6 @@ export default function PhotoSessionSetup() {
 
 const styles = StyleSheet.create({
   input: { backgroundColor: colors.surface2, borderRadius: radius.sm, color: colors.text, paddingHorizontal: space.md, paddingVertical: 12, fontSize: 15 },
-  num: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
-  arrow: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  num: { width: 32, height: 32, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,6 +1,5 @@
 // The end-of-workout card. Front: exercises with set counts, PRs and total weight. Swipe (or tap)
 // and it turns over like a real card to show the muscles trained and the PRs.
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -16,8 +15,9 @@ import type { Region, Session, Unit } from '../domain/types';
 import { alpha, colors, plural, radius, space, type } from '../theme';
 import { BodyMap } from './BodyMap';
 import { faceAfter, settle } from './cardTurn';
-import { Picture } from './deck/Picture';
 import { Icon } from './Icon';
+import { YondHead } from './YondHead';
+import { Box, Shape } from './Panel';
 import { Row, T } from './ui';
 
 export type { PR };
@@ -81,10 +81,10 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
   const { primary, secondary } = regionsOf(straight(session.sets), byId); // the one mapping
 
   const face = (children: ReactNode) => (
-    <LinearGradient colors={['#12223D', '#070D1A', '#03060D']} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.face, { width, height }]}>
-      <View style={styles.glow} />
+    <View style={[styles.face, { width, height }]}>
+      <Shape fill={['#2A0D0B', '#0D0E12', '#050607']} line={alpha(colors.cyan, 0.3)} lit={alpha(colors.cyan, 0.9)} glow={colors.cyan} corner={20} />
       {children}
-    </LinearGradient>
+    </View>
   );
 
   return (
@@ -99,13 +99,13 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
                   <T v="caption" color={colors.cyan}>{new Date(`${session.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</T>
                   <T v="title" style={{ fontSize: 26 }}>{session.name}</T>
                 </View>
-                <Mark />
+                <YondHead size={30} />
               </Row>
               <View style={{ flex: 1, gap: 10, marginTop: space.lg }}>
                 {groups.slice(0, 9).map((g) => (
                   <Row key={g.exerciseId} gap={space.sm}>
                     <T v="body" numberOfLines={1} style={{ flex: 1 }} color={colors.text}>{exercise(g.exerciseId)?.name ?? g.exerciseId}</T>
-                    {prIds.has(g.exerciseId) && <View style={styles.pr}><T style={{ fontSize: 10, fontWeight: '800' }} color={colors.black}>PR</T></View>}
+                    {prIds.has(g.exerciseId) && <Box style={styles.pr}><T style={{ fontSize: 10, fontWeight: '800' }} color={colors.black}>PR</T></Box>}
                     <T v="label" color={colors.dim} style={[type.num, { width: 52, textAlign: 'right' }]}>{straight(g.sets).length} {straight(g.sets).length === 1 ? 'set' : 'sets'}</T>
                   </Row>
                 ))}
@@ -134,7 +134,7 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
             <>
               <Row style={{ justifyContent: 'space-between' }}>
                 <T v="caption" color={colors.cyan}>Muscles trained</T>
-                <Mark />
+                <YondHead size={30} />
               </Row>
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
                 <BodyMap primary={primary} secondary={secondary} showBoth scale={width / 560} toggle={false} />
@@ -163,15 +163,9 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
   );
 }
 
-/** The app's mark: his face, as on the Home Screen. */
-function Mark() {
-  return <Picture src={require('../../assets/deck/mark.webp')} style={{ width: 30, height: 30 }} />;
-}
-
 const styles = StyleSheet.create({
   side: { position: 'absolute', top: 0, left: 0, backfaceVisibility: 'hidden' },
-  face: { borderRadius: radius.xl, padding: space.xl, borderWidth: 1, borderColor: alpha(colors.cyan, 0.22), overflow: 'hidden' },
-  glow: { position: 'absolute', top: -170, right: -130, width: 300, height: 300, borderRadius: 150, backgroundColor: alpha(colors.cyan, 0.045) },
+  face: { padding: space.xl, overflow: 'hidden' },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.hairlineStrong, marginVertical: space.md },
-  pr: { paddingHorizontal: 6, height: 18, borderRadius: 9, backgroundColor: colors.lime, justifyContent: 'center' },
+  pr: { paddingHorizontal: 6, height: 18, borderRadius: radius.md, backgroundColor: colors.lime, justifyContent: 'center' },
 });

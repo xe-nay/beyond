@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 
 import type { LoadParts } from '../../domain/deck';
 import type { Plate } from '../../domain/plates';
-import { colors, type } from '../../theme';
+import { colors, type, radius } from '../../theme';
+import { Box } from '../Panel';
 import { Row, T } from '../ui';
 
 export function Makeup({ parts, more }: { parts: LoadParts; /** The machine and its settings. */ more?: string }) {
@@ -21,9 +22,9 @@ export function Makeup({ parts, more }: { parts: LoadParts; /** The machine and 
         {!!parts.lead && <T numberOfLines={1} style={[styles.text, { flexShrink: 1 }]}>{parts.lead}</T>}
         {joined && <T style={styles.sign}>+</T>}
         {runs.map(({ plate, n }) => (
-          <View key={plate.weight} style={[styles.plate, { borderColor: plate.color }]}>
+          <Box key={plate.weight} style={[styles.plate, { borderColor: plate.color }]}>
             <T style={styles.weight}>{n > 1 ? `${n} × ${plate.weight}` : plate.weight}</T>
-          </View>
+          </Box>
         ))}
         {!!parts.after && <T style={styles.text}>{parts.after}</T>}
         {!!parts.total && <Row gap={5}><T style={styles.sign}>=</T><T style={[styles.text, { color: colors.text, fontWeight: '700' }]}>{parts.total}</T></Row>}
@@ -37,6 +38,6 @@ export function Makeup({ parts, more }: { parts: LoadParts; /** The machine and 
 const styles = StyleSheet.create({
   text: { ...type.num, fontSize: 13, lineHeight: 18, color: colors.dim },
   sign: { ...type.num, fontSize: 13, lineHeight: 18, color: colors.faint },
-  plate: { minWidth: 22, height: 20, paddingHorizontal: 5, borderRadius: 10, borderWidth: 1.5, backgroundColor: '#0A0D12', alignItems: 'center', justifyContent: 'center' },
+  plate: { minWidth: 22, height: 20, paddingHorizontal: 5, borderRadius: radius.md, borderWidth: 1.5, backgroundColor: '#0A0D12', alignItems: 'center', justifyContent: 'center' },
   weight: { ...type.num, fontSize: 11, lineHeight: 14, fontWeight: '800', color: '#EEF2F7' },
 });

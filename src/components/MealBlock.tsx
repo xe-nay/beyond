@@ -10,13 +10,14 @@ import type { FoodEntry } from '../domain/types';
 import { alpha, colors, mealTint, radius, space, type } from '../theme';
 import { Icon } from './Icon';
 import { SwipeOpen } from './SwipeOpen';
+import { Box } from './Panel';
 import { Chip, Press, Row, T } from './ui';
 
 function Thumb({ e, size }: { e: FoodEntry; size: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: e.image ? '#F3F5F9' : alpha(colors.cyan, 0.15), alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.surface2 }}>
+    <Box style={{ width: size, height: size, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: e.image ? '#F3F5F9' : '#2A1311', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.surface2 }}>
       {e.image ? <Image source={e.image} style={{ width: size, height: size }} contentFit="contain" cachePolicy="disk" /> : <Icon name="fork.knife" size={size * 0.4} color={colors.cyan} />}
-    </View>
+    </Box>
   );
 }
 
@@ -32,15 +33,15 @@ export function MealBlock({ name, entries, planned, onFood, onTime, onAmounts, o
   const shown = entries.slice(0, entries.length > 2 ? 1 : 2);
   return (
     <SwipeOpen onOpen={onRemove} icon="trash" tint={colors.red}>
-      <View style={{ marginHorizontal: space.xs, marginVertical: space.xs, borderRadius: radius.md, backgroundColor: colors.surface2, borderWidth: 1, borderColor: alpha(mealTint.lunch, 0.28), overflow: 'hidden', opacity: planned ? 0.6 : 1 }}>
+      <Box style={{ marginHorizontal: space.xs, marginVertical: space.xs, borderRadius: radius.md, backgroundColor: colors.surface2, borderWidth: 1, borderColor: alpha(mealTint.lunch, 0.28), overflow: 'hidden', opacity: planned ? 0.6 : 1 }}>
         <Press onPress={() => setOpen(!open)} haptic={false} label={`${name}, ${entries.length} foods, ${kcal} kcal. ${open ? 'Close' : 'Open'}`}>
           <Row gap={space.md} style={{ padding: space.sm + 2 }}>
             <Row>
               {shown.map((e, i) => <View key={e.id} style={{ marginLeft: i ? -12 : 0 }}><Thumb e={e} size={32} /></View>)}
               {entries.length > 2 && (
-                <View style={{ marginLeft: -12, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface3, borderWidth: 2, borderColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Box style={{ marginLeft: -12, width: 32, height: 32, borderRadius: radius.md, backgroundColor: colors.surface3, borderWidth: 2, borderColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                   <T style={[type.num, { fontSize: 11, fontWeight: '700' }]} color={colors.dim}>+{entries.length - 1}</T>
-                </View>
+                </Box>
               )}
             </Row>
             <View style={{ flex: 1 }}>
@@ -74,14 +75,14 @@ export function MealBlock({ name, entries, planned, onFood, onTime, onAmounts, o
               <Chip icon="clock" label={time || 'Time'} onPress={onTime} />
               <Chip icon="pencil" label="Amounts" onPress={onAmounts} />
               <View style={{ flex: 1 }} />
-              <Press onPress={onRemove} haptic={false} label={`Remove ${name}`} style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: alpha(colors.red, 0.12), flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Press onPress={onRemove} haptic={false} label={`Remove ${name}`} style={{ height: 32, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: alpha(colors.red, 0.12), flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Icon name="trash" size={13} color={colors.red} />
                 <T v="label" color={colors.red}>Remove meal</T>
               </Press>
             </Row>
           </Animated.View>
         )}
-      </View>
+      </Box>
     </SwipeOpen>
   );
 }

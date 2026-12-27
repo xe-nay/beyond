@@ -10,6 +10,7 @@ import { plannedFor } from '../schedule';
 import { useStore } from '../store';
 import { alpha, colors, radius, space, type } from '../theme';
 import { Icon } from './Icon';
+import { Box } from './Panel';
 import { Press, Row, T } from './ui';
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -71,8 +72,8 @@ export function PlanRibbon({ today, ahead = 14 }: { today: string; ahead?: numbe
 
 function Mark({ icon, color }: { icon: 'dumbbell.fill' | 'figure.run' | 'checkmark'; color: string }) {
   return (
-    <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: alpha(color, 0.16), alignItems: 'center', justifyContent: 'center' }}>
+    <Box style={{ width: 20, height: 20, borderRadius: radius.md, backgroundColor: alpha(color, 0.16), alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={icon} size={10} color={color} />
-    </View>
+    </Box>
   );
 }

@@ -19,7 +19,7 @@ import { syntheticPlan } from '../src/domain/syntheticPlan';
 import { IMPORT_GUIDE } from '../src/importGuide';
 import { readUri } from '../src/storage';
 import { today, useStore } from '../src/store';
-import { alpha, colors, plural, space } from '../src/theme';
+import { alpha, colors, plural, space, radius } from '../src/theme';
 
 /** One dated file for plans and history: past entries with results become history, the rest the plan. */
 // Ends the copied exercise list: the attachments lat pulldowns and seated cable rows can name.
@@ -274,7 +274,7 @@ export default function Import() {
         <View style={{ gap: space.sm }}>
           <T v="caption" color={colors.faint}>Or start from an example · copies the guide with it</T>
           {ASKS.map((a, i) => (
-            <Press key={a.title} onPress={() => copyAsk(i)} label={`Copy the guide with: ${a.text}`} style={{ borderRadius: 14, borderWidth: 1, borderColor: copied === i ? alpha(colors.cyan, 0.5) : colors.hairline, padding: space.md, gap: 4 }}>
+            <Press key={a.title} onPress={() => copyAsk(i)} label={`Copy the guide with: ${a.text}`} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: copied === i ? alpha(colors.cyan, 0.5) : colors.hairline, padding: space.md, gap: 4 }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <T v="headline">{a.title}</T>
                 <Icon name={copied === i ? 'checkmark' : 'square.on.square'} size={14} color={copied === i ? colors.cyan : colors.faint} />

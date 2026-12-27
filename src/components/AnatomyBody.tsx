@@ -1,14 +1,11 @@
-// The detailed body (Open-Muscle-Map artwork, MIT: src/data/muscle-map): every panel drawn dark, then
-// the parts an exercise works on top in three shades of one colour, brightest where it leads
-// (domain/anatomy.ts). The upper chest and the mid traps have no panel of their own, so the chest
-// and the mid-lower trapezius are cut in two along their height.
-//
-// Each shade is its own layer, so the layers can light up in order (what leads first) and the part
-// picked in the legend can pulse, with opacity alone.
-import { useEffect, useId, useMemo } from 'react';
+// Yond drawn flat, front and back (src/data/muscle-map): a dark grey body with its muscles set inside it, never touching, each
+// with one soft light. The parts an exercise works turn red, hottest where it leads (domain/anatomy.ts). The whole body keeps to
+// the plain muscles; `fine` cuts the chest and the back into their own parts, for the close view inside an exercise. Each level is
+// its own layer, so the layers can light up in order (what leads first) and the part picked can pulse, with opacity alone.
+import { memo, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import female from '../data/muscle-map/female.json';
 import male from '../data/muscle-map/male.json';
@@ -16,111 +13,105 @@ import type { Level } from '../domain/backFocus';
 import type { Part } from '../domain/anatomy';
 import { colors } from '../theme';
 
-type Shape = { v: 'f' | 'r'; t: string; p: [string, string][]; m?: string; s?: string; side?: string; b?: number[] };
+type Sex = 'male' | 'female';
+type View2 = 'front' | 'rear';
 type Box = [number, number, number, number]; // x, y, width, height
-interface Piece { key: string; view: 'f' | 'r'; t: string; p: [string, string][]; part: Part | null; muscle: boolean; clip?: Box; b?: number[] }
+/** One plate: the view it is in, its part (`m`; `u` where it is several parts drawn as one, `c` where it is one of those) or what
+ *  else it is, its outline, its bounds, and on his left side the point where it is fullest. */
+interface Plate { v: 'f' | 'r'; m?: Part; u?: Part[]; c?: 1; k?: 'body' | 'skin' | 'head' | 'hair' | 'hairLight' | 'hairMid' | 'hairDark' | 'eye'; d: string; b: number[]; at?: [number, number] }
+const MAPS = { male, female } as unknown as Record<Sex, { w: number; h: number; shapes: Plate[] }>;
 
 /** Shades by level: helps, works hard, leads. */
-export const SHADES: Record<Level, string> = { 1: '#1D5A6B', 2: '#2AA3B6', 3: colors.cyan };
-const PANEL = '#232B3A';
-const SKIN = '#151B27';
+export const SHADES: Record<Level, string> = { 1: '#8A2F26', 2: '#C5301F', 3: colors.accent };
+/** The light on a plate, from above and inside to below and outside. */
+const LIT = {
+  muscle: ['#364156', '#273041', '#1E2532'], tissue: ['#1D2533', '#161C28', '#10151E'], 
+  hair: ['#4E5B72', '#38445A', '#262F40'], hairLight: ['#7B889D', '#526079', '#333F54'], hairMid: ['#3E495D', '#2D3748', '#202836'], hairDark: ['#202837', '#19202C', '#131924'],
+  white: ['#FFFFFF', '#F1F4F7', '#CBD4DD'],
+  l3: ['#FF6049', '#FA3A29', '#D6251A'], l2: ['#C93A2B', '#A92A1E', '#841C13'], l1: ['#7F3029', '#66241E', '#4E1A16'],
+} as const;
+type Tint = keyof typeof LIT;
 
-const PANEL_PART: Record<string, Part> = {
-  anterior_deltoid: 'frontDelts', lateral_deltoid: 'sideDelts', posterior_deltoid: 'rearDelts',
-  latissimus_dorsi: 'lats', posterior_rotator_cuff: 'teres', erector_spinae: 'lowerBack',
-  biceps_brachii: 'biceps', brachialis: 'brachialis', forearm_flexors: 'forearmFlexors', forearm_extensors: 'forearmExtensors',
-  triceps_brachii: 'triceps', rectus_abdominis: 'abs', external_oblique: 'obliques', serratus_anterior: 'serratus',
-  gluteus_maximus: 'glutes', gluteus_medius: 'gluteMed', tensor_fasciae_latae: 'gluteMed',
-  rectus_femoris: 'rectusFemoris', vastus_lateralis: 'quads', vastus_medialis: 'quads',
-  biceps_femoris: 'hamstrings', medial_hamstrings: 'hamstrings', hip_adductors: 'adductors', iliopsoas: 'hipFlexors', sartorius: 'hipFlexors',
-  gastrocnemius: 'calves', soleus: 'soleus', tibialis_anterior: 'tibialis', fibularis_group: 'tibialis', sternocleidomastoid: 'neck',
-};
-
-/** Panels cut in two: the share of the height that goes to the first part. */
-const SPLIT: Record<string, [Part, Part, number]> = {
-  pectoralis_major: ['upperChest', 'lowerChest', 0.36],
-  'trapezius/middle_lower': ['midTraps', 'lowerTraps', 0.5],
-};
-
-function pieces(shapes: Shape[]): Piece[] {
-  const out: Piece[] = [];
-  shapes.forEach((s, i) => {
-    const base = { view: s.v, t: s.t, p: s.p, b: s.b, muscle: !!s.m };
-    const split = s.m && (SPLIT[`${s.m}/${s.s}`] ?? SPLIT[s.m]);
-    if (split && s.b) {
-      const [x0, y0, x1, y1] = s.b;
-      const cut = y0 + (y1 - y0) * split[2];
-      out.push({ ...base, key: `${i}a`, part: split[0], clip: [x0 - 4, y0 - 4, x1 - x0 + 8, cut - y0 + 4] });
-      out.push({ ...base, key: `${i}b`, part: split[1], clip: [x0 - 4, cut, x1 - x0 + 8, y1 - cut + 4] });
-      return;
-    }
-    const part = s.m === 'trapezius' ? 'upperTraps' : s.m ? PANEL_PART[s.m] ?? null : null;
-    out.push({ ...base, key: String(i), part });
-  });
-  return out;
-}
-
-const MAPS = { male: pieces((male as unknown as { shapes: Shape[] }).shapes), female: pieces((female as unknown as { shapes: Shape[] }).shapes) };
-const VIEWS: Record<'front' | 'rear' | 'both', Box> = { front: [0, 0, 627, 1254], rear: [627, 0, 627, 1254], both: [0, 0, 1254, 1254] };
+const viewOf = (sex: Sex, view: View2 | 'both'): Box => { const { w, h } = MAPS[sex]; return [view === 'rear' ? w : 0, 0, view === 'both' ? w * 2 : w, h]; };
+const partsOf = (p: Plate): Part[] => p.u ?? (p.m ? [p.m] : []);
 
 /** The view (front or back) where the work is, cut down to the lit parts, for a small picture. */
-export function focusBox(parts: [Part, Level][], sex: 'male' | 'female' = 'male', aspect = 0.75, only?: 'front' | 'rear'): { view: 'front' | 'rear'; box: Box } {
-  const level = new Map(parts);
-  const lit = MAPS[sex].filter((p) => p.part && level.has(p.part) && p.b);
-  const score = (v: 'f' | 'r') => lit.filter((p) => p.view === v).reduce((n, p) => n + (level.get(p.part!) ?? 0) ** 2, 0);
+export function focusBox(parts: [Part, Level][], sex: Sex = 'male', aspect = 0.75, only?: View2): { view: View2; box: Box } {
+  const { w: vw, h: vh, shapes } = MAPS[sex], level = new Map(parts);
+  const lit = shapes.filter((p) => p.m && level.has(p.m));
+  const score = (v: 'f' | 'r') => lit.filter((p) => p.v === v).reduce((n, p) => n + (level.get(p.m!) ?? 0) ** 2 * Math.sqrt((p.b[2] - p.b[0]) * (p.b[3] - p.b[1])), 0);
   const view = only ?? (score('r') > score('f') ? 'rear' : 'front');
-  const mine = lit.filter((p) => p.view === (view === 'rear' ? 'r' : 'f'));
-  const [vx, , vw] = VIEWS[view];
-  if (!mine.length) return { view, box: VIEWS[view] };
+  const mine = lit.filter((p) => p.v === (view === 'rear' ? 'r' : 'f'));
+  if (!mine.length) return { view, box: viewOf(sex, view) };
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const p of mine) {
-    const [a, b, c, d] = p.clip ? [p.clip[0], p.clip[1], p.clip[0] + p.clip[2], p.clip[1] + p.clip[3]] : p.b!;
-    x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d);
-  }
+  for (const p of mine) { const [a, b, c, d] = p.b; x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); }
   // Pad, keep both sides of the body (the parts come in pairs), then widen to the picture's shape.
-  const pad = 90;
-  let h = Math.max(y1 - y0 + pad * 2, 380);
-  let w = Math.max(x1 - x0 + pad * 2, 300);
+  const pad = 60;
+  let h = Math.max(y1 - y0 + pad * 2, 360), w = Math.max(x1 - x0 + pad * 2, 300);
   if (w / h > aspect) h = w / aspect; else w = h * aspect;
-  const cx = vx + vw / 2;
-  const cy = Math.min(Math.max((y0 + y1) / 2, h / 2), 1254 - h / 2);
+  const cx = (view === 'rear' ? vw : 0) + vw / 2, cy = h >= vh ? vh / 2 : Math.min(Math.max((y0 + y1) / 2, h / 2), vh - h / 2);
   return { view, box: [cx - w / 2, cy - h / 2, w, h] };
 }
 
-function Layer({ items, fill, box, width, height, id }: { items: Piece[]; fill: string | ((p: Piece) => string); box: Box; width: number; height: number; id: string }) {
-  const clipped = items.filter((p) => p.clip);
+/** The lit parts seen from one side, each with the point on the body its name points at (his left, the right of the picture). */
+export function partSpots(parts: [Part, Level][], sex: Sex, view: View2): { part: Part; level: Level; at: [number, number] }[] {
+  const v = view === 'rear' ? 'r' : 'f', size = (p: Plate) => (p.b[2] - p.b[0]) * (p.b[3] - p.b[1]);
+  return parts.flatMap(([part, level]) => {
+    const spot = MAPS[sex].shapes.filter((p) => p.v === v && p.m === part && p.at).sort((a, b) => size(b) - size(a))[0];
+    return spot ? [{ part, level, at: spot.at! }] : [];
+  });
+}
+
+const Layer = memo(function Layer({ items, tint, sex, box, width, height, onPress }: { items: Plate[]; tint: Tint | ((p: Plate) => Tint); sex: Sex; box: Box; width: number; height: number; onPress?: (p: Part) => void }) {
+  const w = MAPS[sex].w, of = items.map((p) => (typeof tint === 'string' ? tint : tint(p)));
+  const used = [...new Set(of)];
+  // Both sides are lit from the middle of the body outwards.
+  const side = (p: Plate) => ((p.b[0] + p.b[2]) / 2 < (p.v === 'f' ? w / 2 : w * 1.5) - 0.5 ? 'L' : 'R');
   return (
-    <Svg width={width} height={height} viewBox={box.join(' ')} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
-      {clipped.length > 0 && (
-        <Defs>
-          {clipped.map((p) => <ClipPath key={p.key} id={`${id}-${p.key}`}><Rect x={p.clip![0]} y={p.clip![1]} width={p.clip![2]} height={p.clip![3]} /></ClipPath>)}
-        </Defs>
-      )}
-      {items.map((p) => (
-        <G key={p.key} clipPath={p.clip ? `url(#${id}-${p.key})` : undefined}>
-          <G transform={p.t}>{p.p.map(([d, t], i) => <Path key={i} d={d} transform={t || undefined} fill={typeof fill === 'string' ? fill : fill(p)} />)}</G>
-        </G>
+    <Svg width={width} height={height} viewBox={box.join(' ')} style={ABS} pointerEvents={onPress ? 'box-none' : 'none'}>
+      <Defs>
+        {used.flatMap((t) => (['L', 'R'] as const).map((s) => (
+          <LinearGradient key={t + s} id={`plate-${t}${s}`} x1={s === 'L' ? 0.8 : 0.2} y1={0} x2={s === 'L' ? 0.2 : 0.8} y2={1}>
+            {LIT[t].map((c, i) => <Stop key={i} offset={[0, 0.45, 1][i]} stopColor={c} />)}
+          </LinearGradient>
+        )))}
+      </Defs>
+      {items.map((p, i) => (
+        <Path key={i} d={p.d} fill={p.k === 'eye' ? colors.accent : `url(#plate-${of[i]}${side(p)})`} onPress={onPress && partsOf(p).length ? () => onPress(partsOf(p)[0]) : undefined} />
       ))}
     </Svg>
+  );
+});
+const plain = (p: Plate): Tint => (p.k === 'body' || p.k === 'head' ? 'tissue' : !p.k || p.k === 'skin' || p.k === 'eye' ? 'muscle' : p.k);
+
+/** The whole body, each part at the level `level` gives it (grey where it gives none), a `picked` one white; a part can be tapped. */
+export function PlateBody({ level, picked, sex = 'male', view, height, onPress }: { level: (p: Part) => Level | undefined; picked?: (p: Part) => boolean; sex?: Sex; view: View2; height: number; onPress?: (p: Part) => void }) {
+  const box = viewOf(sex, view), width = height * (box[2] / box[3]);
+  const shown = useMemo(() => MAPS[sex].shapes.filter((p) => !p.c && p.v === (view === 'rear' ? 'r' : 'f')), [sex, view]);
+  const tint = (p: Plate): Tint => { if (picked && partsOf(p).some(picked)) return 'white'; const l = Math.max(0, ...partsOf(p).map((x) => level(x) ?? 0)) as Level | 0; return l ? `l${l}` : plain(p); };
+  return (
+    <View style={{ width, height, overflow: 'hidden' }}>
+      <Layer items={shown} tint={tint} sex={sex} box={box} width={width} height={height} onPress={onPress} />
+    </View>
   );
 }
 
 /**
- * The body with the parts lit by level. `view` picks front, back or both side by side; `box` crops.
- * `reveal` changing lights the layers again in order; `selected` pulses one part in lime.
+ * The body with the parts lit by level. `view` picks front, back or both side by side; `box` crops; `fine` shows the parts of the
+ * chest and the back apart. `reveal` changing lights the layers again in order; `selected` pulses one part in white.
  */
-export function AnatomyBody({ parts, sex = 'male', view = 'both', box, width, height, reveal, selected }: {
-  parts: [Part, Level][]; sex?: 'male' | 'female'; view?: 'front' | 'rear' | 'both'; box?: Box; width: number; height?: number; reveal?: string | number; selected?: Part | null;
+export function AnatomyBody({ parts, sex = 'male', view = 'both', box, width, height, reveal, selected, fine }: {
+  parts: [Part, Level][]; sex?: Sex; view?: View2 | 'both'; box?: Box; width: number; height?: number; reveal?: string | number; selected?: Part | null; fine?: boolean;
 }) {
-  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const reduced = useReducedMotion();
-  const vb = box ?? VIEWS[view];
-  const h = height ?? width * (vb[3] / vb[2]);
-  const all = MAPS[sex];
-  const [vx, , vw] = vb;
-  const shown = useMemo(() => all.filter((p) => (vx < 627 ? vx + vw > 627 || p.view === 'f' : p.view === 'r')), [all, vx, vw]);
-  const level = new Map(parts);
-  const byLevel = ([1, 2, 3] as Level[]).map((l) => shown.filter((p) => p.part && level.get(p.part) === l));
+  const { w: half, shapes } = MAPS[sex], vb = box ?? viewOf(sex, view), h = height ?? width * (vb[3] / vb[2]);
+  const mid = vb[0] + vb[2] / 2, wide = vb[2] > half * 1.5;
+  const shown = useMemo(() => shapes.filter((p) => (fine ? !p.u : !p.c) && (wide || p.v === (mid < half ? 'f' : 'r'))), [shapes, wide, mid, half, fine]);
+  const byLevel = useMemo(() => {
+    const level = new Map(parts);
+    const of = (p: Plate) => Math.max(0, ...partsOf(p).map((x) => level.get(x) ?? 0));
+    return ([1, 2, 3] as Level[]).map((l) => shown.filter((p) => of(p) === l));
+  }, [parts, shown]);
 
   // Leads first, then works hard, then helps.
   const o3 = useSharedValue(1), o2 = useSharedValue(1), o1 = useSharedValue(1);
@@ -137,17 +128,17 @@ export function AnatomyBody({ parts, sex = 'male', view = 'both', box, width, he
   const s2 = useAnimatedStyle(() => ({ opacity: o2.get() }));
   const s1 = useAnimatedStyle(() => ({ opacity: o1.get() }));
   const sp = useAnimatedStyle(() => ({ opacity: pulse.get() }));
-  const fill = [StyleSheetAbs, { width, height: h }];
+  const full = [ABS, { width, height: h }], size = { box: vb, width, height: h, sex };
 
   return (
-    <View style={{ width, height: h }} pointerEvents="none">
-      <Layer items={shown} fill={(p) => (p.muscle ? PANEL : SKIN)} box={vb} width={width} height={h} id={`${id}b`} />
-      <Animated.View style={[fill, s1]}><Layer items={byLevel[0]} fill={SHADES[1]} box={vb} width={width} height={h} id={`${id}1`} /></Animated.View>
-      <Animated.View style={[fill, s2]}><Layer items={byLevel[1]} fill={SHADES[2]} box={vb} width={width} height={h} id={`${id}2`} /></Animated.View>
-      <Animated.View style={[fill, s3]}><Layer items={byLevel[2]} fill={SHADES[3]} box={vb} width={width} height={h} id={`${id}3`} /></Animated.View>
-      {selected && <Animated.View style={[fill, sp]}><Layer items={shown.filter((p) => p.part === selected)} fill={colors.lime} box={vb} width={width} height={h} id={`${id}s`} /></Animated.View>}
+    <View style={{ width, height: h, overflow: 'hidden' }} pointerEvents="none">
+      <Layer items={shown} tint={plain} {...size} />
+      <Animated.View style={[full, s1]}><Layer items={byLevel[0]} tint="l1" {...size} /></Animated.View>
+      <Animated.View style={[full, s2]}><Layer items={byLevel[1]} tint="l2" {...size} /></Animated.View>
+      <Animated.View style={[full, s3]}><Layer items={byLevel[2]} tint="l3" {...size} /></Animated.View>
+      {selected && <Animated.View style={[full, sp]}><Layer items={shown.filter((p) => partsOf(p).includes(selected))} tint="white" {...size} /></Animated.View>}
     </View>
   );
 }
 
-const StyleSheetAbs = { position: 'absolute' as const, left: 0, top: 0 };
+const ABS = { position: 'absolute' as const, left: 0, top: 0 };

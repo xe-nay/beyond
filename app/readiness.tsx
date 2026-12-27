@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';import { ScrollView, StyleSheet } from 'react-native';
 
+import { Box } from '../src/components/Panel';
 import { Button, Card, Row, T } from '../src/components/ui';
 import { readiness } from '../src/domain/readiness';
 import { today, useStore } from '../src/store';
@@ -8,10 +8,10 @@ import { alpha, colors, radius, space } from '../src/theme';
 
 function Column({ title, items, tint, empty }: { title: string; items: string[]; tint: string; empty: string }) {
   return (
-    <View style={[styles.col, { borderTopColor: tint }]}>
+    <Box style={[styles.col, { borderTopColor: tint }]}>
       <T v="caption" color={tint}>{title}</T>
       {items.length ? items.map((x) => <T key={x} v="footnote">{x}</T>) : <T v="footnote" color={colors.faint}>{empty}</T>}
-    </View>
+    </Box>
   );
 }
 

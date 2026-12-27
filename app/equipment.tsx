@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { exercise, search } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
+import { Box, Field as Typed } from '../src/components/Panel';
 import { Button, Chip, Press, Row, T, Toggle } from '../src/components/ui';
 import { confirmRemove } from '../src/confirm';
 import { shortDate } from '../src/components/DayFlash';
@@ -235,7 +235,7 @@ function Editor({ value, isNew, onDone, onDelete }: { value: EquipmentProfile; i
             ))}
           </Row>
         )}
-        <TextInput value={find} onChangeText={setFind} placeholder="Add an exercise" placeholderTextColor={colors.faint} accessibilityLabel="Add an exercise" style={styles.input} />
+        <Typed value={find} onChangeText={setFind} placeholder="Add an exercise" placeholderTextColor={colors.faint} accessibilityLabel="Add an exercise" style={styles.input} />
         {found.map((e) => (
           <Press key={e.id} onPress={() => { setP({ ...p, exercises: [...(p.exercises ?? []), e.id] }); setFind(''); }} label={`Add ${e.name}`}>
             <Row gap={6} style={{ paddingVertical: 6 }}><Icon name="plus" size={12} color={colors.cyan} /><T v="footnote" style={{ flex: 1 }}>{e.name}</T></Row>
@@ -245,7 +245,7 @@ function Editor({ value, isNew, onDone, onDelete }: { value: EquipmentProfile; i
       </View>
       <Field label="Settings, one per line" value={settings} onChange={setSettings} placeholder={'Seat 4\nPad 2\nPulley 12'} multiline />
       <Field label="Notes" value={p.notes ?? ''} onChange={(notes) => setP({ ...p, notes })} placeholder="Optional" multiline />
-      <View style={styles.panel}>
+      <Box style={styles.panel}>
         <Row style={{ paddingVertical: space.sm }}>
           <View style={{ flex: 1, gap: 2 }}>
             <T v="headline">Unavailable</T>
@@ -253,7 +253,7 @@ function Editor({ value, isNew, onDone, onDelete }: { value: EquipmentProfile; i
           </View>
           <Toggle value={!!p.unavailable} onChange={(v) => setP({ ...p, unavailable: v || undefined })} />
         </Row>
-      </View>
+      </Box>
       {onDelete && <Button kind="secondary" title="Delete machine" onPress={() => confirmRemove('Delete this machine?', 'Sets done on it keep it in their history; exercises stop using it.', 'Delete', onDelete)} />}
     </ScrollView>
   );
@@ -263,7 +263,7 @@ function Field({ label, value, onChange, placeholder, decimal, multiline, small 
   return (
     <View style={[{ gap: 6 }, small && { flex: 1 }]}>
       <T v="caption" color={colors.faint}>{label}</T>
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.faint}
+      <Typed value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.faint}
         keyboardType={decimal && !multiline ? 'decimal-pad' : 'default'} multiline={multiline} accessibilityLabel={label}
         style={[styles.input, multiline && { minHeight: 70, textAlignVertical: 'top' }]} />
     </View>
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.xs },
   item: { padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, minHeight: 56 },
   itemOn: { borderColor: colors.cyan },
-  tag: { paddingHorizontal: 10, height: 30, justifyContent: 'center', borderRadius: 15, backgroundColor: colors.surface2 },
+  tag: { paddingHorizontal: 10, height: 30, justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.surface2 },
   edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: 44, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 16 },
 });

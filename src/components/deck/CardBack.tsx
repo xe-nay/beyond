@@ -55,6 +55,6 @@ export function CardBack({ e, attachment, name, plan, width, actions, last, line
 }
 
 const styles = StyleSheet.create({
-  round: { width: 32, height: 32, borderRadius: 16, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
-  row: { height: 34, paddingHorizontal: 10, borderRadius: 10, backgroundColor: alpha('#FFFFFF', 0.045), borderWidth: 1, borderColor: 'transparent' },
+  round: { width: 32, height: 32, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
+  row: { height: 34, paddingHorizontal: 10, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.045), borderWidth: 1, borderColor: 'transparent' },
 });

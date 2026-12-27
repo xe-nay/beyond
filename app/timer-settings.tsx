@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Button, Chip, Divider, Press, Row, Stepper, T, Toggle } from '../src/components/ui';
 import { endLive, liveStatus, startLive } from '../modules/live-activity';
 import { resyncLive } from '../src/live';
@@ -21,7 +22,7 @@ export default function TimerSettings() {
   const [island, setIsland] = useState(liveStatus());
   // A 15-second countdown in the Dynamic Island, to check it works; any refusal from iOS is shown.
   const testIsland = async () => {
-    await startLive('Beyond', { mode: 'rest', title: 'Test', subtitle: 'Dynamic Island check', symbol: 'timer', accent: '#40E0F0', endsAt: Date.now() + 15000, total: 15 });
+    await startLive('Beyond', { mode: 'rest', title: 'Test', subtitle: 'Dynamic Island check', symbol: 'timer', accent: '#FF3B2A', endsAt: Date.now() + 15000, total: 15 });
     setIsland(liveStatus());
     // Afterwards the workout or cardio in progress, if any, gets its island back.
     setTimeout(() => { endLive().then(resyncLive).then(() => setIsland(liveStatus())); }, 16000);
@@ -30,7 +31,7 @@ export default function TimerSettings() {
   const current = pack(t.cue);
   const kept = current.clips.filter((c) => !muted.includes(c.id));
 
-  const toggle = (label: string, value: boolean, key: 'autoStart' | 'sound' | 'haptics' | 'wheelSounds') => (
+  const toggle = (label: string, value: boolean, key: 'autoStart' | 'sound' | 'haptics' | 'wheelSounds' | 'proverbs') => (
     <Row style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
       <T v="headline">{label}</T>
       <Toggle value={value} onChange={(v) => s.setTimer({ [key]: v })} />
@@ -73,9 +74,9 @@ export default function TimerSettings() {
           const busy = loading?.cue === p.id;
           return (
             <Press key={p.id} onPress={() => choose(p.id)} style={[styles.pack, on && styles.packOn]}>
-              <View style={[styles.packIcon, on && { backgroundColor: colors.cyan }]}>
+              <Box style={[styles.packIcon, on && { backgroundColor: colors.cyan }]}>
                 <Icon name={p.id === 'beeps' ? 'timer' : 'speaker.wave.2.fill'} size={16} color={on ? colors.black : colors.cyan} />
-              </View>
+              </Box>
               <View style={{ flex: 1 }}>
                 <T v="headline">{p.name}</T>
                 <T v="label" color={failed === p.id ? colors.amber : colors.dim}>
@@ -91,7 +92,7 @@ export default function TimerSettings() {
       {t.cue !== 'beeps' && (
         <View style={{ gap: space.sm }}>
           <T v="caption" color={colors.faint}>Clips · {kept.length} of {current.clips.length} kept</T>
-          <View style={styles.clips}>
+          <Box style={styles.clips}>
             {current.clips.map((c, i) => {
               const on = !muted.includes(c.id);
               return (
@@ -111,7 +112,7 @@ export default function TimerSettings() {
                 </View>
               );
             })}
-          </View>
+          </Box>
           <Row style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
             <View style={{ flex: 1 }}>
               <T v="headline">Pause music for voices</T>
@@ -149,6 +150,7 @@ export default function TimerSettings() {
       )}
       {t.sound && toggle('Wheel sounds in workouts', t.wheelSounds !== false, 'wheelSounds')}
       {toggle('Vibration', t.haptics, 'haptics')}
+      {toggle('Yond’s proverbs in workouts', t.proverbs !== false, 'proverbs')}
       <Divider />
       <View style={{ gap: space.sm }}>
         <Row style={{ justifyContent: 'space-between' }}>
@@ -170,8 +172,8 @@ export default function TimerSettings() {
 const styles = StyleSheet.create({
   pack: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'transparent' },
   packOn: { borderColor: alpha(colors.cyan, 0.6), backgroundColor: alpha(colors.cyan, 0.08) },
-  packIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
-  play: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
+  packIcon: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
+  play: { width: 34, height: 34, borderRadius: radius.md, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
   clips: { borderRadius: radius.lg, backgroundColor: colors.surface2, paddingHorizontal: space.md },
 });
 

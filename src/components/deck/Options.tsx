@@ -5,13 +5,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { colors, radius, space } from '../../theme';
 import { Icon, type IconName } from '../Icon';
+import { Box } from '../Panel';
 import { Press, Row, T } from '../ui';
 
 export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={{ gap: 6 }}>
       <T v="caption" color={colors.faint}>{title}</T>
-      <View style={styles.group}>{children}</View>
+      <Box style={styles.group}>{children}</Box>
     </View>
   );
 }

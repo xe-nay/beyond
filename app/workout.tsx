@@ -5,10 +5,9 @@
 import { useRouter } from 'expo-router';
 import { useScreenOn } from '../src/keepAwake';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { defaultImplements, exercise, helps, loadKind, withBand } from '../src/catalog';
 import { AttachmentPicker } from '../src/components/AttachmentPicker';
 import { shortDate } from '../src/components/DayFlash';
@@ -24,12 +23,15 @@ import { Overview } from '../src/components/deck/Overview';
 import { SetTiles, Tile, type TileView } from '../src/components/deck/SetTiles';
 import { Sheet } from '../src/components/deck/Sheet';
 import { RestButton, RestLevel } from '../src/components/deck/RestLevel';
+import { YondSays } from '../src/components/YondSays';
+import { proverbAfter, type Proverb } from '../src/domain/proverbs';
 import { RirWheel, type Effort } from '../src/components/deck/RirWheel';
 import { stopWheels, Wheel, type WheelProps } from '../src/components/deck/Wheel';
 import { ExerciseStrip } from '../src/components/ExerciseStrip';
 import { menu } from '../src/components/holdMenu';
 import { Icon } from '../src/components/Icon';
 import { SessionVolume } from '../src/components/SessionVolume';
+import { Field, MovingBox } from '../src/components/Panel';
 import { Button, Press, Row, Segmented, Stepper, T, thud } from '../src/components/ui';
 import { currentExercise } from '../src/components/WorkoutDock';
 import { confirmRemove } from '../src/confirm';
@@ -94,6 +96,8 @@ function WorkoutScreen() {
     const x = useStore.getState().sessions.find((y) => y.id === useStore.getState().activeSession);
     return Math.max(0, x ? currentExercise(x)?.index ?? 0 : 0);
   });
+  // What Yond says over the rest after a finished exercise, now and then.
+  const [proverb, setProverb] = useState<Proverb | null>(null);
   // A logged set being changed: its numbers are kept here, apart from the next set's, so leaving it changes nothing.
   const [edit, setEdit] = useState<{ id: string; key: string; draft: Draft } | null>(null);
   const [sheet, setSheet] = useState<SheetName | null>(null);
@@ -370,6 +374,7 @@ function WorkoutScreen() {
     if (held !== undefined && card) setHeld({ id: logged.id, chip: card.name, name: ex!.name, seconds: held, target: goFor, rated: holdRated(p), of: key });
     thud();
     setFolded(false);
+    setProverb(null); // the last one has been said
     setPulse((n) => n + 1);
     // Inside a chain: the next step straight away, or back to the plan after the last. A myo-rep series
     // ends when a mini-set falls under the plan's floor (the steps left are kept as skipped, with why).
@@ -466,6 +471,8 @@ function WorkoutScreen() {
     const anyLeft = plan.some((_, i) => left(i) > 0);
     if (s.timer.autoStart && left(index) >= 0 && anyLeft) s.startRest(group ? roundRest(group, p, setNo) + extra : rest, p.exerciseId, session.id);
     if (left(index) <= 0) {
+      // The exercise is done and there is a rest to fill: now and then Yond has a line for it.
+      if (s.timer.autoStart && anyLeft && s.timer.proverbs !== false) setProverb(proverbAfter(history.length, plan.filter((_, i) => left(i) <= 0).length));
       const nextIdx = plan.findIndex((_, i) => i > index && left(i) > 0);
       if (nextIdx >= 0) setTimeout(() => setIndex(nextIdx), 350);
     }
@@ -759,7 +766,7 @@ function WorkoutScreen() {
   const timing = holding && !!view && !editing;
   // A coach rule from the plan, or the app's own: take it or leave it; either way it is kept with the session.
   const tipCard = coach && (
-    <Animated.View entering={reduced ? undefined : FadeInDown.duration(260)} style={styles.coach}>
+    <MovingBox entering={reduced ? undefined : FadeInDown.duration(260)} style={styles.coach}>
       <T v="footnote" color={colors.dim}>{coach.source === 'app' ? 'App suggestion' : `Rule from your plan · ${coach.rule}`}</T>
       <Row gap={space.sm}><Icon name="lightbulb" size={15} color={colors.cyan} /><T v="headline" style={{ flex: 1 }}>{coach.text}</T></Row>
       <T v="footnote" color={colors.dim}>Because {coach.why}.</T>
@@ -769,7 +776,7 @@ function WorkoutScreen() {
       <Button small kind="secondary" title="Not now" style={{ flex: 1 }} onPress={() => answer(coach, false)} />
       <Button small kind="primary" title="Do it" style={{ flex: 1 }} onPress={() => answer(coach, true)} />
       </Row>
-    </Animated.View>
+    </MovingBox>
   );
   // The rest has the whole screen, unless it is put aside or a logged set is being changed.
   const restOpen = resting && !folded && !editing && !!ex;
@@ -861,7 +868,7 @@ function WorkoutScreen() {
               : <Button style={{ flex: 1 }} kind="secondary" title={nextUp >= 0 ? 'Next exercise' : 'Finish the workout'} icon={nextUp >= 0 ? 'chevron.right' : 'checkmark'} onPress={() => (nextUp >= 0 ? open(nextUp) : router.push('/finish'))} />}
           </Row></View>
 
-          <RestLevel name={`${ex.name}${repeated ? ` #${place + 1}` : ''}`} next={nextSet} folded={folded || !!editing} onFold={() => setFolded(true)} room={held ? HELD_ROOM : 0} behind={!!held}>{!held && tipCard}</RestLevel>
+          <RestLevel name={`${ex.name}${repeated ? ` #${place + 1}` : ''}`} next={nextSet} folded={folded || !!editing} onFold={() => setFolded(true)} room={held ? HELD_ROOM : 0} behind={!!held}>{!held && (tipCard || (proverb && <YondSays proverb={proverb} onClose={() => setProverb(null)} />))}</RestLevel>
 
           {held && <HeldCard key={held.id} held={held} items={held.seconds > MOST_SECONDS || longest === LONGEST ? HOUR : SECONDS} tint={colors.cyan} dim={!restOpen} onSave={saveHeld} onAgain={againHeld} />}
 
@@ -938,10 +945,10 @@ function WorkoutScreen() {
           )}
           {sheet === 'setup' && (
             <Sheet title="Setup and notes" sub={ex.name} onClose={() => setSheet(null)}>
-              <TextInput key={`setup-${p.exerciseId}`} placeholder="Your setup · seat, pad, pulley, angle" placeholderTextColor={colors.faint} defaultValue={mySetup}
+              <Field key={`setup-${p.exerciseId}`} placeholder="Your setup · seat, pad, pulley, angle" placeholderTextColor={colors.faint} defaultValue={mySetup}
                 onEndEditing={(e) => s.set({ setups: { ...s.setups, [p.exerciseId]: e.nativeEvent.text.trim() } })} style={styles.input} />
               {setup.length > 0 && <T v="footnote" color={colors.dim}>From your plan: {setup.join(' · ')}</T>}
-              <TextInput placeholder="Notes" placeholderTextColor={colors.faint} defaultValue={session.notes} onEndEditing={(e) => s.patchSession(session.id, { notes: e.nativeEvent.text })} multiline style={[styles.input, { minHeight: 90 }]} />
+              <Field placeholder="Notes" placeholderTextColor={colors.faint} defaultValue={session.notes} onEndEditing={(e) => s.patchSession(session.id, { notes: e.nativeEvent.text })} multiline style={[styles.input, { minHeight: 90 }]} />
               <T v="footnote" color={colors.faint}>The setup is kept for this exercise next time; the notes belong to this workout.</T>
             </Sheet>
           )}
@@ -1009,11 +1016,11 @@ function Extra({ icon, title, label, onPress }: { icon: React.ComponentProps<typ
 }
 
 const styles = StyleSheet.create({
-  round: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  progressTrack: { height: 3, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
-  progressFill: { height: 3, borderRadius: 2, backgroundColor: colors.lime },
+  round: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  progressTrack: { height: 3, borderRadius: 1, backgroundColor: colors.surface3, overflow: 'hidden' },
+  progressFill: { height: 3, borderRadius: 1, backgroundColor: colors.lime },
   square: { width: 54, height: 52, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   extra: { flex: 1, height: 104, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center', gap: 8 },
   input: { paddingVertical: 11, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 15 },
-  coach: { position: 'absolute', left: space.lg + 8, right: space.lg + 8, bottom: 20, zIndex: 30, gap: space.sm, padding: space.md, borderRadius: 22, backgroundColor: '#12233C', borderWidth: 1, borderColor: alpha(colors.cyan, 0.5) },
+  coach: { position: 'absolute', left: space.lg + 8, right: space.lg + 8, bottom: 20, zIndex: 30, gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: '#1A0D0B', borderWidth: 1, borderColor: alpha(colors.cyan, 0.5) },
 });

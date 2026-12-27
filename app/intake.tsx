@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, TextInput, 
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Icon } from '../src/components/Icon';
+import { Box, Field } from '../src/components/Panel';
 import { Button, Card, Chip, Divider, Press, Row, Stepper, T, Toggle } from '../src/components/ui';
 import { DAY } from '../src/domain/dates';
 import { dsldLabel, searchDsld } from '../src/domain/dsld';
@@ -127,9 +128,9 @@ export default function IntakeSetup() {
       )}
 
       <Row style={{ alignItems: 'center' }}>
-        <View style={[styles.thumb, !!x.image && { backgroundColor: '#F3F5F9' }]}>
+        <Box style={[styles.thumb, !!x.image && { backgroundColor: '#F3F5F9' }]}>
           {x.image ? <Image source={x.image} style={{ flex: 1 }} contentFit="contain" cachePolicy="disk" /> : <Icon name="pills.fill" size={24} color={colors.cyan} />}
-        </View>
+        </Box>
         <View style={{ flex: 1, gap: 2 }}>
           <TextInput value={x.name} onChangeText={(name) => up({ name })} placeholder="Creatine, multivitamin…" placeholderTextColor={colors.faint} style={styles.name} />
           {!!x.brand && <T v="footnote" color={colors.dim}>{x.brand}</T>}
@@ -347,7 +348,7 @@ function LabelValues({ values, energy, custom, onChange }: {
               <T v="callout">{v.label}</T>
               {editing === v.key ? (
                 <Row gap={4}>
-                  <TextInput autoFocus value={text} onChangeText={setText} onBlur={() => commit(v.key)} onSubmitEditing={() => commit(v.key)} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.faint} style={styles.value} />
+                  <Field autoFocus value={text} onChangeText={setText} onBlur={() => commit(v.key)} onSubmitEditing={() => commit(v.key)} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.faint} style={styles.value} />
                   <T v="callout" color={colors.dim}>{v.unit}</T>
                 </Row>
               ) : (

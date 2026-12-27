@@ -1,8 +1,8 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';import { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '../src/components/Icon';
+import { Field } from '../src/components/Panel';
 import { Button, Press, Row, Stepper, T } from '../src/components/ui';
 import { corrected, latestContext, readReadings, repeatability, SITES } from '../src/domain/body';
 import { toDisplay, toKg } from '../src/domain/plates';
@@ -130,13 +130,13 @@ export default function BodyEntry() {
             <Row key={site.id} gap={space.sm}>
               <T v="label" style={{ flex: 1 }} numberOfLines={1}>{site.name} <T v="caption" color={colors.faint}>{site.kind === 'skinfold' ? 'mm' : 'cm'}</T></T>
               {(site.sided ? (['left', 'right'] as const) : (['center'] as const)).map((side) => (
-                <TextInput key={side} value={typed[`${site.id}|${side}`] ?? ''} onChangeText={(t) => setTyped({ ...typed, [`${site.id}|${side}`]: t })}
+                <Field key={side} value={typed[`${site.id}|${side}`] ?? ''} onChangeText={(t) => setTyped({ ...typed, [`${site.id}|${side}`]: t })}
                   placeholder={side === 'left' ? 'L' : side === 'right' ? 'R' : '—'} placeholderTextColor={colors.faint} keyboardType="numbers-and-punctuation"
                   style={[styles.reading, !site.sided && { width: 152 }]} />
               ))}
             </Row>
           ))}
-          <TextInput value={conditions} onChangeText={setConditions} placeholder="Conditions · morning, before training, after a pump…" placeholderTextColor={colors.faint} style={[styles.reading, { width: undefined, textAlign: 'left' }]} />
+          <Field value={conditions} onChangeText={setConditions} placeholder="Conditions · morning, before training, after a pump…" placeholderTextColor={colors.faint} style={[styles.reading, { width: undefined, textAlign: 'left' }]} />
           {/* What the readings can say: corrected girths and how much a change has to be to count. */}
           {(() => {
             const draftEntry = { ...(entry ?? { id: 'x', date, weightKg: null, waistCm: null, chestCm: null, armCm: null, thighCm: null }), sites: sites() };

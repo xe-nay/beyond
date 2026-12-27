@@ -3,8 +3,9 @@
 // Tapping it turns the card to all of last time's sets.
 import { StyleSheet, View } from 'react-native';
 
-import { alpha, colors, type } from '../../theme';
+import { alpha, colors, type, radius } from '../../theme';
 import { Effort } from '../WorkoutCard';
+import { Box } from '../Panel';
 import { Press, Row, T } from '../ui';
 
 /** A set of last time: "80 × 10" and its reps in reserve. */
@@ -47,10 +48,10 @@ export function LastTime({ title, sets, parts, rir, rirText, beats, note, small,
           <Row gap={8}><T numberOfLines={1} style={[styles.title, { flex: 1 }]}>{title} · RIR {rirText}</T>{now}</Row>
           <Row gap={6}>
             {seen.map((x) => (
-              <View key={x.id} style={[styles.set, x.now && styles.lit]}>
+              <Box key={x.id} style={[styles.set, x.now && styles.lit]}>
                 <T fit style={[styles.did, { fontSize: sizeFor(seen) }, x.now && { color: colors.text, fontWeight: '700' }]}>{x.text}</T>
                 <Effort rir={x.rir} color={x.now ? colors.steel : alpha(colors.steel, 0.45)} />
-              </View>
+              </Box>
             ))}
           </Row>
         </View>
@@ -67,9 +68,9 @@ export function LastList({ title, when, sets, parts, rirText, beats, note, room,
   if (room < 43) return null;
   return (
     <Press onPress={onPress} haptic={false} label={say({ title, note, parts, rirText })} style={{ width: '52%', paddingHorizontal: 15, paddingBottom: 13, paddingTop: 4, gap: 5 }}>
-      {!tight && <Row gap={6}><T numberOfLines={2} style={[styles.title, { flexShrink: 1 }]}>{`Last time · ${note ?? when}`}</T>{!note && moved.map((c) => <T key={c.diff} style={[styles.diff, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>)}{beats && <T style={[styles.diff, { color: colors.lime }]}>▲</T>}</Row>}
+      {!tight && <Row gap={6} style={{ justifyContent: 'space-between' }}><T numberOfLines={note ? 2 : 1} style={[styles.title, { flexShrink: 1 }]}>{note ? `Last time · ${note}` : `Last · ${when}`}</T>{!note && moved.map((c) => <T key={c.diff} numberOfLines={1} style={[styles.diff, { flexShrink: 0 }, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>)}{beats && <T style={[styles.diff, { color: colors.lime }]}>▲</T>}</Row>}
       {seen.map((x) => (
-        <Row key={x.id} gap={8} style={[{ height: 26, borderRadius: 9, paddingHorizontal: 9, justifyContent: 'space-between', backgroundColor: alpha('#FFFFFF', 0.045) }, x.now && styles.lit]}>
+        <Row key={x.id} gap={8} style={[{ height: 26, borderRadius: radius.md, paddingHorizontal: 9, justifyContent: 'space-between', backgroundColor: alpha('#FFFFFF', 0.045) }, x.now && styles.lit]}>
           <T fit style={[styles.did, { flexShrink: 1 }, x.now && { color: colors.text, fontWeight: '700' }]}>{x.text}</T>{tight ? <T style={styles.title}>Last</T> : <Effort rir={x.rir} color={x.now ? colors.steel : alpha(colors.steel, 0.45)} />}
         </Row>
       ))}
@@ -78,7 +79,7 @@ export function LastList({ title, when, sets, parts, rirText, beats, note, room,
 }
 
 const styles = StyleSheet.create({
-  set: { height: 36, flexGrow: 1, flexShrink: 1, flexBasis: 60, maxWidth: 108, borderRadius: 11, paddingHorizontal: 4, gap: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha('#FFFFFF', 0.035) },
+  set: { height: 36, flexGrow: 1, flexShrink: 1, flexBasis: 60, maxWidth: 108, borderRadius: radius.lg, paddingHorizontal: 4, gap: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha('#FFFFFF', 0.035) },
   lit: { backgroundColor: alpha('#FFFFFF', 0.1), borderWidth: 1, borderColor: alpha('#FFFFFF', 0.22) },
   did: { ...type.num, fontSize: 14, lineHeight: 17, fontWeight: '600', color: colors.dim, letterSpacing: -0.2 },
   strip: { marginHorizontal: 15, borderTopWidth: StyleSheet.hairlineWidth, borderColor: alpha('#FFFFFF', 0.14) },

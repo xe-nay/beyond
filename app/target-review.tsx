@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
-import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Line, Rect } from 'react-native-svg';
 
+import { Words } from '../src/components/Charts';
 import { Button, Card, Chip, Row, Stepper, T } from '../src/components/ui';
 import { energyReview, ENERGY_DEFAULTS, macroKcal } from '../src/domain/energy';
 import type { NutritionTargets } from '../src/domain/types';
@@ -15,7 +16,7 @@ function Macros({ label, t }: { label: string; t: NutritionTargets }) {
   return (
     <View style={{ gap: 4 }}>
       <Row style={{ justifyContent: 'space-between' }}><T v="footnote" color={colors.dim}>{label}</T><T v="footnote">{t.kcal.toLocaleString()} kcal · macros {macroKcal(t).toLocaleString()}</T></Row>
-      <Row gap={2} style={{ height: 12, borderRadius: 6, overflow: 'hidden' }}>
+      <Row gap={2} style={{ height: 12, borderRadius: 1, overflow: 'hidden' }}>
         <View style={{ width: pct(t.protein * 4), backgroundColor: colors.protein }} />
         <View style={{ width: pct(t.carbs * 4), backgroundColor: colors.carbs }} />
         <View style={{ width: pct(t.fat * 9), backgroundColor: colors.fat }} />
@@ -50,11 +51,11 @@ export default function TargetReview() {
         <T v="headline">{r.ratePct === null ? 'Weight trend not known yet' : `${r.ratePct > 0 ? '+' : ''}${r.ratePct}% of bodyweight a week`}</T>
         <T v="footnote" color={colors.dim}>Your band: {prefs.bandPct[0]}–{prefs.bandPct[1]}% a week. Short-term weight change is water, food and tissue together: it is not split into fat and muscle.</T>
         <Svg width={W} height={70} accessibilityLabel={`Target ${s.targets.kcal} kcal${r.intake.mean ? `, eaten on complete days ${r.intake.mean.kcal}` : ''}${r.proposal ? `, proposed ${r.proposal.targets.kcal}` : ''}`}>
-          <Rect x={10} y={34} width={W - 20} height={6} rx={3} fill={colors.surface2} />
+          <Rect x={10} y={34} width={W - 20} height={6} fill={colors.surface2} />
           <Line x1={X(s.targets.kcal)} x2={X(s.targets.kcal)} y1={18} y2={52} stroke="#ffffff" strokeWidth={2} />
-          <SvgText x={X(s.targets.kcal)} y={12} fill="#ffffff" fontSize={11} fontWeight="700" textAnchor="middle">now {s.targets.kcal.toLocaleString()}</SvgText>
-          {r.intake.mean && <><Line x1={X(r.intake.mean.kcal)} x2={X(r.intake.mean.kcal)} y1={28} y2={46} stroke={colors.cyan} strokeWidth={3} /><SvgText x={X(r.intake.mean.kcal)} y={64} fill={colors.cyan} fontSize={10} textAnchor="middle">eaten {r.intake.mean.kcal.toLocaleString()}</SvgText></>}
-          {r.proposal && <><Line x1={X(r.proposal.targets.kcal)} x2={X(r.proposal.targets.kcal)} y1={22} y2={50} stroke={colors.lime} strokeWidth={3} /><SvgText x={X(r.proposal.targets.kcal)} y={r.intake.mean ? 12 : 64} fill={colors.lime} fontSize={11} fontWeight="700" textAnchor="middle">{r.proposal.targets.kcal.toLocaleString()}</SvgText></>}
+          <Words x={X(s.targets.kcal)} y={12} fill="#ffffff" fontSize={11} fontWeight="700" textAnchor="middle">now {s.targets.kcal.toLocaleString()}</Words>
+          {r.intake.mean && <><Line x1={X(r.intake.mean.kcal)} x2={X(r.intake.mean.kcal)} y1={28} y2={46} stroke={colors.cyan} strokeWidth={3} /><Words x={X(r.intake.mean.kcal)} y={64} fill={colors.cyan} fontSize={10} textAnchor="middle">eaten {r.intake.mean.kcal.toLocaleString()}</Words></>}
+          {r.proposal && <><Line x1={X(r.proposal.targets.kcal)} x2={X(r.proposal.targets.kcal)} y1={22} y2={50} stroke={colors.lime} strokeWidth={3} /><Words x={X(r.proposal.targets.kcal)} y={r.intake.mean ? 12 : 64} fill={colors.lime} fontSize={11} fontWeight="700" textAnchor="middle">{r.proposal.targets.kcal.toLocaleString()}</Words></>}
         </Svg>
         <T v="footnote" color={colors.faint}>{r.intake.complete} complete days, {r.trend.weighIns} weigh-ins ({r.trend.firstWeek} + {r.trend.secondWeek} by week).</T>
       </Card>

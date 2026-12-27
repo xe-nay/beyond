@@ -7,7 +7,8 @@ import { View } from 'react-native';
 import { mealShares, percents } from '../domain/foodDay';
 import type { FoodEntry, Meal } from '../domain/types';
 import { MEALS } from '../meals';
-import { colors, mealInk, mealTint, space, type } from '../theme';
+import { colors, mealInk, mealTint, space, type, radius } from '../theme';
+import { Box } from './Panel';
 import { Card, Press, Row, T } from './ui';
 
 /** By the time of day, not the list order of the Food tab (snacks come between lunch and dinner). */
@@ -37,7 +38,7 @@ export function DayByMeal({ eaten }: { eaten: FoodEntry[] }) {
       <Row gap={6}>
         {shares.map((x) => (
           <Press key={x.meal} haptic={false} onPress={() => setFocus(focus === x.meal ? null : x.meal)} style={{ flex: 1, minWidth: 0, opacity: focus && focus !== x.meal ? 0.4 : 1 }} label={`${label(x.meal)}: ${Math.round(x.n.kcal)} kcal`}>
-            <Row gap={5}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: mealTint[x.meal] }} /><T v="footnote" style={{ fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>{label(x.meal)}</T></Row>
+            <Row gap={5}><View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: mealTint[x.meal] }} /><T v="footnote" style={{ fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>{label(x.meal)}</T></Row>
             <T v="footnote" color={colors.dim} style={type.num}>{x.first ?? '—'}</T>
           </Press>
         ))}
@@ -50,14 +51,14 @@ export function DayByMeal({ eaten }: { eaten: FoodEntry[] }) {
             {i === 1 && <T v="caption" color={colors.faint}>Where each macro came from</T>}
             <Row gap={space.sm}>
               <Row gap={6} style={{ width: 74 }}>
-                {r.dot && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: r.dot }} />}
+                {r.dot && <View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: r.dot }} />}
                 <T v="footnote" style={{ fontWeight: '600' }}>{r.name}</T>
               </Row>
               <View style={{ flex: 1, flexDirection: 'row', gap: 2, height: i === 0 ? 30 : 24 }} accessibilityLabel={`${r.name}: ${shares.map((x, j) => `${label(x.meal)} ${pct[j]}%`).join(', ')}`}>
                 {shares.map((x, j) => parts[j] > 0 && (
-                  <View key={x.meal} style={{ flex: parts[j], minWidth: 3, backgroundColor: mealTint[x.meal], borderRadius: 4, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', opacity: focus && focus !== x.meal ? 0.25 : 1 }}>
+                  <Box key={x.meal} style={{ flex: parts[j], minWidth: 3, backgroundColor: mealTint[x.meal], borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', opacity: focus && focus !== x.meal ? 0.25 : 1 }}>
                     {parts[j] >= 0.1 && <T style={[type.num, { fontSize: 11, fontWeight: '700' }]} color={mealInk[x.meal]} numberOfLines={1}>{pct[j]}%</T>}
-                  </View>
+                  </Box>
                 ))}
               </View>
             </Row>

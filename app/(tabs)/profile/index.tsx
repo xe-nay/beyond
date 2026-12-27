@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
-import { Alert, Platform, TextInput, View } from 'react-native';
-
+import { Alert, Platform, TextInput } from 'react-native';
 import { Icon, type IconName } from '../../../src/components/Icon';
+import { Box } from '../../../src/components/Panel';
 import { Card, Chip, Divider, Press, Row, Screen, Section, Segmented, T } from '../../../src/components/ui';
 import type { Equipment, Experience, Goal } from '../../../src/domain/types';
 import { useStore } from '../../../src/store';
@@ -30,9 +30,9 @@ export default function Profile() {
   return (
     <Screen>
       <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.cyanSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Box style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.cyanSoft, alignItems: 'center', justifyContent: 'center' }}>
           <T v="title" color={colors.cyan}>{(p.name || 'B').slice(0, 1).toUpperCase()}</T>
-        </View>
+        </Box>
         <TextInput defaultValue={p.name} placeholder="Name" placeholderTextColor={colors.faint} onEndEditing={(e) => s.setProfile({ name: e.nativeEvent.text })} style={{ flex: 1, color: colors.text, fontSize: 20, fontWeight: '600' }} />
       </Card>
 
@@ -88,7 +88,6 @@ export default function Profile() {
           <T v="label" color={colors.dim}>Exercise data by RepDB (repdb.co)</T>
           <T v="label" color={colors.dim}>free-exercise-db, public domain</T>
           <T v="label" color={colors.dim}>Food data: Open Food Facts, ODbL</T>
-          <T v="label" color={colors.dim}>Body map: react-native-body-highlighter, MIT</T>
         </Card>
       </Section>
     </Screen>
@@ -99,9 +98,9 @@ function Item({ icon, label, detail, onPress, danger }: { icon: IconName; label:
   return (
     <Press onPress={onPress} haptic={false}>
       <Row style={{ padding: space.lg }}>
-        <View style={{ width: 30, height: 30, borderRadius: radius.sm, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+        <Box style={{ width: 30, height: 30, borderRadius: radius.sm, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={icon} size={15} color={danger ? colors.red : colors.cyan} />
-        </View>
+        </Box>
         {/* The label keeps its width; the detail takes what is left and is cut short, never the label. */}
         <T v="headline" color={danger ? colors.red : undefined} style={{ flexShrink: 0, maxWidth: '62%' }}>{label}</T>
         <T v="label" color={colors.dim} numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{detail ?? ''}</T>

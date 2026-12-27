@@ -6,7 +6,7 @@ import { Alert, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Ambient, Glass, GlassButton, HoldButton, PHASE, PhaseRings, RoundDots } from '../src/components/CardioVisuals';
+import { Ambient, Glass, GlassButton, HoldButton, PHASE, PhaseRings, RoundDots, Skyline } from '../src/components/CardioVisuals';
 import { ACTIVITY_ICON } from '../src/components/CardioPlanCard';
 import { Icon } from '../src/components/Icon';
 import { Button, Press, Row, Stepper, T } from '../src/components/ui';
@@ -15,7 +15,7 @@ import { cueWords, formatPace, formatPaceRange, paceVerdict, rollingPace, tracks
 import { gps, pauseGps, startGps, stopGps } from '../src/gps';
 import { awake, buzz, cancelEnd, prepareAudio, scheduleEnd, stopCue } from '../src/sound';
 import { useStore } from '../src/store';
-import { alpha, colors, space, type } from '../src/theme';
+import { colors, space, type } from '../src/theme';
 
 export default function CardioRun() {
   useScreenOn('cardio-run');
@@ -199,8 +199,10 @@ export default function CardioRun() {
           <RoundDots rounds={dots.count} current={dots.current} done={dots.done} tint={look.a} />
         </View>
 
-        <Glass style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, marginBottom: space.lg }}>
-          <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(next ? PHASE[next.kind].a : colors.lime, 0.18) }}>
+        <View style={{ marginBottom: space.md }}><Skyline phases={phases} height={34} at={total ? Math.min(1, t / total) : 0} /></View>
+        <Glass style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, paddingLeft: space.lg, marginBottom: space.lg }}>
+          <View style={{ width: 6, alignSelf: 'stretch', transform: [{ skewX: '-10deg' }], backgroundColor: next ? PHASE[next.kind].a : colors.lime }} />
+          <View style={{ width: 24, alignItems: 'center' }}>
             <Icon name={next ? 'forward.fill' : 'checkmark'} size={14} color={next ? PHASE[next.kind].a : colors.lime} />
           </View>
           <View style={{ flex: 1 }}>
@@ -213,7 +215,7 @@ export default function CardioRun() {
 
         <Row style={{ justifyContent: 'space-between', paddingHorizontal: space.lg }}>
           <HoldButton size={64} label="End session" onConfirm={end}><Icon name="stop.fill" size={18} color={colors.red} /></HoldButton>
-          <GlassButton size={92} tint={look.a} label={paused ? 'Resume' : 'Pause'} onPress={togglePause}><Icon name={paused ? 'play.fill' : 'pause.fill'} size={32} color={colors.black} /></GlassButton>
+          <GlassButton size={92} tone={kind === 'work' || kind === 'warmup' ? 'red' : 'chrome'} label={paused ? 'Resume' : 'Pause'} onPress={togglePause}><Icon name={paused ? 'play.fill' : 'pause.fill'} size={32} color={kind === 'work' || kind === 'warmup' ? '#FFFFFF' : colors.black} /></GlassButton>
           <GlassButton size={64} label="Skip to next step" onPress={() => { stopCue(); set(skip({ banked: run.banked, resumedAt: run.resumedAt }, phases)); }}><Icon name="forward.fill" size={18} /></GlassButton>
         </Row>
         <T v="footnote" color={colors.faint} style={{ textAlign: 'center', marginTop: space.sm }}>Hold the stop button to end</T>
