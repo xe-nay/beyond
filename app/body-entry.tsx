@@ -1,4 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '../src/components/Icon';

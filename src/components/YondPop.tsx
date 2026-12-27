@@ -35,7 +35,7 @@ export function YondPop({ says }: { says: Speaking }) {
       {/* His picture ends in the dark, wherever it ends. */}
       <LinearGradient pointerEvents="none" colors={['transparent', colors.black, colors.black]} locations={[0, 0.8, 1]} style={{ position: 'absolute', left: 0, right: 0, top: top + h - 170, height: 212 }} />
       <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.88)', colors.black]} locations={[0, 0.42, 0.62]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: text + 210 }} />
-      <View onLayout={(e) => setText(e.nativeEvent.layout.height)} accessibilityLiveRegion="polite" style={{ position: 'absolute', left: space.xl, right: space.xl, bottom: Math.max(insets.bottom, 16) + 4, gap: 10 }}>
+      <View onLayout={(e) => setText(e.nativeEvent.layout.height)} accessibilityLiveRegion="polite" style={{ position: 'absolute', left: space.xl, right: space.xl, bottom: Math.max(insets.bottom, 16) + 4, gap: 8 }}>
         <Animated.View key={back ?? talk.say} entering={come(0)} style={{ gap: 8 }}>
           {!!talk.title && !back && <T v="footnote" color={colors.hot} style={{ fontWeight: '700' }}>{talk.title}</T>}
           <Chrome header style={styles.say}>{back ?? talk.say}</Chrome>

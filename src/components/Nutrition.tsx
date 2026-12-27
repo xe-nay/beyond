@@ -87,7 +87,7 @@ export function MacroLegend({ n, targets }: { n: Nutrients; targets?: { protein:
   return (
     <View style={{ gap: 12, flex: 1 }}>
       {items.map(([k, v, c, t, kc]) => (
-        <View key={k} style={{ gap: 5 }}>
+        <View key={k} style={{ gap: 4 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Row gap={6}><View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: c }} /><T v="label" color={colors.dim}>{k}</T></Row>
             <T v="label" style={type.num}>{Math.round(v)}{t ? <T v="label" color={colors.faint}> / {t} g</T> : <T v="label" color={colors.dim}> g · {Math.round(kc)} kcal</T>}</T>
@@ -115,7 +115,7 @@ export function MacroColumn({ n, targets }: { n: Nutrients; targets: { protein: 
   return (
     <View style={{ flex: 1, minWidth: 0, gap: space.md }}>
       {items.map(([k, g, kc, c, t, p]) => (
-        <View key={k} style={{ gap: 5 }} accessibilityLabel={`${k} ${Math.round(g)} of ${t} grams, ${Math.round(kc)} kcal, ${p}% of the calories`}>
+        <View key={k} style={{ gap: 4 }} accessibilityLabel={`${k} ${Math.round(g)} of ${t} grams, ${Math.round(kc)} kcal, ${p}% of the calories`}>
           <Row style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
             <T v="footnote" style={{ fontWeight: '600' }}>{k}</T>
             <T v="footnote" color={colors.dim} style={type.num}><T v="headline" style={type.num}>{Math.round(g)}</T> / {t} g · {Math.round(kc)} kcal · {p}%</T>
@@ -131,7 +131,7 @@ const SCORE: Record<string, string> = { a: '#038141', b: '#85BB2F', c: '#FECB02'
 export function NutriScore({ grade }: { grade: string | null }) {
   if (!grade) return null;
   return (
-    <Row gap={2} style={{ padding: 3, borderRadius: radius.sm, backgroundColor: alpha('#FFFFFF', 0.08) }}>
+    <Row gap={2} style={{ padding: 4, borderRadius: radius.sm, backgroundColor: alpha('#FFFFFF', 0.08) }}>
       {['a', 'b', 'c', 'd', 'e'].map((g) => (
         <Box key={g} style={{ width: g === grade ? 24 : 16, height: g === grade ? 24 : 18, borderRadius: radius.md, backgroundColor: SCORE[g], opacity: g === grade ? 1 : 0.45, alignItems: 'center', justifyContent: 'center' }}>
           <T style={{ fontSize: g === grade ? 14 : 10, fontWeight: '800' }} color="#FFFFFF">{g.toUpperCase()}</T>

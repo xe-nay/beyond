@@ -193,5 +193,5 @@ const styles = StyleSheet.create({
   fav: { position: 'absolute', top: 18, right: 18, width: 38, height: 38, borderRadius: radius.md, backgroundColor: '#0D0F13', alignItems: 'center', justifyContent: 'center' },
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
   step: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
-  field: { paddingVertical: 10, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface3, color: colors.text, fontSize: 16 },
+  field: { paddingVertical: 8, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface3, color: colors.text, fontSize: 16 },
 });

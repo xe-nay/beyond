@@ -27,7 +27,7 @@ const READING = { agree: 'Agree', mixed: 'Mixed', insufficient: 'Not enough to s
 function Dots({ e }: { e: RegionEvidence }) {
   return (
     <View accessible accessibilityLabel={`Data available: ${STREAMS.filter((s) => (e[s.key] as Stream).available).map((s) => s.label).join(', ') || 'none'}`}>
-    <Row gap={5}>
+    <Row gap={4}>
       {STREAMS.map((s) => {
         const on = (e[s.key] as Stream).available;
         return <View key={s.key} style={{ width: 10, height: 10, borderRadius: 1, backgroundColor: on ? s.color : 'transparent', borderWidth: 1.5, borderColor: on ? s.color : colors.surface3 }} />;
@@ -55,9 +55,9 @@ function SiteChart({ change, width }: { change: SiteChange; width: number }) {
       <Line x1={30} x2={width - 10} y1={Y(change.first.cm)} y2={Y(change.first.cm)} stroke={colors.steel} strokeDasharray="3 3" />
       {rows.flatMap((r) => r.values.map((v, i) => <Mark key={`${r.date}-${i}`} x={X(r.date)} y={Y(v)} r={2.2} fill={colors.cyan} fillOpacity={0.5} />))}
       <Path d={rows.map((r, i) => `${i ? 'L' : 'M'}${X(r.date)} ${Y(median(r.values)!)}`).join(' ')} stroke={colors.cyan} strokeWidth={2} fill="none" />
-      <Words x={26} y={Y(change.first.cm) + 4} fill={colors.faint} fontSize={10} textAnchor="end">{change.first.cm.toFixed(1)}</Words>
-      <Words x={30} y={118} fill={colors.faint} fontSize={10}>{dayLabel(change.first.date)}</Words>
-      <Words x={width - 10} y={118} fill={colors.faint} fontSize={10} textAnchor="end">{dayLabel(change.last.date)}</Words>
+      <Words x={26} y={Y(change.first.cm) + 4} fill={colors.faint} fontSize={11} textAnchor="end">{change.first.cm.toFixed(1)}</Words>
+      <Words x={30} y={118} fill={colors.faint} fontSize={11}>{dayLabel(change.first.date)}</Words>
+      <Words x={width - 10} y={118} fill={colors.faint} fontSize={11} textAnchor="end">{dayLabel(change.last.date)}</Words>
     </Svg>
   );
 }

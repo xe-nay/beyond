@@ -30,7 +30,7 @@ export default function BodySettings() {
   // Behind the same lock as the photos: turning the lock off needs Face ID or the passcode first.
   return (
     <PrivacyGate>
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 80 }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 80 }}>
       <T v="title">Body Studio settings</T>
       <Card style={{ gap: space.sm }}>
         <T v="caption" color={colors.dim}>Reminder</T>

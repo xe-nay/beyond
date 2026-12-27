@@ -47,11 +47,11 @@ function Tracks({ width, from, baseline }: { width: number; from: string; baseli
         {weights.length > 1 && <Path d={t[0].points.map((p, i) => `${i ? 'L' : 'M'}${X(p.date)} ${wy(p.value as number)}`).join(' ')} stroke={colors.lime} strokeWidth={2} fill="none" />}
         {t[0].points.map((p) => <Mark key={p.date} x={X(p.date)} y={wy(p.value as number)} r={2.6} fill={colors.surface} stroke={colors.lime} strokeWidth={1.5} />)}
         {t[1].points.map((p) => <Mark key={p.date} x={X(p.date)} y={ay(p.value as number)} r={3.6} fill={colors.cyan} />)}
-        {t[1].points.length < 3 && <Words x={L} y={lane(1) + 4} fill={colors.faint} fontSize={10}>{t[1].points.length ? 'not enough for a trend' : 'no waist readings'}</Words>}
+        {t[1].points.length < 3 && <Words x={L} y={lane(1) + 4} fill={colors.faint} fontSize={11}>{t[1].points.length ? 'not enough for a trend' : 'no waist readings'}</Words>}
         {t[2].points.map((p, i) => p.standardized
           ? [0, 1, 2].map((k) => <Rect key={`${i}-${k}`} x={X(p.date) - 8 + k * 6} y={lane(2) - 10} width={4.5} height={20} fill={colors.lime} />)
           : <Rect key={i} x={X(p.date) - 5} y={lane(2) - 10} width={10} height={20} fill="none" stroke={colors.steel} strokeDasharray="2 2" />)}
-        {ticks.map((d, i) => <Words key={d} x={X(d)} y={H - 8} fill={colors.faint} fontSize={10} textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}>{dayLabel(d)}</Words>)}
+        {ticks.map((d, i) => <Words key={d} x={X(d)} y={H - 8} fill={colors.faint} fontSize={11} textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}>{dayLabel(d)}</Words>)}
       </Svg>
     </View>
   );

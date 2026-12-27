@@ -1,4 +1,6 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';import { useState } from 'react';import { ScrollView, StyleSheet } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { Box, Field } from '../src/components/Panel';
 import { Button, Chip, Row, T } from '../src/components/ui';
@@ -89,7 +91,7 @@ export default function NewFood() {
 
 const styles = StyleSheet.create({
   // Sized by padding, not a fixed height, so iOS keeps the text and placeholder centred.
-  input: { paddingVertical: 13, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, paddingHorizontal: space.md, fontSize: 17 },
+  input: { paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, paddingHorizontal: space.md, fontSize: 17 },
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
-  value: { minWidth: 76, paddingVertical: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, textAlign: 'right', paddingHorizontal: 10, fontSize: 16, ...(type.num as object) },
+  value: { minWidth: 76, paddingVertical: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, textAlign: 'right', paddingHorizontal: 12, fontSize: 16, ...(type.num as object) },
 });

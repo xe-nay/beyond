@@ -28,7 +28,7 @@ export function FuelCard({ kcal, kcalGoal, macros, onPress }: {
         {over ? <T style={[styles.big, { color: colors.amber }]} numberOfLines={1}>{Math.abs(left).toLocaleString('en')}</T> : <Chrome numberOfLines={1} style={styles.big}>{left.toLocaleString('en')}</Chrome>}
         <T v="footnote" color={colors.dim} style={type.num}>kcal of {kcalGoal.toLocaleString('en')}</T>
       </View>
-      <View style={{ flex: 1, gap: 10 }}>
+      <View style={{ flex: 1, gap: 8 }}>
         {items.map(([k, v, t, c]) => (
           <Row key={k} gap={space.sm}>
             <T style={[type.num, { width: 14, fontSize: 14, fontWeight: '700' }]}>{k[0]}</T>

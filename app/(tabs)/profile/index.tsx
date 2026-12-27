@@ -63,7 +63,7 @@ export default function Profile() {
       <Card style={{ padding: 0, gap: 0 }}>
         <Item face label="Yond" detail={['Speaks when asked', 'Once a day', 'Twice a day'][s.yond?.aDay ?? 1]} onPress={() => router.push('/yond')} />
         <Divider />
-        <Item icon="timer" label="Rest timer & sounds" detail={s.timer.cue !== 'beeps' ? pack(s.timer.cue).name : s.timer.countdown ? `${s.timer.countdown}s countdown` : 'End tone only'} onPress={() => router.push('/timer-settings')} />
+        <Item icon="timer" label="Rest timer & sounds" detail={s.timer.cue !== 'beeps' ? pack(s.timer.cue).name : s.timer.countdown ? `${s.timer.countdown} s` : 'End tone only'} onPress={() => router.push('/timer-settings')} />
         <Divider />
         <Item icon="flame.fill" label="Nutrition targets" detail={`${s.targets.kcal} kcal`} onPress={() => router.push('/targets')} />
         <Divider />
@@ -74,12 +74,12 @@ export default function Profile() {
 
       <Section title="Data">
         <Card style={{ padding: 0, gap: 0 }}>
-          <Item icon="doc.richtext" label="Export as PDF" detail="Workouts, food, body" onPress={() => router.push('/export')} />
+          <Item icon="doc.richtext" label="Export as PDF" onPress={() => router.push('/export')} />
           <Divider />
           {/* The one backup (backup.tsx): checked files, current data kept before a restore. The older JSON backup was retired (C33). */}
-          <Item icon="externaldrive.fill" label="Backup and restore" detail="A folder in Files" onPress={() => router.push('/backup')} />
+          <Item icon="externaldrive.fill" label="Backup and restore" onPress={() => router.push('/backup')} />
           <Divider />
-          <Item icon="camera.fill" label="Body Studio" detail="Photos, measurements, privacy" onPress={() => router.push('/body-studio')} />
+          <Item icon="camera.fill" label="Body Studio" onPress={() => router.push('/body-studio')} />
           <Divider />
           <Item icon="arrow.counterclockwise" label="Reset app" danger onPress={resetApp} />
         </Card>

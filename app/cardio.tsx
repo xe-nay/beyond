@@ -156,7 +156,7 @@ export default function Cardio() {
 
           <Timeline plan={plan} />
           <Row gap={space.sm}>
-            <Button kind="secondary" icon={flash && !dirty ? 'checkmark' : 'square.and.arrow.down'} title={flash && !dirty ? 'Saved' : day || saved ? 'Save changes' : 'Save'} disabled={!!stored && !dirty} onPress={save} style={{ flex: 1 }} />
+            <Button kind="secondary" icon={flash && !dirty ? 'checkmark' : 'square.and.arrow.down'} title={flash && !dirty ? 'Saved' : day || saved ? 'Save' : 'Save'} disabled={!!stored && !dirty} onPress={save} style={{ flex: 1 }} />
             <Button icon="play.fill" title={`Start · ${formatClock(total)}`} onPress={start} disabled={!!s.cardioRun} style={{ flex: 1.4 }} />
           </Row>
           {(day || saved) && (

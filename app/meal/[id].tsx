@@ -129,5 +129,5 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
   round: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 36, height: 36, borderRadius: radius.md, overflow: 'hidden', backgroundColor: alpha(colors.cyan, 0.12), alignItems: 'center', justifyContent: 'center' },
-  amount: { minWidth: 58, paddingVertical: 7, paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, fontSize: 16, textAlign: 'right' },
+  amount: { minWidth: 58, paddingVertical: 8, paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, fontSize: 16, textAlign: 'right' },
 });

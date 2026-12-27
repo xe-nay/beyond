@@ -1,6 +1,7 @@
 // What a screen shows when it hits an error, instead of the whole app closing: what happened, Try again,
 // and Close. The workout and everything logged stay as they were (they are saved as they change). The
-// message is kept (crashLog) and shown here so a screenshot is enough to report it.import { useRouter, type ErrorBoundaryProps } from 'expo-router';
+// message is kept (crashLog) and shown here so a screenshot is enough to report it.
+import { useRouter, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect } from 'react';
 import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

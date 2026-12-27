@@ -10,8 +10,8 @@ export const colors = {
   hairline: 'rgba(166, 177, 189, 0.20)', // separator
   hairlineStrong: 'rgba(190, 200, 212, 0.34)',
   text: '#FFFFFF',
-  dim: 'rgba(235, 238, 245, 0.62)', // secondaryLabel
-  faint: 'rgba(235, 238, 245, 0.32)', // tertiaryLabel
+  dim: 'rgba(235, 238, 245, 0.72)', // what is read second
+  faint: 'rgba(235, 238, 245, 0.52)', // the quietest text: still 4.5 to 1 on every surface
   accent: '#FF3B2A',
   hot: '#FF6A4A',
   cyan: '#FF3B2A',

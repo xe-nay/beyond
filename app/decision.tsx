@@ -40,7 +40,7 @@ export default function Decision() {
   const last = s.decisions.find((r) => !r.undone);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 80 }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 80 }}>
       <T v="title">Decision from your coach</T>
       <T v="footnote" color={colors.dim}>A “beyond-decision” file, made from a coach export of this iPhone. Nothing applies until you confirm, and past workouts are never changed.</T>
       <Row gap={space.sm}>

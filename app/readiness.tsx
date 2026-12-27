@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';import { ScrollView, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { Box } from '../src/components/Panel';
 import { Button, Card, Row, T } from '../src/components/ui';
@@ -24,7 +25,7 @@ export default function Readiness() {
   const s = useStore();
   const r = readiness(s.checks, s.sessions, today());
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 80 }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 80 }}>
       <Card style={[{ gap: space.sm }, r.decision === 'stop' ? { borderWidth: 1, borderColor: colors.amber } : { backgroundColor: alpha(colors.cyan, 0.1) }]}>
         <T v="caption" color={r.decision === 'stop' ? colors.amber : colors.cyan}>{r.decision === 'stop' ? 'Pain first' : 'Today'}</T>
         <T v="title3">{r.decision === 'stop' ? 'Stop what brings the pain on' : 'Decide at the warm-up'}</T>

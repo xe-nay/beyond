@@ -36,7 +36,7 @@ export default function Micros() {
   }).filter((r) => r.d.known > 0 || r.d.foodUnknown > 0);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 80 }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 80 }}>
       <T v="title">Micronutrients · {dayLabel(date)}</T>
       <Segmented options={[{ value: 'US', label: 'US (NIH)' }, { value: 'EFSA', label: 'EFSA' }]} value={authority} onChange={(a) => s.setNutritionPrefs({ authority: a })} />
       <T v="footnote" color={colors.dim}>

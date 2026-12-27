@@ -124,7 +124,7 @@ function Days({ days, on, onPress }: { days: MachineDay[]; on: (d: MachineDay) =
         const where = !d.profileId ? 'No machine' : profiles.find((x) => x.id === d.profileId)?.name ?? 'A deleted machine';
         const best = kg > 0 ? `${formatWeight(kg, unit)} ${unit} × ${d.best.reps}` : `${d.best.reps} reps`;
         return (
-          <Press key={d.key} disabled={!onPress} onPress={() => onPress?.(d)} label={`${shortDate(d.date)}, ${best}, ${plural(d.count || d.ids.length, 'set')}, ${where}. ${yes ? 'On this machine: tap to take it off' : 'Tap to put it on this machine'}`} style={[styles.day, yes && styles.itemOn]}>
+          <Press key={d.key} onPress={onPress && (() => onPress(d))} label={`${shortDate(d.date)}, ${best}, ${plural(d.count || d.ids.length, 'set')}, ${where}. ${yes ? 'On this machine: tap to take it off' : 'Tap to put it on this machine'}`} style={[styles.day, yes && styles.itemOn]}>
             {onPress && <Icon name={yes ? 'checkmark.circle.fill' : 'circle'} size={18} color={yes ? colors.cyan : colors.faint} />}
             <T v="label" color={colors.dim} style={{ width: 84 }}>{shortDate(d.date)}</T>
             <View style={{ flex: 1 }}>
@@ -259,8 +259,8 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.xs },
   item: { padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, minHeight: 56 },
   itemOn: { borderColor: colors.cyan },
-  tag: { paddingHorizontal: 10, height: 30, justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.surface2 },
+  tag: { paddingHorizontal: 12, height: 30, justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.surface2 },
   day: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, minHeight: 56, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: 'transparent' },
   edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: 44, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 16 },
+  input: { minHeight: 44, paddingHorizontal: space.md, paddingVertical: 8, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 16 },
 });

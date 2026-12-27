@@ -65,7 +65,7 @@ export function CardioPlanCard({ c, canStart }: { c: CardioSession; canStart: bo
       {/* What it is, in figures: so many times so long; or how long it takes. */}
       <Row style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <View accessible accessibilityLabel={plain ? `${p.rounds} times ${formatClock(p.workSeconds)}, ${formatClock(p.recoverySeconds)} easy between` : `${formatClock(total)} in all`}>
-          {plain ? <Row gap={10} style={{ alignItems: 'baseline' }}><T style={styles.big}>{p.rounds}</T><T style={[styles.big, { fontSize: 26, color: colors.steel }]}>×</T><T style={[styles.big, { color: colors.cyan }]}>{formatClock(p.workSeconds)}</T></Row> : <T style={styles.big}>{formatClock(total)}</T>}
+          {plain ? <Row gap={8} style={{ alignItems: 'baseline' }}><T style={styles.big}>{p.rounds}</T><T style={[styles.big, { fontSize: 26, color: colors.steel }]}>×</T><T style={[styles.big, { color: colors.cyan }]}>{formatClock(p.workSeconds)}</T></Row> : <T style={styles.big}>{formatClock(total)}</T>}
           <T v="footnote" color={colors.dim}>{plain ? `${formatClock(p.recoverySeconds)} easy between` : segmented ? `${segmentsOf(p)!.length} segments${p.rounds > 1 ? ` × ${p.rounds}` : ''}` : 'in all'}</T>
         </View>
         <View style={{ alignItems: 'flex-end' }}>

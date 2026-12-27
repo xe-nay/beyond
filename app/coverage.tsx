@@ -9,6 +9,7 @@ import { REGION_NAMES } from '../src/domain/calc';
 import { coverage, EVIDENCE, feedersOf, fractional, MUSCLES, muscleMap, weekOf, type Muscle } from '../src/domain/taxonomy';
 import type { Region } from '../src/domain/types';
 import { today, useStore } from '../src/store';
+import { shortDate } from '../src/components/DayFlash';
 import { alpha, colors, radius, space, type } from '../src/theme';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -53,7 +54,7 @@ export default function Coverage() {
       </Row>
       <Segmented<'actual' | 'planned' | 'remaining'> value={mode} onChange={setMode} options={[{ value: 'actual', label: 'Done' }, { value: 'planned', label: 'Full plan' }, { value: 'remaining', label: 'Remaining' }]} />
       <T v="footnote" color={colors.faint}>
-        {week.from} to {week.to} · {mode === 'actual' ? 'working sets logged (steps apart)' : mode === 'planned' ? 'every workout planned this week, done or not, as it was planned' : 'planned workouts not started yet'}
+        {shortDate(week.from)} to {shortDate(week.to)} · {mode === 'actual' ? 'working sets logged (steps apart)' : mode === 'planned' ? 'every workout planned this week, done or not, as it was planned' : 'planned workouts not started yet'}
       </T>
 
       <Row gap={space.xl} style={styles.panel}>

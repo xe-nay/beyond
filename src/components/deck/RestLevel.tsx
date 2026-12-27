@@ -87,7 +87,7 @@ export function RestLevel({ name, next, folded, onFold, onHurt, room = 0, behind
             <View style={{ height: 20, justifyContent: 'center', opacity: 0.55 }}><Icon name={rest.paused ? 'play.fill' : 'pause.fill'} size={15} color={ink} /></View>
           </Press>
           {next && (
-            <Press onPress={onFold} label={`Next: ${next.chip}, ${next.text}. Change it`} hitSlop={10} style={{ alignItems: 'center', gap: 3, maxWidth: width - 40 }}>
+            <Press onPress={onFold} label={`Next: ${next.chip}, ${next.text}. Change it`} hitSlop={10} style={{ alignItems: 'center', gap: 4, maxWidth: width - 40 }}>
               <T v="footnote" numberOfLines={1} style={soft}>Next · {next.chip}</T>
               <T numberOfLines={1} style={{ ...type.num, fontSize: 20, lineHeight: 26, fontWeight: '700', color: ink }}>{next.text}</T>
               <T v="footnote" style={soft}>tap to change</T>
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   falls: { position: 'absolute', left: 0, right: 0, top: '15%', alignItems: 'center' },
   level: { width: WIDE, height: 52, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface2 },
   run: { position: 'absolute', left: 0, top: 0, width: WIDE, height: 52, overflow: 'hidden' },
-  face: { width: WIDE, height: 52, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
+  face: { width: WIDE, height: 52, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   side: { width: 58, height: 58, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   skip: { flex: 1, height: 58, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   act: { ...type.num, fontSize: 17, fontWeight: '700' },

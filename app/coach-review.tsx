@@ -11,6 +11,7 @@ import { MUSCLES, weekOf, type Muscle } from '../src/domain/taxonomy';
 import type { Region } from '../src/domain/types';
 import { plannedFor } from '../src/schedule';
 import { foodDaysOf, today, useStore } from '../src/store';
+import { shortDate } from '../src/components/DayFlash';
 import { colors, space } from '../src/theme';
 
 /**
@@ -38,7 +39,7 @@ export default function CoachReview() {
     <Screen style={{ gap: space.md }}>
       <T v="title">Coach review</T>
       <Card style={{ gap: space.sm }}>
-        <T v="caption" color={colors.dim}>Week of {week.from} · how complete the data is</T>
+        <T v="caption" color={colors.dim}>Week of {shortDate(week.from)} · how complete the data is</T>
         <Row style={{ justifyContent: 'space-around' }}>
           {cards.map((c) => (
             <View key={c.key} style={{ alignItems: 'center', gap: 4, flex: 1 }} accessible accessibilityLabel={`${c.label}: ${c.detail}`}>

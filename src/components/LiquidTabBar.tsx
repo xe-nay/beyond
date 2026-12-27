@@ -3,16 +3,18 @@
 // and settles back into shape when it lands.
 import * as Haptics from 'expo-haptics';
 import type { BottomTabBarProps } from 'expo-router/tabs';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors } from '../theme';
+import { alpha, colors } from '../theme';
 import { Icon, type IconName } from './Icon';
 import { Panel, sideOf } from './Panel';
 import { YondHead } from './YondHead';
-import { WorkoutDock } from './WorkoutDock';
+import { BAR_H, BAR_SIDE, barBottom, DOCK_H } from './dockPlace';
+import { useLiveSession, WorkoutDock } from './WorkoutDock';
 
 const ICONS: Record<string, IconName> = {
   today: 'sun.max.fill', train: 'dumbbell.fill', food: 'fork.knife', progress: 'chart.xyaxis.line', profile: 'person.crop.circle',
@@ -38,7 +40,7 @@ function Item({ name, focused, onPress, onLongPress }: { name: string; focused: 
 export function LiquidTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState(0), { width: screen } = useWindowDimensions(), { active } = useLiveSession();
   const routes = state.routes.filter((r) => ICONS[r.name]);
   const index = Math.max(0, routes.findIndex((r) => r.key === state.routes[state.index].key));
   const PAD = 4;
@@ -55,7 +57,8 @@ export function LiquidTabBar({ state, navigation }: BottomTabBarProps) {
 
   const body = (
     <View style={styles.row} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <Panel corner={16} side="all" />
+      {/* With a session on, the bar has two floors: the session above, the tabs under it. */}
+      <Panel corner={16} side={active ? 'bottom' : 'all'} />
       {slot > 0 && <Animated.View style={[styles.lens, { width: slot - 8 }, lensStyle]}><Panel tone="live" corner={9} side={sideOf(index, routes.length)} /></Animated.View>}
       {routes.map((route) => {
         const focused = route.key === state.routes[state.index].key;
@@ -78,19 +81,22 @@ export function LiquidTabBar({ state, navigation }: BottomTabBarProps) {
     </View>
   );
 
+  const low = barBottom(insets.bottom), tall = low + BAR_H + (active ? DOCK_H : 0);
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - 6, 10) }]}>
-      <View style={styles.dockWrap}><WorkoutDock /></View>
-      <View style={styles.bar}>{body}</View>
-    </View>
+    <>
+      {/* What scrolls by goes dark before it reaches the bar, so nothing shows beside it. */}
+      <LinearGradient pointerEvents="none" colors={['transparent', alpha(colors.black, 0.86), colors.black]} locations={[0, 0.5, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: tall + 44 }} />
+      <View pointerEvents="box-none" style={[styles.wrap, { bottom: low }]}>
+        <WorkoutDock width={screen - BAR_SIDE * 2} />
+        <View style={styles.bar}>{body}</View>
+      </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 40, right: 40 },
-  // The dock is wider than the bar, like a mini player above it.
-  dockWrap: { marginHorizontal: -28 },
-  bar: { height: 60 },
+  wrap: { position: 'absolute', left: BAR_SIDE, right: BAR_SIDE },
+  bar: { height: BAR_H },
   row: { flex: 1, flexDirection: 'row', paddingHorizontal: 4 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   lens: { position: 'absolute', left: 0, top: 6, bottom: 6 },

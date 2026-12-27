@@ -18,7 +18,7 @@ export function Makeup({ parts, more }: { parts: LoadParts; /** The machine and 
   const joined = parts.lead && runs.length > 0;
   return (
     <View accessible accessibilityLabel={[parts.words, more].filter(Boolean).join('. ')} style={{ flexShrink: 1 }}>
-      <Row gap={5} style={{ flexWrap: 'wrap' }}>
+      <Row gap={4} style={{ flexWrap: 'wrap' }}>
         {!!parts.lead && <T numberOfLines={1} style={[styles.text, { flexShrink: 1 }]}>{parts.lead}</T>}
         {joined && <T style={styles.sign}>+</T>}
         {runs.map(({ plate, n }) => (
@@ -27,7 +27,7 @@ export function Makeup({ parts, more }: { parts: LoadParts; /** The machine and 
           </Box>
         ))}
         {!!parts.after && <T style={styles.text}>{parts.after}</T>}
-        {!!parts.total && <Row gap={5}><T style={styles.sign}>=</T><T style={[styles.text, { color: colors.text, fontWeight: '700' }]}>{parts.total}</T></Row>}
+        {!!parts.total && <Row gap={4}><T style={styles.sign}>=</T><T style={[styles.text, { color: colors.text, fontWeight: '700' }]}>{parts.total}</T></Row>}
         {!!parts.short && <T numberOfLines={1} style={[styles.text, { color: colors.amber, flexShrink: 1 }]}>{parts.short}</T>}
         {!!more && <T numberOfLines={1} style={[styles.text, { flexShrink: 1 }]}>{more}</T>}
       </Row>
@@ -38,6 +38,6 @@ export function Makeup({ parts, more }: { parts: LoadParts; /** The machine and 
 const styles = StyleSheet.create({
   text: { ...type.num, fontSize: 13, lineHeight: 18, color: colors.dim },
   sign: { ...type.num, fontSize: 13, lineHeight: 18, color: colors.faint },
-  plate: { minWidth: 22, height: 20, paddingHorizontal: 5, borderRadius: radius.md, borderWidth: 1.5, backgroundColor: '#0A0D12', alignItems: 'center', justifyContent: 'center' },
+  plate: { minWidth: 22, height: 20, paddingHorizontal: 4, borderRadius: radius.md, borderWidth: 1.5, backgroundColor: '#0A0D12', alignItems: 'center', justifyContent: 'center' },
   weight: { ...type.num, fontSize: 11, lineHeight: 14, fontWeight: '800', color: '#EEF2F7' },
 });

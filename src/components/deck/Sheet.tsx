@@ -42,7 +42,7 @@ export function Sheet({ title, sub, onClose, children, scroll = true, footer, ta
           <SheetBack fill={GROUND} line={colors.hairlineStrong} />
           <On ground={GROUND}>
           <GestureDetector gesture={drag}>
-            <View style={{ paddingHorizontal: space.lg, paddingTop: 10, paddingBottom: space.md }}>
+            <View style={{ paddingHorizontal: space.lg, paddingTop: 8, paddingBottom: space.md }}>
               <View style={styles.grab} />
               <Row style={{ alignItems: 'flex-start' }}>
                 <View style={{ flex: 1, gap: 2 }}>

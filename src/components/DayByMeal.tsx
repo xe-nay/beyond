@@ -38,7 +38,7 @@ export function DayByMeal({ eaten }: { eaten: FoodEntry[] }) {
       <Row gap={6}>
         {shares.map((x) => (
           <Press key={x.meal} haptic={false} onPress={() => setFocus(focus === x.meal ? null : x.meal)} style={{ flex: 1, minWidth: 0, opacity: focus && focus !== x.meal ? 0.4 : 1 }} label={`${label(x.meal)}: ${Math.round(x.n.kcal)} kcal`}>
-            <Row gap={5}><View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: mealTint[x.meal] }} /><T v="footnote" style={{ fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>{label(x.meal)}</T></Row>
+            <Row gap={4}><View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: mealTint[x.meal] }} /><T v="footnote" style={{ fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>{label(x.meal)}</T></Row>
             <T v="footnote" color={colors.dim} style={type.num}>{x.first ?? '—'}</T>
           </Press>
         ))}

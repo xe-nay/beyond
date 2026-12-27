@@ -15,7 +15,7 @@ import '../src/cardioCoach'; // spoken phases, rounds and pace during guided car
 import '../src/keepAlive'; // keeps rest and cardio sounds going with the phone locked
 import '../src/intakeLive'; // the daily intake reminder on the Lock Screen, with Taken and Skip
 import { SheetGround } from '../src/components/Panel';
-import { screenOptions, sheet } from '../src/nav';
+import { screenOptions, session, sheet } from '../src/nav';
 import { prepareAudio } from '../src/sound';
 import { useStore } from '../src/store';
 import { colors } from '../src/theme';
@@ -71,7 +71,7 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
-          <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="workout" options={session} />
           <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
           <Stack.Screen name="library" options={{ title: 'Exercises', headerLargeTitle: true, headerSearchBarOptions: undefined }} />
           <Stack.Screen name="swap" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
@@ -92,7 +92,7 @@ export default function RootLayout() {
           <Stack.Screen name="plan-day" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="prescription" options={{ ...sheet, sheetAllowedDetents: [0.7] }} />
           <Stack.Screen name="cardio" options={{ title: 'Cardio', headerLargeTitle: true }} />
-          <Stack.Screen name="cardio-run" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="cardio-run" options={session} />
           <Stack.Screen name="import" options={{ ...sheet, sheetAllowedDetents: [0.85] }} />
           <Stack.Screen name="session/[id]" options={{ title: '' }} />
           <Stack.Screen name="finish" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade' }} />

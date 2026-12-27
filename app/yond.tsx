@@ -19,8 +19,8 @@ export default function Yond() {
   const at = y?.proteinAt ? Number(y.proteinAt.slice(0, 2)) * 60 + Number(y.proteinAt.slice(3)) : null;
   const line = (title: string, on: boolean, go: (v: boolean) => void) => <Row style={{ justifyContent: 'space-between', minHeight: 44 }}><T v="headline">{title}</T><Toggle value={on} onChange={go} label={title} /></Row>;
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.xl, paddingBottom: 48 }}>
-      <View style={{ height: 214, overflow: 'hidden', marginHorizontal: -space.lg, justifyContent: 'flex-end', paddingHorizontal: space.lg }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xl, paddingBottom: 48 }}>
+      <View style={{ height: 214, overflow: 'hidden', marginHorizontal: -space.xl, justifyContent: 'flex-end', paddingHorizontal: space.xl }}>
         <View style={{ position: 'absolute', right: -84, top: 0 }}><Figure pic={him} width={286} ignite /></View>
         <LinearGradient pointerEvents="none" colors={['transparent', colors.surface]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 72 }} />
         <Chrome header style={{ fontFamily: fonts.title, fontSize: 30, lineHeight: 33 }} box={{ width: 168 }}>How much should I talk?</Chrome>

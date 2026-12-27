@@ -1,4 +1,5 @@
-import { Image } from 'expo-image';import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeOut, LinearTransition, useReducedMotion } from 'react-native-reanimated';
@@ -32,7 +33,7 @@ export default function MyFoods() {
         <T v="footnote" color={colors.dim}>Foods you created. Tap one to log it; edit or delete it here. Past meals keep their values.</T>
       </View>
       <Field value={q} onChangeText={setQ} placeholder="Search my foods" placeholderTextColor={colors.faint}
-        style={{ paddingVertical: 11, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, paddingHorizontal: space.md, fontSize: 16 }} />
+        style={{ paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, paddingHorizontal: space.md, fontSize: 16 }} />
       {!mine.length && <T v="callout" color={colors.dim}>{q ? 'No food matches.' : 'Nothing yet: foods you create appear here.'}</T>}
       {mine.map((f) => (
         <Animated.View key={f.id} layout={reduced ? undefined : LinearTransition.duration(200)} exiting={reduced ? undefined : FadeOut.duration(150)}>
@@ -45,7 +46,7 @@ export default function MyFoods() {
                 <View style={{ flex: 1 }}>
                   <T v="headline" numberOfLines={1}>{f.name}</T>
                   <T v="footnote" color={colors.dim} style={type.num} numberOfLines={1}>
-                    {f.brand ? `${f.brand} · ` : ''}{Math.round(f.per100.kcal)} kcal · P {f.per100.protein} · C {f.per100.carbs} · F {f.per100.fat} per 100 {f.basis}
+                    {f.brand ? `${f.brand} · ` : ''}{Math.round(f.per100.kcal)} kcal per 100 {f.basis} · P {f.per100.protein} C {f.per100.carbs} F {f.per100.fat}
                   </T>
                 </View>
               </Row>

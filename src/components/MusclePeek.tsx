@@ -80,7 +80,7 @@ export function MusclePanel({ e, attachment, width, height }: { e: Exercise; att
           </Pressable>
         ))}
       </ScrollView>
-      <Row gap={5} style={{ height: FOOT, justifyContent: 'center' }}>
+      <Row gap={4} style={{ height: FOOT, justifyContent: 'center' }}>
         {[0, 1].map((i) => <View key={i} style={{ width: i === page ? 12 : 5, height: 5, borderRadius: 1, backgroundColor: i === page ? colors.cyan : colors.surface3 }} />)}
         <T v="footnote" color={colors.faint} style={{ fontSize: 11, marginLeft: 4 }}>{page ? 'Back' : 'Front'} · hold for detail</T>
       </Row>
@@ -92,7 +92,7 @@ export function MusclePanel({ e, attachment, width, height }: { e: Exercise; att
 
 function Bars({ n }: { n: Level }) {
   return (
-    <Row gap={3}>
+    <Row gap={4}>
       {([1, 2, 3] as const).map((i) => <View key={i} style={{ width: 14, height: 4, borderRadius: 1, backgroundColor: i <= n ? SHADES[n] : colors.surface3 }} />)}
     </Row>
   );

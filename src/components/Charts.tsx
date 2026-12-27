@@ -74,7 +74,7 @@ export function BarChart({ data, labels, height = 120, color = colors.cyan, form
       </View>
       <Row gap={gap} style={{ justifyContent: 'space-between' }}>
         {labels.map((l, i) => (
-          <T key={i} v="caption" color={i === labels.length - 1 ? colors.text : colors.faint} style={[{ flex: 1, textAlign: 'center', fontSize: 9, letterSpacing: 0 }, type.num]}>{l}</T>
+          <T key={i} v="caption" color={i === labels.length - 1 ? colors.text : colors.faint} style={[{ flex: 1, textAlign: 'center', fontSize: 11, letterSpacing: 0 }, type.num]}>{l}</T>
         ))}
       </Row>
       <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>Peak {format(max)}</T>

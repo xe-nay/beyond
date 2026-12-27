@@ -73,7 +73,7 @@ export function Radar({ axes, target, max, size, onSelect, selected }: {
           return (
             <G key={a.key} onPress={() => onSelect?.(a.key)}>
               <Words x={x} y={y - 2} fontSize={11} fontWeight="600" fill={on ? colors.lime : a.value ? colors.text : colors.faint} textAnchor="middle">{a.label}</Words>
-              <Words x={x} y={y + 11} fontSize={10} fill={target?.[i] && a.value >= target[i]! ? colors.lime : colors.dim} textAnchor="middle">{a.value % 1 ? a.value.toFixed(1) : a.value}{target?.[i] ? ` / ${target[i]}` : ''}</Words>
+              <Words x={x} y={y + 11} fontSize={11} fill={target?.[i] && a.value >= target[i]! ? colors.lime : colors.dim} textAnchor="middle">{a.value % 1 ? a.value.toFixed(1) : a.value}{target?.[i] ? ` / ${target[i]}` : ''}</Words>
             </G>
           );
         })}

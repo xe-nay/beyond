@@ -34,7 +34,7 @@ export function DayFlash({ date }: { date: string }) {
           key={shown}
           entering={reduced ? FadeIn.duration(120) : ZoomIn.springify().dampingRatio(0.72)}
           exiting={FadeOut.duration(220)}
-          style={{ alignItems: 'center', gap: 2, paddingHorizontal: 28, paddingVertical: 18, borderRadius: radius.md, backgroundColor: 'rgba(14,17,24,0.94)', borderWidth: 1.5, borderColor: alpha(tint, 0.7) }}>
+          style={{ alignItems: 'center', gap: 2, paddingHorizontal: 32, paddingVertical: 16, borderRadius: radius.md, backgroundColor: 'rgba(14,17,24,0.94)', borderWidth: 1.5, borderColor: alpha(tint, 0.7) }}>
           <T v="caption" color={tint}>{relative(shown)}</T>
           <T v="largeTitle" style={type.num}>{new Date(`${shown}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })}</T>
           <T v="title3" color={colors.dim}>{new Date(`${shown}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</T>

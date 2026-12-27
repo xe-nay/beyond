@@ -67,10 +67,10 @@ export function LastList({ title, when, sets, parts, rirText, beats, note, room,
   // No room for one line: it is on the back of the card.
   if (room < 43) return null;
   return (
-    <Press onPress={onPress} haptic={false} label={say({ title, note, parts, rirText })} style={{ width: '52%', paddingHorizontal: 15, paddingBottom: 13, paddingTop: 4, gap: 5 }}>
+    <Press onPress={onPress} haptic={false} label={say({ title, note, parts, rirText })} style={{ width: '52%', paddingHorizontal: 16, paddingBottom: 12, paddingTop: 4, gap: 4 }}>
       {!tight && <Row gap={6} style={{ justifyContent: 'space-between' }}><T numberOfLines={note ? 2 : 1} style={[styles.title, { flexShrink: 1 }]}>{note ? `Last time · ${note}` : `Last · ${when}`}</T>{!note && moved.map((c) => <T key={c.diff} numberOfLines={1} style={[styles.diff, { flexShrink: 0 }, { color: c.diff.startsWith('+') ? colors.lime : colors.amber }]}>{c.diff}</T>)}{beats && <T style={[styles.diff, { color: colors.lime }]}>▲</T>}</Row>}
       {seen.map((x) => (
-        <Row key={x.id} gap={8} style={[{ height: 26, borderRadius: radius.md, paddingHorizontal: 9, justifyContent: 'space-between', backgroundColor: alpha('#FFFFFF', 0.045) }, x.now && styles.lit]}>
+        <Row key={x.id} gap={8} style={[{ height: 26, borderRadius: radius.md, paddingHorizontal: 8, justifyContent: 'space-between', backgroundColor: alpha('#FFFFFF', 0.045) }, x.now && styles.lit]}>
           <T fit style={[styles.did, { flexShrink: 1 }, x.now && { color: colors.text, fontWeight: '700' }]}>{x.text}</T>{tight ? <T style={styles.title}>Last</T> : <Effort rir={x.rir} color={x.now ? colors.steel : alpha(colors.steel, 0.45)} />}
         </Row>
       ))}
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   set: { height: 36, flexGrow: 1, flexShrink: 1, flexBasis: 60, maxWidth: 108, borderRadius: radius.lg, paddingHorizontal: 4, gap: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha('#FFFFFF', 0.035) },
   lit: { backgroundColor: alpha('#FFFFFF', 0.1), borderWidth: 1, borderColor: alpha('#FFFFFF', 0.22) },
   did: { ...type.num, fontSize: 14, lineHeight: 17, fontWeight: '600', color: colors.dim, letterSpacing: -0.2 },
-  strip: { marginHorizontal: 15, borderTopWidth: StyleSheet.hairlineWidth, borderColor: alpha('#FFFFFF', 0.14) },
+  strip: { marginHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: alpha('#FFFFFF', 0.14) },
   title: { ...type.num, fontSize: 12, lineHeight: 15, color: colors.dim },
   then: { ...type.num, fontSize: 16, lineHeight: 20, fontWeight: '700', color: '#DCE2EE', letterSpacing: -0.2 },
   diff: { ...type.num, fontSize: 13, lineHeight: 18, fontWeight: '700' },

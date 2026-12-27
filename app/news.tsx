@@ -12,7 +12,7 @@ import { colors, space } from '../src/theme';
 export default function News() {
   const sex = useStore((s) => s.profile.sex);
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 48 }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 48 }}>
       <T v="title">What’s new</T>
       {NEWS.items.map((x) => (
         <Row key={x.title} gap={space.md} style={{ minHeight: 144 }}>

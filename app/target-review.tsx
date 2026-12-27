@@ -45,7 +45,7 @@ export default function TargetReview() {
   const X = (v: number) => 10 + ((v - lo) / (hi - lo)) * (W - 20);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 80 }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 80 }}>
       <Card style={{ gap: space.sm }}>
         <T v="caption" color={colors.dim}>Last 14 days</T>
         <T v="headline">{r.ratePct === null ? 'Weight trend not known yet' : `${r.ratePct > 0 ? '+' : ''}${r.ratePct}% of bodyweight a week`}</T>
@@ -54,7 +54,7 @@ export default function TargetReview() {
           <Rect x={10} y={34} width={W - 20} height={6} fill={colors.surface2} />
           <Line x1={X(s.targets.kcal)} x2={X(s.targets.kcal)} y1={18} y2={52} stroke="#ffffff" strokeWidth={2} />
           <Words x={X(s.targets.kcal)} y={12} fill="#ffffff" fontSize={11} fontWeight="700" textAnchor="middle">now {s.targets.kcal.toLocaleString()}</Words>
-          {r.intake.mean && <><Line x1={X(r.intake.mean.kcal)} x2={X(r.intake.mean.kcal)} y1={28} y2={46} stroke={colors.cyan} strokeWidth={3} /><Words x={X(r.intake.mean.kcal)} y={64} fill={colors.cyan} fontSize={10} textAnchor="middle">eaten {r.intake.mean.kcal.toLocaleString()}</Words></>}
+          {r.intake.mean && <><Line x1={X(r.intake.mean.kcal)} x2={X(r.intake.mean.kcal)} y1={28} y2={46} stroke={colors.cyan} strokeWidth={3} /><Words x={X(r.intake.mean.kcal)} y={64} fill={colors.cyan} fontSize={11} textAnchor="middle">eaten {r.intake.mean.kcal.toLocaleString()}</Words></>}
           {r.proposal && <><Line x1={X(r.proposal.targets.kcal)} x2={X(r.proposal.targets.kcal)} y1={22} y2={50} stroke={colors.lime} strokeWidth={3} /><Words x={X(r.proposal.targets.kcal)} y={r.intake.mean ? 12 : 64} fill={colors.lime} fontSize={11} fontWeight="700" textAnchor="middle">{r.proposal.targets.kcal.toLocaleString()}</Words></>}
         </Svg>
         <T v="footnote" color={colors.faint}>{r.intake.complete} complete days, {r.trend.weighIns} weigh-ins ({r.trend.firstWeek} + {r.trend.secondWeek} by week).</T>

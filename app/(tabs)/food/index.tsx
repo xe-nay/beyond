@@ -231,7 +231,7 @@ function EntryRow({ e, onPress }: { e: FoodEntry; onPress: () => void }) {
 function AddButton({ icon, label, onPress, main }: { icon: IconName; label: string; onPress: () => void; main?: boolean }) {
   return (
     <Press onPress={onPress} label={label} style={{
-      flex: main ? 1.25 : 1, height: 52, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+      flex: main ? 1.25 : 1, height: 52, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
       backgroundColor: main ? colors.cyan : colors.surface2, borderWidth: main ? 0 : 1, borderColor: colors.hairline,
     }}>
       <Icon name={icon} size={main ? 19 : 16} color={main ? colors.black : colors.cyan} />

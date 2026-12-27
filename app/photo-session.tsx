@@ -43,8 +43,8 @@ function SetupDrawing({ setup, width, sex }: { setup: CaptureSetup; width: numbe
       <G stroke={colors.lime} strokeWidth={1.2}><Line x1={phoneX} y1={floor + 20} x2={personX} y2={floor + 20} /><Line x1={phoneX} y1={floor + 15} x2={phoneX} y2={floor + 25} /><Line x1={personX} y1={floor + 15} x2={personX} y2={floor + 25} /></G>
       <Rect x={(phoneX + personX) / 2 - 26} y={floor + 12} width={52} height={16} fill={colors.surface} />
       <Words x={(phoneX + personX) / 2} y={floor + 24} fill={setup.distanceCm === null ? colors.faint : colors.lime} fontSize={11} fontWeight="700" textAnchor="middle">{cm(setup.distanceCm)}</Words>
-      <Words x={phoneX + 14} y={phoneY - 10} fill={colors.dim} fontSize={10}>Rear · 1× · portrait</Words>
-      {setup.lighting ? <Words x={(phoneX + personX) / 2} y={16} fill={colors.dim} fontSize={10} textAnchor="middle">{setup.lighting}</Words> : null}
+      <Words x={phoneX + 14} y={phoneY - 10} fill={colors.dim} fontSize={11}>Rear · 1× · portrait</Words>
+      {setup.lighting ? <Words x={(phoneX + personX) / 2} y={16} fill={colors.dim} fontSize={11} textAnchor="middle">{setup.lighting}</Words> : null}
     </Svg>
     <View pointerEvents="none" style={{ position: 'absolute', left: personX - 30, top: floor - 120 }}><PlateBody level={NONE} sex={sex} view="front" height={120} /></View>
     </View>

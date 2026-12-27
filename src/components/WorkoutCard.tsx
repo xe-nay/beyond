@@ -74,10 +74,10 @@ function MuscleFocus({ items, done }: { items: { region: Region; sets: number }[
         <BodyMap heat={heat} scale={0.3} only="front" />
         <BodyMap heat={heat} scale={0.3} only="back" />
       </Row>
-      <View style={{ flex: 1, minWidth: 0, gap: 7 }} accessible accessibilityLabel={`Sets per muscle: ${top.map((x) => `${REGION_NAMES[x.region]} ${fmtSets(x.sets)}`).join(', ')}`}>
+      <View style={{ flex: 1, minWidth: 0, gap: 8 }} accessible accessibilityLabel={`Sets per muscle: ${top.map((x) => `${REGION_NAMES[x.region]} ${fmtSets(x.sets)}`).join(', ')}`}>
         <T v="caption" color={colors.faint}>Sets per muscle</T>
         {top.map((x) => (
-          <View key={x.region} style={{ gap: 3 }}>
+          <View key={x.region} style={{ gap: 4 }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <T v="footnote" numberOfLines={1} style={{ flexShrink: 1 }}>{REGION_NAMES[x.region]}</T>
               <T v="footnote" color={colors.dim} style={type.num}>{fmtSets(x.sets)}</T>
@@ -95,7 +95,7 @@ const fmtSets = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 
 /** The number in the list, quiet. */
 function Step({ n, done, tint }: { n: number | string; done?: boolean; tint?: string }) {
-  return <T v="footnote" color={tint ?? (done ? colors.lime : colors.faint)} style={[type.num, { width: 22, fontWeight: '800', marginTop: 1 }]}>{n}</T>;
+  return <T v="footnote" color={tint ?? (done ? colors.lime : colors.faint)} style={[type.num, { width: 22, fontWeight: '800', marginTop: 2 }]}>{n}</T>;
 }
 
 export function Head({ label, title, sub, tint, hint }: { label: string; title: string; sub: string; tint: string; hint?: string }) {
@@ -141,7 +141,7 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
             <SwipeOpen key={`${x.exerciseId}-${i}`} onOpen={() => router.push({ pathname: '/exercise/[id]', params: { id: x.exerciseId, plan: JSON.stringify(x), place: String(ordinal(plan, i)) } })}>
               {sup && k === 1 && (
                 <Row gap={6} style={{ marginBottom: 6 }}>
-                  <Box style={[styles.supTag]}><T style={[type.num, { fontSize: 10, fontWeight: '800', color: SUPER }]}>SUPERSET {sup}</T></Box>
+                  <Box style={[styles.supTag]}><T style={[type.num, { fontSize: 11, fontWeight: '800', color: SUPER }]}>SUPERSET {sup}</T></Box>
                   <T v="footnote" color={colors.faint}>back and forth, rest after the round</T>
                 </Row>
               )}
@@ -198,10 +198,10 @@ function StepChips({ steps }: { steps: Extension[] }) {
   const text = stepLines(steps).map((y) => `• ${y.text}${y.optional ? ' (optional)' : ''}`).join('\n');
   return (
     <Press onPress={() => Alert.alert('After this set', `${text}\n\nThe rest after the set starts once its steps are done.`)} hitSlop={8} label={`Steps after this set: ${text}`}>
-      <Row gap={3} style={{ flexWrap: 'wrap', marginTop: 5 }}>
+      <Row gap={4} style={{ flexWrap: 'wrap', marginTop: 4 }}>
         {runs.map((r, i) => (
           <Box key={i} style={[styles.chipStep, r.optional && { borderStyle: 'dashed', backgroundColor: 'transparent' }]}>
-            <T style={[type.num, { fontSize: 10, fontWeight: '800', color: colors.amber }]}>{STEP_LABEL[r.kind].short}{r.n > 1 ? `×${r.n}` : ''}</T>
+            <T style={[type.num, { fontSize: 11, fontWeight: '800', color: colors.amber }]}>{STEP_LABEL[r.kind].short}{r.n > 1 ? `×${r.n}` : ''}</T>
           </Box>
         ))}
       </Row>
@@ -222,7 +222,7 @@ function SetTile({ count = 1, big, small, corner, rir, tint, ghost, steps, label
         {count > 2 && <Box style={[styles.tile, styles.layer, { top: 0, left: 8, right: 0, bottom: 8, opacity: 0.35 }]} />}
         {count > 1 && <Box style={[styles.tile, styles.layer, { top: 2, left: 4, right: 2, bottom: 4, opacity: 0.6 }]} />}
         <Box style={[styles.tile, ghost && styles.ghost, !ghost && { borderColor: alpha(tint, 0.45) }]}>
-          {!!corner && <T style={[type.num, { fontSize: 10, lineHeight: 12, fontWeight: '700', color: ghost ? colors.faint : alpha(tint, 0.9) }]}>{corner}</T>}
+          {!!corner && <T style={[type.num, { fontSize: 11, lineHeight: 13, fontWeight: '700', color: ghost ? colors.faint : alpha(tint, 0.9) }]}>{corner}</T>}
           <T style={[type.num, { fontSize: bigSize(big), fontWeight: '700', color: ghost ? colors.dim : colors.text, letterSpacing: -0.4 }]} numberOfLines={1}>{big}</T>
           {!!small && <T style={[type.num, { fontSize: 11, color: colors.dim }]} numberOfLines={1}>{small}</T>}
           {!ghost && <View style={{ marginTop: 4 }}><Effort rir={rir} color={tint} /></View>}
@@ -424,7 +424,7 @@ function RecordRow({ r, unit }: { r: PR; unit: 'kg' | 'lb' }) {
 export function Figure({ label, value, unit, tint }: { label: string; value: string; unit?: string; tint?: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <Row gap={3} style={{ alignItems: 'baseline' }}>
+      <Row gap={4} style={{ alignItems: 'baseline' }}>
         <T v="title3" color={tint ?? colors.text} style={type.num}>{value}</T>
         {!!unit && <T v="footnote" color={colors.dim}>{unit}</T>}
       </Row>
@@ -452,14 +452,14 @@ const styles = StyleSheet.create({
   fill: { height: 3, borderRadius: 1 },
   coach: { padding: space.md, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.06), borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(colors.cyan, 0.25) },
   rail: { position: 'absolute', left: -9, width: 2.5, borderRadius: 1, backgroundColor: alpha(SUPER, 0.55) },
-  supTag: { paddingHorizontal: 7, height: 18, borderRadius: radius.sm, justifyContent: 'center', backgroundColor: alpha(SUPER, 0.16) },
+  supTag: { paddingHorizontal: 8, height: 18, borderRadius: radius.sm, justifyContent: 'center', backgroundColor: alpha(SUPER, 0.16) },
   tile: { width: 76, height: 68, paddingHorizontal: 8, paddingVertical: 6, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.hairline, backgroundColor: '#12151A', justifyContent: 'center' },
   layer: { position: 'absolute', minWidth: 0, height: undefined },
   ghost: { borderStyle: 'dashed', borderColor: alpha('#FFFFFF', 0.18), backgroundColor: 'transparent' },
-  count: { position: 'absolute', top: -4, right: -6, minWidth: 24, height: 18, paddingHorizontal: 5, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  count: { position: 'absolute', top: -4, right: -6, minWidth: 24, height: 18, paddingHorizontal: 4, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   chipStep: { paddingHorizontal: 6, height: 17, borderRadius: radius.sm, justifyContent: 'center', borderWidth: 1, borderColor: alpha(colors.amber, 0.5), backgroundColor: alpha(colors.amber, 0.14) },
-  chip: { paddingHorizontal: 10, height: 24, borderRadius: radius.sm, borderWidth: 1, justifyContent: 'center' },
-  step: { width: 28, height: 28, borderRadius: radius.md, borderWidth: 1.5, borderColor: alpha(colors.cyan, 0.5), backgroundColor: alpha(colors.cyan, 0.08), alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  pill: { paddingHorizontal: 9, height: 26, borderRadius: radius.sm, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: alpha('#FFFFFF', 0.04) },
+  chip: { paddingHorizontal: 12, height: 24, borderRadius: radius.sm, borderWidth: 1, justifyContent: 'center' },
+  step: { width: 28, height: 28, borderRadius: radius.md, borderWidth: 1.5, borderColor: alpha(colors.cyan, 0.5), backgroundColor: alpha(colors.cyan, 0.08), alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  pill: { paddingHorizontal: 8, height: 26, borderRadius: radius.sm, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: alpha('#FFFFFF', 0.04) },
   stats: { paddingVertical: space.md, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.035) },
 });

@@ -377,3 +377,7 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - A machine belongs to one exercise, and earlier records can be given to a machine. The target RIR is on the set before it is done.
 - On iOS a light given as shares of a box runs along the slant: every box and button now gets it in points (`Panel.slope`).
 - `scripts/live` runs the app on an iPhone simulator on a GitHub Mac, driven from Windows.
+- A live session is the upper floor of the tab bar, in bright steel; in a rest and in cardio it is the level itself. Pulled down,
+  the session shrinks into his head and lands there (`Tuck`).
+- Spacing, type and touch were measured on 108 screens: a 4-point grid with 2 and 6 as half steps, no text under 11 points, quiet
+  text at 4.5 to 1, 44 points to touch, 16 at the side of a page and 20 of a sheet. A row that is only read is not faded.

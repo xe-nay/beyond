@@ -105,11 +105,11 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
                 </View>
                 <YondHead size={30} />
               </Row>
-              <View style={{ flex: 1, gap: 10, marginTop: space.lg }}>
+              <View style={{ flex: 1, gap: 8, marginTop: space.lg }}>
                 {groups.slice(0, 9).map((g) => (
                   <Row key={g.exerciseId} gap={space.sm}>
                     <T v="body" numberOfLines={1} style={{ flex: 1 }} color={colors.text}>{exercise(g.exerciseId)?.name ?? g.exerciseId}</T>
-                    {prIds.has(g.exerciseId) && <Box style={styles.pr}><T style={{ fontSize: 10, fontWeight: '800' }} color={colors.black}>PR</T></Box>}
+                    {prIds.has(g.exerciseId) && <Box style={styles.pr}><T style={{ fontSize: 11, fontWeight: '800' }} color={colors.black}>PR</T></Box>}
                     <T v="label" color={colors.dim} style={[type.num, { width: 52, textAlign: 'right' }]}>{straight(g.sets).length} {straight(g.sets).length === 1 ? 'set' : 'sets'}</T>
                   </Row>
                 ))}
@@ -147,7 +147,7 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
               <View style={styles.rule} />
               {prs.length ? (
                 prs.slice(0, 4).map((p) => (
-                  <Row key={p.exerciseId} style={{ paddingVertical: 3 }}>
+                  <Row key={p.exerciseId} style={{ paddingVertical: 4 }}>
                     <Icon name="trophy.fill" size={13} color={colors.lime} />
                     <View style={{ flex: 1 }}>
                       <T v="body" numberOfLines={1}>{exercise(p.exerciseId)?.name}</T>

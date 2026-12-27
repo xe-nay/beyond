@@ -1,4 +1,5 @@
-import { Stack, useRouter } from 'expo-router';import * as Sharing from 'expo-sharing';
+import { Stack, useRouter } from 'expo-router';
+import * as Sharing from 'expo-sharing';
 import { Platform, View } from 'react-native';
 
 import { exercise } from '../src/catalog';

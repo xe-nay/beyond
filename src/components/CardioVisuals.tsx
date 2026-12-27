@@ -15,7 +15,7 @@ import { PHASE } from './Level';
 export function SessionLine({ phases, index, height = 4 }: { phases: { kind: PhaseKind; seconds: number }[]; index?: number; height?: number }) {
   const color = (k: PhaseKind, i: number) => (index === undefined ? PHASE[k].a : i === index ? PHASE[k].a : i < index ? '#8E99A5' : alpha(PHASE[k].a, 0.4));
   return (
-    <View style={[{ flexDirection: 'row', gap: phases.length > 40 ? 1 : 3, height }, index !== undefined && { height: height + 6, padding: 3, backgroundColor: 'rgba(0,0,0,0.6)' }]} accessible={false} importantForAccessibility="no-hide-descendants">
+    <View style={[{ flexDirection: 'row', gap: phases.length > 40 ? 1 : 3, height }, index !== undefined && { height: height + 6, padding: 4, backgroundColor: 'rgba(0,0,0,0.6)' }]} accessible={false} importantForAccessibility="no-hide-descendants">
       {phases.map((x, i) => <View key={i} style={{ flexGrow: x.seconds, flexBasis: 0, backgroundColor: color(x.kind, i) }} />)}
     </View>
   );

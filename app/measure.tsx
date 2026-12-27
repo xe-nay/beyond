@@ -64,8 +64,8 @@ function DotPlot({ values, width }: { values: number[]; width: number }) {
       {values.length > 1 && <Line x1={X(Math.min(...values))} x2={X(Math.max(...values))} y1={12} y2={12} stroke={colors.lime} strokeOpacity={0.6} strokeWidth={3} />}
       {values.map((v, i) => <Mark key={i} x={X(v)} y={30} r={5} fill={colors.cyan} />)}
       <Path d={`M${X(m)} 22 l6 8 -6 8 -6 -8z`} fill="#ffffff" />
-      <Words x={X(Math.min(...values))} y={50} fill={colors.faint} fontSize={10} textAnchor="middle">{Math.min(...values).toFixed(1)}</Words>
-      {values.length > 1 && <Words x={X(Math.max(...values))} y={50} fill={colors.faint} fontSize={10} textAnchor="middle">{Math.max(...values).toFixed(1)}</Words>}
+      <Words x={X(Math.min(...values))} y={50} fill={colors.faint} fontSize={11} textAnchor="middle">{Math.min(...values).toFixed(1)}</Words>
+      {values.length > 1 && <Words x={X(Math.max(...values))} y={50} fill={colors.faint} fontSize={11} textAnchor="middle">{Math.max(...values).toFixed(1)}</Words>}
     </Svg>
   );
 }

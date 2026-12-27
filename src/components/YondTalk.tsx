@@ -72,6 +72,6 @@ const styles = StyleSheet.create({
   figure: { position: 'absolute', right: 0, bottom: 0, width: HIM, height: HIM },
   words: { marginRight: HIM + 2, paddingLeft: space.lg, paddingVertical: space.lg, gap: space.sm },
   say: { fontFamily: fonts.title, fontSize: 20, lineHeight: 24, color: colors.text },
-  answer: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  answer: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   reply: { fontFamily: fonts.title, fontSize: 17, lineHeight: 22, color: colors.text, flexShrink: 1 },
 });

@@ -34,6 +34,8 @@ import { Icon } from '../src/components/Icon';
 import { SessionVolume } from '../src/components/SessionVolume';
 import { Field, sideOf, type Side } from '../src/components/Panel';
 import { Button, Press, Row, Segmented, Stepper, T, thud, Toggle } from '../src/components/ui';
+import { Pull, Tuck, useAway } from '../src/components/Tuck';
+import { leave } from '../src/nav';
 import { currentExercise } from '../src/components/WorkoutDock';
 import { confirmRemove } from '../src/confirm';
 import { attachment, defaultAttachment, takesAttachment } from '../src/domain/attachments';
@@ -79,13 +81,14 @@ export default function Workout() {
   const router = useRouter();
   const open = useStore((s) => s.sessions.some((x) => x.id === s.activeSession));
   useEffect(() => {
-    if (!open) router.back();
+    if (!open) leave(router);
   }, [open]);
-  return open ? <WorkoutScreen /> : <View style={{ flex: 1, backgroundColor: colors.black }} />;
+  return <Tuck onAway={() => leave(router)}>{open ? <WorkoutScreen /> : <View style={{ flex: 1, backgroundColor: colors.black }} />}</Tuck>;
 }
 
 function WorkoutScreen() {
   useScreenOn('workout');
+  const away = useAway();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const s = useStore();
@@ -852,8 +855,9 @@ function WorkoutScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.black, paddingTop: insets.top }}>
+      <Pull>
       <Row style={{ paddingHorizontal: space.lg, paddingVertical: 6, justifyContent: 'space-between' }}>
-        <Press onPress={() => router.back()} style={styles.round} hitSlop={8} label="Close the workout"><Icon name="chevron.down" size={18} /></Press>
+        <Press onPress={away} style={styles.round} hitSlop={8} label="Close the workout"><Icon name="chevron.down" size={18} /></Press>
         {!!p && <Press onPress={() => setHurts(true)} style={[styles.round, { marginLeft: 8 }]} hitSlop={6} label="It hurts"><Icon name="bandage.fill" size={17} color={colors.cyan} /></Press>}
         {/* Takes only the room between the two buttons, so a long name is cut short and Finish stays on screen. */}
         <View style={{ alignItems: 'center', flex: 1, minWidth: 0, paddingHorizontal: space.sm }}>
@@ -881,6 +885,7 @@ function WorkoutScreen() {
       </Row>
       {/* Tap to open, hold for remove and move, or hold and drag to reorder. */}
       <ExerciseStrip session={session} index={index} onSelect={open} onMove={move} onRemove={remove} onAdd={addExercise} />
+      </Pull>
 
       {!p || !ex ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md }}>
@@ -890,7 +895,8 @@ function WorkoutScreen() {
       ) : (
         <>
           <SetTiles key={key} tiles={tiles} height={short ? 60 : 72} onAdd={addSet} onAll={() => setSheet('overview')} at={(x) => { tileX.current = x; }} />
-          <View style={{ flex: 1, minHeight: 200, paddingHorizontal: space.lg, paddingTop: 8, paddingBottom: 12 }}>
+          {/* Turned over, the card scrolls: then it is not pulled. */}
+          <Pull off={turned} style={{ flex: 1, minHeight: 200, paddingHorizontal: space.lg, paddingTop: 8, paddingBottom: 12 }}>
             <DeckCard key={key + index} view={view} covered={restOpen} logged={pulse} flyTo={() => tileX.current - space.lg} turned={turned} onTurn={setTurned}
               finished={{ name: `${ex.name}${repeated ? ` #${place + 1}` : ''}`, text: `All ${doneWork.length} sets logged. Tap one above to change it.` }}
               behind={cards.filter((c) => c.state === 'todo').map(tintOf)} onMore={() => setSheet('options')}
@@ -898,7 +904,7 @@ function WorkoutScreen() {
                 actions={[{ icon: 'pencil', label: 'Edit the sets', onPress: goSets }, { icon: 'arrow.left.arrow.right', label: 'Swap the exercise', onPress: () => goSwap(idx) }, { icon: 'info.circle', label: 'About the exercise', onPress: () => router.push(`/exercise/${ex.id}`) }]}
                 last={last && { date: shortDate(last.date), rows: lastRows(last.sets).map(({ x, tag, tone }) => ({ id: x.id, tag, tint: tone, text: `${doneText(x)}${x.variant ? ` · ${x.variant}` : ''}`, rir: x.rir, now: then?.set.id === x.id })) }}
                 lines={[...(startWith ? [startWith] : []), ...(mySetup ? [`Your setup: ${mySetup}`] : []), ...(setup.length ? [setup.join(' · ')] : [])]} />} />
-          </View>
+          </Pull>
           {view ? wheels : (
             // Every set is logged: one more, or a chain on the last one.
             <Row gap={8} style={{ paddingHorizontal: space.lg, height: wheelH }}>
@@ -1071,5 +1077,5 @@ const styles = StyleSheet.create({
   progressFill: { height: 3, borderRadius: 1, backgroundColor: colors.lime },
   square: { width: 54, height: 52, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   extra: { flex: 1, height: 104, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  input: { paddingVertical: 11, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 15 },
+  input: { paddingVertical: 12, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 15 },
 });

@@ -60,7 +60,7 @@ export function HeldCard({ held, items, tint, dim, onSave, onAgain }: {
     <View style={[StyleSheet.absoluteFill, { zIndex: 70, justifyContent: 'flex-end' }]} pointerEvents="box-none">
       {dim && <Animated.View entering={reduced ? undefined : FadeIn.duration(180)} exiting={reduced ? undefined : FadeOut.duration(140)} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.62)' }]} />}
       <MovingBox pointerEvents={ready ? 'auto' : 'box-only'} exiting={reduced ? undefined : FadeOut.duration(140)} style={[styles.card, { marginBottom: Math.max(insets.bottom, 12), borderColor: alpha(over >= 0 ? colors.lime : tint, 0.55) }]} moving={rise} accessibilityViewIsModal>
-        <Row gap={10}>
+        <Row gap={8}>
           <View style={{ width: RING, height: RING, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityLiveRegion="polite" accessibilityLabel={`${held.chip}, ${held.name}: ${seconds} seconds of ${held.target}`}>
             <Svg width={RING} height={RING} style={[StyleSheet.absoluteFill, { transform: [{ rotate: '-90deg' }] }]}>
               <Circle cx={RING / 2} cy={RING / 2} r={R} stroke={alpha('#FFFFFF', 0.08)} strokeWidth={WIDE} fill="none" />
@@ -90,7 +90,7 @@ export function HeldCard({ held, items, tint, dim, onSave, onAgain }: {
 }
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 10, padding: 14, gap: 14, borderRadius: radius.xl, borderWidth: 1, backgroundColor: '#12151A', transformOrigin: 'bottom', shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 26, shadowOffset: { width: 0, height: 10 } },
+  card: { marginHorizontal: 12, padding: 12, gap: 12, borderRadius: radius.xl, borderWidth: 1, backgroundColor: '#12151A', transformOrigin: 'bottom', shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 26, shadowOffset: { width: 0, height: 10 } },
   big: { ...type.num, color: colors.text, fontSize: 44, lineHeight: 47, fontWeight: '700', letterSpacing: -1.6 },
   square: { width: 54, height: 52, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
 });

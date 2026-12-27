@@ -14,6 +14,7 @@ import { formatWeight } from '../../src/domain/plates';
 import type { Prescription } from '../../src/domain/types';
 import { substitutes } from '../../src/domain/program';
 import { useStore } from '../../src/store';
+import { dayLabel } from '../../src/meals';
 import { alpha, colors, space, type, radius } from '../../src/theme';
 import { LineChart } from '../../src/components/Charts';
 
@@ -92,9 +93,9 @@ export default function ExerciseDetail() {
             {!best && lift.kind === 'top' && trend.length > 0 && <Stat small label="Top set" value={`${formatWeight(setKg(trend[trend.length - 1].set), unit)}×${trend[trend.length - 1].set.reps}`} />}
           </Row>
           {/* Where the estimate comes from: the set, its day, its RIR and the machine, and the rule (the same on every screen). */}
-          {best && <T v="footnote" color={colors.dim}>From {formatWeight(setKg(best.set), unit)} {unit} × {best.set.reps} on {best.date}{best.set.rir !== null ? ` at RIR ${best.set.rir}` : best.set.rirUnknown ? ' (RIR not assessed)' : ' (no RIR logged)'}{best.set.target?.kind === 'topSet' ? ' · top set' : best.set.target?.kind === 'backOff' ? ' · back-off' : ''}{best.set.profileId ? ` · ${s.equipmentProfiles.find((x) => x.id === best.set.profileId)?.name ?? 'another machine'}` : ''}</T>}
+          {best && <T v="footnote" color={colors.dim}>From {formatWeight(setKg(best.set), unit)} {unit} × {best.set.reps} · {dayLabel(best.date)}{best.set.rir !== null ? ` at RIR ${best.set.rir}` : best.set.rirUnknown ? ' (RIR not assessed)' : ' (no RIR logged)'}{best.set.target?.kind === 'topSet' ? ' · top set' : best.set.target?.kind === 'backOff' ? ' · back-off' : ''}{best.set.profileId ? ` · ${s.equipmentProfiles.find((x) => x.id === best.set.profileId)?.name ?? 'another machine'}` : ''}</T>}
           {trend.length > 1 && <LineChart data={trend.map((t) => t.value)} height={90} />}
-          {trend.length > 1 && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{trend[0].date} → {trend[trend.length - 1].date} · {lift.kind === 'top' ? 'heaviest working set per workout' : 'best estimate per workout'}</T>}
+          {trend.length > 1 && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{dayLabel(trend[0].date)} → {dayLabel(trend[trend.length - 1].date)} · {lift.kind === 'top' ? 'heaviest working set per workout' : 'best estimate per workout'}</T>}
           <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{lift.kind === 'top' ? `The chart is the heaviest working set per workout: most sets are above ${E1RM_MAX_REPS} reps. ${E1RM_RULE}` : E1RM_RULE}</T>
         </Card>
       )}

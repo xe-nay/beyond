@@ -47,13 +47,14 @@ export function T({ children, style, v = 'body', color, numberOfLines, fit }: { 
 }
 
 /** Scales to 0.97 on press-in (120 ms, ease-out), the press commits on release. */
+const FINGER = 44;
 export function Press({ children, onPress, style, disabled, haptic = true, onLongPress, hitSlop, label, side, onPressIn, onPressOut }: {
   /** Where it stands in a row of cut ones (Panel). */ side?: Side;
   children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; haptic?: boolean; onLongPress?: () => void; hitSlop?: number | Insets; label?: string;
   /** For press-and-hold controls (held down, let go). */
   onPressIn?: () => void; onPressOut?: () => void;
 }) {
-  const [down, setDown] = useState(false);
+  const [down, setDown] = useState(false), [small, setSmall] = useState<Insets>();
   // Sizing and placement belong to the touch target; everything else to the scaling view.
   const flat = StyleSheet.flatten(style) ?? {};
   const outer: ViewStyle = {};
@@ -63,19 +64,23 @@ export function Press({ children, onPress, style, disabled, haptic = true, onLon
   // iOS a button sharing a row had no height and what came under it was drawn over it (a browser hides this).
   if ('flex' in flat || 'height' in flat || 'aspectRatio' in flat) { inner.flexGrow = 1; inner.flexShrink = 1; }
   const box = cutOf(inner, { side, pressed: true });
+  // With nothing to do it is only there to be read: no press, no button, and not faded like what is off for now.
+  const idle = !onPress && !onLongPress && !onPressIn;
   return (
     <Pressable
       style={outer}
       disabled={disabled}
-      onPressIn={() => { setDown(true); onPressIn?.(); }}
+      onPressIn={idle ? undefined : () => { setDown(true); onPressIn?.(); }}
       onPressOut={() => { setDown(false); onPressOut?.(); }}
       onLongPress={onLongPress && (() => { if (!swipedRecently()) onLongPress(); })}
-      hitSlop={hitSlop}
-      accessibilityRole={label ? 'button' : undefined}
+      // Whatever its size, it takes a finger: up to 44 points each way. Beside another one (8 apart) it stops half way; only a bare icon reaches further.
+      hitSlop={hitSlop ?? small}
+      onLayout={hitSlop === undefined ? (e) => { const { width: w, height: h } = e.nativeEvent.layout, x = Math.min(w < 28 ? 12 : 4, Math.max(0, (FINGER - w) / 2)), y = Math.min(12, Math.max(0, (FINGER - h) / 2)); if ((small?.left ?? 0) !== x || (small?.top ?? 0) !== y) setSmall({ left: x, right: x, top: y, bottom: y }); } : undefined}
+      accessibilityRole={label && !idle ? 'button' : undefined}
       accessibilityLabel={label}
       accessibilityState={disabled ? { disabled: true } : undefined}
       pressRetentionOffset={12}
-      onPress={() => {
+      onPress={idle ? undefined : () => {
         if (swipedRecently()) return;
         if (haptic) tap();
         onPress?.();
@@ -109,7 +114,7 @@ export function Button({ title, icon, onPress, kind = 'primary', style, disabled
     <Press onPress={onPress} disabled={disabled} label={title} style={[styles.button, small && styles.small, !title && { paddingHorizontal: 0, width: small ? 40 : 52 }, style]}>
       {tone && <Panel tone={tone} corner={small ? 8 : 12} side={side} />}
       {icon && <Icon name={icon} color={fg} size={small ? 15 : 18} />}
-      {title && <T v="headline" color={fg} fit style={[{ flexShrink: 1 }, small && { fontSize: 14 }]}>{title}</T>}
+      {title && <T v="headline" color={fg} fit style={[{ flexShrink: 1 }, small && { fontSize: 15 }]}>{title}</T>}
     </Press>
   );
 }
@@ -318,13 +323,13 @@ export const styles = StyleSheet.create({
   card: { padding: space.lg, gap: space.md },
   button: { height: 52, paddingHorizontal: space.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   small: { height: 40, paddingHorizontal: space.lg },
-  segment: { flexDirection: 'row', backgroundColor: colors.surface2, borderRadius: radius.pill, padding: 3, height: 38 },
+  segment: { flexDirection: 'row', backgroundColor: colors.surface2, borderRadius: radius.pill, padding: 4, height: 38 },
   pill: { position: 'absolute', left: 3, top: 3, bottom: 3, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
   wire: { height: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
   knob: { position: 'absolute', left: 0, top: 6, width: 16, height: 16, borderWidth: 2, borderColor: colors.steel, backgroundColor: colors.black },
   knobLit: { position: 'absolute', left: -2, top: -2, width: 16, height: 16, shadowOpacity: 0.7, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 32, borderRadius: radius.pill, backgroundColor: colors.surface2, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 32, borderRadius: radius.pill, backgroundColor: colors.surface2, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   step: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
 });
 

@@ -62,7 +62,7 @@ export default function Library() {
         }
         renderItem={({ item }) => (
           <Press onPress={() => choose(item.id)} haptic={!!pick}>
-            <Row style={{ paddingHorizontal: space.lg, paddingVertical: 7 }}>
+            <Row style={{ paddingHorizontal: space.lg, paddingVertical: 8 }}>
               <ExerciseImage exercise={item} thumb style={{ width: 56, height: 56 }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T v="headline" numberOfLines={1}>{item.name}</T>

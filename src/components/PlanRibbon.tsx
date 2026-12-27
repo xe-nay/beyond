@@ -48,7 +48,7 @@ export function PlanRibbon({ today, ahead = 14 }: { today: string; ahead?: numbe
         return (
           <Press key={d.date} onPress={() => router.push(`/day/${d.date}`)}
             label={`${isToday ? 'Today' : day.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}: ${rest ? 'rest' : d.done.length ? `done, ${d.done.join(', ')}` : `${missed ? 'missed, ' : ''}${[...d.strength, ...d.cardio].join(', ')}`}`}
-            style={{ width: W, height: 152, padding: 10, gap: 6, borderRadius: radius.lg, opacity: d.past && !isToday ? 0.7 : 1,
+            style={{ width: W, height: 152, padding: 12, gap: 6, borderRadius: radius.lg, opacity: d.past && !isToday ? 0.7 : 1,
               backgroundColor: rest ? 'transparent' : colors.surface, borderWidth: isToday ? 1.5 : 0.5,
               borderColor: isToday ? colors.cyan : alpha('#FFFFFF', rest ? 0.06 : 0.1), borderStyle: rest && !isToday ? 'dashed' : 'solid' }}>
             <T v="caption" color={isToday ? colors.cyan : colors.faint}>{isToday ? 'Today' : WD[day.getDay()]}</T>

@@ -1,4 +1,5 @@
-import { Image } from 'expo-image';import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -97,7 +98,7 @@ export default function MealNew() {
                       </Press>
                     </Row>
                   )}
-                  <Row gap={space.md} style={{ paddingVertical: space.sm, opacity: on ? 1 : 0.5 }}>
+                  <Row gap={space.md} style={{ paddingVertical: space.sm, opacity: on ? 1 : 0.7 }}>
                     <Press onPress={() => toggle(r.key)} haptic={false} style={{ flex: 1 }} label={`${on ? 'Leave out' : 'Add'} ${r.item.name}`}>
                       <Row gap={space.md}>
                         <Box style={[styles.check, on && { backgroundColor: colors.lime, borderColor: colors.lime }]}>
@@ -135,9 +136,9 @@ export default function MealNew() {
 }
 
 const styles = StyleSheet.create({
-  name: { paddingVertical: 13, paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, fontSize: 17, fontWeight: '600' },
+  name: { paddingVertical: 12, paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, fontSize: 17, fontWeight: '600' },
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
   check: { width: 22, height: 22, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 36, height: 36, borderRadius: radius.md, overflow: 'hidden', backgroundColor: alpha(colors.cyan, 0.12), alignItems: 'center', justifyContent: 'center' },
-  amount: { minWidth: 58, paddingVertical: 7, paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, fontSize: 16, textAlign: 'right' },
+  amount: { minWidth: 58, paddingVertical: 8, paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, fontSize: 16, textAlign: 'right' },
 });

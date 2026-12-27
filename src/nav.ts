@@ -13,6 +13,9 @@ export const sheet = {
   contentStyle: { backgroundColor: colors.surface },
 } as const;
 
+/** A live session: the app stays under it, so it can shrink into its strip on the tab bar (Tuck), which does the moving. */
+export const session = { presentation: 'transparentModal', headerShown: false, gestureEnabled: false, animation: 'fade', animationDuration: 140, contentStyle: { backgroundColor: 'transparent' } } as const;
+
 export const screenOptions = {
   headerTransparent: Platform.OS === 'ios',
   headerBlurEffect: legacyBars ? ('systemChromeMaterialDark' as const) : undefined,
@@ -24,3 +27,5 @@ export const screenOptions = {
   contentStyle: { backgroundColor: colors.black },
 };
 
+/** Closes a screen; opened with nothing under it, it goes to Today instead of leaving an empty one. */
+export const leave = (router: { canGoBack: () => boolean; back: () => void; replace: (to: '/today') => void }) => (router.canGoBack() ? router.back() : router.replace('/today'));

@@ -12,12 +12,12 @@ import { colors, radius } from '../theme';
 type Paint = ColorValue;
 /** `steel` is read, `quiet` is pressed; the others are in focus. */
 export type Tone = 'steel' | 'live' | 'chrome' | 'red' | 'quiet';
-/** Where a cut box stands: `left` and `right` are cut on their outer corners, `middle` on none, `all` holds a whole row; without one it is alone, cut top left and bottom right. */
-export type Side = 'left' | 'middle' | 'right' | 'all';
+/** Where a cut box stands: `left` and `right` are cut on their outer corners, `middle` on none, `all` holds a whole row, `top` and `bottom` are the two floors of one; without one it is alone, cut top left and bottom right. */
+export type Side = 'left' | 'middle' | 'right' | 'all' | 'top' | 'bottom';
 /** The side of the `i`th of `n` that stand side by side. */
 export const sideOf = (i: number, n: number): Side | undefined => (n < 2 ? undefined : i === 0 ? 'left' : i === n - 1 ? 'right' : 'middle');
 /** The corners cut: top left, top right, bottom right, bottom left. */
-const corners = (side?: Side) => (side === 'left' ? [1, 0, 0, 1] : side === 'right' ? [0, 1, 1, 0] : side === 'middle' ? [0, 0, 0, 0] : side === 'all' ? [1, 1, 1, 1] : [1, 0, 1, 0]);
+const corners = (side?: Side) => (side === 'left' ? [1, 0, 0, 1] : side === 'right' ? [0, 1, 1, 0] : side === 'middle' ? [0, 0, 0, 0] : side === 'all' ? [1, 1, 1, 1] : side === 'top' ? [1, 1, 0, 0] : side === 'bottom' ? [0, 0, 1, 1] : [1, 0, 1, 0]);
 /** The outline, its corners cut by `c`, `i` in from the edge. */
 export function cut(w: number, h: number, c: number, i = 0, side?: Side) {
   const k = c + i * 0.42, [tl, tr, br, bl] = corners(side), x = w - i, y = h - i;

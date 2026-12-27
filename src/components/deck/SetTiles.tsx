@@ -22,9 +22,9 @@ const SHOWN = ['id', 'state', 'editing', 'step', 'tint', 'head', 'big', 'small',
 export const Tile = memo(function Tile({ t, press, height = 72, width = TILE, side = 'middle' }: { t: TileView; side?: Side; press?: (id: string) => void; height?: number; width?: number }) {
   const todo = t.state === 'todo';
   const body = (
-    <Box side={side} style={[styles.tile, { height, width, borderColor: t.editing ? colors.text : todo ? alpha('#FFFFFF', 0.18) : alpha(t.tint, t.state === 'now' ? 1 : 0.5) },
+    <Box side={side} style={[styles.tile, { height, width, paddingHorizontal: width < TILE ? 8 : 12, borderColor: t.editing ? colors.text : todo ? alpha('#FFFFFF', 0.18) : alpha(t.tint, t.state === 'now' ? 1 : 0.5) },
       todo && { borderStyle: 'dashed', backgroundColor: 'transparent' }, t.state === 'now' && { borderWidth: 1.5, backgroundColor: alpha(t.tint, 0.1) }, t.editing && { borderWidth: 2 }]}>
-      <T numberOfLines={1} style={{ ...type.num, fontSize: 10, lineHeight: 12, fontWeight: '700', color: todo ? alpha(t.tint, 0.75) : t.tint }}>{t.head}</T>
+      <T numberOfLines={1} style={{ ...type.num, fontSize: 11, lineHeight: 13, fontWeight: '700', color: t.tint }}>{t.head}</T>
       <T fit style={{ ...type.num, fontSize: t.big.length > 6 ? 14 : t.big.length > (width < TILE ? 4 : 5) ? 16 : 19, lineHeight: 22, fontWeight: '700', letterSpacing: -0.4, color: todo ? colors.dim : colors.text }}>{t.big}</T>
       <T numberOfLines={1} style={{ ...type.num, fontSize: 11, lineHeight: 13, letterSpacing: -0.1, color: colors.dim }}>{t.small}</T>
       {height > 60 && <View style={{ marginTop: 4 }}><Effort rir={t.rir} color={todo ? alpha(t.tint, 0.55) : t.tint} /></View>}
@@ -56,6 +56,6 @@ export function SetTiles({ tiles, height, onAdd, onAll, at }: { tiles: TileView[
 }
 
 const styles = StyleSheet.create({
-  tile: { borderRadius: radius.sm, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: '#12151A', borderWidth: 1 },
-  more: { paddingHorizontal: 14, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha('#FFFFFF', 0.05) },
+  tile: { borderRadius: radius.sm, justifyContent: 'center', backgroundColor: '#12151A', borderWidth: 1 },
+  more: { paddingHorizontal: 12, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha('#FFFFFF', 0.05) },
 });

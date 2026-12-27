@@ -151,7 +151,7 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
   const groupLine = view?.group && <Press onPress={view.group.onPress} label={view.group.label} hitSlop={8} style={{ flexShrink: 1 }}><T v="footnote" numberOfLines={1} color={SUPER} style={{ fontWeight: '600' }}>{view.group.text}</T></Press>;
 
   return (
-    <View style={{ flex: 1, marginTop: 14 }} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setSize((s) => (s.w === width && s.h === height ? s : { w: width, h: height })); }}>
+    <View style={{ flex: 1, marginTop: 12 }} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setSize((s) => (s.w === width && s.h === height ? s : { w: width, h: height })); }}>
       {behind.slice(0, 2).map((c, i) => <View key={i} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: i ? 0.38 : 0.62, zIndex: -i, transformOrigin: 'top', transform: [{ translateY: -9 * (i + 1) }, { scale: 1 - 0.05 * (i + 1) }] }]}><Shell tint={c} style={{ flex: 1 }} /></View>).reverse()}
       <GestureDetector gesture={swipe}>
         <Animated.View style={[StyleSheet.absoluteFill, stand]}>
@@ -160,7 +160,7 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
               {body && size.h > 0 && <BodyArt {...body} hidden={covered || turned} w={size.w} h={size.h} top={lying ? (small ? 86 : 92) + (clock ? (small ? ROLL / 2 : ROLL) : 0) : 50} bottom={low} tint={tint} />}
               {view && 'load' in view.art && size.h > 0 && <LoadArt load={view.art.load} w={size.w} h={size.h} />}
               {side && size.h > 0 && <Shade w={size.w} h={size.h} />}
-              <View onLayout={(e) => setHead(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 15, paddingTop: 12, gap: 5 }}>
+              <View onLayout={(e) => setHead(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 16, paddingTop: 12, gap: 4 }}>
                 <Row gap={8}>
                   <Box style={[styles.chip, { backgroundColor: alpha(tint, 0.14), borderColor: alpha(tint, 0.45) }]}><T numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: tint }}>{view?.chip ?? 'Done'}</T></Box>
                   {side ? <View style={{ flex: 1 }} /> : <T v="headline" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{view?.name ?? finished.name}</T>}
@@ -192,12 +192,12 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
                     <T v="label" color={colors.dim} style={{ textAlign: 'center' }}>{finished.text}</T>
                   </View>
                 )}
-                {view?.held && <View style={{ paddingHorizontal: 15 }}><RollingTime {...view.held} /></View>}
+                {view?.held && <View style={{ paddingHorizontal: 16 }}><RollingTime {...view.held} /></View>}
               </View>
               <View onLayout={(e) => setLow(e.nativeEvent.layout.height)}>
               <View onLayout={(e) => setMakeup(e.nativeEvent.layout.height)}>
               {view && (made || view.pills.length > 0) && (
-                <Row gap={8} style={{ paddingHorizontal: 15, paddingTop: 4, paddingBottom: view.last ? 8 : 13, minHeight: 32, justifyContent: 'space-between', ...(side ? { flexDirection: 'column', alignItems: 'flex-start', width: '52%' } : null) }}>
+                <Row gap={8} style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: view.last ? 8 : 13, minHeight: 32, justifyContent: 'space-between', ...(side ? { flexDirection: 'column', alignItems: 'flex-start', width: '52%' } : null) }}>
                   <Makeup parts={view.load.parts} more={view.load.machine} />
                   {view.pills.length > 0 && (
                     <Row gap={side ? 6 : 8} style={side ? { width: '100%', flexDirection: 'column', alignItems: 'flex-start' } : null}>
@@ -232,8 +232,8 @@ export function DeckCard({ view, finished, behind, logged, flyTo, turned, onTurn
 
 const styles = StyleSheet.create({
   shell: { overflow: 'hidden' },
-  chip: { height: 26, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1, justifyContent: 'center', maxWidth: 170 },
+  chip: { height: 26, paddingHorizontal: 12, borderRadius: radius.sm, borderWidth: 1, justifyContent: 'center', maxWidth: 170 },
   round: { width: 32, height: 32, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
   arrows: { position: 'absolute', right: 4, top: '46%', flexDirection: 'row' },
-  pill: { height: 28, paddingHorizontal: 10, borderRadius: radius.sm, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#1B2026', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  pill: { height: 28, paddingHorizontal: 12, borderRadius: radius.sm, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#1B2026', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
 });

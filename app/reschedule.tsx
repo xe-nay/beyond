@@ -75,13 +75,13 @@ export default function Reschedule() {
   const days = timeline(after, span);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 100 }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }}>
       <T v="title">{missed.name} was missed</T>
       <T v="footnote" color={colors.dim}>{dayLabel(missed.date)} · nothing is owed: pick what suits the rest of your week, or keep it as it is. Workouts you have done never change.</T>
       {opts.map((o) => (
-        <Press key={o.kind} onPress={() => o.feasible && setPick(o)} disabled={!o.feasible} style={[styles.option, pick?.kind === o.kind && { borderColor: colors.cyan }]} label={o.title}>
+        <Press key={o.kind} onPress={o.feasible ? () => setPick(o) : undefined} style={[styles.option, !o.feasible && { backgroundColor: 'transparent', borderColor: colors.hairline }, pick?.kind === o.kind && { borderColor: colors.cyan }]} label={o.title}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <T v="headline">{o.title.replace(/\d{4}-\d{2}-\d{2}/, (d) => dayLabel(d))}</T>
+            <T v="headline" color={o.feasible ? undefined : colors.dim}>{o.title.replace(/\d{4}-\d{2}-\d{2}/, (d) => dayLabel(d))}</T>
             {o === opts.find((x) => x.feasible && x.kind !== 'skip') && <T v="caption" color={colors.lime}>Suggested</T>}
           </Row>
           {!o.feasible && <T v="footnote" color={colors.faint}>{o.why}</T>}
@@ -125,7 +125,7 @@ export default function Reschedule() {
 }
 
 const styles = StyleSheet.create({
-  days: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  days: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   day: { width: '12.4%', minHeight: 52, borderRadius: radius.sm, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', gap: 2 },
   option: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: 4, borderWidth: 1.5, borderColor: 'transparent' },
 });

@@ -92,7 +92,7 @@ export function HistoryMap({ sessions, cardio, today, unit }: { sessions: Sessio
 
       <Row style={{ alignItems: 'flex-start' }}>
         <View style={{ width: 16, marginTop: 20, gap: GAP }}>
-          {DAYS.map((d, i) => <T key={i} v="caption" color={colors.faint} style={{ height: CELL, fontSize: 10, lineHeight: CELL, letterSpacing: 0 }}>{d}</T>)}
+          {DAYS.map((d, i) => <T key={i} v="caption" color={colors.faint} style={{ height: CELL, fontSize: 11, lineHeight: CELL, letterSpacing: 0 }}>{d}</T>)}
         </View>
         <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}
           onLayout={(e) => { view.current = e.nativeEvent.layout.width; centre(false); }}
@@ -129,13 +129,13 @@ export function HistoryMap({ sessions, cardio, today, unit }: { sessions: Sessio
         </ScrollView>
       </Row>
       <Row gap={4} style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-        <T v="caption" color={colors.faint} style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none' }}>Fewer sets</T>
+        <T v="caption" color={colors.faint} style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none' }}>Fewer sets</T>
         {fill.map((f, i) => <View key={i} style={{ width: 10, height: 10, borderRadius: 1, backgroundColor: f }} />)}
-        <T v="caption" color={colors.faint} style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none' }}>More</T>
+        <T v="caption" color={colors.faint} style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none' }}>More</T>
         <View style={{ width: 10, height: 10, borderRadius: 1, borderWidth: 1.5, borderColor: colors.lime, marginLeft: 6 }} />
-        <T v="caption" color={colors.faint} style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none' }}>Cardio</T>
+        <T v="caption" color={colors.faint} style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none' }}>Cardio</T>
         <View style={{ width: 10, height: 10, borderRadius: 1, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.cyan, marginLeft: 6 }} />
-        <T v="caption" color={colors.faint} style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none' }}>Planned</T>
+        <T v="caption" color={colors.faint} style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none' }}>Planned</T>
       </Row>
 
       {picked.map((x) => <DayWorkout key={x.id} x={x} unit={unit} onOpen={() => router.push(`/session/${x.id}`)} />)}

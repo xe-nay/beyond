@@ -202,7 +202,7 @@ export default function Progress() {
             </Row>
             {fatigue.signals.map((sig) => (
               <Row key={sig.label} style={{ alignItems: 'flex-start' }}>
-                <View style={{ width: 6, height: 6, borderRadius: 1, backgroundColor: colors.amber, marginTop: 7 }} />
+                <View style={{ width: 6, height: 6, borderRadius: 1, backgroundColor: colors.amber, marginTop: 8 }} />
                 <View style={{ flex: 1 }}>
                   <T v="headline">{sig.label}</T>
                   <T v="label" color={colors.dim}>{sig.basis}</T>

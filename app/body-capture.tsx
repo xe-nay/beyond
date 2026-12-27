@@ -38,9 +38,9 @@ function PoseTrack({ c }: { c: Capture }) {
         const skipped = c.skipped.includes(p);
         const now = i === c.index && c.phase.kind !== 'final';
         return (
-          <View key={p} style={{ flex: 1, gap: 5, alignItems: 'center', opacity: skipped ? 0.4 : 1 }} accessible accessibilityLabel={`${shortOf(p)}: ${done ? 'taken' : skipped ? 'skipped' : now ? 'now' : 'next'}`}>
+          <View key={p} style={{ flex: 1, gap: 4, alignItems: 'center', opacity: skipped ? 0.4 : 1 }} accessible accessibilityLabel={`${shortOf(p)}: ${done ? 'taken' : skipped ? 'skipped' : now ? 'now' : 'next'}`}>
             <View style={{ alignSelf: 'stretch', height: 4, borderRadius: 1, backgroundColor: done ? colors.lime : now ? alpha(colors.cyan, 0.55) : 'rgba(255,255,255,0.18)' }} />
-            <T numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: done ? colors.lime : now ? colors.text : colors.faint }}>{shortOf(p).replace(/ relaxed$/, '')}</T>
+            <T numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: done ? colors.lime : now ? colors.text : colors.faint }}>{shortOf(p).replace(/ relaxed$/, '')}</T>
           </View>
         );
       })}
@@ -395,14 +395,14 @@ const styles = StyleSheet.create({
   close: { position: 'absolute', right: space.lg, width: 44, height: 44, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   cue: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 40, borderRadius: radius.lg, backgroundColor: 'rgba(13,15,19,0.66)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
   note: { position: 'absolute', alignSelf: 'center', textAlign: 'center', paddingHorizontal: space.lg },
-  checks: { position: 'absolute', right: 14, gap: 10 },
+  checks: { position: 'absolute', right: 14, gap: 8 },
   check: { width: 36, height: 36, borderRadius: radius.lg, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(13,15,19,0.5)' },
   tool: { borderColor: 'rgba(255,255,255,0.22)' },
   toolOn: { borderColor: colors.cyan },
   countdown: { position: 'absolute', alignSelf: 'center', top: '36%', alignItems: 'center' },
   count: { fontSize: 120, lineHeight: 130, fontWeight: '200', color: colors.text, letterSpacing: -4, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 24 },
   hold: { fontSize: 15, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase', color: colors.lime, marginTop: -6 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 70, paddingHorizontal: space.xxl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 72, paddingHorizontal: space.xxl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   thumb: { width: 50, height: 64, borderRadius: radius.md, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2 },
   thumbOn: { borderColor: colors.cyan },
   shutter: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },

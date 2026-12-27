@@ -15,10 +15,18 @@ import { elapsed, formatClock, pause, phaseTitle, position, resume, skip, timeli
 import { cueWords, formatPace, formatPaceRange, paceVerdict, rollingPace, tracksDistance } from '../src/domain/track';
 import { gps, pauseGps, startGps, stopGps } from '../src/gps';
 import { awake, buzz, cancelEnd, prepareAudio, scheduleEnd, stopCue } from '../src/sound';
+import { Pull, Tuck, useAway } from '../src/components/Tuck';
+import { leave } from '../src/nav';
 import { useStore } from '../src/store';
 import { colors, space, type } from '../src/theme';
 
 export default function CardioRun() {
+  const router = useRouter();
+  return <Tuck onAway={() => leave(router)}><Run /></Tuck>;
+}
+
+function Run() {
+  const away = useAway();
   useScreenOn('cardio-run');
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -109,7 +117,7 @@ export default function CardioRun() {
     const s = useStore.getState();
     if (save) s.saveCardio({ id: run.id, date: run.date, activity: run.plan.activity, minutes: Math.max(1, Math.round(t / 60)), distanceKm: km || null, rpe, avgHr: hr || null, plan: run.plan, completed: true, notes: '' });
     s.set({ cardioRun: null });
-    router.back();
+    leave(router);
   };
 
   if (done) {
@@ -153,9 +161,9 @@ export default function CardioRun() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.black }}>
       <Level gone={gone} color={look.a} strike={final && !paused && pos.remaining <= 5 ? Math.ceil(pos.remaining) : null} />
-      <View style={{ flex: 1, paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.sm, paddingHorizontal: space.lg }}>
+      <Pull style={{ flex: 1, paddingTop: insets.top + space.sm, paddingHorizontal: space.lg }}>
         <Row style={{ height: 40, justifyContent: 'space-between' }}>
-          <Press onPress={() => router.back()} label="Minimize" hitSlop={8} style={{ width: 72, height: 40, justifyContent: 'center' }}><Icon name="chevron.down" size={18} /></Press>
+          <Press onPress={away} label="Minimize" hitSlop={8} style={{ width: 72, height: 40, justifyContent: 'center' }}><Icon name="chevron.down" size={18} /></Press>
           <T v="headline">{run.plan.activity}</T>
           <T color={SOFT} style={{ ...type.num, width: 72, textAlign: 'right', fontSize: 15 }}>{formatClock(t)}</T>
         </Row>
@@ -185,7 +193,10 @@ export default function CardioRun() {
           </Row>
           <SessionLine phases={phases} index={pos.index} />
         </View>
+      </Pull>
 
+      {/* Not pulled: a finger that slides while it holds Stop is still holding Stop. */}
+      <View style={{ paddingHorizontal: space.lg, paddingBottom: insets.bottom + space.sm }}>
         <Row gap={space.sm}>
           <RunButton side="left" flex={1} hold label="End session" onPress={end}><Icon name="stop.fill" size={20} /></RunButton>
           <RunButton side="middle" flex={2} tone="chrome" label={paused ? 'Resume' : 'Pause'} onPress={togglePause}><Icon name={paused ? 'play.fill' : 'pause.fill'} size={30} color={colors.black} /></RunButton>
