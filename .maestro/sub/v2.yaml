@@ -41,6 +41,7 @@ name: Beyond 2.0 techniques
     optional: true
 
 # Today: the workout with its sets and steps; start it.
+- runFlow: yond.yaml
 - tapOn: "Today"
 - waitForAnimationToEnd
 - scrollUntilVisible:

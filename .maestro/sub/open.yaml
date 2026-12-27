@@ -4,7 +4,7 @@ appId: app.beyond.fitness
 ---
 - extendedWaitUntil:
     visible: "Open"
-    timeout: 6000
+    timeout: 20000
     optional: true
 - repeat:
     while:

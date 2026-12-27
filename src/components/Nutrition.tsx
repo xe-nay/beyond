@@ -113,7 +113,7 @@ export function MacroColumn({ n, targets }: { n: Nutrients; targets: { protein: 
     ['Fat', n.fat, e.fat, colors.fat, targets.fat, pct[2]],
   ];
   return (
-    <View style={{ flex: 1, minWidth: 0, gap: space.md }}>
+    <View style={{ gap: space.md }}>
       {items.map(([k, g, kc, c, t, p]) => (
         <View key={k} style={{ gap: 4 }} accessibilityLabel={`${k} ${Math.round(g)} of ${t} grams, ${Math.round(kc)} kcal, ${p}% of the calories`}>
           <Row style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
