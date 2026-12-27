@@ -381,6 +381,6 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
   the session shrinks into his head and lands there (`Tuck`).
 - Spacing, type and touch were measured on 108 screens: a 4-point grid with 2 and 6 as half steps, no text under 11 points, quiet
   text at 4.5 to 1, 44 points to touch, 16 at the side of a page and 20 of a sheet. A row that is only read is not faded.
-- 336 proverbs on ten sides of life, one of them hard on you: no line comes back before 112 workouts, no subject twice in a row,
+- 334 proverbs on ten sides of life, one of them hard on you: no line comes back before 111 workouts, no subject twice in a row,
   104 characters at most; past 64 his words go one size down.
 - He drinks from a gallon jug held by its post, with his chrome head on it and no writing. On Food he stands further in, so the hand is seen.

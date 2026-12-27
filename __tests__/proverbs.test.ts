@@ -18,6 +18,15 @@ test('there are enough of them for months of workouts, each fits beside him, and
   expect(new Set(PROVERBS.map((p) => p.text)).size).toBe(N);
   expect(N).toBeGreaterThanOrEqual(300);
   for (const p of PROVERBS) { expect(p.text.length).toBeLessThanOrEqual(104); expect(proverbLine(p).title).toBeTruthy(); }
-  const run = Array.from({ length: 200 }, (_, n) => [1, 2, 3, 4, 5, 6].map((k) => proverbAfter(n, k))).flat().filter((p) => p !== null);
-  for (let i = 1; i < run.length; i++) expect(run[i].about).not.toBe(run[i - 1].about);
+});
+test.each([1, 2, 3, 4, 6, 9])('with %s exercises in a workout every line is said in the end, none twice within a hundred workouts, nor one subject twice in a row', (many) => {
+  const run = Array.from({ length: N * 2 }, (_, n) => Array.from({ length: many }, (_, k) => proverbAfter(n, k + 1)).filter((p) => p !== null).map((p) => ({ ...p, n }))).flat();
+  expect(new Set(run.map((p) => p.text)).size).toBe(N);
+  const last = new Map<string, number>();
+  run.forEach((p, i) => {
+    if (i) expect(p.about).not.toBe(run[i - 1].about);
+    const n = last.get(p.text);
+    if (n !== undefined) expect(p.n - n).toBeGreaterThanOrEqual(100);
+    last.set(p.text, p.n);
+  });
 });

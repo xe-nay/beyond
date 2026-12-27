@@ -6,7 +6,8 @@ type About = 'life' | 'love' | 'decision' | 'hard' | 'family' | 'friends' | 'mon
 export interface Proverb { about: About; text: string }
 
 const say = (about: About, ...lines: string[]): Proverb[] => lines.map((text) => ({ about, text }));
-/** Every line fits beside him over a rest: 104 characters at most. */
+/** Every line fits beside him over a rest: 104 characters at most. Their number is no multiple of MOST, or short workouts
+ *  would never reach some of them. */
 export const PROVERBS: Proverb[] = [
   ...say('life',
     'What you do with no witness is who you are.',
@@ -19,7 +20,7 @@ export const PROVERBS: Proverb[] = [
     'I have seen loud men break over small things. Watch who stays calm when the bill comes.',
     'You keep waiting to feel ready. I never felt ready once. I just went.',
     'Go somewhere nobody knows you. See who shows up when you have no role to play.',
-    'If your life had a smell, would it be a gym or a waiting room?',
+    'Put your shoes by the door tonight. You’d be amazed how far that gets you.',
     'Everybody wants the view. Ask them what time they started walking.',
     'You will be the villain in somebody’s story. Sleep anyway.',
     'Eat with people who don’t check their phone. You’ll notice how few there are.',
@@ -85,7 +86,6 @@ export const PROVERBS: Proverb[] = [
     'Hold the hug one second longer than you planned.',
     'Never explain your worth to somebody who’s shopping around.',
     'Ask about their day and shut up. You’ll learn something.',
-    'Some people love you like a jacket. Only when it’s cold.',
     'You loved for real. Be proud. Most people are too scared.',
     'Don’t raise your voice at someone who’d take a bullet for you.'),
   ...say('decision',
@@ -150,14 +150,14 @@ export const PROVERBS: Proverb[] = [
     'You’ve been about to start for two years. That’s a job. Quit it.',
     'Who told you that you were done? You? You’ve been wrong before.',
     'They laughed. You stopped. So who won?',
-    'Crying is allowed. Quitting while you cry isn’t.',
+    'Feel sorry for yourself until Sunday. Then I want to see you.',
     'You’d never let someone talk to your friend the way you waste your own time.',
     'Be honest. If you were paying you, would you keep you?',
     'You came to rest? Or did you come to change something? Stand up straight.',
     'Save the speech. Show me next week.',
     'You’re scared they’ll see you try. They’ve already seen you not try.',
     'Weak plans love company. Go train when nobody texts back.',
-    'You know exactly what’s ruining you. You bought it again this week.',
+    'You know exactly what’s eating your evenings. You’ll open it again tonight.',
     'You don’t need motivation. You need to get tired of your own voice, and then move.',
     'Everybody’s a beast until it’s raining on a Tuesday.',
     'Stop being proud of being busy. What did you finish?',
@@ -267,7 +267,7 @@ export const PROVERBS: Proverb[] = [
     'Tell somebody. One person. It weighs half as much in two hands.',
     'The ones who smile at everybody usually know what the floor feels like.',
     'You didn’t deserve it. It still made you. Both are true.',
-    'Let it hurt. Just don’t let it drive.',
+    'Be sad. Just don’t let it drive.',
     'You’re not hard to love. You were handled by people in a hurry.',
     'Some doors slam so loud you don’t hear the other one open.',
     'Fear shows up every time. I stopped waiting for it to leave. It can watch.',
@@ -326,7 +326,7 @@ export const PROVERBS: Proverb[] = [
     'A clean “I don’t know” beats ten clever lies.',
     'Speak last. You’ll need fewer words and they’ll remember them.'),
   ...say('time',
-    'You keep saying later. Later is a cemetery with good parking.',
+    'You keep saying later. Later has never once called you back.',
     'There’s a last time you’ll do this and nobody will tell you. So do it properly.',
     'In ten years you’d give anything to be this age, in this body, on this bad day.',
     'The good old days? You’re standing in one. Look around.',
@@ -337,7 +337,6 @@ export const PROVERBS: Proverb[] = [
     'You gave the phone four hours. You gave your dream “when I get the chance”.',
     'Sunday night tells you the truth about your life. Listen to it once.',
     'It’ll take five years. You’ll be five years older anyway.',
-    'Somebody your age ran out this morning. You got a whole day. Use it.',
     'Slow is fine. I’ve passed a lot of fast people sitting on the side of the road.',
     'Birthdays get quieter. Make sure the people get closer.',
     'You rush the food, the walk, the kiss. Where are you going?',
