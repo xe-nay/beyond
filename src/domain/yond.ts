@@ -198,8 +198,13 @@ export function warmLine(check: RecoveryCheck | undefined): Line | null {
   return { key: `night:${check!.date}`, pose: 'sit', say: 'How did your warm-up feel?', more: `You logged ${h(slept)} of sleep.`, answers: [{ id: 'normal', text: 'Normal', main: true }, { id: 'heavy', text: 'Heavy' }, { id: 'tired', text: 'Too tired' }, { id: 'pain', text: 'Pain' }] };
 }
 
+/** What each subject of his proverbs is called, and how he stands to say it. */
+const ABOUT: Record<Proverb['about'], [title: string, pose: Pose]> = {
+  life: ['On life', 'crossed'], love: ['On love', 'hips'], decision: ['On choosing', 'think'], hard: ['Listen', 'point'], family: ['On family', 'calm'],
+  friends: ['On friends', 'fist'], money: ['On money', 'think'], pain: ['On hard times', 'sit'], respect: ['On respect', 'crossed'], time: ['On time', 'watch'],
+};
 /** One of his proverbs, over a rest. */
-export const proverbLine = (p: Proverb): Line => ({ key: `proverb:${p.text}`, title: { life: 'On life', love: 'On love', decision: 'On choosing' }[p.about], pose: ({ life: 'crossed', love: 'hips', decision: 'think' } as const)[p.about], say: p.text });
+export const proverbLine = (p: Proverb): Line => ({ key: `proverb:${p.text}`, title: ABOUT[p.about][0], pose: ABOUT[p.about][1], say: p.text });
 
 // ---- after the workout ----
 /** One record, the one that says most: a real weight before reps at a weight, reps before an estimate. */

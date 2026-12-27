@@ -14,7 +14,7 @@ import { Figure, useStage } from './Figure';
 import { RedLight } from './RedLight';
 import { sideOf } from './Panel';
 import { Button, Press, Row, T } from './ui';
-import type { Speaking } from './YondTalk';
+import { LONG, type Speaking } from './YondTalk';
 
 const OUT = Easing.bezier(0.23, 1, 0.32, 1);
 /** Out of the dark, a little up. */
@@ -38,7 +38,7 @@ export function YondPop({ says }: { says: Speaking }) {
       <View onLayout={(e) => setText(e.nativeEvent.layout.height)} accessibilityLiveRegion="polite" style={{ position: 'absolute', left: space.xl, right: space.xl, bottom: Math.max(insets.bottom, 16) + 4, gap: 8 }}>
         <Animated.View key={back ?? talk.say} entering={come(0)} style={{ gap: 8 }}>
           {!!talk.title && !back && <T v="footnote" color={colors.hot} style={{ fontWeight: '700' }}>{talk.title}</T>}
-          <Chrome header style={styles.say}>{back ?? talk.say}</Chrome>
+          <Chrome header style={(back ?? talk.say).length > LONG ? styles.long : styles.say}>{back ?? talk.say}</Chrome>
           {!back && !!talk.more && <T style={styles.more}>{talk.more}</T>}
           {!back && !!talk.why && (why ? <T v="footnote" color={colors.dim}>{talk.why}</T> : <Press onPress={() => setWhy(true)} hitSlop={12} label="Why" style={{ alignSelf: 'flex-start' }}><T v="label" color={colors.hot} style={{ fontWeight: '700' }}>Why?</T></Press>)}
         </Animated.View>
@@ -70,5 +70,6 @@ export function PopOver() {
 
 const styles = StyleSheet.create({
   say: { fontFamily: fonts.title, fontSize: 34, lineHeight: 37, letterSpacing: -0.3 },
+  long: { fontFamily: fonts.title, fontSize: 27, lineHeight: 31, letterSpacing: -0.2 },
   more: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: '#C6CFD9' },
 });

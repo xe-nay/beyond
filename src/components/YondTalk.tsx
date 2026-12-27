@@ -26,6 +26,8 @@ const POSE: Record<'male' | 'female', Partial<Record<Pose, number>>> = {
 export const poseOf = (sex: string | null, pose: Pose) => { const p = POSE[sex === 'female' ? 'female' : 'male']; return p[pose] ?? p.calm; };
 /** How long his word back stays, in ms. */
 const REPLY = 1500;
+/** Past this many letters his words go one size down, so they stay beside him. */
+export const LONG = 64;
 /** Quieter words on a colour. */
 const SOFT = 'rgba(255,255,255,0.8)', OVER = 'rgba(255,255,255,0.55)';
 const OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -46,7 +48,7 @@ export function YondBand({ says: { talk, back, answer } }: { says: Speaking }) {
     <View style={styles.words}>
       {!!talk.title && !back && <T v="footnote" color={colors.text} style={{ fontWeight: '700' }}>{talk.title}</T>}
       <Animated.View key={back ? 'back' : 'say'} entering={reduced ? undefined : FadeIn.delay(140).duration(240)} style={{ gap: 4 }}>
-        <T style={styles.say}>{back ?? talk.say}</T>
+        <T style={[styles.say, (back ?? talk.say).length > LONG && styles.long]}>{back ?? talk.say}</T>
         {!back && !!talk.more && <T v="footnote" color={SOFT}>{talk.more}</T>}
       </Animated.View>
       {!closes && talk.answers!.map((a, i) => (
@@ -72,6 +74,7 @@ const styles = StyleSheet.create({
   figure: { position: 'absolute', right: 0, bottom: 0, width: HIM, height: HIM },
   words: { marginRight: HIM + 2, paddingLeft: space.lg, paddingVertical: space.lg, gap: space.sm },
   say: { fontFamily: fonts.title, fontSize: 20, lineHeight: 24, color: colors.text },
+  long: { fontSize: 17, lineHeight: 21 },
   answer: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   reply: { fontFamily: fonts.title, fontSize: 17, lineHeight: 22, color: colors.text, flexShrink: 1 },
 });
