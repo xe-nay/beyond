@@ -234,6 +234,8 @@ export interface WorkoutSet {
   reps: number;
   loadKg: number;
   rir: number | null;
+  /** Your form broke on it: kept and counted, but no weight or record is worked out from it. */
+  loose?: true;
   warmup: boolean;
   implements?: 1 | 2; // dumbbells or kettlebells used at once; loadKg is per implement
   attachment?: string; // cable pulldowns and rows: the bar or handle used
@@ -318,7 +320,7 @@ export interface EquipmentProfile {
 export interface BarSetup { fixed: boolean; kg: number }
 
 /** Which profile an exercise uses, and whether the sets logged before it was set were on it. */
-export interface ProfileUse { profileId: string; includesEarlier: boolean }
+export interface ProfileUse { profileId: string }
 
 /**
  * A training block over some weeks: per week a change in sets and in reps in reserve, an optional

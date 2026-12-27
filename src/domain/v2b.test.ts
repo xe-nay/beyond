@@ -176,10 +176,9 @@ test('equipment: the weights a machine has, snapping, steps, and which sets comp
   assert.equal(above(rack, 20), null);
   assert.equal(stepFrom(rack, 4), 2);
   assert.deepEqual(readList('2, 4, 6,5 ; 8'), [2, 4, 6.5, 8]);
-  assert.equal(comparable({ profileId: 'cable-l' }, { profileId: 'cable-l', includesEarlier: false }), true);
-  assert.equal(comparable({ profileId: 'other' }, { profileId: 'cable-l', includesEarlier: true }), false);
-  assert.equal(comparable({}, { profileId: 'cable-l', includesEarlier: true }), true);
-  assert.equal(comparable({}, { profileId: 'cable-l', includesEarlier: false }), false);
+  assert.equal(comparable({ profileId: 'cable-l' }, { profileId: 'cable-l' }), true);
+  assert.equal(comparable({ profileId: 'other' }, { profileId: 'cable-l' }), false);
+  assert.equal(comparable({}, { profileId: 'cable-l' }), false);
   assert.equal(comparable({ profileId: 'cable-l' }, undefined), false);
 });
 
@@ -188,25 +187,25 @@ test('big steps (A35): never forced; predicted reps decide between offering it a
   const hist = (sets: WorkoutSet[]) => [done('2030-01-01', [p], sets)];
   const up = (kg: number) => above(rack, kg);
   // 10 kg × 15, 15 @1 on dumbbells that go 10 → 12.5 (+25%): 16 possible → e1 15.3 → about 6 reps at 12.5: build reps first.
-  const a = startWeight(p, hist([set('raise', 15, 10), set('raise', 15, 10)]), 2.5, false, (kg) => snapTo(rack, kg), { up });
+  const a = startWeight(p, hist([set('raise', 15, 10), set('raise', 15, 10), set('raise', 15, 10)]), 2.5, false, (kg) => snapTo(rack, kg), { up });
   assert.equal(a.kind, 'extend');
   assert.equal(a.kg, 10);
   assert.ok(a.reps! > 15 && a.reps! <= 30);
   // Far past the range: the bigger weight should still give the range, so it is offered to confirm.
-  const b = startWeight(p, hist([set('raise', 26, 10), set('raise', 25, 10)]), 2.5, false, (kg) => snapTo(rack, kg), { up });
+  const b = startWeight(p, hist([set('raise', 26, 10), set('raise', 25, 10), set('raise', 25, 10)]), 2.5, false, (kg) => snapTo(rack, kg), { up });
   assert.equal(b.kind, 'confirm');
   assert.equal(b.kg, 10); // filled in: the weight you have; the bigger one only when you choose it
   assert.equal(b.upKg, 12.5);
   assert.ok(b.reps! >= 10);
   // Without RIR the prediction is a lower bound and says so.
-  const c = startWeight(p, hist([set('raise', 15, 10, { rir: null }), set('raise', 15, 10, { rir: null })]), 2.5, false, (kg) => snapTo(rack, kg), { up });
+  const c = startWeight(p, hist([set('raise', 15, 10, { rir: null }), set('raise', 15, 10, { rir: null }), set('raise', 15, 10, { rir: null })]), 2.5, false, (kg) => snapTo(rack, kg), { up });
   assert.equal(c.kind, 'extend');
   assert.match(c.basis, /perhaps|log RIR/);
   // A small step is taken as before (40 → 42.5, +6%).
   const q: Prescription = { exerciseId: 'row', sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: 120, loadKg: null };
   assert.equal(startWeight(q, [done('2030-01-01', [q], [set('row', 12, 40, { rir: 2 }), set('row', 12, 40, { rir: 2 }), set('row', 12, 40, { rir: 2 })])]).kg, 42.5);
   // Progression rules: reps-only keeps the weight; fixed never suggests.
-  const topped = [done('2030-01-01', [q], [set('row', 12, 40, { rir: 3 }), set('row', 12, 40, { rir: 3 })])];
+  const topped = [done('2030-01-01', [q], [set('row', 12, 40, { rir: 3 }), set('row', 12, 40, { rir: 3 }), set('row', 12, 40, { rir: 3 })])];
   assert.equal(startWeight({ ...q, progression: 'reps' }, topped).kg, 40);
   assert.match(startWeight({ ...q, progression: 'fixed' }, topped).basis, /fixed/);
   assert.equal(startWeight({ ...q, progression: 'double' }, topped).kg, 42.5);
@@ -296,7 +295,7 @@ test('coach export: instances, holds, unknown RIR, steps, equipment and blocks, 
   ] };
   const x = buildCoachExport({ profile: { name: 'Private', unit: 'kg', goal: 'hypertrophy', experience: 'intermediate', days: 4, minutes: 60, equipment: ['dumbbell'], sex: null, birthYear: null, heightCm: null, onboarded: true },
     sessions: [logged, r.sessions[1]], cardio: r.cardio, body: [], checks: [], entries: [], planFiles: { [r.source!.id]: { ...r.source!, at: '2030-01-01T00:00:00Z' } }, exercises: all,
-    equipmentProfiles: [rack], profileUse: { 'incline-db-press': { profileId: 'db', includesEarlier: true } }, blocks: [newBlock('b', 'Block', START, 4, true)] },
+    equipmentProfiles: [rack], profileUse: { 'incline-db-press': { profileId: 'db' } }, blocks: [newBlock('b', 'Block', START, 4, true)] },
   '2030-01-01', '2030-01-20', ['plans', 'workouts', 'coverage'], new Date('2030-01-08T00:00:00Z')) as any;
   const sets = x.sessions[0].sets;
   assert.equal(sets[0].exerciseInstanceId, 'press-heavy');

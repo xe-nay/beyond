@@ -89,8 +89,8 @@ export default function Train() {
 
       {/* Weeks with their own sets, effort and deload; the machines the weights come from, each with its exercises. */}
       <Row gap={space.sm}>
-        <Shortcut icon="calendar.badge.clock" title="Blocks" sub="Weeks, deload" onPress={() => router.push('/blocks')} />
-        <Shortcut icon="gearshape" title="Machines" sub={s.equipmentProfiles.length ? plural(s.equipmentProfiles.length, 'machine') : 'Weights, settings'} onPress={() => router.push('/equipment')} />
+        <Shortcut side="left" icon="calendar.badge.clock" title="Blocks" sub="Weeks, deload" onPress={() => router.push('/blocks')} />
+        <Shortcut side="right" icon="gearshape" title="Machines" sub={s.equipmentProfiles.length ? plural(s.equipmentProfiles.length, 'machine') : 'Weights, settings'} onPress={() => router.push('/equipment')} />
       </Row>
 
       <Section title="Next two weeks" action={<Press onPress={() => router.push({ pathname: '/plan-day', params: { date: now } })}><T v="label" color={colors.cyan}>Plan a day</T></Press>}>

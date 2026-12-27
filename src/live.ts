@@ -15,8 +15,8 @@ import type { Session } from './domain/types';
 import { settingsText } from './domain/machines';
 import { cueWords } from './domain/track';
 import { useStore, type State } from './store';
+import { phaseTint } from './theme';
 
-const PHASE_COLOR = { warmup: '#FFB09C', work: '#FF3B2A', recovery: '#E9EFF5', cooldown: '#A9B4BF' } as const;
 const ACTIVITY: Record<string, string> = { Running: 'figure.run', Walking: 'figure.walk', Cycling: 'bicycle', Rowing: 'figure.rower', Swimming: 'figure.pool.swim', HIIT: 'figure.highintensity.intervaltraining' };
 
 /**
@@ -99,7 +99,7 @@ export function liveState(s: State): { name: string; state: LiveState } | null {
         // On a machine, the settings to hold (what a glance at the island is for); otherwise the cue.
         subtitle: [phaseTitle(run.plan, pos.phase), settingsText(pos.phase.settings) || cueWords(pos.phase.cue)].filter(Boolean).join(' · '),
         symbol: ACTIVITY[run.plan.activity] ?? 'figure.run',
-        accent: PHASE_COLOR[kind],
+        accent: phaseTint[kind],
         endsAt: paused ? null : Date.now() + pos.remaining * 1000,
         total: pos.phase.seconds,
       },

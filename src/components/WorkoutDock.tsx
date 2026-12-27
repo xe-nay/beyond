@@ -14,7 +14,7 @@ import { elapsed, formatClock, phaseTitle, position, timeline } from '../domain/
 import { settingsText } from '../domain/machines';
 import { useStore } from '../store';
 import { alpha, colors, radius, space, type } from '../theme';
-import { PHASE } from './CardioVisuals';
+import { PHASE } from './Visor';
 import { Icon } from './Icon';
 import { MovingBox } from './Panel';
 import { Press, T } from './ui';

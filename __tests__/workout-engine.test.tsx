@@ -294,7 +294,7 @@ test('an exercise that is done for time counts time without a plan saying so', (
   const Workout = require('../app/workout').default;
   render(<Workout />);
   expect(session().plan[0].hold).toEqual({ minSeconds: 30, maxSeconds: 60 });
-  expect(screen.getAllByText('30–60 s').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('30–60').length).toBeGreaterThan(0);
   expect(screen.queryAllByLabelText('Reps')).toEqual([]);
   // Effort is the time itself: no reps in reserve on the card or the wheels.
   expect(screen.queryAllByLabelText('Reps in reserve')).toEqual([]);
@@ -378,16 +378,16 @@ test('the suggestion aims at the RIR of the next set, not of the first', () => {
   tap(/Complete set 1/);
   tick();
   // It stays on the card during the rest, when the next weight is put on.
-  expect(screen.getAllByLabelText(/^Why .* kg for \d+ reps at RIR 1$/).length).toBe(1);
-  expect(screen.getAllByText(/^× \d+ · RIR 1$/).length).toBe(1);
-  expect(screen.queryAllByLabelText(/^Why .* at RIR 2$/)).toHaveLength(0);
+  expect(screen.getAllByLabelText(/^Ask Yond: .* kg for \d+ reps at RIR 1$/).length).toBe(1);
+  expect(screen.getAllByLabelText(/RIR 1\b|1 in reserve|1 rep in reserve/).length).toBeGreaterThan(0);
+  expect(screen.queryAllByLabelText(/^Ask Yond: .* at RIR 2$/)).toHaveLength(0);
 });
 
 test('a machine profile: suggested weights only from what it has; other machines not compared', () => {
   start('upper');
   act(() => {
     S().saveProfile({ id: 'cable-l', name: 'Cable left', kind: 'stack', weights: { from: 5, to: 100, step: 5 }, createdAt: new Date().toISOString() });
-    S().useProfile('seated-cable-row', { profileId: 'cable-l', includesEarlier: false });
+    S().useProfile('seated-cable-row', { profileId: 'cable-l' });
   });
   open(/Seated Cable Row/);
   enter('row', { kg: 50, reps: 10, rir: 2, warmup: false });

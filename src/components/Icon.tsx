@@ -42,6 +42,7 @@ const preview: Partial<Record<IconName, string>> = {
   trash: 'delete',
   pencil: 'edit',
   'heart.fill': 'favorite',
+  'bandage.fill': 'healing',
   'flame.fill': 'local_fire_department',
   'bolt.fill': 'bolt',
   'trophy.fill': 'emoji_events',

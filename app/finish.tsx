@@ -7,7 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../src/components/Icon';
 import { SummaryCard } from '../src/components/SummaryCard';
 import { Button, Press, Row, T } from '../src/components/ui';
+import { useTalk } from '../src/components/YondTalk';
+import { exercise } from '../src/catalog';
 import { personalRecords } from '../src/domain/calc';
+import { formatWeight } from '../src/domain/plates';
+import { painIn, recordLine, talkOf } from '../src/domain/yond';
 import { useStore } from '../src/store';
 import { colors, radius, space } from '../src/theme';
 
@@ -23,7 +27,10 @@ export default function Finish() {
   const [rpe, setRpe] = useState<number | null>(7);
   // Frozen on open, so the card doesn't change while the sheet is up.
   const [finishedAt] = useState(() => new Date().toISOString());
-  const prs = useMemo(() => (session ? personalRecords(s.sessions, { ...session, finishedAt }) : []), [session?.id]);
+  const prs = useMemo(() => (session && !painIn(session).length ? personalRecords(s.sessions, { ...session, finishedAt }) : []), [session?.id]);
+  const [heard, setHeard] = useState(false), unit = s.profile.unit;
+  const line = heard ? null : recordLine(prs, (p) => `${exercise(p.exerciseId)?.name ?? 'That lift'}: ${p.kind === 'e1rm' ? `about ${formatWeight(p.value, unit)} ${unit} for one` : `${formatWeight(p.kg, unit)} ${unit} × ${p.reps}`}.`);
+  const yond = useTalk(line && talkOf(line, () => setHeard(true)));
   if (!session) return null;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/workout'));
   const cardWidth = Math.min(width - space.xl * 2, 380);
@@ -38,6 +45,7 @@ export default function Finish() {
       <Animated.View entering={reduced ? undefined : FadeInDown.duration(380).springify().dampingRatio(0.8)}>
         <SummaryCard session={{ ...session, finishedAt }} prs={prs} unit={s.profile.unit} width={cardWidth} />
       </Animated.View>
+      {!!yond && <View style={{ alignSelf: 'stretch', marginTop: 16 }}>{yond}</View>}
       <Animated.View entering={reduced ? undefined : FadeIn.delay(450).duration(300)}>
         <Row gap={6}><Icon name="arrow.left.arrow.right" size={12} color={colors.faint} /><T v="label" color={colors.faint}>Swipe the card to turn it</T></Row>
       </Animated.View>

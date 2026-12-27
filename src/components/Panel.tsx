@@ -1,17 +1,28 @@
-// The one surface of the app: black steel with two corners cut off, a thin chrome edge, red light coming out of
-// the cut corners and one hard reflection across it. Put it first inside a view that has no colour of its own;
-// it takes that view's size. `Box` (and `Press`, `Row`, `Field`) draw a plain box with the same cut.
+// The one surface of the app, in three levels. What is read is a plain flat rectangle. What is pressed is a plain
+// rectangle that stands up: lighter, with light on its top edge. What is in focus (lit in the accent or in chrome: the
+// main button, what is chosen, what is on now) has corners really cut off and light in the cuts. Side by side, the
+// first and the last are cut on their outer corners, one the mirror of the other, and what is between them is plain.
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type ColorValue, type LayoutChangeEvent, type StyleProp, type TextInputProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop, ClipPath, G } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { colors, radius } from '../theme';
 
 type Paint = ColorValue;
+/** `steel` is read, `quiet` is pressed; the others are in focus. */
 export type Tone = 'steel' | 'live' | 'chrome' | 'red' | 'quiet';
-/** The outline: top left and bottom right cut by `c`, `i` in from the edge. */
-export const cut = (w: number, h: number, c: number, i = 0) => `M${c + i * 0.42} ${i}H${w - i}V${h - c - i * 0.42}L${w - c - i * 0.42} ${h - i}H${i}V${c + i * 0.42}Z`;
+/** Where a cut box stands: `left` and `right` are cut on their outer corners, `middle` on none, `all` holds a whole row; without one it is alone, cut top left and bottom right. */
+export type Side = 'left' | 'middle' | 'right' | 'all';
+/** The side of the `i`th of `n` that stand side by side. */
+export const sideOf = (i: number, n: number): Side | undefined => (n < 2 ? undefined : i === 0 ? 'left' : i === n - 1 ? 'right' : 'middle');
+/** The corners cut: top left, top right, bottom right, bottom left. */
+const corners = (side?: Side) => (side === 'left' ? [1, 0, 0, 1] : side === 'right' ? [0, 1, 1, 0] : side === 'middle' ? [0, 0, 0, 0] : side === 'all' ? [1, 1, 1, 1] : [1, 0, 1, 0]);
+/** The outline, its corners cut by `c`, `i` in from the edge. */
+export function cut(w: number, h: number, c: number, i = 0, side?: Side) {
+  const k = c + i * 0.42, [tl, tr, br, bl] = corners(side), x = w - i, y = h - i;
+  return `M${tl ? k : i} ${i}${tr ? `H${w - k}L${x} ${k}` : `H${x}`}${br ? `V${h - k}L${w - k} ${y}` : `V${y}`}${bl ? `H${k}L${i} ${h - k}` : `H${i}`}${tl ? `V${k}` : ''}Z`;
+}
 /** Never more than a third of the short side, so a small box keeps its shape. */
 const cornerOf = (r: number, w: number, h: number) => Math.min(r, Math.min(w, h) * 0.32);
 /** The colour a box lies on. */
@@ -32,40 +43,49 @@ function Drawn({ children }: { children: (w: number, h: number) => ReactNode }) 
   const [at, { w, h }] = useSize();
   return <View pointerEvents="none" style={StyleSheet.absoluteFill} {...at}>{w > 0 && h > 0 && <Svg width={w} height={h}>{children(w, h)}</Svg>}</View>;
 }
-/** The two cuts alone, struck brighter than the line. */
-const Strike = ({ w, h, c, color }: { w: number; h: number; c: number; color: string }) => <Path d={`M${c} .6L.6 ${c}M${w - 0.6} ${h - c}L${w - c} ${h - 0.6}`} stroke={color} strokeWidth={1.4} />;
+/** The cuts alone, struck brighter than the line. */
+function Strike({ w, h, c, color, side }: { w: number; h: number; c: number; color: string; side?: Side }) {
+  const [tl, tr, br, bl] = corners(side);
+  return <Path d={`${tl ? `M${c} .6L.6 ${c}` : ''}${tr ? `M${w - c} .6L${w - 0.6} ${c}` : ''}${br ? `M${w - 0.6} ${h - c}L${w - c} ${h - 0.6}` : ''}${bl ? `M.6 ${h - c}L${c} ${h - 0.6}` : ''}` || 'M0 0'} stroke={color} strokeWidth={1.4} />;
+}
 const EDGE = [[0, '#E9EFF5'], [0.14, '#5B6672'], [0.38, '#262C33'], [0.62, '#1B2026'], [0.88, '#6E7986'], [1, '#F3F7FA']] as const;
 const LIVE = [[0, colors.hot], [0.18, colors.accent], [0.46, '#3A0D09'], [0.7, '#1B2026'], [1, '#A9B4C0']] as const;
 const STEEL = [[0, '#181C22'], [0.46, '#0C0E12'], [1, '#090A0D']] as const;
+const RAISED = [[0, '#22272E'], [1, '#14181D']] as const;
 const CHROME = [[0, '#FFFFFF'], [0.38, '#E6ECF1'], [0.72, '#BCC6D0'], [1, '#8996A3']] as const;
 const RED = [[0, '#FF8468'], [0.3, '#FF4632'], [0.62, '#EC2A18'], [1, '#A3170C']] as const;
 const stops = (s: readonly (readonly [number, string])[]) => s.map(([o, c]) => <Stop key={o} offset={o} stopColor={c} />);
 
-export function Panel({ tone = 'steel', corner = 14, tint }: { tone?: Tone; corner?: number; /** The light in the corners, where it says something. */ tint?: string }) {
+/** A plain rectangle: flat to be read, or raised (lighter, lit along its top edge) to be pressed. */
+const Plain = ({ raised }: { raised?: boolean }) => (
+  <View pointerEvents="none" style={[StyleSheet.absoluteFill, raised ? styles.raised : styles.flat]}>{raised && <View style={styles.rim} />}</View>
+);
+
+export function Panel({ tone = 'steel', corner = 14, tint, side }: { tone?: Tone; corner?: number; /** The light in the corners, where it says something. */ tint?: string; side?: Side }) {
+  return tone === 'steel' && !side ? <Plain /> : tone === 'quiet' && !side ? <Plain raised /> : <Lit tone={tone} corner={corner} tint={tint} side={side} />;
+}
+
+function Lit({ tone, corner, tint, side }: { tone: Tone; corner: number; tint?: string; side?: Side }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [at, { w, h }] = useSize();
-  const c = cornerOf(corner, w, h), solid = tone === 'chrome' || tone === 'red', light = tint ?? colors.accent, on = tone === 'live';
+  const c = cornerOf(corner, w, h), solid = tone === 'chrome' || tone === 'red', light = tint ?? colors.accent, on = tone === 'live', quiet = tone === 'quiet' || tone === 'steel';
+  // The light comes out of the cuts: of both on the left for the first of a row, on the right for the last.
+  const from = side === 'right' ? w : 0, to = side === 'left' ? 0 : w;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} {...at}>
       {w > 0 && h > 0 && (
         <Svg width={w} height={h}>
           <Defs>
-            <LinearGradient id={`${id}e`} x1="0" y1="0" x2="1" y2="1">{stops(on ? LIVE : EDGE)}</LinearGradient>
-            <LinearGradient id={`${id}f`} x1="0" y1="0" x2={solid ? '0.06' : '0.4'} y2="1">{stops(tone === 'chrome' ? CHROME : tone === 'red' ? RED : STEEL)}</LinearGradient>
-            <RadialGradient id={`${id}a`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={on ? 230 : 120}><Stop offset="0" stopColor={light} stopOpacity={on ? 0.42 : 0.24} /><Stop offset="1" stopColor={light} stopOpacity="0" /></RadialGradient>
-            <RadialGradient id={`${id}b`} gradientUnits="userSpaceOnUse" cx={w} cy={h} r={on ? 220 : 150}><Stop offset="0" stopColor={light} stopOpacity={on ? 0.24 : 0.14} /><Stop offset="1" stopColor={light} stopOpacity="0" /></RadialGradient>
-            <ClipPath id={`${id}c`}><Path d={cut(w, h, c, 1)} /></ClipPath>
+            <LinearGradient id={`${id}e`} x1={side === 'right' ? '1' : '0'} y1="0" x2={side === 'right' ? '0' : '1'} y2="1">{stops(on ? LIVE : EDGE)}</LinearGradient>
+            <LinearGradient id={`${id}f`} x1="0" y1="0" x2={solid ? '0.06' : '0.4'} y2="1">{stops(tone === 'chrome' ? CHROME : tone === 'red' ? RED : quiet ? RAISED : STEEL)}</LinearGradient>
+            {on && <RadialGradient id={`${id}a`} gradientUnits="userSpaceOnUse" cx={from} cy="0" r={230}><Stop offset="0" stopColor={light} stopOpacity={0.42} /><Stop offset="1" stopColor={light} stopOpacity="0" /></RadialGradient>}
+            {on && <RadialGradient id={`${id}b`} gradientUnits="userSpaceOnUse" cx={to} cy={h} r={220}><Stop offset="0" stopColor={light} stopOpacity={0.24} /><Stop offset="1" stopColor={light} stopOpacity="0" /></RadialGradient>}
           </Defs>
-          {solid ? <Path d={cut(w, h, c)} fill={`url(#${id}f)`} /> : (
+          {solid ? <Path d={cut(w, h, c, 0, side)} fill={`url(#${id}f)`} /> : (
             <>
-              <Path d={cut(w, h, c)} fill={`url(#${id}e)`} opacity={tone === 'quiet' ? 0.55 : 1} />
-              <Path d={cut(w, h, c, 1)} fill={`url(#${id}f)`} />
-              {tone !== 'quiet' && (
-                <G clipPath={`url(#${id}c)`}>
-                  <Rect width={w} height={h} fill={`url(#${id}a)`} /><Rect width={w} height={h} fill={`url(#${id}b)`} />
-                  <Path d={`M${w * 0.62 + h * 0.24} 0H${w * 0.78 + h * 0.24}L${w * 0.78 - h * 0.24} ${h}H${w * 0.62 - h * 0.24}Z`} fill="#FFFFFF" opacity={on ? 0.05 : 0.03} />
-                </G>
-              )}
+              <Path d={cut(w, h, c, 0, side)} fill={`url(#${id}e)`} opacity={quiet ? 0.6 : 1} />
+              <Path d={cut(w, h, c, 1, side)} fill={`url(#${id}f)`} />
+              {on && <><Path d={cut(w, h, c, 1, side)} fill={`url(#${id}a)`} /><Path d={cut(w, h, c, 1, side)} fill={`url(#${id}b)`} /></>}
             </>
           )}
         </Svg>
@@ -78,11 +98,11 @@ export function Panel({ tone = 'steel', corner = 14, tint }: { tone?: Tone; corn
  * The outline of every box of the app: two corners really cut off, the line following the cut. Put it first inside a view
  * without a colour or a border of its own. `fill` in several colours runs from corner to corner; `lit` strikes the two cuts brighter.
  */
-export function Shape({ fill, line, width = 1, dashed, corner = radius.md, lit, glow }: { fill?: Paint | readonly string[]; line?: Paint; width?: number; dashed?: boolean; corner?: number; lit?: string; glow?: string }) {
+export function Shape({ fill, line, width = 1, dashed, corner = radius.md, lit, glow, side }: { side?: Side; fill?: Paint | readonly string[]; line?: Paint; width?: number; dashed?: boolean; corner?: number; lit?: string; glow?: string }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, ''), many = Array.isArray(fill) ? (fill as readonly string[]) : null, stroke = line ? width : 0;
   return (
     <Drawn>{(w, h) => {
-      const c = cornerOf(corner, w, h), d = cut(w, h, c, stroke / 2);
+      const c = cornerOf(corner, w, h), d = cut(w, h, c, stroke / 2, side);
       return (
         <>
           {(many || glow) && <Defs>
@@ -92,59 +112,70 @@ export function Shape({ fill, line, width = 1, dashed, corner = radius.md, lit, 
           <Path d={d} fill={many ? `url(#${id}f)` : (fill as string) ?? 'none'} />
           {glow && <Path d={d} fill={`url(#${id}g)`} />}
           {stroke > 0 && <Path d={d} fill="none" stroke={line as string} strokeWidth={stroke} strokeDasharray={dashed ? [5, 4] : undefined} />}
-          {lit && <Strike w={w} h={h} c={c} color={lit} />}
+          {lit && side !== 'middle' && <Strike w={w} h={h} c={c} color={lit} side={side} />}
         </>
       );
     }}</Drawn>
   );
 }
 
-/** The same outline over a view that clips what it holds (a picture, a wheel): the two corners take the colour it lies on. */
-export function Frame({ corner = radius.md, line, width = 1, lit }: { corner?: number; line?: Paint; width?: number; lit?: string }) {
+/** The same outline over a view that clips what it holds (a picture, a wheel): the cut corners take the colour it lies on. */
+export function Frame({ corner = radius.md, line, width = 1, lit, side }: { side?: Side; corner?: number; line?: Paint; width?: number; lit?: string }) {
   const ground = useContext(Ground);
   return (
     <Drawn>{(w, h) => {
-      const c = cornerOf(corner, w, h);
+      const c = cornerOf(corner, w, h), [tl, tr, br, bl] = corners(side);
       return (
         <>
-          <Path d={`M0 0H${c}L0 ${c}ZM${w} ${h}H${w - c}L${w} ${h - c}Z`} fill={ground} />
-          {line && <Path d={cut(w, h, c, width / 2)} fill="none" stroke={line as string} strokeWidth={width} />}
-          {lit && <Strike w={w} h={h} c={c} color={lit} />}
+          <Path d={`M0 0${tl ? `M0 0H${c}L0 ${c}Z` : ''}${tr ? `M${w} 0V${c}L${w - c} 0Z` : ''}${br ? `M${w} ${h}H${w - c}L${w} ${h - c}Z` : ''}${bl ? `M0 ${h}V${h - c}L${c} ${h}Z` : ''}`} fill={ground} />
+          {line && <Path d={cut(w, h, c, width / 2, side)} fill="none" stroke={line as string} strokeWidth={width} />}
+          {lit && side !== 'middle' && <Strike w={w} h={h} c={c} color={lit} side={side} />}
         </>
       );
     }}</Drawn>
   );
 }
 
+/** Whether a colour is one of the two that light something: the red (and what it cools to), or bright chrome. `least`: how solid it must be. */
+function lights(x: unknown, least: number) {
+  if (typeof x !== 'string') return false;
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(x), rgb = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(x);
+  const [r, g, b] = hex ? hex.slice(1).map((v) => parseInt(v, 16)) : rgb ? rgb.slice(1, 4).map(Number) : [0, 0, 0];
+  return (rgb?.[4] === undefined ? 1 : Number(rgb[4])) >= least && ((r > 150 && r - b > 60) || Math.min(r, g, b) > 200);
+}
+
 /**
- * Takes the colour, border and corner out of a style and draws them as the cut outline: `borderRadius` is how much is cut off.
- * Nothing in the app is round; a style without a `borderRadius` is left alone.
+ * Takes the colour, border and corner out of a style and draws them at its level: cut where it is lit or given a `side`
+ * (`borderRadius` is how much is cut off), else a plain rectangle, raised when it is `pressed`. Nothing in the app is
+ * round; a style without a `borderRadius` is left alone.
  */
-export function cutOf(flat: ViewStyle): { style: ViewStyle; back: ReactNode; front: ReactNode; ground?: string } {
+export function cutOf(flat: ViewStyle, { side, pressed }: { side?: Side; pressed?: boolean } = {}): { style: ViewStyle; back: ReactNode; front: ReactNode; ground?: string } {
   if (!flat.borderRadius || typeof flat.borderRadius !== 'number' || flat.borderRadius <= 2) return { style: flat, back: null, front: null };
-  const { borderRadius, backgroundColor, borderWidth, borderColor, borderStyle, ...style } = flat;
+  const { borderRadius, ...square } = flat, { backgroundColor, borderWidth, borderColor, borderStyle, ...style } = square;
   const line = borderWidth && borderColor && borderColor !== 'transparent' ? borderColor as Paint : undefined, width = Math.max(0.75, (borderWidth as number) || 0);
   const clips = flat.overflow === 'hidden', fill = backgroundColor === 'transparent' ? undefined : backgroundColor as Paint;
+  // What lies on it needs its colour for its own corners; a see-through one passes on the colour under it.
+  const ground = typeof fill === 'string' && /^#[0-9a-f]{6}$/i.test(fill) ? fill : undefined;
+  if (side === 'middle' || (!side && !lights(fill, 0.5) && !(line && lights(line, 0.4)))) return { style: square, back: pressed && fill ? <View pointerEvents="none" style={styles.rim} /> : null, front: null, ground };
   return {
     style: clips ? { ...style, backgroundColor } : style,
-    back: clips ? null : <Shape fill={fill} line={line} width={width} dashed={borderStyle === 'dashed'} corner={borderRadius} />,
-    front: clips ? <Frame corner={borderRadius} line={line} width={width} /> : null,
-    // What lies on it needs its colour for its own corners; a see-through one passes on the colour under it.
-    ground: typeof fill === 'string' && /^#[0-9a-f]{6}$/i.test(fill) ? fill : undefined,
+    back: clips ? null : <Shape fill={fill} line={line} width={width} dashed={borderStyle === 'dashed'} corner={borderRadius} side={side} />,
+    front: clips ? <Frame corner={borderRadius} line={line} width={width} side={side} /> : null,
+    ground,
   };
 }
 
 export const On = ({ ground, children }: { ground?: string; children: ReactNode }) => (ground ? <Ground.Provider value={ground}>{children}</Ground.Provider> : <>{children}</>);
 
-/** A view whose colour, border and corner are drawn cut. */
-export function Box({ style, children, ...rest }: ViewProps & { ref?: Ref<View> }) {
-  const x = cutOf(StyleSheet.flatten(style) ?? {});
+/** A view whose colour, border and corner are drawn at its level. */
+export function Box({ style, side, children, ...rest }: ViewProps & { ref?: Ref<View>; side?: Side }) {
+  const x = cutOf(StyleSheet.flatten(style) ?? {}, { side });
   return <View {...rest} style={x.style}>{x.back}<On ground={x.ground}>{children}</On>{x.front}</View>;
 }
 
 /** The same for a view that moves: `style` is what it looks like, `moving` what the animation drives. */
-export function MovingBox({ style, moving, children, ...rest }: Omit<ComponentProps<typeof Animated.View>, 'style'> & { style?: StyleProp<ViewStyle>; moving?: AnimatedStyle<ViewStyle>; children?: ReactNode }) {
-  const x = cutOf(StyleSheet.flatten(style) ?? {});
+export function MovingBox({ style, moving, side, children, ...rest }: Omit<ComponentProps<typeof Animated.View>, 'style'> & { side?: Side; style?: StyleProp<ViewStyle>; moving?: AnimatedStyle<ViewStyle>; children?: ReactNode }) {
+  const x = cutOf(StyleSheet.flatten(style) ?? {}, { side });
   return <Animated.View {...rest} style={[x.style, moving]}>{x.back}<On ground={x.ground}>{children}</On>{x.front}</Animated.View>;
 }
 
@@ -164,9 +195,15 @@ export function SheetGround({ ground, sheet, children }: { ground?: string; shee
 }
 
 const PLACE = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'width', 'height', 'minHeight', 'minWidth', 'maxWidth', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical'];
-/** A text field in a cut box. */
+/** A text field in its box. */
 export function Field({ style, ref, ...rest }: TextInputProps & { ref?: Ref<TextInput> }) {
   const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>, outer: Record<string, unknown> = { justifyContent: 'center' }, text: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(flat)) (PLACE.includes(k) || /^(border|backgroundColor|opacity)/.test(k) ? outer : text)[k] = v;
   return <Box style={outer as ViewStyle}><TextInput {...rest} ref={ref} style={[text as TextStyle, 'height' in flat || 'minHeight' in flat ? { flexGrow: 1 } : null]} /></Box>;
 }
+
+const styles = StyleSheet.create({
+  flat: { backgroundColor: '#0D0F13', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  raised: { backgroundColor: colors.surface2 },
+  rim: { position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: 'rgba(233, 239, 245, 0.22)' },
+});

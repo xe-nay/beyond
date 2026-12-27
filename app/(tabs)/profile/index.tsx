@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../../../src/components/Icon';
 import { Box } from '../../../src/components/Panel';
 import { Card, Chip, Divider, Press, Row, Screen, Section, Segmented, T } from '../../../src/components/ui';
 import type { Equipment, Experience, Goal } from '../../../src/domain/types';
+import { YondHead } from '../../../src/components/YondHead';
 import { useStore } from '../../../src/store';
 import { colors, radius, space } from '../../../src/theme';
 import { pack } from '../../../src/voices';
@@ -58,6 +59,8 @@ export default function Profile() {
       </Section>
 
       <Card style={{ padding: 0, gap: 0 }}>
+        <Item face label="Yond" detail={['Speaks when asked', 'Once a day', 'Twice a day'][s.yond?.aDay ?? 1]} onPress={() => router.push('/yond')} />
+        <Divider />
         <Item icon="timer" label="Rest timer & sounds" detail={s.timer.cue !== 'beeps' ? pack(s.timer.cue).name : s.timer.countdown ? `${s.timer.countdown}s countdown` : 'End tone only'} onPress={() => router.push('/timer-settings')} />
         <Divider />
         <Item icon="flame.fill" label="Nutrition targets" detail={`${s.targets.kcal} kcal`} onPress={() => router.push('/targets')} />
@@ -94,12 +97,12 @@ export default function Profile() {
   );
 }
 
-function Item({ icon, label, detail, onPress, danger }: { icon: IconName; label: string; detail?: string; onPress: () => void; danger?: boolean }) {
+function Item({ icon = 'circle', face, label, detail, onPress, danger }: { icon?: IconName; /** Yond's own head. */ face?: boolean; label: string; detail?: string; onPress: () => void; danger?: boolean }) {
   return (
     <Press onPress={onPress} haptic={false}>
       <Row style={{ padding: space.lg }}>
         <Box style={{ width: 30, height: 30, borderRadius: radius.sm, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={icon} size={15} color={danger ? colors.red : colors.cyan} />
+          {face ? <YondHead size={22} /> : <Icon name={icon} size={15} color={danger ? colors.red : colors.cyan} />}
         </Box>
         {/* The label keeps its width; the detail takes what is left and is cut short, never the label. */}
         <T v="headline" color={danger ? colors.red : undefined} style={{ flexShrink: 0, maxWidth: '62%' }}>{label}</T>

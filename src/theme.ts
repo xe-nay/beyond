@@ -28,6 +28,8 @@ export const colors = {
 };
 
 // The meals in the order of the day, chrome heating to deep red from morning to night.
+/** Each phase of cardio, and of a rest on its way back to work: green to recover, amber to get ready, red to work, ice to cool down. */
+export const phaseTint = { warmup: '#FFA22E', work: '#FF3B2A', recovery: '#3BF58C', cooldown: '#6FD6FF' } as const;
 export const mealTint = { breakfast: '#F2F6F9', lunch: '#FFB09C', snack: '#FF4A36', dinner: '#A81D12' } as const;
 /** Text on a meal's colour: dark on the two light ones, white on the two deep ones. */
 export const mealInk = { breakfast: '#140A08', lunch: '#140A08', snack: '#140A08', dinner: '#FFFFFF' } as const;

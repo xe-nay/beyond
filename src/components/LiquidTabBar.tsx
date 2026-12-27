@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../theme';
 import { Icon, type IconName } from './Icon';
-import { Panel } from './Panel';
+import { Panel, sideOf } from './Panel';
 import { YondHead } from './YondHead';
 import { WorkoutDock } from './WorkoutDock';
 
@@ -55,8 +55,8 @@ export function LiquidTabBar({ state, navigation }: BottomTabBarProps) {
 
   const body = (
     <View style={styles.row} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <Panel corner={16} />
-      {slot > 0 && <Animated.View style={[styles.lens, { width: slot - 8 }, lensStyle]}><Panel tone="live" corner={9} /></Animated.View>}
+      <Panel corner={16} side="all" />
+      {slot > 0 && <Animated.View style={[styles.lens, { width: slot - 8 }, lensStyle]}><Panel tone="live" corner={9} side={sideOf(index, routes.length)} /></Animated.View>}
       {routes.map((route) => {
         const focused = route.key === state.routes[state.index].key;
         return (

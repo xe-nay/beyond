@@ -1,0 +1,199 @@
+// Yond's logic: what he may say, and when. Pure: what the app knows goes in, at most one line comes out. He says what
+// was logged and asks one thing; missing information stays unknown and is asked about, never guessed. Pain comes before
+// everything. An accepted suggestion changes today's workout only. The screens draw a line with YondTalk and act on the answer.
+import { liftsDown, repGain, restTooShort, straight, unplannedFailures, type PR, type StartWeight } from './calc.ts';
+import { addDays, daysBetween } from './dates.ts';
+import type { Proverb } from './proverbs.ts';
+import { sleepOf } from './readiness.ts';
+import type { Prescription, RecoveryCheck, Session } from './types.ts';
+
+/** How he stands while he says it (components/YondTalk has the pictures). */
+export type Pose = 'crossed' | 'hips' | 'think' | 'point' | 'calm' | 'stop' | 'watch' | 'double' | 'sit' | 'fist' | 'shake';
+interface Reply { id: string; text: string; /** His word back. */ reply?: string; main?: boolean }
+export interface Line { /** The topic, and the exercise or day it is about: not brought up again for a while. */ key: string; pose: Pose; title?: string; say: string; more?: string; why?: string; /** The answers are amounts, what is on now and what he means: drawn as large as they matter. */ amounts?: true; answers?: Reply[] }
+/** A line with what each answer does. */
+export interface Talk extends Omit<Line, 'key' | 'answers'> { id: string; answers?: (Omit<Reply, 'id'> & { go: () => void })[]; onClose?: () => void }
+export const talkOf = (l: Line, act: (id: string) => void): Talk => ({ ...l, id: `${l.key}|${l.say}`, answers: l.answers?.map(({ id, ...a }) => ({ ...a, go: () => act(id) })), onClose: () => act('close') });
+
+/** What he remembers, kept in the state: when he said what and the answer, and how you want him. */
+export interface YondMemory {
+  said: { key: string; date: string; answer?: string }[];
+  /** Things he may bring up by himself in a day (0, 1 or 2). What today's workout needs is not counted. */
+  aDay?: 0 | 1 | 2;
+  /** The day of the weekly look back, 0 = Monday. */
+  reviewDay?: number;
+  /** When he may ask about protein, "19:00"; off without it. */
+  proteinAt?: string;
+  /** The news that were read. */
+  news?: string;
+  /** Lighter workouts you agreed to, from one date to another. */
+  ease?: Ease;
+}
+/** A lighter workout: this share of the sets, and at least this many reps left. */
+export interface Ease { from: string; to: string; share: number; rir: number }
+
+const h = (minutes: number) => `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, '0')} min` : ''}`;
+
+// ---- pain ----
+/** Whatever else is due: the stop, and where to go with it. No name for the injury, no other exercise in its place. */
+export const PAIN: Line = {
+  key: 'pain', pose: 'stop', title: 'Pain', say: 'Stop this movement now.',
+  more: 'Severe or getting worse: see a doctor today. After an injury, a part out of shape or new numbness: emergency care.',
+  answers: [{ id: 'end', text: 'End session', main: true }, { id: 'leave', text: 'Leave it', reply: 'Done with that one. No weights from me today.' }, { id: 'close', text: 'Cancel' }],
+};
+/** The exercises pain was reported on in a workout. */
+export const painIn = (s: Pick<Session, 'skipped'>) => (s.skipped ?? []).filter((x) => x.reason === 'pain').map((x) => x.id);
+
+// ---- before the workout ----
+/** What a first workout after `days` off looks like; null for a short one. The last weights are the ceiling. */
+export function easeAfter(days: number): { share: number; rir: number } | null {
+  return days < 14 ? null : { share: 2 / 3, rir: days < 56 ? 3 : 4 };
+}
+export const easeOn = (m: YondMemory | undefined, date: string) => (m?.ease && date >= m.ease.from && date <= m.ease.to ? m.ease : null);
+/** A plan made lighter: fewer sets, more left in each, no optional steps. */
+export const eased = (plan: Prescription[], e: Pick<Ease, 'share' | 'rir'>): Prescription[] => plan.map((p) => {
+  const sets = Math.max(1, Math.round(p.sets * e.share)), rir = Math.max(p.rir, e.rir);
+  // The last weight is the ceiling: 'reps' never puts it up.
+  return { ...p, sets, rir, technique: undefined, progression: 'reps' as const, ...(p.setPlan ? { setPlan: p.setPlan.slice(0, sets).map((t) => ({ ...t, rir: Math.max(t.rir, e.rir), extensions: t.extensions?.filter((x) => !x.optional) })) } : {}) };
+});
+
+export interface Today {
+  date: string; /** Minutes since midnight. */ minute: number;
+  sessions: Session[]; checks: RecoveryCheck[];
+  /** Today's workout not started yet. */
+  planned: string | null;
+  /** A workout is open: he waits. */
+  training: boolean;
+  missed: { key: string; name: string; date: string } | null;
+  protein: { eaten: number; goal: number } | null;
+  /** The news there are to tell (src/news.ts), by their name. */
+  news: string | null;
+  names: (exerciseId: string) => string;
+}
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const dayName = (date: string) => DAYS[(new Date(`${date}T12:00:00`).getDay() + 6) % 7];
+const words = (n: number) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][n] ?? String(n);
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** What today's workout needs to know: asked whatever the daily limit is. */
+function forToday(x: Today): Line[] {
+  if (!x.planned) return [];
+  const c = x.checks.find((y) => y.date === x.date), out: Line[] = [];
+  const last = x.sessions.filter((s) => s.finishedAt && s.date < x.date).map((s) => s.date).sort().pop();
+  const off = last ? daysBetween(last, x.date) : 0;
+  if (!c) out.push({ key: `checkin:${x.date}`, pose: 'crossed', say: `${x.planned}. Ready?`, answers: [{ id: 'ready', text: 'Ready', main: true }, { id: 'tired', text: 'Tired' }, { id: 'hurts', text: 'It hurts' }] });
+  else if (sleepOf(c) === null) out.push({ key: `sleep:${x.date}`, pose: 'think', say: 'How long did you sleep?', answers: [...[5, 6, 7, 8].map((n) => ({ id: String(n), text: `${n} h` })), { id: 'skip', text: 'Skip' }] });
+  if (easeAfter(off)) out.push({ key: `break:${last}`, pose: 'fist', say: `Nothing logged for ${off} days. A break?`, answers: [{ id: 'break', text: 'A break', main: true, reply: `Good. Fewer sets, ${easeAfter(off)!.rir} reps left in each. Last weights are the ceiling.` }, { id: 'trained', text: 'I trained', reply: 'Then we go on as planned.' }, { id: 'ill', text: 'Ill or hurt', reply: 'Then not by my table. Go by what your doctor said.' }] });
+  return out;
+}
+
+/** What he may bring up by himself, the most useful first. */
+function onHisOwn(x: Today, m: YondMemory): Line[] {
+  const out: Line[] = [], done = x.sessions.filter((s) => s.finishedAt);
+  if (x.missed) out.push({ key: `missed:${x.missed.key}`, pose: 'watch', say: `${dayName(x.missed.date)}'s ${x.missed.name} isn't logged.`, more: 'Done somewhere else, or not yet?', answers: [{ id: 'move', text: 'Move it', main: true }, { id: 'did', text: 'I did it', reply: 'Good. Nothing to move then.' }, { id: 'leave', text: 'Leave it', reply: 'Left. The plan goes on.' }] });
+  const down = liftsDown(done, x.date), tired = [...x.checks].sort((a, b) => a.date.localeCompare(b.date)).slice(-2);
+  const worn = tired.length === 2 && tired.every((c) => (c.energy ?? 5) <= 2 && daysBetween(c.date, x.date) <= 7);
+  if (down.length >= 2 && worn) out.push({ key: 'light', pose: 'sit', say: `${many(down.length, 'lift')} down, and you're worn out.`, more: 'One lighter week: a third fewer sets, 3 reps left in each, no optional steps.', answers: [{ id: 'light', text: 'One light week', main: true, reply: 'Good. We look again after it.' }, { id: 'no', text: 'Not now', reply: 'Your call.' }] });
+  else for (const d of down) out.push({ key: `down:${d.exerciseId}`, pose: 'think', say: `${x.names(d.exerciseId)}: ${d.base} reps, now ${d.last.join(' and ')}.`, more: 'Same weight, two sessions running. What changed?', answers: [{ id: 'sleep', text: 'Sleep', reply: 'Then we fix that first. The plan stays.' }, { id: 'food', text: 'Food', reply: 'Then eat before you cut anything.' }, { id: 'nothing', text: 'Nothing', reply: 'Then leave one set out next time, and see if it turns.' }] });
+  for (const f of unplannedFailures(done, x.date)) out.push({ key: `failure:${f.exerciseId}`, pose: 'crossed', say: `${x.names(f.exerciseId)}: to failure in ${f.sessions} sessions.`, more: `The plan leaves ${f.planned}. The set after it fell short.`, answers: [{ id: 'ok', text: 'I\'ll leave some', main: true, reply: 'That is how the next set stays yours.' }, { id: 'meant', text: 'I meant it', reply: 'Then own it.' }] });
+  const at = m.proteinAt ? Number(m.proteinAt.slice(0, 2)) * 60 + Number(m.proteinAt.slice(3)) : null;
+  if (at !== null && x.minute >= at && x.protein && x.protein.eaten > 0 && x.protein.goal - x.protein.eaten >= 5) out.push(m.said.some((s) => s.key === `protein:${x.date}` && s.answer === 'all')
+    ? { key: `ideas:${x.date}`, pose: 'shake', say: `You've logged ${Math.round(x.protein.eaten)} of ${x.protein.goal} g.`, more: `Want ideas for the remaining ${Math.round(x.protein.goal - x.protein.eaten)} g?`, answers: [{ id: 'ideas', text: 'Show me', main: true }, { id: 'no', text: 'No' }] }
+    : { key: `protein:${x.date}`, pose: 'shake', say: 'Is today\'s food all in?', answers: [{ id: 'all', text: 'All in', main: true }, { id: 'open', text: 'Not yet', reply: 'Then no numbers from me.' }] });
+  const week = done.filter((s) => s.date > addDays(x.date, -7) && s.date <= x.date);
+  if (dayName(x.date) === DAYS[m.reviewDay ?? 6] && x.minute >= 17 * 60 && week.length) {
+    const g = repGain(done, x.date);
+    const c = weekChange(done, x.date);
+    out.push({ key: `week:${x.date}`, pose: 'hips', say: `${words(week.length)} session${week.length === 1 ? '' : 's'} logged.`, more: g ? `${x.names(g.exerciseId)} went up by ${many(g.reps, 'rep')} at the same weight.` : c && c.now !== c.before ? `${c.now} working sets, ${Math.abs(c.now - c.before)} ${c.now > c.before ? 'more' : 'fewer'} than your usual week.` : undefined, answers: [{ id: 'week', text: 'See my week', main: true }, { id: 'later', text: 'Later' }] });
+  }
+  if (x.news && m.news !== x.news && done.length) out.push({ key: `new:${x.news}`, pose: 'double', say: 'I got an upgrade.', answers: [{ id: 'news', text: 'Show me', main: true }, { id: 'skip', text: 'Skip' }] });
+  return out;
+}
+
+/** A subject comes back after this many days at the earliest. */
+const AGAIN = 7;
+/** Whether something was said or answered in the last days. */
+export const heard = (m: YondMemory | undefined, key: string, date: string) => !!m?.said.some((s) => s.key === key && daysBetween(s.date, date) < AGAIN);
+/** The one thing he says on Today now, or nothing. */
+export function lineToday(x: Today, m: YondMemory = { said: [] }): Line | null {
+  if (x.training) return null;
+  const answered = (k: string) => m.said.some((s) => s.key === k && s.answer !== undefined);
+  const first = forToday(x).find((l) => !answered(l.key));
+  if (first) return first;
+  const open = (k: string) => m.said.some((s) => s.key === k && s.date === x.date && s.answer === undefined);
+  const lately = (k: string) => heard({ said: m.said.filter((s) => s.date !== x.date || s.answer !== undefined) }, k, x.date);
+  // The second half of a question already answered is not a new subject.
+  const spoken = new Set(m.said.filter((s) => s.date === x.date && !/^(checkin|sleep|break|ideas):/.test(s.key)).map((s) => s.key)).size;
+  const lines = onHisOwn(x, m).filter((l) => !lately(l.key) && !answered(`${l.key}`));
+  return lines.find((l) => open(l.key)) ?? lines.find((l) => l.key.startsWith('ideas:') || spoken < (m.aDay ?? 1)) ?? null;
+}
+/** What is kept of a line shown or answered. Only what can still matter is kept. */
+export function remember(m: YondMemory = { said: [] }, key: string, date: string, answer?: string): YondMemory {
+  const had = m.said.find((s) => s.key === key && (s.date === date || answer !== undefined));
+  if (had && had.answer === answer) return m;
+  return { ...m, said: [...m.said.filter((s) => s !== had && daysBetween(s.date, date) < 60), { key, date: had?.date ?? date, ...(answer !== undefined ? { answer } : {}) }] };
+}
+
+// ---- in the workout ----
+export interface WeightAsk {
+  key: string; /** The weight set now and the one he means, as written. */ now: string; to: string; up: boolean; warmup: boolean;
+  /** Where it comes from: "80 kg × 10", what was left in it, and when. */
+  from: string; left: string | null; when: 'today' | 'last'; goal: string;
+}
+const basisOf = (x: WeightAsk) => `${x.when === 'today' ? 'Just now' : 'Last time'}: ${x.from}${x.left === null ? '' : `, ${x.left} left`}. Goal: ${x.goal}.`;
+/** He would load another weight: he says it, and you answer. */
+export const weightLine = (x: WeightAsk): Line => ({
+  key: `weight:${x.key}:${x.to}`, pose: x.up ? 'point' : 'calm',
+  say: x.warmup ? 'For your work sets.' : x.up ? 'More. You have it.' : 'Go lighter.', more: basisOf(x), amounts: true,
+  answers: [{ id: 'keep', text: x.now, reply: x.up ? 'Your call. Make it count.' : 'Then no rep under the goal.' }, { id: 'take', text: x.to, main: true, reply: x.up ? 'Good. Own it.' : 'Lighter. Every rep yours.' }],
+});
+/** The weight on is the one he means; said when he is asked. */
+export const holdLine = (x: WeightAsk): Line => ({ key: `hold:${x.key}`, pose: 'crossed', say: `Stay at ${x.to}.`, more: basisOf(x) });
+/** A step bigger than usual is never his to take: 10 to 12 kg dumbbells are 20 % more. */
+export const bigStepLine = (key: string, to: string, now: string, reps: number | undefined, why: string): Line => ({
+  key: `weight:${key}:${to}`, pose: 'think', say: 'That is a big step.', more: reps ? `You should get ${reps} reps there. Your call.` : 'Your call.', why, amounts: true,
+  answers: [{ id: 'keep', text: now, reply: 'Then we build reps first.' }, { id: 'take', text: to, main: true, reply: 'Good. Own it.' }],
+});
+/** The start of an exercise, when he is asked. */
+export const startLine = (key: string, kind: StartWeight['kind'] | 'hold', title: string, why: string): Line => ({
+  key: `start:${key}`, pose: kind === 'increase' ? 'point' : kind === 'start' ? 'crossed' : 'calm', say: kind === 'start' ? 'First time. Find your weight.' : `${title}.`, more: why,
+});
+/** A rule of the plan, or the app's own, after a set. `change`: exactly what changes. */
+export const ruleLine = (key: string, text: string, change: string, why: string, own: boolean): Line => ({
+  key: `rule:${key}`, pose: 'calm', title: own ? undefined : 'From your plan', say: `${text}.`, more: change, why: `Because ${why}.`,
+  answers: [{ id: 'take', text: 'Do it', main: true, reply: 'Done.' }, { id: 'keep', text: 'Not now', reply: 'Your call.' }],
+});
+/** The last set fell short in two sessions, after a short rest both times: a minute more, for this workout. */
+export function restLine(sessions: Session[], p: Prescription, key: string): Line | null {
+  const r = restTooShort(sessions, p);
+  return r && { key: `rest:${key}`, pose: 'watch', say: 'One more minute of rest?', more: `Your last set fell short twice, after ${r.rests[0]} and ${r.rests[1]} s.`, answers: [{ id: 'take', text: '+60 s today', main: true, reply: 'Good. Breathe.' }, { id: 'keep', text: 'Keep it', reply: 'As you like.' }] };
+}
+/** After the warm-up, when the night was short: a question, never a ban or a cut by itself. */
+export function warmLine(check: RecoveryCheck | undefined): Line | null {
+  const slept = sleepOf(check);
+  if (slept === null || slept >= 360) return null;
+  return { key: `night:${check!.date}`, pose: 'sit', say: 'How did your warm-up feel?', more: `You logged ${h(slept)} of sleep.`, answers: [{ id: 'normal', text: 'Normal', main: true, reply: 'Then we train as planned.' }, { id: 'heavy', text: 'Heavy', reply: 'One step lighter on this one.' }, { id: 'tired', text: 'Too tired' }, { id: 'pain', text: 'Pain' }] };
+}
+
+/** One of his proverbs, over a rest. */
+export const proverbLine = (p: Proverb): Line => ({ key: `proverb:${p.text}`, title: { life: 'On life', love: 'On love', decision: 'On choosing' }[p.about], pose: ({ life: 'crossed', love: 'hips', decision: 'think' } as const)[p.about], say: p.text });
+
+// ---- after the workout ----
+/** One record, the one that says most: a real weight before reps at a weight, reps before an estimate. */
+export function recordLine(prs: PR[], text: (p: PR) => string): Line | null {
+  const best = (['weight', 'reps', 'e1rm'] as const).map((k) => prs.find((p) => p.kind === k)).find(Boolean);
+  return best ? { key: `record:${best.exerciseId}`, pose: 'double', say: text(best), more: best.kind === 'weight' ? 'Your heaviest.' : best.kind === 'reps' ? 'Your most at this weight.' : 'Your best estimate yet. An estimate, not a test.' } : null;
+}
+/** Working sets of the last seven whole days, and the mean of the four weeks before them; null without all four. */
+export function weekChange(sessions: Session[], today: string): { now: number; before: number } | null {
+  const done = sessions.filter((s) => s.finishedAt), count = (from: number, to: number) => done.filter((s) => s.date >= addDays(today, -from) && s.date < addDays(today, -to)).reduce((n, s) => n + straight(s.sets).length, 0);
+  const weeks = [1, 2, 3, 4].map((k) => count(7 * (k + 1), 7 * k));
+  return weeks.every((n) => n > 0) ? { now: count(7, 0), before: Math.round(weeks.reduce((a, b) => a + b, 0) / 4) } : null;
+}
+/** What is left of a protein goal, from foods you have eaten before: the ones with most protein for their energy, and how much of each. */
+export function proteinIdeas(foods: { name: string; basis: string; per100: { protein?: number | null; kcal?: number | null } }[], left: number): string[] {
+  return foods.flatMap((f) => {
+    const p = f.per100.protein ?? 0, kcal = f.per100.kcal ?? 0, amount = Math.round((left / p) * 20) * 5;
+    return p >= 5 && kcal > 0 && amount <= 500 ? [{ share: (p * 4) / kcal, text: `${f.name}, ${amount} ${f.basis}` }] : [];
+  }).sort((a, b) => b.share - a.share).slice(0, 3).map((x) => x.text);
+}

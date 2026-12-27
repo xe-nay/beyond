@@ -11,7 +11,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { touch } from '../../sound';
 import { nowMs } from '../../store';
 import { alpha, colors, fonts, radius } from '../../theme';
-import { Box, Frame } from '../Panel';
+import { Box, Frame, type Side } from '../Panel';
 import { Press, T, tap } from '../ui';
 
 const STEP = 36;
@@ -39,6 +39,10 @@ export interface WheelProps {
   /** The heading as a button (left or right side). */
   onHeading?: () => void;
   flex?: number;
+  /** Where it stands among the wheels. */
+  side?: Side;
+  /** What the set asks for, under the values; `met`: the value in sight is in it. */
+  goal?: { text: string; met: boolean };
   /** What the wheel belongs to (this set): when it changes, a wheel still turning lets go. */
   of: string;
 }
@@ -51,7 +55,7 @@ const Value = memo(function Value({ text, top, low }: { text: string; top: numbe
   );
 });
 
-export function Wheel({ label, heading, items, index, tint, height, spoken, onPick, onHold, onHeading, flex = 1, of }: WheelProps) {
+export function Wheel({ label, heading, items, index, tint, height, spoken, onPick, onHold, onHeading, flex = 1, side, goal, of }: WheelProps) {
   const scroll = useRef<Animated.ScrollView>(null);
   const reduced = useReducedMotion();
   const y = useSharedValue(index * STEP);
@@ -152,7 +156,7 @@ export function Wheel({ label, heading, items, index, tint, height, spoken, onPi
       accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: spoken ?? items[index] ?? '' }} accessibilityHint="Double tap to type"
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate', label: 'Type' }]}
       onAccessibilityAction={(e) => { const a = e.nativeEvent.actionName; if (a === 'activate') onHold(); else go(index + (a === 'increment' ? 1 : -1)); }}>
-      <Box pointerEvents="none" style={[styles.window, { top: height / 2 - 23, backgroundColor: alpha(tint, 0.12), borderColor: alpha(tint, 0.7) }]} />
+      <Box side="middle" pointerEvents="none" style={[styles.window, { top: height / 2 - 23, backgroundColor: alpha(tint, 0.12), borderColor: alpha(tint, 0.7) }]} />
       <Animated.ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false}
         snapToInterval={STEP} decelerationRate={0.985} contentOffset={start} scrollsToTop={false} nestedScrollEnabled
         onScrollBeginDrag={() => { still(); turning.current = held.current = true; }}
@@ -167,10 +171,11 @@ export function Wheel({ label, heading, items, index, tint, height, spoken, onPi
       {/* The values above and below the window are in its shade: the wheel itself is only scrolled, never drawn anew. */}
       <LinearGradient pointerEvents="none" colors={SHADE} locations={[0, 0.27, 0.52, 1]} style={[styles.shade, { top: 0, height: height / 2 - 23 }]} />
       <LinearGradient pointerEvents="none" colors={SHADE} locations={[0, 0.27, 0.52, 1]} start={{ x: 0.5, y: 1 }} end={{ x: 0.5, y: 0 }} style={[styles.shade, { bottom: 0, height: height / 2 - 23 }]} />
-      <Frame corner={12} line={colors.hairlineStrong} lit="rgba(233,239,245,0.55)" />
+      <Frame corner={16} side={side} line={colors.hairlineStrong} lit="rgba(233,239,245,0.55)" />
       <View style={[styles.head, low && { top: 1 }]} pointerEvents={onHeading ? 'box-none' : 'none'}>
         {onHeading ? <Press onPress={onHeading} hitSlop={8} label={`${heading}: change side`}><T style={[styles.heading, { color: colors.cyan }]}>{heading} ⇄</T></Press> : <Text allowFontScaling={false} numberOfLines={1} style={styles.heading}>{heading}</Text>}
       </View>
+      {goal && <Text allowFontScaling={false} numberOfLines={1} style={[styles.goal, low && { bottom: 1 }, goal.met && { color: colors.text }]}>{goal.text}</Text>}
     </Box>
   );
 }
@@ -183,5 +188,6 @@ const styles = StyleSheet.create({
   value: { position: 'absolute', left: 0, right: 0, height: STEP, alignItems: 'center', justifyContent: 'center' },
   text: { color: colors.text, fontWeight: '700', letterSpacing: -0.6, fontFamily: fonts.rounded, fontVariant: ['tabular-nums'] },
   head: { position: 'absolute', left: 0, right: 0, top: 5, alignItems: 'center' },
+  goal: { position: 'absolute', left: 0, right: 0, bottom: 5, textAlign: 'center', fontSize: 12, lineHeight: 15, fontWeight: '700', color: colors.cyan, fontFamily: fonts.rounded, pointerEvents: 'none' },
   heading: { fontSize: 11, lineHeight: 14, fontWeight: '600', color: colors.faint, fontFamily: fonts.text },
 });

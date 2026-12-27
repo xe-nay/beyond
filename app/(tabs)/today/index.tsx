@@ -14,17 +14,18 @@ import { DoneCardioCard } from '../../../src/components/DoneCards';
 import { DoneWorkoutCard, Head, PlanCard, Shell } from '../../../src/components/WorkoutCard';
 import { FuelCard, ReadyButton } from '../../../src/components/DayPulse';
 import { Icon } from '../../../src/components/Icon';
+import { useYondToday } from '../../../src/components/YondToday';
 import { WeekCalendar } from '../../../src/components/WeekCalendar';
 import { Button, Card, Press, Row, Shortcut, Screen, T } from '../../../src/components/ui';
 import { nextCheck } from '../../../src/domain/bodyStudio';
 import { missedSessions, undoable } from '../../../src/domain/reschedule';
-import { dayLabel } from '../../../src/meals';
 import { fatigueReport, startFor, weekStart, straight } from '../../../src/domain/calc';
+import { eased, easeOn } from '../../../src/domain/yond';
 import { readiness } from '../../../src/domain/readiness';
 import { confirmRemove } from '../../../src/confirm';
 import { missedProgramDays, plannedFor } from '../../../src/schedule';
 import { eatenOn, today, useStore } from '../../../src/store';
-import { alpha, colors, plural, space } from '../../../src/theme';
+import { colors, plural, space } from '../../../src/theme';
 import { useDaySwipe } from '../../../src/useDaySwipe';
 
 export default function Today() {
@@ -59,6 +60,9 @@ export default function Today() {
   const cardioWeek = s.cardio.filter((c) => c.completed && Date.parse(c.date) >= monday.getTime()).reduce((n, c) => n + c.minutes, 0);
   const cardioToday = plan.cardio[0];
   const doneToday = plan.done;
+  // What is planned as it will start: lighter where you agreed to that.
+  const ease = easeOn(s.yond, date), exercises = todays && (ease ? eased(todays.exercises, ease) : todays.exercises);
+  const yond = useYondToday({ planned: todays && !open && !doneToday.length ? todays.name : null, missed: missedNow[0] ?? null });
 
   return (
     <View style={{ flex: 1 }}>
@@ -71,6 +75,7 @@ export default function Today() {
           </T>
           <ReadyButton ready={ready} status={fatigue.status} checkedIn={checkedIn} onPress={() => router.push('/readiness')} />
         </Row>
+        {!!yond && sel === date && <View style={{ marginTop: 20 }}>{yond}</View>}
         <FuelCard kcal={eaten.kcal} kcalGoal={s.targets.kcal} onPress={() => router.navigate('/(tabs)/food')}
           macros={{ protein: eaten.protein, carbs: eaten.carbs, fat: eaten.fat, goals: s.targets }} />
 
@@ -100,7 +105,7 @@ export default function Today() {
         {doneToday.map((x) => <DoneWorkoutCard key={x.id} x={x} />)}
         {plan.cardioDone.map((c) => <DoneCardioCard key={c.id} c={c} />)}
         {todays && !open && (
-          <PlanCard title={todays.name} label={todays.label} plan={todays.exercises} notes={planned?.notes} unit={s.profile.unit} onStart={() => {
+          <PlanCard title={todays.name} label={todays.label} plan={exercises!} notes={planned?.notes} unit={s.profile.unit} onStart={() => {
             s.startSession(planned ? { sessionId: planned.id } : { dayId: plan.programDay!.id });
             router.push('/workout');
           }}
@@ -127,19 +132,6 @@ export default function Today() {
         {cardioToday && <CardioPlanCard c={cardioToday} canStart={!s.cardioRun} />}
         {!open && <Button kind={todays || cardioToday ? 'ghost' : 'secondary'} small={!!(todays || cardioToday)} icon="plus" title={todays || cardioToday ? 'Plan another' : 'Plan a workout'} onPress={() => router.push({ pathname: '/plan-day', params: { date } })} />}
 
-        {/* A workout whose day passed without it: options, never a debt. */}
-        {missedNow.slice(0, 1).map((m) => (
-          <Card key={m.key} onPress={() => { const id = m.open(); if (id) router.push({ pathname: '/reschedule', params: { id } }); }} style={{ borderColor: alpha(colors.amber, 0.5), borderWidth: 1 }}>
-            <Row>
-              <Icon name="calendar" color={colors.amber} size={20} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T v="caption" color={colors.faint}>Missed · {dayLabel(m.date)}</T>
-                <T v="label">{m.name}: move it, merge the priority work, or keep the week as it is</T>
-              </View>
-              <Icon name="chevron.right" size={12} color={colors.faint} />
-            </Row>
-          </Card>
-        ))}
         {s.rescheduleUndo && undoable(s.rescheduleUndo, s.sessions) && (
           <Press onPress={() => s.undoReschedule()} label="Undo the last change to this week">
             <T v="footnote" color={colors.cyan} style={{ textAlign: 'center' }}>Undo the last change to this week</T>
@@ -148,8 +140,8 @@ export default function Today() {
 
         {/* Cardio this week and Body Studio, small: the workout is the day's main thing. */}
         <Row style={{ alignItems: 'stretch' }} gap={space.sm}>
-          <Shortcut quiet icon="figure.run" title={`${cardioWeek} min`} sub={cardioToday ? `${cardioToday.activity} planned` : 'Cardio this week'} onPress={() => router.push('/cardio')} />
-          <Shortcut quiet icon="camera.fill" title="Body Studio" sub={bodyDue ? 'Body check today' : 'Photos, measures'} tint={bodyDue} onPress={() => router.push('/body-studio')} />
+          <Shortcut quiet side="left" icon="figure.run" title={`${cardioWeek} min`} sub={cardioToday ? `${cardioToday.activity} planned` : 'Cardio this week'} onPress={() => router.push('/cardio')} />
+          <Shortcut quiet side="right" icon="camera.fill" title="Body Studio" sub={bodyDue ? 'Body check today' : 'Photos, measures'} tint={bodyDue} onPress={() => router.push('/body-studio')} />
         </Row>
         </>
         )}

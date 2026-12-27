@@ -29,5 +29,5 @@ export function useRestClock() {
     f.set(Math.min(1, Math.max(0, 1 - left / Math.max(1, rest.total))));
     if (rest.endsAt !== null) f.set(withTiming(1, { duration: left * 1000, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   }, [rest.endsAt, rest.paused, rest.total, active]);
-  return { active, paused: rest.paused !== null, left, final: active && left <= Math.min(LAST, rest.total / 3), f };
+  return { active, total: rest.total, paused: rest.paused !== null, left, final: active && left <= Math.min(LAST, rest.total / 3), f };
 }

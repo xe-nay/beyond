@@ -56,11 +56,15 @@ test('double progression asks for load after two sessions at the top of the rang
   assert.equal(progression([], p).kind, 'start');
 });
 
-test('fatigue flags many near-failure sets', () => {
+test('fatigue: sets near failure say nothing by themselves; failure the plan did not ask for, twice, that costs reps does', () => {
   const now = Date.parse('2026-10-10T12:00:00Z');
-  const hard = Array.from({ length: 8 }, () => set(8, 60, 0));
-  const r = fatigueReport([session('2026-10-09', hard)], [], now);
-  assert.ok(r.signals.some((s) => s.label === 'Many sets near failure'));
+  const planned = (rir: number, left: number, next = 8) => [set(8, 60, left, { target: { kind: 'working', minReps: 8, maxReps: 10, rir } }), set(next, 60, 1, { target: { kind: 'working', minReps: 8, maxReps: 10, rir } })] as WorkoutSet[];
+  const has = (sets: WorkoutSet[]) => fatigueReport([session('2026-10-06', sets), session('2026-10-09', sets)], [], now).signals.some((s) => s.label === 'Failure not planned');
+  assert.ok(has(planned(2, 0, 5)));
+  assert.ok(!has(planned(2, 0)), 'the next set held');
+  assert.ok(!has(planned(1, 1, 5)), 'planned at 1 left');
+  assert.ok(!has(planned(0, 0, 5)), 'planned to failure');
+  assert.ok(!fatigueReport([session('2026-10-09', planned(2, 0, 5))], [], now).signals.some((s) => s.label === 'Failure not planned'), 'once');
   assert.equal(fatigueReport([], [], now).status, 'Not enough data');
 });
 
@@ -425,9 +429,9 @@ test('planned sets: warm-up ramp up to the weight that should leave the target R
   const p: Prescription = { exerciseId: 'bench-press', sets: 3, minReps: 8, maxReps: 12, rir: 2, restSeconds: 150, loadKg: null, warmupSets: 2 };
   const done = session('2026-10-20', [set(10, 60, 4, { exerciseId: 'bench-press' })]);
   const r = planSets(p, [done], (kg) => Math.round(kg / 2.5) * 2.5);
-  // 60 × 10 with 4 left = 14 possible; 10 reps at RIR 2 = 12 possible: heavier.
-  assert.equal(r.workKg, 62.5);
-  assert.deepEqual(r.warmups.map((w) => [w.kg, w.reps]), [[25, 6], [50, 4]]);
+  // 60 × 10 with 4 left: easy, but the top of the range (12) was not reached by every planned set, so the weight stays.
+  assert.equal(r.workKg, 60);
+  assert.deepEqual(r.warmups.map((w) => [w.kg, w.reps]), [[25, 6], [47.5, 4]]);
   assert.equal(r.working.length, 3);
   assert.equal(r.working[0].reps, '8–12');
   assert.equal(planSets({ ...p, loadKg: 70 }, [done], (kg) => kg).workKg, 70);
@@ -799,15 +803,18 @@ test('start weight: from last session sets, reps + RIR, with progression guarant
   // Way over the range at the planned RIR: the reps say 16.5, one step is 17.5, +17%: more than the 10% a
   // step should be, so it is offered, never filled in (27 + 1 and 25 + 1 possible → about 17 reps at 17.5).
   const tri: Prescription = { ...p, minReps: 10, maxReps: 15, rir: 1 };
-  const big = startWeight(tri, at([set(27, 15, 1), set(25, 15, 1)]));
+  const big = startWeight(tri, at([set(27, 15, 1), set(25, 15, 1), set(25, 15, 1)]));
   assert.deepEqual([big.kind, big.kg, big.upKg, big.reps], ['confirm', 15, 17.5, 17]);
   // A cable weight on 1.25 kg plates keeps 1.25 kg steps; 3.75 → 5 kg is +33% and 18 @1 predicts only 5
   // reps there: stay and build to 24 reps first (A35: no impossible step).
-  const cable = startWeight({ ...p, minReps: 10, maxReps: 18, rir: 1 }, at([set(18, 3.75, 1), set(18, 3.75, 1)]));
+  const cable = startWeight({ ...p, minReps: 10, maxReps: 18, rir: 1 }, at([set(18, 3.75, 1), set(18, 3.75, 1), set(18, 3.75, 1)]));
   assert.deepEqual([cable.kind, cable.kg, cable.reps], ['extend', 3.75, 24]);
   assert.match(cable.basis, /33.3% heavier/);
   // No RIR logged: double progression alone.
-  assert.equal(startWeight(p, at([set(12, 40, null), set(12, 40, null)])).kg, 42.5);
+  assert.equal(startWeight(p, at([set(12, 40, null), set(12, 40, null), set(12, 40, null)])).kg, 42.5);
+  // Every planned set, not most of them.
+  assert.equal(startWeight(p, at([set(12, 40, 2), set(12, 40, 2)])).kg, 40);
+  assert.equal(startWeight(p, at([set(12, 40, 2), set(12, 40, 2), set(12, 40, 1)])).kg, 40);
   assert.equal(startWeight(p, at([set(10, 40, null), set(9, 40, null)])).kg, 40);
   // The advice says the same as the weight it fills in.
   assert.equal(prog(at([set(12, 40, 2), set(12, 40, 2), set(12, 40, 2)]), p).title, 'Go up to 42.5 kg');

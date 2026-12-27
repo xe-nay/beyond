@@ -261,13 +261,19 @@ test('A34: the coach export has stable ids, targets next to actuals, provenance,
   assert.ok(validate(x), JSON.stringify(validate.errors?.slice(0, 3)));
 });
 
-test('deload review: three weaker sessions running prompt a review, lightest change first; one bad day does not', async () => {
-  const { performanceDips, fatigueReport } = await import('./calc.ts');
-  const day = (date: string, kg: number) => ({ id: date, programId: null, dayId: null, name: 'S', date, plan: [], sets: [set(8, kg, { rir: 2 })], startedAt: `${date}T10:00:00Z`, finishedAt: `${date}T11:00:00Z`, sessionRpe: null, notes: '' }) as Session;
-  assert.equal(performanceDips([day('2030-01-01', 100), day('2030-01-04', 95), day('2030-01-08', 90)]).length, 1);
-  assert.equal(performanceDips([day('2030-01-01', 100), day('2030-01-04', 95), day('2030-01-08', 100)]).length, 0);
-  const r = fatigueReport([day('2030-01-01', 100), day('2030-01-04', 95), day('2030-01-08', 90)], [], Date.parse('2030-01-09T12:00:00Z'));
-  assert.equal(r.review[0], 'Skip the drops and rest-pause steps for a session or two');
+test('a lift going down: two matched sessions two reps under the median of three; one bad day, another weight or effort is not', async () => {
+  const { liftsDown, fatigueReport } = await import('./calc.ts');
+  const day = (n: number, reps: number, x: { kg?: number; rir?: number } = {}) => { const date = `2030-01-${String(n).padStart(2, '0')}`; return { id: date, programId: null, dayId: null, name: 'S', date, plan: [], sets: [set(reps, x.kg ?? 80, { rir: x.rir ?? 2 })], startedAt: `${date}T10:00:00Z`, finishedAt: `${date}T11:00:00Z`, sessionRpe: null, notes: '' } as unknown as Session; };
+  const down = (...d: Session[]) => liftsDown(d, '2030-01-20');
+  // At 80 kg, 10, 9 and 10 reps give 10; two sets of 8 on separate days prompt a question.
+  assert.deepEqual(down(day(1, 10), day(4, 9), day(7, 10), day(10, 8), day(13, 8)).map((d) => [d.base, d.last]), [[10, [8, 8]]]);
+  assert.equal(down(day(1, 10), day(4, 9), day(7, 10), day(10, 8), day(13, 10)).length, 0);
+  assert.equal(down(day(1, 10), day(4, 9), day(7, 10), day(10, 9), day(13, 9)).length, 0);
+  assert.equal(down(day(1, 10), day(4, 9), day(7, 10), day(10, 8, { kg: 82.5 }), day(13, 8, { kg: 82.5 })).length, 0);
+  assert.equal(down(day(1, 10), day(4, 9), day(7, 10), day(10, 8, { rir: 4 }), day(13, 8, { rir: 4 })).length, 0);
+  assert.equal(down(day(1, 4), day(4, 4), day(7, 4), day(10, 2), day(13, 2)).length, 0, 'very low reps');
+  const r = fatigueReport([day(1, 10), day(4, 9), day(7, 10), day(10, 8), day(13, 8)], [], Date.parse('2030-01-14T12:00:00Z'));
+  assert.match(r.review[0], /what changed/);
 });
 
 test('A40/A41: corrected girth for matching sites only, medians of repeat readings, error only from enough pairs', async () => {

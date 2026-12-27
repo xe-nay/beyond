@@ -33,7 +33,7 @@ test('WEIGHTS-02 one odd weight logged today is enough; usual weights keep the u
   assert.equal(learnedWeights([[30, 32.5, 35, 3.75, 1.25]], 'kg'), undefined);
   assert.equal(learnedWeights([], 'kg'), undefined);
   assert.deepEqual(weightsOf(learnedWeights([[35, 42, 49]], 'kg')!), [7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84, 91, 98]);
-  const own = startFor([day('2030-01-05', [set('lat-pulldown', 49, 12, { profileId: 'p' })])], rx('lat-pulldown'), { kind: 'stack', unit: 'kg', use: { profileId: 'p', includesEarlier: true }, profile: { id: 'p', name: 'Lat', kind: 'stack', weights: { from: 5, to: 100, step: 4 }, createdAt: '2030-01-01' } });
+  const own = startFor([day('2030-01-05', [set('lat-pulldown', 49, 12, { profileId: 'p' })])], rx('lat-pulldown'), { kind: 'stack', unit: 'kg', use: { profileId: 'p' }, profile: { id: 'p', name: 'Lat', kind: 'stack', weights: { from: 5, to: 100, step: 4 }, createdAt: '2030-01-01' } });
   assert.equal(own.snap(50), 49);
   assert.equal(own.snap(47), 45);
   // 8.75 lb is on no usual pound step, 10 lb is.

@@ -1,7 +1,7 @@
 import { machineById, settingsText, usesGps } from '../domain/machines';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { cueWords, formatPaceRange, tracksDistance } from '../domain/track';
@@ -10,11 +10,10 @@ import type { CardioSession, PaceRange } from '../domain/types';
 import { confirmRemove } from '../confirm';
 import { today, useStore } from '../store';
 import { colors, space, type } from '../theme';
-import { PHASE, Skyline } from './CardioVisuals';
+import { SessionLine } from './CardioVisuals';
 import { Icon, type IconName } from './Icon';
-import { Panel } from './Panel';
 import { Button, Press, Row, T } from './ui';
-import { Head, Shell } from './WorkoutCard';
+import { Shell } from './WorkoutCard';
 
 export const ACTIVITY_ICON: Record<string, IconName> = {
   Running: 'figure.run', Walking: 'figure.walk', Cycling: 'bicycle', Rowing: 'figure.rower', Swimming: 'figure.pool.swim',
@@ -24,13 +23,12 @@ export const ACTIVITY_ICON: Record<string, IconName> = {
 const NAME: Record<PhaseKind, string> = { warmup: 'Warm-up', work: 'Work', recovery: 'Recover', cooldown: 'Cool-down' };
 
 /**
- * A planned cardio session in full: its phases drawn to scale, each with its time, cue and pace,
- * every step on request, the notes, and Edit / Start.
+ * A planned cardio session: what it is in figures, its phases to scale in one line, what is asked in each where
+ * something is, every step on request, the notes, and Edit / Start.
  */
 export function CardioPlanCard({ c, canStart }: { c: CardioSession; canStart: boolean }) {
   const router = useRouter();
   const reduced = useReducedMotion();
-  const voice = useStore((s) => s.timer.voiceCoach !== false);
   const [steps, setSteps] = useState(false);
   const [more, setMore] = useState(false);
   const p = c.plan!;
@@ -51,45 +49,46 @@ export function CardioPlanCard({ c, canStart }: { c: CardioSession; canStart: bo
     router.push('/cardio-run');
   };
 
+  const machine = machineById(p.machine)?.name;
+  const plain = !segmented && p.rounds > 1 && p.recoverySeconds > 0;
+  // Its warm-up and cool-down say nothing but their time in a plain session: one line for both.
+  const quiet = (x: (typeof rows)[number]) => plain && !x.cue && !x.pace && !x.settings;
+  const ends = plain ? rows.filter((x) => (x.kind === 'warmup' || x.kind === 'cooldown') && !x.pace && !x.settings) : [];
+  const listed = rows.filter((x) => !ends.includes(x) && !quiet(x));
   return (
     <Shell>
-      <Row style={{ alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>
-          <Head
-            label={`Planned cardio · ${machineById(p.machine)?.name ?? c.activity}`}
-            title={c.name ?? c.activity}
-            sub={`${formatClock(total)}${km !== null ? ` · ≈ ${(unit === 'mi' ? km / 1.609344 : km).toFixed(1)} ${unit}` : ''}${segmented ? ` · ${segmentsOf(p)!.length} segments` : ''}${p.rounds > 1 ? ` · ${p.rounds} rounds` : ''}`}
-            tint={colors.cyan}
-          />
-        </View>
-        <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-          <Panel corner={12} />
-          <Icon name={ACTIVITY_ICON[c.activity] ?? 'figure.run'} size={22} color={colors.cyan} />
-        </View>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Row gap={space.sm} style={{ flex: 1 }}><Icon name={ACTIVITY_ICON[c.activity] ?? 'figure.run'} size={18} color={colors.cyan} /><T v="headline" numberOfLines={1} style={{ flexShrink: 1 }}>{c.name ?? c.activity}{machine ? ` · ${machine}` : ''}</T></Row>
+        <Press onPress={() => confirmRemove(`Remove ${c.name ?? c.activity}?`, `It is taken off ${c.date === today() ? 'today' : c.date}.`, 'Remove', () => useStore.getState().removePlanned(c.id))} label="Remove" hitSlop={12}><Icon name="trash" size={16} color={colors.dim} /></Press>
       </Row>
 
-      {/* The session to scale: each phase's share of the total time, in its colour */}
-      <Skyline phases={phases} height={56} />
+      {/* What it is, in figures: so many times so long; or how long it takes. */}
+      <Row style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <View accessible accessibilityLabel={plain ? `${p.rounds} times ${formatClock(p.workSeconds)}, ${formatClock(p.recoverySeconds)} easy between` : `${formatClock(total)} in all`}>
+          {plain ? <Row gap={10} style={{ alignItems: 'baseline' }}><T style={styles.big}>{p.rounds}</T><T style={[styles.big, { fontSize: 26, color: colors.steel }]}>×</T><T style={[styles.big, { color: colors.cyan }]}>{formatClock(p.workSeconds)}</T></Row> : <T style={styles.big}>{formatClock(total)}</T>}
+          <T v="footnote" color={colors.dim}>{plain ? `${formatClock(p.recoverySeconds)} easy between` : segmented ? `${segmentsOf(p)!.length} segments${p.rounds > 1 ? ` × ${p.rounds}` : ''}` : 'in all'}</T>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          {plain && <T style={{ ...type.num, fontSize: 17, fontWeight: '600' }}>{formatClock(total)}</T>}
+          {km !== null && <T v="footnote" color={colors.dim}>≈ {(unit === 'mi' ? km / 1.609344 : km).toFixed(1)} {unit}</T>}
+        </View>
+      </Row>
+      <SessionLine phases={phases} height={8} />
+      {ends.length > 0 && <Row style={{ justifyContent: 'space-between', marginTop: -space.sm }}>{ends.map((x) => <T key={x.key} v="footnote" color={colors.dim}>{x.label} {x.time}</T>)}</Row>}
 
-      <View style={{ gap: space.sm }}>
-        {rows.map((x) => (
-          <Row key={x.key} style={{ alignItems: 'flex-start' }}>
-            <View style={{ width: 5, height: 14, marginTop: 4, transform: [{ skewX: '-14deg' }], backgroundColor: PHASE[x.kind].a }} />
-            <View style={{ flex: 1 }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <T v="headline">{x.label}</T>
-                <T v="headline" color={colors.dim} style={type.num}>{x.time}</T>
-              </Row>
-              <Detail cue={x.cue} pace={x.pace} unit={unit} settings={x.settings} />
-            </View>
-          </Row>
+      {listed.length > 0 && <View style={{ gap: space.sm }}>
+        {listed.map((x) => (
+          <View key={x.key}>
+            <Row style={{ justifyContent: 'space-between' }}><T v="headline">{x.label}</T><T v="headline" color={colors.dim} style={type.num}>{x.time}</T></Row>
+            <Detail cue={x.cue} pace={x.pace} unit={unit} settings={x.settings} />
+          </View>
         ))}
-      </View>
+      </View>}
 
-      <Press onPress={() => setSteps(!steps)} haptic={false}>
+      <Press onPress={() => setSteps(!steps)} haptic={false} hitSlop={8} style={{ alignSelf: 'flex-start' }}>
         <Row gap={6}>
-          <T v="footnote" color={colors.cyan}>{steps ? 'Hide the steps' : `Every step (${phases.length})`}</T>
-          <Icon name={steps ? 'chevron.up' : 'chevron.down'} size={11} color={colors.cyan} />
+          <T v="footnote" color={colors.dim}>{steps ? 'Hide the steps' : `All ${phases.length} steps`}</T>
+          <Icon name={steps ? 'chevron.up' : 'chevron.down'} size={11} color={colors.dim} />
         </Row>
       </Press>
       {steps && (
@@ -97,10 +96,9 @@ export function CardioPlanCard({ c, canStart }: { c: CardioSession; canStart: bo
           {phases.map((x, i) => (
             <Row key={i} style={{ alignItems: 'flex-start' }}>
               <T v="footnote" color={colors.faint} style={[type.num, { width: 22 }]}>{i + 1}</T>
-              <View style={{ width: 4, height: 11, marginTop: 4, transform: [{ skewX: '-14deg' }], backgroundColor: PHASE[x.kind].a }} />
               <View style={{ flex: 1 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
-                  <T v="callout">{phaseTitle(p, x)} · {formatClock(x.seconds)}</T>
+                  <T v="callout" color={x.kind === 'work' ? colors.text : colors.dim}>{phaseTitle(p, x)} · {formatClock(x.seconds)}</T>
                   <T v="footnote" color={colors.faint} style={type.num}>{formatClock(x.start)}–{formatClock(x.end)}</T>
                 </Row>
                 <Detail cue={cueWords(x.cue)} pace={usesGps(p) ? x.pace : null} unit={unit} settings={settingsText(x.settings)} />
@@ -109,12 +107,6 @@ export function CardioPlanCard({ c, canStart }: { c: CardioSession; canStart: bo
           ))}
         </Animated.View>
       )}
-
-      <T v="footnote" color={colors.faint}>
-        {p.countdown ? `${p.countdown} s countdown before each change` : 'No countdown beeps'}
-        {usesGps(p) ? ' · distance by GPS' : machineById(p.machine) ? ` · ${machineById(p.machine)!.name}, timed` : ''}
-        {voice ? ' · voice coach on' : ''}
-      </T>
       {!!c.notes && (
         <Press onPress={() => setMore(!more)} haptic={false}>
           <T v="callout" color={colors.dim} numberOfLines={more ? undefined : 3}>{c.notes}</T>
@@ -122,13 +114,13 @@ export function CardioPlanCard({ c, canStart }: { c: CardioSession; canStart: bo
         </Press>
       )}
       <Row gap={space.sm}>
-        <Button kind="secondary" icon="slider.horizontal.3" title="Edit" onPress={() => router.push({ pathname: '/cardio', params: { id: c.id } })} style={{ flex: 1 }} />
-        {canStart && <Button title="Start" icon="play.fill" onPress={start} style={{ flex: 1 }} />}
+        <Button kind="secondary" side={canStart ? 'left' : undefined} title="Edit" onPress={() => router.push({ pathname: '/cardio', params: { id: c.id } })} style={{ flex: 1 }} />
+        {canStart && <Button side="right" title="Start" icon="play.fill" onPress={start} style={{ flex: 2 }} />}
       </Row>
-      <Button kind="ghost" small icon="trash" title="Remove" onPress={() => confirmRemove(`Remove ${c.name ?? c.activity}?`, `It is taken off ${c.date === today() ? 'today' : c.date}.`, 'Remove', () => useStore.getState().removePlanned(c.id))} />
     </Shell>
   );
 }
+const styles = StyleSheet.create({ big: { ...type.num, fontSize: 44, lineHeight: 48, fontWeight: '700', letterSpacing: -1 } });
 
 function Detail({ cue, pace, unit, settings }: { cue: string; pace: PaceRange | null; unit: 'km' | 'mi'; settings?: string }) {
   if (!cue && !pace && !settings) return null;

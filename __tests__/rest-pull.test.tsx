@@ -20,7 +20,7 @@ const left = () => (useStore.getState().rest.endsAt! - Date.now()) / 1000;
 test('pulled down, the rest is put aside and goes on', async () => {
   const fold = jest.fn();
   act(() => { useStore.getState().startRest(90, 'bench-press', null); });
-  render(<RestLevel name="Bench Press" next={null} folded={false} onFold={fold} />);
+  render(<RestLevel name="Bench Press" next={null} folded={false} onHurt={() => {}} onFold={fold} />);
   await pull(60, 100);
   expect(fold).not.toHaveBeenCalled();
   await pull(180, 200);

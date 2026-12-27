@@ -14,7 +14,7 @@ import { Button, Press, Row, T } from '../ui';
 import { NumberPad } from './NumberPad';
 import { RirWheel, type Effort } from './RirWheel';
 import { stopWheels, Wheel } from './Wheel';
-import { MovingBox } from '../Panel';
+import { MovingBox, sideOf } from '../Panel';
 
 const ACircle = Animated.createAnimatedComponent(Circle);
 const OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -70,12 +70,12 @@ export function HeldCard({ held, items, tint, dim, onSave, onAgain }: {
             <Text allowFontScaling={false} style={styles.big}>{seconds}</Text>
             <T style={{ ...type.num, fontSize: 12, lineHeight: 15, fontWeight: '600', color: over >= 0 ? colors.lime : colors.dim }}>{over > 0 ? `+${over} s` : over === 0 ? 'on target' : `of ${held.target} s`}</T>
           </View>
-          <Wheel label="Seconds done" heading="seconds" items={items} index={seconds} spoken={`${seconds} seconds`} tint={tint} height={wheelH} of={held.id} onPick={pick} onHold={() => setPad('seconds')} />
-          {held.rated && <RirWheel {...effort} tint={tint} height={wheelH} of={held.id} onPick={setEffort} onHold={() => setPad('rir')} />}
+          <Wheel label="Seconds done" heading="seconds" items={items} index={seconds} spoken={`${seconds} seconds`} tint={tint} height={wheelH} side={sideOf(0, held.rated ? 2 : 1)} of={held.id} onPick={pick} onHold={() => setPad('seconds')} />
+          {held.rated && <RirWheel {...effort} side="right" tint={tint} height={wheelH} of={held.id} onPick={setEffort} onHold={() => setPad('rir')} />}
         </Row>
         <View onTouchStart={stopWheels}><Row gap={8}>
-          <Press onPress={onAgain} label="Throw this one away and time it again" style={styles.square}><Icon name="arrow.counterclockwise" size={19} /></Press>
-          <Button style={{ flex: 1 }} kind="lime" icon="checkmark" title={`Save ${seconds} s`} onPress={() => setSaving(true)} />
+          <Press onPress={onAgain} label="Throw this one away and time it again" side="left" style={styles.square}><Icon name="arrow.counterclockwise" size={19} /></Press>
+          <Button side="right" style={{ flex: 1 }} kind="lime" icon="checkmark" title={`Save ${seconds} s`} onPress={() => setSaving(true)} />
         </Row></View>
       </MovingBox>
       {pad && (

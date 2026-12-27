@@ -5,7 +5,7 @@ import { Alert, Platform, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
 import { ACTIVITY_ICON } from '../src/components/CardioPlanCard';
-import { Skyline } from '../src/components/CardioVisuals';
+import { SessionLine } from '../src/components/CardioVisuals';
 import { Icon } from '../src/components/Icon';
 import { Box } from '../src/components/Panel';
 import { Button, Card, Chip, Press, Row, Screen, Section, Segmented, Stepper, T, Toggle } from '../src/components/ui';
@@ -493,5 +493,5 @@ function Targets({ plan, up }: { plan: IntervalPlan; up: (p: Partial<IntervalPla
 
 /** Proportional strip of the session's phases. */
 function Timeline({ plan }: { plan: IntervalPlan }) {
-  return <Skyline phases={timeline(plan)} height={72} />;
+  return <SessionLine phases={timeline(plan)} height={12} />;
 }

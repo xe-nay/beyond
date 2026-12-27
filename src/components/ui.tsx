@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type Insets, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier, Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withSpring, withTiming, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -8,7 +8,7 @@ import { useStore } from '../store';
 import { swipedRecently } from '../swipeGuard';
 import { alpha, colors, radius, space, type } from '../theme';
 import { Icon, type IconName } from './Icon';
-import { Box, cutOf, Field, MovingBox, On, Panel } from './Panel';
+import { Box, cutOf, Field, MovingBox, On, Panel, sideOf, type Side } from './Panel';
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 // CSS-transition form of the same curve; native Reanimated rejects a 'cubic-bezier(...)' string.
@@ -41,7 +41,8 @@ export function T({ children, style, v = 'body', color, numberOfLines, fit }: { 
 }
 
 /** Scales to 0.97 on press-in (120 ms, ease-out), the press commits on release. */
-export function Press({ children, onPress, style, disabled, haptic = true, onLongPress, hitSlop, label, onPressIn, onPressOut }: {
+export function Press({ children, onPress, style, disabled, haptic = true, onLongPress, hitSlop, label, side, onPressIn, onPressOut }: {
+  /** Where it stands in a row of cut ones (Panel). */ side?: Side;
   children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; haptic?: boolean; onLongPress?: () => void; hitSlop?: number | Insets; label?: string;
   /** For press-and-hold controls (held down, let go). */
   onPressIn?: () => void; onPressOut?: () => void;
@@ -55,7 +56,7 @@ export function Press({ children, onPress, style, disabled, haptic = true, onLon
   // Fills the touch target, and is never lower than its content: `flex: 1` starts from no height at all, so on
   // iOS a button sharing a row had no height and what came under it was drawn over it (a browser hides this).
   if ('flex' in flat || 'height' in flat || 'aspectRatio' in flat) { inner.flexGrow = 1; inner.flexShrink = 1; }
-  const box = cutOf(inner);
+  const box = cutOf(inner, { side, pressed: true });
   return (
     <Pressable
       style={outer}
@@ -85,13 +86,14 @@ export function Press({ children, onPress, style, disabled, haptic = true, onLon
 }
 
 export function Card({ children, style, onPress, onLongPress, live, tint }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; onLongPress?: () => void; /** Lit red: what is on now. */ live?: boolean; tint?: string }) {
-  const back = <Panel tone={live ? 'live' : 'steel'} tint={tint} />;
+  const back = <Panel tone={live ? 'live' : onPress ? 'quiet' : 'steel'} tint={tint} />;
   return onPress || onLongPress
     ? <Press onPress={onPress} onLongPress={onLongPress} haptic={!!onPress} style={[styles.card, style]}>{back}<On ground="#0D0F13">{children}</On></Press>
     : <View style={[styles.card, style]}>{back}<On ground="#0D0F13">{children}</On></View>;
 }
 
-export function Button({ title, icon, onPress, kind = 'primary', style, disabled, small }: {
+export function Button({ title, icon, onPress, kind = 'primary', style, disabled, small, side }: {
+  side?: Side;
   title?: string; icon?: IconName; onPress?: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'lime' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; small?: boolean;
 }) {
   const tone = ({ primary: 'red', lime: 'chrome', secondary: 'quiet', danger: 'quiet', ghost: null } as const)[kind];
@@ -99,7 +101,7 @@ export function Button({ title, icon, onPress, kind = 'primary', style, disabled
   return (
     // Read as its title alone (VoiceOver, and the walkthrough), not the icon's name and the title together.
     <Press onPress={onPress} disabled={disabled} label={title} style={[styles.button, small && styles.small, !title && { paddingHorizontal: 0, width: small ? 40 : 52 }, style]}>
-      {tone && <Panel tone={tone} corner={small ? 8 : 11} />}
+      {tone && <Panel tone={tone} corner={small ? 8 : 12} side={side} />}
       {icon && <Icon name={icon} color={fg} size={small ? 15 : 18} />}
       {title && <T v="headline" color={fg} fit style={[{ flexShrink: 1 }, small && { fontSize: 14 }]}>{title}</T>}
     </Press>
@@ -107,10 +109,10 @@ export function Button({ title, icon, onPress, kind = 'primary', style, disabled
 }
 
 /** A small shortcut with an icon, a title and one line under it. `tint`: the line lit too, when something is due. */
-export function Shortcut({ icon, title, sub, onPress, quiet, tint }: { icon: IconName; title: string; sub: string; onPress: () => void; /** The icon grey instead of cyan. */ quiet?: boolean; tint?: boolean }) {
+export function Shortcut({ icon, title, sub, onPress, quiet, tint, side }: { side?: Side; icon: IconName; title: string; sub: string; onPress: () => void; /** The icon grey instead of cyan. */ quiet?: boolean; tint?: boolean }) {
   return (
     <Press onPress={onPress} label={`${title}, ${sub}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md }}>
-      <Panel tone={tint ? 'live' : 'steel'} corner={11} />
+      <Panel tone={tint ? 'live' : 'quiet'} corner={12} side={side} />
       <Icon name={icon} size={18} color={quiet && !tint ? colors.dim : colors.cyan} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T v="headline" numberOfLines={1}>{title}</T>
@@ -148,29 +150,7 @@ export function Section({ title, action, children }: { title: string; action?: R
   );
 }
 
-/** Edges that chase a target at different speeds: the leading edge springs, the trailing one lags. */
-function useLiquid(target: number, size: number) {
-  const reduced = useReducedMotion();
-  const a = useSharedValue(target);
-  const b = useSharedValue(target + size);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current || reduced) {
-      first.current = false;
-      a.set(target);
-      b.set(target + size);
-      return;
-    }
-    const right = target > a.get();
-    const lead = { duration: 300, dampingRatio: 0.8 };
-    const trail = { duration: 520, dampingRatio: 0.92 };
-    a.set(withSpring(target, right ? trail : lead));
-    b.set(withSpring(target + size, right ? lead : trail));
-  }, [target, size]);
-  return useAnimatedStyle(() => ({ left: a.get(), width: Math.max(0, b.get() - a.get()) }));
-}
-
-/** Segmented control: a cut plate that slides to the new option. */
+/** Segmented control: a plate that slides to the new option, cut as the end of the row it reaches. */
 export function Segmented<V extends string | number>({ options, value, onChange, style }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; style?: StyleProp<ViewStyle> }) {
   const [w, setW] = useState(0);
   // No pill when the value matches no option (a mixed choice).
@@ -181,8 +161,8 @@ export function Segmented<V extends string | number>({ options, value, onChange,
   useEffect(() => { if (w > 0) x.set(x.get() < 0 || reduced ? seg * i : withSpring(seg * i, { duration: 340, dampingRatio: 0.9 })); }, [i, seg, w, reduced, x]);
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: Math.max(0, x.get()) }] }));
   return (
-    <Box style={[styles.segment, style]} onLayout={(e) => setW(e.nativeEvent.layout.width - 6)}>
-      {w > 0 && found >= 0 && <MovingBox style={[styles.pill, { width: seg }]} moving={pill} />}
+    <Box side="all" style={[styles.segment, style]} onLayout={(e) => setW(e.nativeEvent.layout.width - 6)}>
+      {w > 0 && found >= 0 && <MovingBox side={sideOf(i, options.length)} style={[styles.pill, { width: seg }]} moving={pill} />}
       {options.map((o) => (
         <Pressable key={String(o.value)} style={styles.segmentItem} onPress={() => { if (o.value !== value) { tap(); onChange(o.value); } }}>
           <Animated.Text numberOfLines={1} style={[type.footnote, { fontWeight: '600', color: o.value === value ? colors.text : colors.dim, transitionProperty: 'color', transitionDuration: 180 } as any]}>{o.label}</Animated.Text>
@@ -192,19 +172,22 @@ export function Segmented<V extends string | number>({ options, value, onChange,
   );
 }
 
-/** Toggle: glass track, a thumb that stretches as it travels, and a cyan fill that floods in. */
-export function Toggle({ value, onChange, tint = colors.cyan }: { value: boolean; onChange: (v: boolean) => void; tint?: string }) {
-  const W = 54, H = 32, T = 26, P = 3;
-  const thumb = useLiquid(value ? W - T - P : P, T);
+/** On or off: a thin line and a square on it. Off, the square is hollow at the start of a grey line; on, it is lit at the end of a red one. */
+export function Toggle({ value, onChange, tint = colors.cyan, label }: { value: boolean; onChange: (v: boolean) => void; tint?: string; label?: string }) {
+  const reduced = useReducedMotion(), at = useSharedValue(value ? 1 : 0);
+  useEffect(() => { at.set(reduced ? (value ? 1 : 0) : withSpring(value ? 1 : 0, { duration: 260, dampingRatio: 1 })); }, [value, reduced, at]);
+  const run = SWITCH.w - SWITCH.knob;
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: run * at.get() }] }));
+  const lit = useAnimatedStyle(() => ({ opacity: at.get() }));
+  const line = useAnimatedStyle(() => ({ transform: [{ translateX: -run * (1 - at.get()) }] }));
   return (
-    <Pressable onPress={() => { tap(); onChange(!value); }} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: value }}>
-      <Box style={{ width: W, height: H, transform: [{ skewX: '-14deg' }], backgroundColor: colors.surface3, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)' }}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: value ? 1 : 0, transitionProperty: 'opacity', transitionDuration: 220 } as any]} />
-        <Animated.View style={[{ position: 'absolute', top: P, height: T, backgroundColor: '#EEF3F7', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } }, thumb]} />
-      </Box>
+    <Pressable onPress={() => { tap(); onChange(!value); }} hitSlop={{ top: 8, bottom: 8, left: 12, right: 8 }} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} style={{ width: SWITCH.w, height: 28, justifyContent: 'center' }}>
+      <View style={styles.wire}><Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: tint }, line]} /></View>
+      <Animated.View style={[styles.knob, knob]}><Animated.View style={[styles.knobLit, { backgroundColor: tint, shadowColor: tint }, lit]} /></Animated.View>
     </Pressable>
   );
 }
+const SWITCH = { w: 44, knob: 16 };
 
 export function Chip({ label, active, onPress, onLongPress, icon }: { label: string; active?: boolean; onPress?: () => void; onLongPress?: () => void; icon?: IconName }) {
   return (
@@ -330,6 +313,9 @@ export const styles = StyleSheet.create({
   small: { height: 40, paddingHorizontal: space.lg },
   segment: { flexDirection: 'row', backgroundColor: colors.surface2, borderRadius: radius.pill, padding: 3, height: 38 },
   pill: { position: 'absolute', left: 3, top: 3, bottom: 3, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
+  wire: { height: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
+  knob: { position: 'absolute', left: 0, top: 6, width: 16, height: 16, borderWidth: 2, borderColor: colors.steel, backgroundColor: colors.black },
+  knobLit: { position: 'absolute', left: -2, top: -2, width: 16, height: 16, shadowOpacity: 0.7, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 32, borderRadius: radius.pill, backgroundColor: colors.surface2, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   emptyIcon: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.cyanSoft, alignItems: 'center', justifyContent: 'center' },

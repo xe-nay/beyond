@@ -150,7 +150,6 @@ export default function TimerSettings() {
       )}
       {t.sound && toggle('Wheel sounds in workouts', t.wheelSounds !== false, 'wheelSounds')}
       {toggle('Vibration', t.haptics, 'haptics')}
-      {toggle('Yond’s proverbs in workouts', t.proverbs !== false, 'proverbs')}
       <Divider />
       <View style={{ gap: space.sm }}>
         <Row style={{ justifyContent: 'space-between' }}>

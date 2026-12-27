@@ -130,7 +130,7 @@ test('start weight: only sets on the machine in use count; a set on another mach
   const at = (kg: number, profileId?: string) => set('db-bench-press', 12, kg, { rir: 2, profileId });
   // Last week on machine B at 40 kg; the week before on machine A at 100 kg.
   const history = [done('2030-01-01', [at(100, 'A'), at(100, 'A'), at(100, 'A')]), done('2030-01-08', [at(40, 'B'), at(40, 'B'), at(40, 'B')])];
-  const onA = startFor(history, p, { kind: 'stack', unit: 'kg', use: { profileId: 'A', includesEarlier: false }, profile: machineA });
+  const onA = startFor(history, p, { kind: 'stack', unit: 'kg', use: { profileId: 'A' }, profile: machineA });
   assert.equal(onA.advice.nextKg, 105, 'from machine A\'s own 100 kg, a step of machine A');
   // No machine chosen: sets logged on a machine do not count either.
   const none = startFor([...history, done('2029-12-20', [at(60), at(60), at(60)])], p, { kind: 'stack', unit: 'kg' });
@@ -154,7 +154,7 @@ test('start weight: the same exercise twice keeps two histories (the instance, b
 test('start weight: a machine step bigger than 10% stays on the machine\'s weights', () => {
   const p = rx('db-bench-press', { maxReps: 12 });
   const at = (kg: number) => set('db-bench-press', 12, kg, { rir: 2, profileId: 'M' });
-  const m = startFor([done('2030-01-07', [at(3.75), at(3.75), at(3.75)])], p, { kind: 'stack', unit: 'kg', use: { profileId: 'M', includesEarlier: false }, profile: { id: 'M', name: 'M', kind: 'stack', weights: { list: [3.75, 5, 7.5] }, createdAt: '' } });
+  const m = startFor([done('2030-01-07', [at(3.75), at(3.75), at(3.75)])], p, { kind: 'stack', unit: 'kg', use: { profileId: 'M' }, profile: { id: 'M', name: 'M', kind: 'stack', weights: { list: [3.75, 5, 7.5] }, createdAt: '' } });
   // 3.75 → 5 kg is +33%: predicted reps at 5 kg are under the range, so stay at 3.75 kg and build reps first.
   assert.equal(m.advice.kind, 'reps');
   assert.equal(m.advice.nextKg, 3.75);

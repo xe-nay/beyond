@@ -62,7 +62,7 @@ const touch = (x) => run({ tool: 'baguette', args: ['input', '--udid', '@DEVICE'
 const does = {
   js: async () => {
     const dir = mkdtempSync(join(tmpdir(), 'live-js-')), out = join(dir, 'out');
-    sh(process.execPath, ['node_modules/@expo/cli/build/bin/cli', 'export:embed', '--platform', 'ios', '--dev', 'false', '--entry-file', 'node_modules/expo-router/entry.js', '--bundle-output', join(out, 'main.jsbundle'), '--assets-dest', out], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, CI: '1' } });
+    sh(process.execPath, ['node_modules/expo/bin/cli', 'export:embed', '--platform', 'ios', '--dev', 'false', '--entry-file', 'node_modules/expo-router/entry.js', '--bundle-output', join(out, 'main.jsbundle'), '--assets-dest', out], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, CI: '1' } });
     sh('tar', ['-czf', '../b.tgz', '.'], { cwd: out });
     say(await json('/_live/bundle', readFileSync(join(dir, 'b.tgz'))));
     rmSync(dir, { recursive: true, force: true });

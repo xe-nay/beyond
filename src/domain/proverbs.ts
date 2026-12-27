@@ -1,7 +1,7 @@
 // Yond's proverbs: once in a while, when an exercise is done and the rest begins, he says one line about life,
 // love or a decision. Written for Beyond. Nothing is kept: what he says follows from how many workouts there are
 // and which exercise of this one was just finished, so the same workout reopened says the same thing.
-export type About = 'life' | 'love' | 'decision';
+type About = 'life' | 'love' | 'decision';
 export interface Proverb { about: About; text: string }
 
 const say = (about: About, ...lines: string[]): Proverb[] => lines.map((text) => ({ about, text }));
