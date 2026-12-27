@@ -1,10 +1,11 @@
 import { Stack, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { Platform, TextInput, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { exercise } from '../src/catalog';
 import { ExerciseImage } from '../src/components/ExerciseImage';
 import { Icon } from '../src/components/Icon';
+import { Field } from '../src/components/Panel';
 import { Button, Card, Press, Row, Screen, Section, T } from '../src/components/ui';
 import { weekStart } from '../src/domain/calc';
 import { weekTemplate } from '../src/domain/importer';
@@ -34,7 +35,7 @@ export default function ProgramEditor() {
   return (
     <Screen>
       <Stack.Screen options={{ title: program.name, headerRight: () => <Press onPress={exportWeek}><Icon name="square.and.arrow.up" size={18} color={colors.cyan} /></Press> }} />
-      <TextInput defaultValue={program.name} onEndEditing={(e) => save({ name: e.nativeEvent.text || program.name })} style={{ color: colors.text, fontSize: 17, fontWeight: '600', backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md }} />
+      <Field defaultValue={program.name} onEndEditing={(e) => save({ name: e.nativeEvent.text || program.name })} style={{ color: colors.text, fontSize: 17, fontWeight: '600', backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md }} />
       {program.days.map((d) => (
         <Section key={d.id} title={d.name}>
           <Card style={{ gap: space.sm }}>

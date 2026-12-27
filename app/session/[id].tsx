@@ -71,8 +71,8 @@ export default function SessionDetail() {
               const rest = restBefore(x.sets, x.sets.indexOf(y));
               return (
                 <Animated.View key={y.id} layout={reduced ? undefined : LinearTransition.duration(200)}>
-                  <Press onPress={() => editing && setOpen(open === y.id ? null : y.id)} haptic={false} disabled={!editing}>
-                    <Row style={[{ justifyContent: 'space-between', paddingVertical: 4 }, editing && { paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: open === y.id ? alpha(colors.cyan, 0.1) : colors.surface2 }]}>
+                  <Press onPress={editing ? () => setOpen(open === y.id ? null : y.id) : undefined} haptic={false}>
+                    <Row style={[{ justifyContent: 'space-between', paddingVertical: 4 }, editing && { minHeight: 44, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: open === y.id ? alpha(colors.cyan, 0.1) : colors.surface2 }]}>
                       <T v="label" color={y.warmup ? colors.amber : colors.dim} style={{ width: 24 }}>{label}</T>
                       <T v="headline" style={[type.num, { flex: 1 }]}>{y.implements === 2 ? '2 × ' : ''}{formatWeight(setKg(y), unit)} {unit} × {repsText(y)}</T>
                       <T v="label" color={colors.dim} style={type.num}>{y.rir !== null ? `RIR ${y.rir}` : ''}{rest ? ` · ${formatClock(rest)} rest` : ''}</T>

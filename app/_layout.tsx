@@ -1,7 +1,8 @@
+import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Alert, LogBox, Platform, View } from 'react-native';
+import { Alert, LogBox, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { takeFatal } from '../src/crashLog'; // keeps the message of an error that closes the app
@@ -13,7 +14,8 @@ import '../src/live'; // the Lock Screen and Dynamic Island view of a live sessi
 import '../src/cardioCoach'; // spoken phases, rounds and pace during guided cardio
 import '../src/keepAlive'; // keeps rest and cardio sounds going with the phone locked
 import '../src/intakeLive'; // the daily intake reminder on the Lock Screen, with Taken and Skip
-import { screenOptions, sheet } from '../src/nav';
+import { SheetGround } from '../src/components/Panel';
+import { screenOptions, session, sheet } from '../src/nav';
 import { prepareAudio } from '../src/sound';
 import { useStore } from '../src/store';
 import { colors } from '../src/theme';
@@ -38,7 +40,9 @@ function Gate() {
 }
 
 export default function RootLayout() {
-  const ready = useStore((s) => s.ready);
+  const read = useStore((s) => s.ready);
+  const [lettered, unlettered] = useFonts({ 'ChakraPetch-Bold': require('../assets/fonts/ChakraPetch-Bold.ttf'), 'ChakraPetch-SemiBold': require('../assets/fonts/ChakraPetch-SemiBold.ttf') });
+  const ready = read && (lettered || !!unlettered);
   useEffect(() => {
     useStore.getState().hydrate();
     prepareAudio();
@@ -63,10 +67,11 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.black }}>
       <ThemeProvider value={theme}>
         <StatusBar style="light" />
-        <Stack screenOptions={screenOptions}>
+        <Stack screenOptions={screenOptions} screenLayout={({ children, options }) => <SheetGround ground={StyleSheet.flatten(options.contentStyle)?.backgroundColor as string} sheet={options.presentation === 'formSheet'}>{children}</SheetGround>}>
+          <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
-          <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="workout" options={session} />
           <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
           <Stack.Screen name="library" options={{ title: 'Exercises', headerLargeTitle: true, headerSearchBarOptions: undefined }} />
           <Stack.Screen name="swap" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
@@ -87,7 +92,7 @@ export default function RootLayout() {
           <Stack.Screen name="plan-day" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="prescription" options={{ ...sheet, sheetAllowedDetents: [0.7] }} />
           <Stack.Screen name="cardio" options={{ title: 'Cardio', headerLargeTitle: true }} />
-          <Stack.Screen name="cardio-run" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="cardio-run" options={session} />
           <Stack.Screen name="import" options={{ ...sheet, sheetAllowedDetents: [0.85] }} />
           <Stack.Screen name="session/[id]" options={{ title: '' }} />
           <Stack.Screen name="finish" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade' }} />
@@ -112,6 +117,8 @@ export default function RootLayout() {
           <Stack.Screen name="targets" options={{ ...sheet, sheetAllowedDetents: [0.7] }} />
           <Stack.Screen name="cardio-edit" options={{ ...sheet, sheetAllowedDetents: [0.6] }} />
           <Stack.Screen name="inbox" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
+          <Stack.Screen name="yond" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
+          <Stack.Screen name="news" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="timer-settings" options={{ ...sheet, sheetAllowedDetents: [0.6] }} />
           <Stack.Screen name="intake" options={{ ...sheet, sheetAllowedDetents: [0.92] }} />
           <Stack.Screen name="day/[date]" options={{ title: '' }} />

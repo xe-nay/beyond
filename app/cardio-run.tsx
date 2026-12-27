@@ -3,21 +3,30 @@ import { useScreenOn } from '../src/keepAwake';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Ambient, Glass, GlassButton, HoldButton, PHASE, PhaseRings, RoundDots } from '../src/components/CardioVisuals';
-import { ACTIVITY_ICON } from '../src/components/CardioPlanCard';
+import { RunButton, SessionLine } from '../src/components/CardioVisuals';
+import { Level, PHASE, useGone } from '../src/components/Level';
+import { Lightning } from '../src/components/Lightning';
 import { Icon } from '../src/components/Icon';
 import { Button, Press, Row, Stepper, T } from '../src/components/ui';
-import { elapsed, formatClock, pause, phaseTitle, position, progressDots, resume, skip, timeline, totalSeconds } from '../src/domain/intervals';
+import { elapsed, formatClock, pause, phaseTitle, position, resume, skip, timeline, totalSeconds } from '../src/domain/intervals';
 import { cueWords, formatPace, formatPaceRange, paceVerdict, rollingPace, tracksDistance } from '../src/domain/track';
 import { gps, pauseGps, startGps, stopGps } from '../src/gps';
 import { awake, buzz, cancelEnd, prepareAudio, scheduleEnd, stopCue } from '../src/sound';
+import { Pull, Tuck, useAway } from '../src/components/Tuck';
+import { leave } from '../src/nav';
 import { useStore } from '../src/store';
-import { alpha, colors, space, type } from '../src/theme';
+import { colors, space, type } from '../src/theme';
 
 export default function CardioRun() {
+  const router = useRouter();
+  return <Tuck onAway={() => leave(router)}><Run /></Tuck>;
+}
+
+function Run() {
+  const away = useAway();
   useScreenOn('cardio-run');
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -94,6 +103,7 @@ export default function CardioRun() {
     scheduleEnd(Date.now() + pos.remaining * 1000, phaseTitle(run.plan, next), [cueWords(next?.cue), settingsText(next?.settings)].filter(Boolean).join(' · ') || run.plan.activity, run.plan.countdown, next ? 'phase' : 'end');
   }, [pos.index, run?.resumedAt, gpsMode]);
 
+  const gone = useGone(pos.index, pos.phase?.seconds ?? 1, pos.remaining, !!run?.resumedAt);
   if (!run) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
   const set = (patch: Partial<NonNullable<typeof run>>) => useStore.getState().set({ cardioRun: { ...run, ...patch } });
   const paused = run.resumedAt === null;
@@ -107,7 +117,7 @@ export default function CardioRun() {
     const s = useStore.getState();
     if (save) s.saveCardio({ id: run.id, date: run.date, activity: run.plan.activity, minutes: Math.max(1, Math.round(t / 60)), distanceKm: km || null, rpe, avgHr: hr || null, plan: run.plan, completed: true, notes: '' });
     s.set({ cardioRun: null });
-    router.back();
+    leave(router);
   };
 
   if (done) {
@@ -142,104 +152,85 @@ export default function CardioRun() {
   const next = phases[pos.index + 1];
   const look = PHASE[kind];
   const verdict = livePace && pos.phase?.pace ? paceVerdict(livePace, pos.phase.pace) : 'on';
-  const dots = progressDots(run.plan, phases, pos.index);
   const title = pos.phase?.step ? phaseTitle(run.plan, pos.phase) : `${look.label}${pos.phase?.round && run.plan.rounds > 1 ? `  ${pos.phase.round}/${run.plan.rounds}` : ''}`;
-  const ringSize = Math.min(width - space.xl * 2, 320);
   const togglePause = () => {
     stopCue();
     set(paused ? resume({ banked: run.banked, resumedAt: null }) : pause({ banked: run.banked, resumedAt: run.resumedAt }));
   };
+  const cue = cueWords(pos.phase?.cue), settings = settingsText(pos.phase?.settings), pace = outdoor && pos.phase?.pace ? formatPaceRange(pos.phase.pace, run.plan.paceUnit ?? 'km') : '';
   return (
     <View style={{ flex: 1, backgroundColor: colors.black }}>
-      <Ambient kind={kind} pulseKey={pos.index} />
-      <View style={{ flex: 1, paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.lg, paddingHorizontal: space.xl }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <GlassButton size={38} label="Minimize" onPress={() => router.back()}><Icon name="chevron.down" size={15} /></GlassButton>
-          <Row gap={6}>
-            <Icon name={ACTIVITY_ICON[run.plan.activity] ?? 'figure.run'} size={15} color={look.a} />
-            <T v="headline">{run.plan.activity}</T>
-          </Row>
-          <Glass round style={{ paddingHorizontal: 12, height: 38, justifyContent: 'center' }}>
-            <T v="footnote" color={colors.dim} style={type.num}>{formatClock(t)}</T>
-          </Glass>
+      <Level gone={gone} color={look.a} strike={final && !paused && pos.remaining <= 5 ? Math.ceil(pos.remaining) : null} />
+      <Pull style={{ flex: 1, paddingTop: insets.top + space.sm, paddingHorizontal: space.lg }}>
+        <Row style={{ height: 40, justifyContent: 'space-between' }}>
+          <Press onPress={away} label="Minimize" hitSlop={8} style={{ width: 72, height: 40, justifyContent: 'center' }}><Icon name="chevron.down" size={18} /></Press>
+          <T v="headline">{run.plan.activity}</T>
+          <T color={SOFT} style={{ ...type.num, width: 72, textAlign: 'right', fontSize: 15 }}>{formatClock(t)}</T>
         </Row>
 
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl }}>
-          <PhaseRings
-            size={ringSize} kind={kind} phaseKey={pos.index * 2 + (paused ? 1 : 0)} running={!paused}
-            phaseLeft={pos.remaining} phaseSeconds={pos.phase?.seconds ?? 1} sessionLeft={Math.max(0, total - t)} sessionSeconds={total}>
-            <Animated.View key={pos.index} entering={reduced ? undefined : FadeInDown.duration(320).springify().dampingRatio(0.8)} style={{ alignItems: 'center' }}>
-              <T v="caption" color={look.a} style={{ letterSpacing: 1.5 }} numberOfLines={1}>{title}</T>
-              <Digits value={formatClock(pos.remaining)} final={!!final} second={Math.ceil(pos.remaining)} />
-              {paused && <T v="footnote" color={colors.dim}>Paused</T>}
-            </Animated.View>
-          </PhaseRings>
-
-          {(!!cueWords(pos.phase?.cue) || (!!pos.phase?.pace && outdoor)) && (
-            <Glass round style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, height: 44 }}>
-              <Icon name="gauge.with.dots.needle.67percent" size={16} color={look.a} />
-              {!!cueWords(pos.phase?.cue) && <T v="headline">{cueWords(pos.phase?.cue)}</T>}
-              {!!pos.phase?.pace && outdoor && <T v="headline" color={verdict === 'slow' ? colors.amber : verdict === 'fast' ? colors.cyan : look.a} style={type.num}>{formatPaceRange(pos.phase.pace, run.plan.paceUnit ?? 'km')}</T>}
-            </Glass>
-          )}
-          {/* On a machine, what to set it to for this phase. */}
-          {!!settingsText(pos.phase?.settings) && (
-            <Glass round style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, height: 44 }}>
-              <Icon name="slider.horizontal.3" size={16} color={look.a} />
-              <T v="headline" style={type.num}>{settingsText(pos.phase?.settings)}</T>
-            </Glass>
-          )}
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Digits value={formatClock(pos.remaining)} final={!!final} second={Math.ceil(pos.remaining)} width={width} dim={paused} />
+          <T v="title3" numberOfLines={1}>{paused ? 'Paused' : title}</T>
+          {/* What to keep to in this phase: how it should feel, the pace outside, the settings on a machine; its line is always kept, so nothing moves from phase to phase. */}
+          <T v="headline" style={{ marginTop: space.lg, textAlign: 'center' }}>{cue || (pace ? '' : ' ')}{cue && pace ? ' · ' : ''}{!!pace && verdict !== 'on' && <T v="headline">{verdict === 'slow' ? 'Faster, ' : 'Slower, '}</T>}{!!pace && <T v="headline" color={colors.text} style={type.num}>{pace}</T>}</T>
+          {!!settings && <T v="headline" style={{ ...type.num, marginTop: space.sm, textAlign: 'center' }}>{settings}</T>}
           {outdoor && (
-            <Row gap={space.lg}>
+            <Row gap={space.xxl} style={{ marginTop: space.xxl }}>
               <Metric value={(live.meters / 1000).toFixed(2)} unit="km" />
               <Metric value={formatPace(livePace)} unit="/km" />
-              {gpsMode === 'off' && <T v="footnote" color={colors.faint}>GPS off</T>}
+              {gpsMode === 'off' && <T v="footnote" color={SOFT}>GPS off</T>}
             </Row>
           )}
-          <RoundDots rounds={dots.count} current={dots.current} done={dots.done} tint={look.a} />
         </View>
 
-        <Glass style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, marginBottom: space.lg }}>
-          <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(next ? PHASE[next.kind].a : colors.lime, 0.18) }}>
-            <Icon name={next ? 'forward.fill' : 'checkmark'} size={14} color={next ? PHASE[next.kind].a : colors.lime} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <T v="footnote" color={colors.dim} numberOfLines={1}>{next ? `Up next · ${next.step ? phaseTitle(run.plan, next) : PHASE[next.kind].label} · ${formatClock(next.seconds)}${cueWords(next.cue) ? ` · ${cueWords(next.cue)}` : ''}` : 'Last phase'}</T>
-            {/* On a machine the settings get the line to themselves: they are what to change next. */}
-            <T v="headline" numberOfLines={2} style={type.num}>{next ? (settingsText(next.settings) || (next.pace && outdoor ? formatPaceRange(next.pace, run.plan.paceUnit ?? 'km') : cueWords(next.cue) || PHASE[next.kind].label)) : 'Finish strong'}</T>
-          </View>
-          <T v="footnote" color={colors.faint} style={type.num}>{formatClock(Math.max(0, total - t))} left</T>
-        </Glass>
+        <View style={{ gap: space.sm, marginBottom: space.xl }}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            <View style={{ flex: 1 }}>
+              <T v="footnote" color={SOFT}>{next ? 'Next' : 'Last phase'}</T>
+              {next && <T v="headline" numberOfLines={2} style={type.num}>{next.step ? phaseTitle(run.plan, next) : PHASE[next.kind].label} {formatClock(next.seconds)}{[settingsText(next.settings), next.pace && outdoor ? formatPaceRange(next.pace, run.plan.paceUnit ?? 'km') : cueWords(next.cue)].filter(Boolean).map((x) => ` · ${x}`).join('')}</T>}
+            </View>
+            <T color={SOFT} style={{ ...type.num, fontSize: 15 }}>{formatClock(Math.max(0, total - t))} left</T>
+          </Row>
+          <SessionLine phases={phases} index={pos.index} />
+        </View>
+      </Pull>
 
-        <Row style={{ justifyContent: 'space-between', paddingHorizontal: space.lg }}>
-          <HoldButton size={64} label="End session" onConfirm={end}><Icon name="stop.fill" size={18} color={colors.red} /></HoldButton>
-          <GlassButton size={92} tint={look.a} label={paused ? 'Resume' : 'Pause'} onPress={togglePause}><Icon name={paused ? 'play.fill' : 'pause.fill'} size={32} color={colors.black} /></GlassButton>
-          <GlassButton size={64} label="Skip to next step" onPress={() => { stopCue(); set(skip({ banked: run.banked, resumedAt: run.resumedAt }, phases)); }}><Icon name="forward.fill" size={18} /></GlassButton>
+      {/* Not pulled: a finger that slides while it holds Stop is still holding Stop. */}
+      <View style={{ paddingHorizontal: space.lg, paddingBottom: insets.bottom + space.sm }}>
+        <Row gap={space.sm}>
+          <RunButton side="left" flex={1} hold label="End session" onPress={end}><Icon name="stop.fill" size={20} /></RunButton>
+          <RunButton side="middle" flex={2} tone="chrome" label={paused ? 'Resume' : 'Pause'} onPress={togglePause}><Icon name={paused ? 'play.fill' : 'pause.fill'} size={30} color={colors.black} /></RunButton>
+          <RunButton side="right" flex={1} label="Skip to next step" onPress={() => { stopCue(); set(skip({ banked: run.banked, resumedAt: run.resumedAt }, phases)); }}><Icon name="forward.fill" size={20} /></RunButton>
         </Row>
-        <T v="footnote" color={colors.faint} style={{ textAlign: 'center', marginTop: space.sm }}>Hold the stop button to end</T>
+        <T v="footnote" color={SOFT} style={{ marginTop: space.sm }}>Hold stop to end</T>
       </View>
+      {/* Time to work. */}
+      {kind === 'work' && pos.index > 0 && !paused && pos.phase!.seconds - pos.remaining < 1.2 && <Lightning key={pos.index} />}
     </View>
   );
 }
+
+/** Quieter words on the colour of the phase. */
+const SOFT = 'rgba(255,255,255,0.75)';
 
 function Metric({ value, unit }: { value: string; unit: string }) {
   return (
     <Row gap={4} style={{ alignItems: 'baseline' }}>
       <T v="title" style={type.num}>{value}</T>
-      <T v="footnote" color={colors.dim}>{unit}</T>
+      <T v="footnote" color={SOFT}>{unit}</T>
     </Row>
   );
 }
 
-/** Big rounded digits; in the final countdown each second pops and turns amber. */
-function Digits({ value, final, second }: { value: string; final: boolean; second: number }) {
-  const reduced = useReducedMotion();
+/** The time left in the phase, the largest thing there is; in the final countdown each second pops. */
+function Digits({ value, final, second, width, dim }: { value: string; final: boolean; second: number; width: number; dim: boolean }) {
+  const reduced = useReducedMotion(), size = Math.min(152, (width - 40) / (value.length * 0.58));
   const pop = useSharedValue(1);
   useEffect(() => {
-    if (final && !reduced) pop.set(withSequence(withTiming(1.12, { duration: 90 }), withSpring(1, { duration: 450, dampingRatio: 0.5 })));
+    if (final && !reduced) pop.set(withSequence(withTiming(1.08, { duration: 90 }), withSpring(1, { duration: 450, dampingRatio: 0.6 })));
   }, [second, final]);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
   return (
-    <Animated.Text style={[type.hero, { fontSize: 84, lineHeight: 96, color: final ? colors.amber : colors.text, transitionProperty: 'color', transitionDuration: 200 } as any, st]}>{value}</Animated.Text>
+    <Animated.Text allowFontScaling={false} numberOfLines={1} style={[type.hero, { fontSize: size, lineHeight: size * 1.12, letterSpacing: size * -0.03, opacity: dim ? 0.45 : 1, color: colors.text } as any, st]}>{value}</Animated.Text>
   );
 }

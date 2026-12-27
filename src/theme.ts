@@ -1,46 +1,52 @@
 import { Platform, type TextStyle } from 'react-native';
 
-// iOS dark system palette with a faint navy tint, cyan for interaction and lime for achievement.
+// Yond's own palette: black, chrome and the red of his eyes. Red is what is live or can be touched, chrome what is done.
 export const colors = {
   black: '#000000',
   bg: '#000000',
-  surface: '#14171D', // secondarySystemGroupedBackground, tinted
-  surface2: '#1E222A', // tertiary
-  surface3: '#2B303A', // quaternary / fills
-  hairline: 'rgba(120, 128, 150, 0.22)', // separator
-  hairlineStrong: 'rgba(150, 160, 185, 0.32)',
+  surface: '#101317',
+  surface2: '#191D22',
+  surface3: '#2A3037',
+  hairline: 'rgba(166, 177, 189, 0.20)', // separator
+  hairlineStrong: 'rgba(190, 200, 212, 0.34)',
   text: '#FFFFFF',
-  dim: 'rgba(235, 238, 245, 0.62)', // secondaryLabel
-  faint: 'rgba(235, 238, 245, 0.32)', // tertiaryLabel
-  cyan: '#40E0F0',
-  cyanSoft: 'rgba(64, 224, 240, 0.16)',
-  lime: '#C2F95C',
-  limeSoft: 'rgba(194, 249, 92, 0.16)',
-  amber: '#FFB340',
+  dim: 'rgba(235, 238, 245, 0.72)', // what is read second
+  faint: 'rgba(235, 238, 245, 0.52)', // the quietest text: still 4.5 to 1 on every surface
+  accent: '#FF3B2A',
+  hot: '#FF6A4A',
+  cyan: '#FF3B2A',
+  cyanSoft: 'rgba(255, 59, 42, 0.16)',
+  lime: '#DDE5EC',
+  limeSoft: 'rgba(221, 229, 236, 0.14)',
+  amber: '#FF9C7A',
   red: '#FF453A', // systemRed (dark)
   blue: '#0A84FF', // systemBlue (dark)
-  protein: '#40E0F0',
-  carbs: '#C2F95C',
-  fat: '#FFB340',
-  steel: '#8E96A8',
+  protein: '#FF3B2A',
+  carbs: '#DDE5EC',
+  fat: '#7C8894',
+  steel: '#8E99A5',
 };
 
-// The meals in the order of the day, one violet from light (morning) to deep (night): an ordinal scale checked
-// for steady steps and contrast on the card surface. Macros keep cyan, lime and amber.
-export const mealTint = { breakfast: '#E4DAFF', lunch: '#B8A2FF', snack: '#8E6CF6', dinner: '#6A47DB' } as const;
+// The meals in the order of the day, chrome heating to deep red from morning to night.
+/** Each phase of cardio, and of a rest on its way back to work: green to recover, amber to get ready, red to work, ice to cool down. */
+export const phaseTint = { warmup: '#FFA22E', work: '#FF3B2A', recovery: '#3BF58C', cooldown: '#6FD6FF' } as const;
+export const mealTint = { breakfast: '#F2F6F9', lunch: '#FFB09C', snack: '#FF4A36', dinner: '#A81D12' } as const;
 /** Text on a meal's colour: dark on the two light ones, white on the two deep ones. */
-export const mealInk = { breakfast: '#140F2B', lunch: '#140F2B', snack: '#FFFFFF', dinner: '#FFFFFF' } as const;
+export const mealInk = { breakfast: '#140A08', lunch: '#140A08', snack: '#140A08', dinner: '#FFFFFF' } as const;
 
-export const radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 };
+/** How much is cut off two corners of a box (components/Panel draws it); nothing is round. */
+export const radius = { sm: 6, md: 9, lg: 12, xl: 16, pill: 10 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 32 };
 
 /**
- * San Francisco on the iPhone (the system font), SF Pro Rounded for numbers as in Fitness and
- * Activity. The browser preview substitutes Inter, the closest open face.
+ * Chakra Petch, cut like his plates, for titles and numbers; San Francisco for what is read.
+ * The browser preview substitutes Inter, the closest open face.
  */
 export const fonts = {
   text: Platform.select({ ios: undefined, default: 'Inter, -apple-system, system-ui, sans-serif' }),
-  rounded: Platform.select({ ios: 'ui-rounded', default: 'Inter, -apple-system, system-ui, sans-serif' }),
+  rounded: 'ChakraPetch-Bold',
+  title: 'ChakraPetch-Bold',
+  strong: 'ChakraPetch-SemiBold',
 };
 
 const sf = (size: number, weight: TextStyle['fontWeight'], tracking: number, rounded = false): TextStyle => ({
@@ -54,15 +60,15 @@ const sf = (size: number, weight: TextStyle['fontWeight'], tracking: number, rou
 export const type = {
   hero: { ...sf(64, '700', -1.2, true), fontVariant: ['tabular-nums' as const] },
   big: { ...sf(34, '700', 0.2, true), fontVariant: ['tabular-nums' as const] },
-  largeTitle: sf(34, '700', 0.37),
-  title: sf(22, '700', 0.35),
-  title3: sf(20, '600', 0.38),
-  headline: sf(17, '600', -0.41),
+  largeTitle: { ...sf(34, '700', -0.4), fontFamily: fonts.title },
+  title: { ...sf(22, '700', -0.1), fontFamily: fonts.title },
+  title3: { ...sf(20, '600', 0), fontFamily: fonts.strong },
+  headline: { ...sf(17, '600', -0.1), fontFamily: fonts.strong },
   body: sf(17, '400', -0.41),
   callout: sf(16, '400', -0.32),
   label: sf(15, '400', -0.24),
   footnote: sf(13, '400', -0.08),
-  caption: { ...sf(13, '500', -0.08), textTransform: 'uppercase' as const },
+  caption: { ...sf(12, '600', 0.9), fontFamily: fonts.strong, textTransform: 'uppercase' as const },
   num: { fontFamily: fonts.rounded, fontVariant: ['tabular-nums' as const] },
 };
 

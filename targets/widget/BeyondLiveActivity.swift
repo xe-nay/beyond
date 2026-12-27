@@ -3,19 +3,11 @@ import SwiftUI
 import WidgetKit
 
 // Live session on the Lock Screen and in the Dynamic Island.
-// Lifting: a dumbbell with the session time counting up. Resting: a countdown ring and the time
-// left. Cardio: the activity in the phase colour with the phase time left. The clocks are drawn by
-// the system, so they keep running while the app sleeps.
+// Lifting: Yond's head, his eyes burning, with the session time beside it. Resting: his head is a level that sinks
+// as the rest runs out and a bar of blades goes out one by one, the green first and the red last. Cardio: the same in the
+// phase colour. The clocks, the level and the blades are drawn by the system, so they keep running while the app sleeps.
 
 private typealias State = BeyondActivityAttributes.ContentState
-
-private extension Color {
-  init(hex: String) {
-    var v: UInt64 = 0
-    Scanner(string: hex.replacingOccurrences(of: "#", with: "")).scanHexInt64(&v)
-    self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
-  }
-}
 
 /// A rest past its end shows as over by itself: with the phone locked the app may not get to update it.
 private func shown(_ s: State, stale: Bool) -> State {
@@ -24,7 +16,7 @@ private func shown(_ s: State, stale: Bool) -> State {
   x.mode = "lift"
   x.title = "Rest over"
   x.symbol = "dumbbell.fill"
-  x.accent = "#C2F95C"
+  x.accent = "#DDE5EC"
   x.endsAt = nil
   x.total = 0
   return x
@@ -60,27 +52,66 @@ private func clockWidth(_ s: State, size: CGFloat) -> CGFloat {
   return size * 3.3
 }
 
-/// A ring that drains over the countdown; a plain symbol when there is nothing to count down.
+/// What a countdown colours: a rest runs from green down to red, a phase of cardio keeps its colour. Laid over a white bar on dark.
+private struct Heat: ViewModifier {
+  let state: State
+  var up = false
+  func body(content: Content) -> some View {
+    content
+      .overlay {
+        if state.mode == "rest" {
+          LinearGradient(gradient: Yond.heat, startPoint: up ? .bottom : .leading, endPoint: up ? .top : .trailing).blendMode(.multiply)
+        } else {
+          Color(hex: state.accent).blendMode(.multiply)
+        }
+      }
+      .compositingGroup()
+  }
+}
+
+/// Yond's head. Working: chrome with red eyes. While a countdown runs: dark, filled with its colour from the chin up to what is left.
 private struct Badge: View {
   let state: State
   var size: CGFloat
   var body: some View {
-    let accent = Color(hex: state.accent)
+    ZStack {
+      if let end = state.endsAt, end > Date(), state.total > 0 {
+        YondFace().fill(Yond.off)
+        // The system's own countdown bar, stood up and cut to the head: the one thing it animates by itself.
+        ProgressView(timerInterval: end.addingTimeInterval(-state.total)...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+          .progressViewStyle(.linear)
+          .tint(.white)
+          .frame(width: size, height: size)
+          .scaleEffect(x: 1, y: 14)
+          .rotationEffect(.degrees(-90))
+          .frame(width: size, height: size)
+          .modifier(Heat(state: state, up: true))
+          .mask(YondFace())
+        YondEyes().fill(.white)
+      } else {
+        YondFace().fill(Yond.chrome).opacity(state.mode == "paused" ? 0.55 : 1)
+        YondEyes().fill(state.mode == "paused" ? Color.black : Yond.red)
+      }
+    }
+    .frame(width: size, height: size)
+    .accessibilityHidden(true)
+  }
+}
+
+/// What is left of a rest or a phase: a bar of blades that go out by themselves.
+private struct Drain: View {
+  let state: State
+  var body: some View {
     if let end = state.endsAt, end > Date(), state.total > 0 {
-      ProgressView(timerInterval: end.addingTimeInterval(-state.total)...end, countsDown: true) {
-        EmptyView()
-      } currentValueLabel: {
-        Image(systemName: state.symbol).font(.system(size: size * 0.38, weight: .bold)).foregroundStyle(accent)
-      }
-      .progressViewStyle(.circular)
-      .tint(accent)
-      .frame(width: size, height: size)
-    } else {
-      ZStack {
-        Circle().fill(accent.opacity(0.2))
-        Image(systemName: state.symbol).font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(accent)
-      }
-      .frame(width: size, height: size)
+      ProgressView(timerInterval: end.addingTimeInterval(-state.total)...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+        .progressViewStyle(.linear)
+        .tint(.white)
+        .scaleEffect(x: 1, y: 6)
+        .frame(height: 8)
+        .background(Yond.off)
+        .modifier(Heat(state: state))
+        .mask(Blades())
+        .accessibilityHidden(true)
     }
   }
 }
@@ -98,20 +129,19 @@ private struct RestButtons: View {
       if let end = runningEnd {
         HStack(spacing: 8) {
           Button(intent: RestIntent(action: "minus", token: RestIntent.tokenOf(end))) {
-            Text("−15 s").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+            Text("−15 s").modifier(SteelKey(place: .left))
           }
           .accessibilityLabel("Fifteen seconds less rest")
           Button(intent: RestIntent(action: "plus", token: RestIntent.tokenOf(end))) {
-            Text("+15 s").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+            Text("+15 s").modifier(SteelKey(place: .middle))
           }
           .accessibilityLabel("Fifteen seconds more rest")
           Button(intent: RestIntent(action: "skip", token: RestIntent.tokenOf(end))) {
-            Text("Skip").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+            Text("Skip").modifier(SteelKey(hot: true, place: .right))
           }
           .accessibilityLabel("Skip the rest")
         }
-        .buttonStyle(.bordered)
-        .tint(Color(hex: state.accent))
+        .buttonStyle(.plain)
       }
     }
   }
@@ -123,74 +153,90 @@ private struct Tile: View {
   let value: String
   let tint: Color
   var size: CGFloat
+  var place: Place = .middle
   var body: some View {
     VStack(spacing: 0) {
       Text(value)
-        .font(.system(size: size, weight: .bold, design: .rounded))
+        .font(Yond.letters(size))
         .monospacedDigit()
         .foregroundStyle(tint)
         .lineLimit(1)
         .minimumScaleFactor(0.5)
       Text(label)
-        .font(.system(size: 10, weight: .semibold))
+        .font(.system(size: 9, weight: .semibold))
         .foregroundStyle(.white.opacity(0.55))
         .lineLimit(1)
         .minimumScaleFactor(0.7)
     }
     .frame(maxWidth: .infinity)
-    .padding(.vertical, size > 18 ? 5 : 3)
-    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.08)))
+    .padding(.vertical, 3)
+    .background(Cut(corner: 9, place: place).fill(Yond.steel))
+    .overlay(Cut(corner: 9, place: place).stroke(Yond.edge, lineWidth: 1))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(label) \(value)")
   }
 }
 
 /// The next set in four tiles across the whole width, so nothing is cut short however long the clock gets:
-/// W1 (a warm-up, amber) or 2/3 (a working set), the weight, the target reps and the target RIR.
+/// W1 (a warm-up, pale red) or 2/3 (a working set), the weight, the target reps and the target RIR.
 private struct SetTiles: View {
   let state: State
-  var size: CGFloat = 20
+  var size: CGFloat = 18
   var body: some View {
     if let tag = state.setTag, !tag.isEmpty {
       let warm = state.warm == true
-      let tint = warm ? Color(hex: "#FFB340") : Color(hex: state.accent)
+      let tint = warm ? Color(hex: "#FFB09C") : Color(hex: state.accent)
       HStack(spacing: 6) {
-        Tile(label: "SET", value: tag, tint: tint, size: size)
+        Tile(label: "SET", value: tag, tint: tint, size: size, place: .left)
         Tile(label: state.loadLabel ?? "KG", value: state.setLoad ?? "—", tint: .white, size: size)
         Tile(label: state.repsLabel ?? "REPS", value: state.setReps ?? "—", tint: .white, size: size)
-        Tile(label: "RIR", value: state.setRir ?? "—", tint: tint, size: size)
+        Tile(label: "RIR", value: state.setRir ?? "—", tint: tint, size: size, place: .right)
       }
     }
+  }
+}
+
+/// The time of the moment, large.
+private struct BigClock: View {
+  let state: State
+  var size: CGFloat
+  var side: Alignment = .trailing
+  var body: some View {
+    Clock(state: state)
+      .font(Yond.letters(size))
+      .monospacedDigit()
+      .foregroundStyle(state.mode == "rest" ? Color.white : Color(hex: state.accent))
+      .multilineTextAlignment(side == .leading ? .leading : .trailing)
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      .frame(width: clockWidth(state, size: size), alignment: side)
   }
 }
 
 private struct LockScreen: View {
   let state: State
   var body: some View {
-    VStack(spacing: 8) {
-      HStack(spacing: 12) {
-        Badge(state: state, size: 36)
-        VStack(alignment: .leading, spacing: 1) {
-          Text(state.title).font(.headline).foregroundStyle(.white).lineLimit(1)
-          Text(state.subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
-        }
+    VStack(spacing: 6) {
+      HStack(spacing: 10) {
+        Badge(state: state, size: 38)
+        BigClock(state: state, size: 34, side: .leading)
         Spacer(minLength: 6)
-        Clock(state: state)
-          .font(.system(size: 30, weight: .semibold, design: .rounded))
-          .monospacedDigit()
-          .foregroundStyle(Color(hex: state.accent))
-          .multilineTextAlignment(.trailing)
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
-          .frame(width: clockWidth(state, size: 30), alignment: .trailing)
+        VStack(alignment: .trailing, spacing: 0) {
+          Text(state.title).font(Yond.letters(17)).foregroundStyle(.white).lineLimit(1)
+          Text(state.subtitle).font(.system(size: 13)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+        }
       }
+      .frame(height: 38)
+      Drain(state: state)
       SetTiles(state: state)
-      RestButtons(state: state).controlSize(.small)
+      RestButtons(state: state)
     }
-    .padding(12)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 9)
     // The Lock Screen gives an activity about 160 pt: larger text sizes stop at Large so the rest buttons are never cut off.
     .dynamicTypeSize(...DynamicTypeSize.large)
-    .activityBackgroundTint(Color.black.opacity(0.85))
+    .background(Ground(light: state.mode == "lift" ? Color(hex: "#7C8894") : Color(hex: state.accent)))
+    .activityBackgroundTint(Color(hex: "#07080A"))
     .activitySystemActionForegroundColor(.white)
   }
 }
@@ -201,25 +247,21 @@ struct BeyondLiveActivity: Widget {
       LockScreen(state: shown(context.state, stale: context.isStale))
     } dynamicIsland: { context in
       let s = shown(context.state, stale: context.isStale)
-      let accent = Color(hex: s.accent)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Badge(state: s, size: 44).padding(.leading, 4)
+          Badge(state: s, size: 42).padding(.leading, 4)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          Clock(state: s)
-            .font(.system(size: 30, weight: .semibold, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(accent)
-            .multilineTextAlignment(.trailing)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(width: clockWidth(s, size: 30), alignment: .trailing)
+          BigClock(state: s, size: 32).frame(height: 42)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(s.title).font(.headline).lineLimit(1)
-            Text(s.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+          VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+              Text(s.title).font(Yond.letters(16)).layoutPriority(1)
+              Text(s.subtitle).font(.system(size: 13)).foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            Drain(state: s)
             SetTiles(state: s, size: 16)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -227,21 +269,14 @@ struct BeyondLiveActivity: Widget {
           .dynamicTypeSize(...DynamicTypeSize.large)
         }
       } compactLeading: {
-        Image(systemName: s.symbol).font(.system(size: 14, weight: .bold)).foregroundStyle(accent)
+        Badge(state: s, size: 23)
       } compactTrailing: {
         // A timer takes all the width it is offered; sized to its digits the island stays snug.
-        Clock(state: s)
-          .font(.system(size: 14, weight: .semibold, design: .rounded))
-          .monospacedDigit()
-          .foregroundStyle(accent)
-          .multilineTextAlignment(.trailing)
-          .lineLimit(1)
-          .minimumScaleFactor(0.8)
-          .frame(width: clockWidth(s, size: 14), alignment: .trailing)
+        BigClock(state: s, size: 15)
       } minimal: {
-        Badge(state: s, size: 22)
+        Badge(state: s, size: 23)
       }
-      .keylineTint(accent)
+      .keylineTint(Color(hex: s.accent))
     }
   }
 }

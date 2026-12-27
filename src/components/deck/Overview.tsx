@@ -14,6 +14,7 @@ import { alpha, colors, radius, space, type } from '../../theme';
 import { ExerciseImage } from '../ExerciseImage';
 import { dropIndex, Movable, type Place } from '../ExerciseStrip';
 import { Icon } from '../Icon';
+import { Box } from '../Panel';
 import { Press, Row, T } from '../ui';
 import { SUPER } from '../WorkoutCard';
 
@@ -38,18 +39,18 @@ export function Overview({ session, index, tiles, onSelect, onMove, onRemove, on
             onLayout={(l) => { places.current[i] = l; }} onSelect={() => onSelect(i)} onMenu={() => onMenu(i)} onLift={setDragging}
             onDrop={(by) => onMove(i, dropIndex(places.current.slice(0, plan.length), i, by))} onMove={(to) => onMove(i, to)} onRemove={() => onRemove(i)}
             around={(open) => (
-              <View style={[styles.row, here && { borderColor: alpha(colors.cyan, 0.6) }]}>
+              <Box style={[styles.row, here && { borderColor: alpha(colors.cyan, 0.6) }]}>
                 <Row gap={space.sm}>
                   <View style={{ flex: 1, minWidth: 0 }}>{open}</View>
                   {n >= x.sets && <Icon name="checkmark.circle.fill" size={18} color={colors.lime} />}
                   <Press onPress={() => onMenu(i)} label={`Move, swap or remove ${name}`} hitSlop={8} style={styles.more}><Icon name="ellipsis" size={16} color={colors.dim} /></Press>
                 </Row>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{tiles(i)}</ScrollView>
-              </View>
+              </Box>
             )}>
             <Row gap={space.sm}>
               <T style={{ ...type.num, width: 18, fontSize: 13, fontWeight: '700', color: x.superset ? SUPER : colors.faint }}>{x.superset ? groupLabel(plan, x.superset) : i + 1}</T>
-              {e && <ExerciseImage exercise={e} thumb style={{ width: 40, height: 40, borderRadius: 10 }} />}
+              {e && <ExerciseImage exercise={e} thumb style={{ width: 40, height: 40, borderRadius: radius.md }} />}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T v="headline" numberOfLines={1}>{name}</T>
                 <T v="footnote" color={colors.dim} numberOfLines={1}>{planLine(x)}</T>

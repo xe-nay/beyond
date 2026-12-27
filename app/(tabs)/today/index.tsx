@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
@@ -8,23 +8,24 @@ import { exercise, helps, loadKind } from '../../../src/catalog';
 import { barOf, profileOf } from '../../../src/domain/equipment';
 import { CardioPlanCard } from '../../../src/components/CardioPlanCard';
 import { DayDetail, longDate, relative } from '../../../src/components/DayDetail';
-import { Bell } from '../../../src/components/Bell';
 import { shortDate } from '../../../src/components/DayFlash';
 import { DoneCardioCard } from '../../../src/components/DoneCards';
 import { DoneWorkoutCard, Head, PlanCard, Shell } from '../../../src/components/WorkoutCard';
 import { FuelCard, ReadyButton } from '../../../src/components/DayPulse';
 import { Icon } from '../../../src/components/Icon';
+import { useYondToday } from '../../../src/components/YondToday';
+import { Hero } from '../../../src/components/Hero';
 import { WeekCalendar } from '../../../src/components/WeekCalendar';
 import { Button, Card, Press, Row, Shortcut, Screen, T } from '../../../src/components/ui';
 import { nextCheck } from '../../../src/domain/bodyStudio';
 import { missedSessions, undoable } from '../../../src/domain/reschedule';
-import { dayLabel } from '../../../src/meals';
 import { fatigueReport, startFor, weekStart, straight } from '../../../src/domain/calc';
+import { eased, easeOn } from '../../../src/domain/yond';
 import { readiness } from '../../../src/domain/readiness';
 import { confirmRemove } from '../../../src/confirm';
 import { missedProgramDays, plannedFor } from '../../../src/schedule';
 import { eatenOn, today, useStore } from '../../../src/store';
-import { alpha, colors, plural, space } from '../../../src/theme';
+import { colors, plural, space } from '../../../src/theme';
 import { useDaySwipe } from '../../../src/useDaySwipe';
 
 export default function Today() {
@@ -59,18 +60,20 @@ export default function Today() {
   const cardioWeek = s.cardio.filter((c) => c.completed && Date.parse(c.date) >= monday.getTime()).reduce((n, c) => n + c.minutes, 0);
   const cardioToday = plan.cardio[0];
   const doneToday = plan.done;
+  // What is planned as it will start: lighter where you agreed to that.
+  const ease = easeOn(s.yond, date), exercises = todays && (ease ? eased(todays.exercises, ease) : todays.exercises);
+  const startIt = () => { s.startSession(planned ? { sessionId: planned.id } : { dayId: plan.programDay!.id }); router.push('/workout'); };
+  const ask = useYondToday({ planned: todays && !open && !doneToday.length ? todays.name : null, missed: missedNow[0] ?? null, start: startIt, plan: () => router.push({ pathname: '/plan-day', params: { date } }),
+    first: todays && !open && first ? { name: exercise(first.exerciseId)?.name ?? 'The first one', title: advice?.title, basis: advice?.basis } : null });
+  const about = sel !== date ? shortDate(sel) : open?.name ?? (todays && !doneToday.length ? todays.name : doneToday.length ? 'Done today' : cardioToday ? 'Cardio day' : plan.cardioDone.length ? 'Done today' : 'Rest day');
 
   return (
     <View style={{ flex: 1 }}>
-    <Screen>
-        <Stack.Screen options={{ title: sel === date ? 'Today' : shortDate(sel), headerRight: () => <Bell /> }} />
-        {/* The greeting, readiness as a small button beside it (details on its own screen), then the fuel. */}
-        <Row style={{ marginTop: -space.sm, justifyContent: 'space-between' }}>
-          <T v="title" color={colors.dim} style={{ fontWeight: '500', flexShrink: 1 }} numberOfLines={1}>
-            {greeting()}{s.profile.name ? `, ${s.profile.name}` : ''}
-          </T>
-          <ReadyButton ready={ready} status={fatigue.status} checkedIn={checkedIn} onPress={() => router.push('/readiness')} />
-        </Row>
+    <Screen bleed>
+        {/* Him and today's workout; readiness is a small button under it (details on its own screen), then the fuel. */}
+        <Hero title={about} over={`${greeting()}${s.profile.name ? `, ${s.profile.name}` : ''}`} pose="crossed" height={232} onAsk={ask}>
+          <View style={{ alignSelf: 'flex-start', marginTop: 4 }}><ReadyButton ready={ready} status={fatigue.status} checkedIn={checkedIn} onPress={() => router.push('/readiness')} /></View>
+        </Hero>
         <FuelCard kcal={eaten.kcal} kcalGoal={s.targets.kcal} onPress={() => router.navigate('/(tabs)/food')}
           macros={{ protein: eaten.protein, carbs: eaten.carbs, fat: eaten.fat, goals: s.targets }} />
 
@@ -100,10 +103,7 @@ export default function Today() {
         {doneToday.map((x) => <DoneWorkoutCard key={x.id} x={x} />)}
         {plan.cardioDone.map((c) => <DoneCardioCard key={c.id} c={c} />)}
         {todays && !open && (
-          <PlanCard title={todays.name} label={todays.label} plan={todays.exercises} notes={planned?.notes} unit={s.profile.unit} onStart={() => {
-            s.startSession(planned ? { sessionId: planned.id } : { dayId: plan.programDay!.id });
-            router.push('/workout');
-          }}
+          <PlanCard title={todays.name} label={todays.label} plan={exercises!} notes={planned?.notes} unit={s.profile.unit} onStart={startIt}
           coach={advice && !doneToday.length ? `${exercise(todays.exercises[0].exerciseId)?.name}: ${advice.title}` : undefined}
           removeLabel={planned ? 'Remove' : 'Skip today'}
           onRemove={() => (planned
@@ -127,19 +127,6 @@ export default function Today() {
         {cardioToday && <CardioPlanCard c={cardioToday} canStart={!s.cardioRun} />}
         {!open && <Button kind={todays || cardioToday ? 'ghost' : 'secondary'} small={!!(todays || cardioToday)} icon="plus" title={todays || cardioToday ? 'Plan another' : 'Plan a workout'} onPress={() => router.push({ pathname: '/plan-day', params: { date } })} />}
 
-        {/* A workout whose day passed without it: options, never a debt. */}
-        {missedNow.slice(0, 1).map((m) => (
-          <Card key={m.key} onPress={() => { const id = m.open(); if (id) router.push({ pathname: '/reschedule', params: { id } }); }} style={{ borderColor: alpha(colors.amber, 0.5), borderWidth: 1 }}>
-            <Row>
-              <Icon name="calendar" color={colors.amber} size={20} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T v="caption" color={colors.faint}>Missed · {dayLabel(m.date)}</T>
-                <T v="label">{m.name}: move it, merge the priority work, or keep the week as it is</T>
-              </View>
-              <Icon name="chevron.right" size={12} color={colors.faint} />
-            </Row>
-          </Card>
-        ))}
         {s.rescheduleUndo && undoable(s.rescheduleUndo, s.sessions) && (
           <Press onPress={() => s.undoReschedule()} label="Undo the last change to this week">
             <T v="footnote" color={colors.cyan} style={{ textAlign: 'center' }}>Undo the last change to this week</T>
@@ -148,8 +135,8 @@ export default function Today() {
 
         {/* Cardio this week and Body Studio, small: the workout is the day's main thing. */}
         <Row style={{ alignItems: 'stretch' }} gap={space.sm}>
-          <Shortcut quiet icon="figure.run" title={`${cardioWeek} min`} sub={cardioToday ? `${cardioToday.activity} planned` : 'Cardio this week'} onPress={() => router.push('/cardio')} />
-          <Shortcut quiet icon="camera.fill" title="Body Studio" sub={bodyDue ? 'Body check today' : 'Photos, measures'} tint={bodyDue} onPress={() => router.push('/body-studio')} />
+          <Shortcut quiet side="left" icon="figure.run" title={`${cardioWeek} min`} sub={cardioToday ? `${cardioToday.activity} planned` : 'Cardio this week'} onPress={() => router.push('/cardio')} />
+          <Shortcut quiet side="right" icon="camera.fill" title="Body Studio" sub={bodyDue ? 'Body check today' : 'Photos, measures'} tint={bodyDue} onPress={() => router.push('/body-studio')} />
         </Row>
         </>
         )}

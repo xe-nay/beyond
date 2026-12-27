@@ -10,8 +10,10 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { importedUntil, programCovers } from '../schedule';
 import { activeProgram, today, useStore } from '../store';
-import { alpha, colors, space, type } from '../theme';
+import { alpha, colors, space, type, radius } from '../theme';
+import { YondEye } from './Blades';
 import { Icon } from './Icon';
+import { Box } from './Panel';
 import { Press, Row, T } from './ui';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -94,16 +96,25 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
     }
   };
 
-  const renderDay = useCallback(({ item }: { item: number }) => {
-    const day = addDays(base, item);
-    const iso = today(day);
-    const wd = (day.getDay() + 6) % 7;
+  /** What a day holds: a workout or cardio done, or still planned. */
+  const stateOf = (day: Date) => {
+    const iso = today(day), wd = (day.getDay() + 6) % 7;
     const trained = s.sessions.some((x) => x.finishedAt && x.date === iso) || s.cardio.some((c) => c.completed && c.date === iso);
     const planned = iso >= todayIso && (
       s.sessions.some((x) => !x.startedAt && !x.missed && x.date === iso) ||
       s.cardio.some((c) => !c.completed && c.plan && c.date === iso) ||
       (!!program?.days.some((p) => p.weekday === wd) && programCovers(s, iso, until))
     );
+    return { trained, planned };
+  };
+  const week = Array.from({ length: 7 }, (_, i) => stateOf(addDays(base, i - ((base.getDay() + 6) % 7))));
+  const did = week.filter((x) => x.trained).length, of = week.filter((x) => x.trained || x.planned).length;
+
+  const renderDay = useCallback(({ item }: { item: number }) => {
+    const day = addDays(base, item);
+    const iso = today(day);
+    const wd = (day.getDay() + 6) % 7;
+    const { trained, planned } = stateOf(day);
     const isToday = iso === todayIso;
     const chosen = !!selected && iso === selected;
     const first = day.getDate() === 1;
@@ -116,16 +127,16 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
         if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
       }} style={{ width: cell, alignItems: 'center', gap: 6 }}>
         <T v="caption" color={isToday ? colors.cyan : first ? colors.dim : colors.faint}>{first ? MONTHS[day.getMonth()].slice(0, 3) : LETTERS[wd]}</T>
-        <View style={{ padding: 2, borderRadius: 23, borderWidth: 2, borderColor: chosen && !isToday ? colors.text : chosen ? colors.cyan : 'transparent' }}>
-        <View style={{
-          width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
+        <Box style={{ padding: 2, borderRadius: radius.md, borderWidth: 2, borderColor: chosen && !isToday ? colors.text : chosen ? colors.cyan : 'transparent' }}>
+        <Box style={{
+          width: 38, height: 38, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
           backgroundColor: trained ? colors.lime : isToday ? colors.cyanSoft : colors.surface,
           borderWidth: !trained && (isToday || planned) ? 1.5 : 0,
           borderColor: isToday ? colors.cyan : colors.hairlineStrong,
         }}>
           {trained ? <Icon name="checkmark" size={14} color={colors.black} /> : <T v="label" color={isToday ? colors.cyan : chosen ? colors.text : iso < todayIso ? colors.faint : colors.dim} style={type.num}>{day.getDate()}</T>}
-        </View>
-        </View>
+        </Box>
+        </Box>
       </Press>
     );
   }, [cell, s.sessions, s.cardio, program, todayIso, until, selected, onSelect]);
@@ -134,7 +145,7 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
   return (
     <View style={{ gap: space.md }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <Press haptic={false} onPress={() => tap()}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <Animated.View key={`${centre.getMonth()}-${centre.getFullYear()}`} entering={FadeIn.duration(180)}>
             <Row gap={6} style={{ alignItems: 'baseline' }}>
               <T v="title3">{MONTHS[centre.getMonth()]}</T>
@@ -142,9 +153,11 @@ export function WeekCalendar({ selected, onSelect }: { selected?: string; onSele
             </Row>
           </Animated.View>
           {away ? (
-            <Press haptic={false} onPress={goToday} style={{ paddingHorizontal: 12, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.14) }}>
+            <Press haptic={false} onPress={goToday} style={{ paddingHorizontal: 12, height: 28, borderRadius: radius.md, justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.14) }}>
               <T v="footnote" color={colors.cyan}>Today</T>
             </Press>
+          ) : of > 0 ? (
+            <Row gap={space.sm}><T v="headline" style={type.num}>{did} of {of} this week</T><YondEye lit={did} width={50} /></Row>
           ) : null}
         </Row>
       </Press>

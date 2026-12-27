@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { byId } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Card, Chip, Press, Row, Segmented, Stepper, T } from '../src/components/ui';
 import { doseAdvice } from '../src/domain/coach';
 import { MUSCLES, weekOf, type Muscle } from '../src/domain/taxonomy';
@@ -25,7 +26,7 @@ function Lane({ w, range, weight }: { w: { done: Count; remaining: Count }; rang
   const helper = weight * w.done.secondary;
   return (
     <View style={styles.lane} accessible accessibilityLabel={`${w.done.direct} direct sets done${helper ? `, ${helper} from helper sets` : ''}, ${w.remaining.direct} still planned${range ? `, range ${range.min} to ${range.max}` : ', no range'}`}>
-      {range && <View style={[styles.band, { left: X(range.min), width: X(range.max - range.min) }]} />}
+      {range && <Box style={[styles.band, { left: X(range.min), width: X(range.max - range.min) }]} />}
       <View style={[styles.bar, { width: X(w.done.direct), backgroundColor: colors.cyan }]} />
       {helper > 0 && <View style={[styles.bar, { left: X(w.done.direct), width: X(helper), backgroundColor: alpha(colors.cyan, 0.45) }]} />}
       {w.remaining.direct > 0 && <View style={[styles.bar, styles.planned, { left: X(w.done.direct + helper), width: X(w.remaining.direct) }]} />}
@@ -126,9 +127,9 @@ export default function VolumeTargets() {
 }
 
 const styles = StyleSheet.create({
-  lane: { height: 16, borderRadius: 8, backgroundColor: colors.surface2, overflow: 'hidden' },
-  band: { position: 'absolute', top: 0, bottom: 0, backgroundColor: alpha(colors.cyan, 0.16), borderWidth: 1, borderColor: alpha(colors.cyan, 0.5), borderRadius: 5 },
-  bar: { position: 'absolute', top: 4, height: 8, borderRadius: 4 },
+  lane: { height: 16, borderRadius: 1, backgroundColor: colors.surface2, overflow: 'hidden' },
+  band: { position: 'absolute', top: 0, bottom: 0, backgroundColor: alpha(colors.cyan, 0.16), borderWidth: 1, borderColor: alpha(colors.cyan, 0.5), borderRadius: radius.md },
+  bar: { position: 'absolute', top: 4, height: 8, borderRadius: 1 },
   planned: { borderWidth: 1.5, borderColor: colors.cyan, backgroundColor: 'transparent' },
-  key: { width: 14, height: 8, borderRadius: 3 },
+  key: { width: 14, height: 8, borderRadius: 1 },
 });

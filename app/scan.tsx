@@ -2,11 +2,11 @@ import { CameraView, useCameraPermissions, type BarcodeType } from 'expo-camera'
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { Icon } from '../src/components/Icon';
+import { Field, MovingBox } from '../src/components/Panel';
 import { Button, Press, Row, T } from '../src/components/ui';
 import { fdcByBarcode } from '../src/domain/fdc';
 import { upcName, type Named } from '../src/domain/upcitemdb';
@@ -134,10 +134,10 @@ export default function Scan() {
       {/* Bottom card: hint, progress or the outcome */}
       <View style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.lg, gap: space.md }}>
         {typed !== null && phase.kind === 'scanning' && (
-          <Animated.View entering={FadeInDown.duration(200)} style={styles.card}>
-            <TextInput autoFocus value={typed} onChangeText={setTyped} keyboardType="number-pad" placeholder="Barcode digits" placeholderTextColor={colors.faint} style={styles.input} onSubmitEditing={() => typed.length >= 8 && handle(typed)} />
+          <MovingBox entering={FadeInDown.duration(200)} style={styles.card}>
+            <Field autoFocus value={typed} onChangeText={setTyped} keyboardType="number-pad" placeholder="Barcode digits" placeholderTextColor={colors.faint} style={styles.input} onSubmitEditing={() => typed.length >= 8 && handle(typed)} />
             <Button title="Look up" disabled={(typed ?? '').length < 8} onPress={() => handle(typed!)} />
-          </Animated.View>
+          </MovingBox>
         )}
         {phase.kind === 'scanning' && typed === null && (
           <View style={{ alignItems: 'center', gap: space.md }}>
@@ -149,12 +149,12 @@ export default function Scan() {
           </View>
         )}
         {phase.kind === 'looking' && (
-          <Animated.View entering={reduced ? undefined : FadeIn.duration(150)} style={styles.card}>
+          <MovingBox entering={reduced ? undefined : FadeIn.duration(150)} style={styles.card}>
             <Row><Icon name="barcode" size={20} color={colors.cyan} /><T v="headline" style={{ flex: 1 }}>{phase.code}</T><T v="label" color={colors.dim}>Looking up…</T></Row>
-          </Animated.View>
+          </MovingBox>
         )}
         {phase.kind === 'missing' && (
-          <Animated.View entering={reduced ? undefined : FadeInDown.duration(220)} style={styles.card}>
+          <MovingBox entering={reduced ? undefined : FadeInDown.duration(220)} style={styles.card}>
             <View style={{ gap: 4 }}>
               <T v="title">{phase.name ? 'Nutrition missing' : 'Not in the database'}</T>
               <T v="label" color={colors.dim}>{phase.name ? `${phase.name} has no nutrition facts yet.` : `No product for ${phase.code}.`} Find it by name and it will open instantly next time you scan it.</T>
@@ -162,15 +162,15 @@ export default function Scan() {
             <Button icon="magnifyingglass" title="Search by name" onPress={() => router.replace({ pathname: '/food-search', params: { barcode: phase.code, q: phase.name ?? '', date: date ?? '', meal: meal ?? '' } })} />
             <Button kind="secondary" icon="pencil" title="Create from the label" onPress={() => router.replace({ pathname: '/food-new', params: { barcode: phase.code, q: phase.name ?? '', brand: phase.brand ?? '', image: phase.image ?? '', date: date ?? '', meal: meal ?? '' } })} />
             <Button kind="ghost" title="Scan again" onPress={again} />
-          </Animated.View>
+          </MovingBox>
         )}
         {phase.kind === 'offline' && (
-          <Animated.View entering={reduced ? undefined : FadeInDown.duration(220)} style={styles.card}>
+          <MovingBox entering={reduced ? undefined : FadeInDown.duration(220)} style={styles.card}>
             <T v="title">No connection</T>
             <T v="label" color={colors.dim}>New products need the internet once. Foods you scanned before work offline.</T>
             <Button title="Try again" onPress={() => { busy.current = false; handle(phase.code); }} />
             <Button kind="secondary" title="Scan another" onPress={again} />
-          </Animated.View>
+          </MovingBox>
         )}
       </View>
     </View>
@@ -181,12 +181,12 @@ const C = 26;
 const styles = StyleSheet.create({
   shade: { backgroundColor: alpha('#000000', 0.62) },
   corner: { position: 'absolute', width: C, height: C, borderColor: colors.cyan },
-  tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 14 },
-  tr: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 14 },
-  bl: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 14 },
-  br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 14 },
+  tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3 },
+  tr: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3 },
+  bl: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3 },
+  br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3 },
   line: { position: 'absolute', left: 12, right: 12, top: 2, height: 2, borderRadius: 1, backgroundColor: colors.cyan, shadowColor: colors.cyan, shadowOpacity: 0.9, shadowRadius: 8 },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: alpha('#000000', 0.55), alignItems: 'center', justifyContent: 'center' },
+  round: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: alpha('#000000', 0.55), alignItems: 'center', justifyContent: 'center' },
   searchPill: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 50, paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: alpha('#FFFFFF', 0.14), borderWidth: StyleSheet.hairlineWidth, borderColor: alpha('#FFFFFF', 0.25) },
   card: { backgroundColor: colors.surface2, borderRadius: radius.xl, padding: space.lg, gap: space.md },
   input: { height: 50, borderRadius: radius.md, backgroundColor: colors.surface3, color: colors.text, paddingHorizontal: space.md, fontSize: 20, fontWeight: '600', letterSpacing: 2 },

@@ -7,7 +7,7 @@
 // were done on, and only sets on the same profile are compared, so a different machine never reads as
 // getting stronger or weaker.
 import { BARS, dumbbellStep, roundTo, toDisplay, toKg } from './plates.ts';
-import type { BarSetup, EquipmentProfile, Exercise, ProfileUse, Unit, WorkoutSet } from './types.ts';
+import type { BarSetup, EquipmentProfile, Exercise, ProfileUse, Session, Unit, WorkoutSet } from './types.ts';
 
 /**
  * The one rule for which weights an exercise can be set to, used by the workout screen, Today, the exercise
@@ -149,13 +149,24 @@ export function stepFrom(p: Weights, kg: number) {
 }
 
 /**
- * Whether a set can be compared with sets on the profile in use: done on the same profile, or logged
- * before profiles were set when the profile was marked as the one used then. No profile in use: only
- * sets logged without one.
+ * Whether a set can be compared with sets on the profile in use: done on that same one. No profile in use: only sets
+ * logged without one. Which machine a set was done on is written on the set, nowhere else (store.setMachine).
  */
-export function comparable(x: Pick<WorkoutSet, 'profileId'>, use: ProfileUse | undefined) {
-  if (!use) return !x.profileId;
-  return x.profileId === use.profileId || (!x.profileId && use.includesEarlier);
+export const comparable = (x: Pick<WorkoutSet, 'profileId'>, use: ProfileUse | undefined) => x.profileId === use?.profileId;
+
+/**
+ * Earlier versions kept "the sets logged on no machine count for the one in use" beside the machine, so those sets followed
+ * every change of machine and belonged to none. They are written on the machine they counted for; done once, it finds nothing more.
+ */
+export function settleMachines<T extends { sessions?: Session[]; profileUse?: Record<string, ProfileUse & { includesEarlier?: boolean }> }>(s: T): T {
+  const old = Object.entries(s.profileUse ?? {}).filter(([, u]) => 'includesEarlier' in u);
+  if (!old.length) return s;
+  const to = new Map(old.filter(([, u]) => u.includesEarlier).map(([id, u]) => [id, u.profileId]));
+  return {
+    ...s,
+    profileUse: Object.fromEntries(Object.entries(s.profileUse!).map(([id, u]) => [id, { profileId: u.profileId }])),
+    sessions: s.sessions?.map((x) => (x.sets.some((y) => !y.profileId && to.has(y.exerciseId)) ? { ...x, sets: x.sets.map((y) => (!y.profileId && to.has(y.exerciseId) ? { ...y, profileId: to.get(y.exerciseId) } : y)) } : x)),
+  };
 }
 
 /** The profile an exercise uses (and how its history is compared), from the saved choices. */
@@ -164,15 +175,9 @@ export function profileOf(exerciseId: string, use: Record<string, ProfileUse>, p
   return { use: u, profile: u ? profiles.find((x) => x.id === u.profileId) : undefined };
 }
 
-/**
- * The machines to offer an exercise: the ones it is assigned to (or uses now) first, by name; the others
- * apart. With none assigned yet, every machine is offered, so the first pick can be made.
- */
-export function machinesFor(exerciseId: string, profiles: EquipmentProfile[], use?: ProfileUse) {
-  const byName = [...profiles].sort((a, b) => a.name.localeCompare(b.name));
-  const mine = byName.filter((p) => p.exercises?.includes(exerciseId) || p.id === use?.profileId);
-  return mine.length ? { mine, others: byName.filter((p) => !mine.includes(p)) } : { mine: byName, others: [] };
-}
+/** The machines of an exercise, by name: the ones made for it and the one it uses. A machine never shows under another exercise. */
+export const machinesFor = (exerciseId: string, profiles: EquipmentProfile[], use?: ProfileUse) =>
+  profiles.filter((p) => p.exercises?.includes(exerciseId) || p.id === use?.profileId).sort((a, b) => a.name.localeCompare(b.name));
 
 /**
  * The weights a stack is known to have, from what was logged on it (one list per workout, oldest first), when that

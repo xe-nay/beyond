@@ -3,11 +3,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { exercises } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Card, Chip, Press, Row, Segmented, T } from '../src/components/ui';
 import { REGION_NAMES } from '../src/domain/calc';
 import { coverage, EVIDENCE, feedersOf, fractional, MUSCLES, muscleMap, weekOf, type Muscle } from '../src/domain/taxonomy';
 import type { Region } from '../src/domain/types';
 import { today, useStore } from '../src/store';
+import { shortDate } from '../src/components/DayFlash';
 import { alpha, colors, radius, space, type } from '../src/theme';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -52,7 +54,7 @@ export default function Coverage() {
       </Row>
       <Segmented<'actual' | 'planned' | 'remaining'> value={mode} onChange={setMode} options={[{ value: 'actual', label: 'Done' }, { value: 'planned', label: 'Full plan' }, { value: 'remaining', label: 'Remaining' }]} />
       <T v="footnote" color={colors.faint}>
-        {week.from} to {week.to} · {mode === 'actual' ? 'working sets logged (steps apart)' : mode === 'planned' ? 'every workout planned this week, done or not, as it was planned' : 'planned workouts not started yet'}
+        {shortDate(week.from)} to {shortDate(week.to)} · {mode === 'actual' ? 'working sets logged (steps apart)' : mode === 'planned' ? 'every workout planned this week, done or not, as it was planned' : 'planned workouts not started yet'}
       </T>
 
       <Row gap={space.xl} style={styles.panel}>
@@ -120,7 +122,7 @@ export default function Coverage() {
       {regions.length > 0 && (
         <View style={{ gap: space.sm }}>
           <T v="caption" color={colors.faint}>Day by day</T>
-          <View style={styles.panel}>
+          <Box style={styles.panel}>
             <Row gap={4}>
               <View style={{ flex: 1 }} />
               {DAYS.map((d, i) => <T key={i} v="caption" color={colors.faint} style={styles.dayHead}>{d}</T>)}
@@ -143,7 +145,7 @@ export default function Coverage() {
               <Legend color={alpha(colors.lime, 0.7)} text="Cardio" />
             </Row>
             <T v="footnote" color={colors.faint}>Direct: the muscle moves the weight. Helper: it assists. Held: it keeps a joint or the trunk still (stabilizer), shown for reference and never counted as sets. No activation percentages are given: studies of muscle activity do not translate into them.</T>
-          </View>
+          </Box>
         </View>
       )}
 
@@ -169,7 +171,7 @@ function Legend({ color, text }: { color: string; text: string }) {
 
 const styles = StyleSheet.create({
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.surface3, overflow: 'hidden', flexDirection: 'row' },
+  track: { height: 6, borderRadius: 1, backgroundColor: colors.surface3, overflow: 'hidden', flexDirection: 'row' },
   dayHead: { width: 22, textAlign: 'center' },
-  cell: { width: 22, height: 16, borderRadius: 4, backgroundColor: colors.surface3 },
+  cell: { width: 22, height: 16, borderRadius: 1, backgroundColor: colors.surface3 },
 });

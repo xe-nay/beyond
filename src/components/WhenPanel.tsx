@@ -9,6 +9,7 @@ import { dayLabel } from '../meals';
 import { isPlanned, today } from '../store';
 import { colors, radius, space } from '../theme';
 import { Icon } from './Icon';
+import { Box } from './Panel';
 import { Chip, Press, Row, Stepper, T } from './ui';
 
 const pad = (v: number) => String(v).padStart(2, '0');
@@ -19,7 +20,7 @@ export function WhenPanel({ date, time, onChange, startOpen = false }: { date: s
   const planned = isPlanned({ date, time });
   const at = (hh: number, mm: number) => onChange(date, `${pad(hh)}:${pad(mm)}`);
   return (
-    <View style={styles.panel}>
+    <Box style={styles.panel}>
       <Press onPress={() => setOpen(!open)} haptic={false} label={`When: ${dayLabel(date)} at ${time}`}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Row gap={space.sm}>
@@ -44,11 +45,11 @@ export function WhenPanel({ date, time, onChange, startOpen = false }: { date: s
           {planned && <T v="footnote" color={colors.dim}>Counted once its time comes; you get a reminder then.</T>}
         </View>
       )}
-    </View>
+    </Box>
   );
 }
 
 const styles = StyleSheet.create({
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
-  step: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
 });

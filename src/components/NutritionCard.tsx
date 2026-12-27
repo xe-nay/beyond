@@ -1,20 +1,22 @@
-// The day's nutrition as a card that turns over. Front: one ring for the calories against the goal, split
-// by where they came from, what is left (or over) large in its middle, each macro beside it (share, grams
-// against the goal, calories), and what was eaten of the goal under it. Back: the micronutrients against their daily values, a few per page;
+// The day's nutrition as a card that turns over. Front: what is left (or over) large, the day in blades toward the goal, and a row of
+// blades for each macro (grams of the goal, calories, share). Back: the micronutrients against their daily values, a few per page;
 // swipe sideways through the pages. Tap the card to turn it; hold the front to change the goals.
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { formatMicro, MICRO, type MicroUnit } from '../domain/micros';
 import { innerSwipe, releaseInner } from '../swipeGuard';
 import type { Nutrients, NutritionTargets } from '../domain/types';
 import { alpha, colors, radius, space, type } from '../theme';
-import { EnergyRing, MacroColumn } from './Nutrition';
+import { Blades } from './Blades';
+import { Chrome } from './Chrome';
+import { MacroColumn } from './Nutrition';
 import { PageDots, Press, Row, T } from './ui';
+import { MovingBox } from './Panel';
 
 type Line = { label: string; value: number; unit: MicroUnit | 'g'; dv: number | null; limit?: boolean };
 // At most five rows a page, so the micros stay about as tall as the front.
@@ -88,25 +90,25 @@ export function NutritionCard({ n, targets, onPress }: { n: Nutrients; targets: 
   return (
     <View>
       <View style={{ height }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-        <Animated.View style={[styles.face, front]} pointerEvents={back ? 'none' : 'auto'}>
+        <MovingBox style={styles.face} moving={front} pointerEvents={back ? 'none' : 'auto'}>
           {/* Held, not tapped, so scrolling past the card never opens the goals. */}
           <Press onPress={flip} onLongPress={onPress && (() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onPress(); })} haptic={false} label={`${Math.round(n.kcal)} of ${targets.kcal} kcal, ${Math.round(Math.abs(left))} ${left >= 0 ? 'left' : 'over'}. Protein ${Math.round(n.protein)} grams, carbs ${Math.round(n.carbs)}, fat ${Math.round(n.fat)}. Tap for micros${onPress ? ', hold to change your daily goals' : ''}`} style={{ flex: 1 }}>
             <View style={{ gap: space.lg }} onLayout={(e) => setFrontH(e.nativeEvent.layout.height)}>
-              <Row gap={space.lg} style={{ alignItems: 'center' }}>
-                <EnergyRing n={n} goal={targets.kcal} size={144} />
-                <MacroColumn n={n} targets={targets} />
+              <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                <View>
+                  {left >= 0 ? <Chrome numberOfLines={1} style={styles.left}>{Math.round(left).toLocaleString('en')}</Chrome> : <T style={[styles.left, { color: colors.amber }]}>{Math.round(-left).toLocaleString('en')}</T>}
+                  <T v="footnote" color={colors.dim} style={{ fontWeight: '600' }}>kcal {left >= 0 ? 'left' : 'over'}</T>
+                </View>
+                <T v="footnote" color={colors.dim} style={type.num}><T v="headline" style={type.num}>{Math.round(n.kcal).toLocaleString('en')}</T> of {targets.kcal.toLocaleString('en')}</T>
               </Row>
-              <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 4, columnGap: space.sm }}>
-                <T v="footnote" color={colors.dim} style={type.num}>
-                  <T v="headline" style={type.num}>{Math.round(n.kcal).toLocaleString()}</T> eaten of {targets.kcal.toLocaleString()}
-                </T>
-                <T v="footnote" color={colors.faint}>Tap for micros{onPress ? ' · hold for goals' : ''}</T>
-              </Row>
+              <Blades n={24} share={targets.kcal > 0 ? n.kcal / targets.kcal : 0} height={28} edge />
+              <MacroColumn n={n} targets={targets} />
+              <T v="footnote" color={colors.faint}>Tap for micros{onPress ? ' · hold for goals' : ''}</T>
             </View>
           </Press>
-        </Animated.View>
+        </MovingBox>
 
-        <Animated.View style={[styles.face, rear]} pointerEvents={back ? 'auto' : 'none'}>
+        <MovingBox style={styles.face} moving={rear} pointerEvents={back ? 'auto' : 'none'}>
           {/* A tap anywhere on the micros turns back to the macros; sideways pages through them. */}
           <Press onPress={flip} haptic={false} label="Back to macros" style={{ flex: 1 }}>
           <GestureDetector gesture={pages}>
@@ -135,7 +137,7 @@ export function NutritionCard({ n, targets, onPress }: { n: Nutrients; targets: 
               <PageDots count={PAGES.length} index={Math.min(PAGES.length - 1, page)} color={colors.cyan} />
             </Row>
           </Press>
-        </Animated.View>
+        </MovingBox>
       </View>
     </View>
   );
@@ -162,11 +164,12 @@ function MicroRow({ l }: { l: Line }) {
 
 
 const styles = StyleSheet.create({
+  left: { ...type.num, fontSize: 52, lineHeight: 54, fontWeight: '700', letterSpacing: -1.2 },
   face: {
     position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backfaceVisibility: 'hidden', padding: space.lg, gap: space.sm,
     backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline,
   },
-  corner: { position: 'absolute', top: 10, right: 12, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 24, borderRadius: 12, backgroundColor: alpha(colors.cyan, 0.12) },
-  track: { height: 4, borderRadius: 2, backgroundColor: colors.surface3, overflow: 'hidden' },
-  fill: { height: 4, borderRadius: 2 },
+  corner: { position: 'absolute', top: 10, right: 12, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 24, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.12) },
+  track: { height: 4, borderRadius: 1, backgroundColor: colors.surface3, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 1 },
 });

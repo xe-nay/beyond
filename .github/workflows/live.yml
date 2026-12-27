@@ -1,0 +1,120 @@
+name: Live simulator
+
+# A real iPhone simulator driven from the owner's computer, for as long as a session lasts (scripts/live/).
+# Started by a push to the branch `live` (scripts/live/live.mjs up). It publishes nothing and builds no version:
+# build.yml and walkthrough.yml are not touched by it. The native app is built once and kept while nothing native
+# changes; the JavaScript is sent from the computer in seconds.
+on:
+  workflow_dispatch:
+  push:
+    branches: [live]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+  cancel-in-progress: true
+
+env:
+  BAGUETTE: https://github.com/tddworks/baguette/releases/download/v0.7.0/baguette_v0.7.0_macOS_arm64.tar.gz
+  BAGUETTE_SHA: efa357dde63c65f24bea8efa494ec9831880bba035b4b0536c6f8abeb4546bdd
+  CLOUDFLARED: https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-darwin-arm64.tgz
+  CLOUDFLARED_SHA: 9a01239dc2fbdb1af4b7ea7230db612069ae2e6a2ca4466ee70e18b04b7156e3
+  MAESTRO_VERSION: 2.12.1
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcrun simctl list runtimes
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Everything the native app is made of. JavaScript is left out: it is sent apart.
+      - name: The native app, kept while nothing native changes
+        id: app
+        uses: actions/cache/restore@v4
+        with:
+          path: live-app
+          key: live-app-${{ hashFiles('package-lock.json', 'app.json', 'app.config.*', 'modules/**', 'targets/**', 'plugins/**', 'assets/fonts/**', 'assets/icon*', 'assets/images/**') }}
+
+      - name: Build it
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          npm ci
+          node scripts/build-exercises.mjs
+          npx expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
+          set +e
+          xcodebuild -workspace "$WORKSPACE" -scheme "$(basename "$WORKSPACE" .xcworkspace)" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES > xcodebuild-live.log 2>&1
+          STATUS=$?
+          set -e
+          grep -E "error:|\*\* BUILD" xcodebuild-live.log | tail -60 || true
+          test $STATUS = 0 || exit $STATUS
+          mkdir -p live-app
+          cp -R "$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)" live-app/
+
+      - uses: actions/cache/save@v4
+        if: steps.app.outputs.cache-hit != 'true'
+        with:
+          path: live-app
+          key: ${{ steps.app.outputs.cache-primary-key }}
+
+      - name: Cache Maestro
+        id: maestro-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.maestro
+          key: maestro-${{ env.MAESTRO_VERSION }}
+
+      - name: The tools, pinned by their hashes
+        run: |
+          get() { curl -fsSL --retry 5 -o tool.tgz "$1"; echo "$2  tool.tgz" | shasum -a 256 -c -; mkdir -p "$HOME/live-tools"; tar -xzf tool.tgz -C "$HOME/live-tools"; rm tool.tgz; }
+          get "$BAGUETTE" "$BAGUETTE_SHA"
+          get "$CLOUDFLARED" "$CLOUDFLARED_SHA"
+          find "$HOME/live-tools" -maxdepth 3 | head -30
+          for t in baguette cloudflared; do dirname "$(find "$HOME/live-tools" -iname $t -type f | head -1)" >> "$GITHUB_PATH"; done
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Boot the iPhone and install the app
+        run: |
+          RUNTIME=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS']; print(sorted(r, key=lambda x: [int(n) for n in x['version'].split('.')])[-1]['identifier'])")
+          DEVICE=$(xcrun simctl create "Beyond iPhone 14 Pro Max" com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max "$RUNTIME")
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP="$PWD/$(ls -d live-app/*.app | head -1)"
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+
+      - name: Open the session
+        run: |
+          mkdir -p live-output
+          nohup baguette serve > live-output/baguette.log 2>&1 &
+          nohup node scripts/live/agent.mjs > live-output/agent.log 2>&1 &
+          for i in $(seq 60); do test -f live-output/session.txt && break; sleep 1; done
+          cat live-output/agent.log live-output/baguette.log
+          test -f live-output/session.txt
+
+      # Its address and key, readable only with the owner's private key.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: session
+          path: live-output/session.txt
+          retention-days: 1
+
+      - name: Stay until it is stopped
+        run: for i in $(seq 1300); do test -f live-output/stop && exit 0; sleep 10; done

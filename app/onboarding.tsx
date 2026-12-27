@@ -1,15 +1,20 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Chrome } from '../src/components/Chrome';
+import { Figure, useStage } from '../src/components/Figure';
 import { Icon, type IconName } from '../src/components/Icon';
+import { Box, Field } from '../src/components/Panel';
+import { RedLight } from '../src/components/RedLight';
 import { Button, Chip, Press, Row, Segmented, Stepper, T } from '../src/components/ui';
 import type { Equipment, Experience, Goal, Unit } from '../src/domain/types';
 import { startingTargets } from '../src/domain/nutrition';
-import { today, uid, useStore } from '../src/store';
-import { alpha, colors, radius, space } from '../src/theme';
+import { today, useStore } from '../src/store';
+import { alpha, colors, fonts, radius, space } from '../src/theme';
 
 const GOALS: { value: Goal; label: string; icon: IconName }[] = [
   { value: 'hypertrophy', label: 'Build muscle', icon: 'figure.strengthtraining.traditional' },
@@ -29,6 +34,18 @@ const EQUIPMENT: { value: Equipment; label: string }[] = [
   { value: 'cable', label: 'Cables' }, { value: 'machine', label: 'Machines' }, { value: 'band', label: 'Bands' }, { value: 'bodyweight', label: 'Bodyweight' },
 ];
 
+/** He is the first thing you see. What is asked stands on the dark under him, and over him while the keyboard is up. */
+function Greets() {
+  const pic = useStage('crossed'), { width: W } = useWindowDimensions(), w = W * 1.04, h = (w * pic.h) / pic.w, up = 120;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: space.lg - up, left: -space.xl, right: -space.xl, height: h + up }}>
+      <RedLight x={(W - w) / 2 + pic.eye[0] * w} y={up + pic.eye[1] * h} r={W * 0.8} strength={0.42} />
+      <Figure pic={pic} width={w} ignite style={{ position: 'absolute', left: (W - w) / 2, top: up }} />
+      <LinearGradient colors={['transparent', colors.black, colors.black]} locations={[0, 0.72, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.66 }} />
+    </View>
+  );
+}
+
 export default function Onboarding() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -41,10 +58,11 @@ export default function Onboarding() {
   const up = (patch: Partial<typeof p>) => setP((x) => ({ ...x, ...patch }));
 
   const steps = [
-    <View key="name" style={styles.step}>
-      <T v="largeTitle">Welcome to Beyond</T>
+    <View key="name" style={[styles.step, { flex: 1, justifyContent: 'flex-end', paddingBottom: space.xl }]}>
+      <Greets />
+      <Chrome header style={{ fontFamily: fonts.title, fontSize: 34, lineHeight: 38 }}>Welcome to Beyond</Chrome>
       <T color={colors.dim}>What should we call you?</T>
-      <TextInput value={p.name} onChangeText={(name) => up({ name })} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.input} autoFocus returnKeyType="next" onSubmitEditing={() => setStep(1)} />
+      <Field value={p.name} onChangeText={(name) => up({ name })} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.input} returnKeyType="next" onSubmitEditing={() => setStep(1)} />
       <Segmented options={[{ value: 'kg', label: 'Kilograms' }, { value: 'lb', label: 'Pounds' }]} value={p.unit} onChange={(unit) => up({ unit: unit as Unit })} />
     </View>,
     <View key="goal" style={styles.step}>
@@ -72,12 +90,12 @@ export default function Onboarding() {
     </View>,
     <View key="week" style={styles.step}>
       <T v="largeTitle">Your week</T>
-      <View style={styles.panel}>
+      <Box style={styles.panel}>
         <Stepper label="Days per week" value={p.days} onChange={(days) => up({ days })} min={1} max={7} big />
-      </View>
-      <View style={styles.panel}>
+      </Box>
+      <Box style={styles.panel}>
         <Stepper label="Minutes per session" value={p.minutes} onChange={(minutes) => up({ minutes })} step={5} min={20} max={150} big />
-      </View>
+      </Box>
     </View>,
     <View key="gear" style={styles.step}>
       <T v="largeTitle">Equipment</T>
@@ -97,15 +115,15 @@ export default function Onboarding() {
       <T v="largeTitle">About you</T>
       <T color={colors.dim}>Optional. Used only to estimate a starting calorie target.</T>
       <Segmented options={[{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }]} value={p.sex ?? 'male'} onChange={(sex) => up({ sex: sex as 'male' | 'female' })} />
-      <View style={styles.panel}>
+      <Box style={styles.panel}>
         <Row>
           <Stepper label="Born" value={p.birthYear ?? 1995} onChange={(birthYear) => up({ birthYear })} min={1930} max={2015} />
           <Stepper label="Height cm" value={p.heightCm ?? 175} onChange={(heightCm) => up({ heightCm })} min={120} max={230} />
         </Row>
-      </View>
-      <View style={styles.panel}>
+      </Box>
+      <Box style={styles.panel}>
         <Stepper label={`Weight ${p.unit}`} value={weight} onChange={setWeight} step={0.5} min={30} max={400} big format={(v) => v.toFixed(1)} />
-      </View>
+      </Box>
       <Press onPress={() => setSkipBody(!skipBody)} haptic={false}>
         <Row gap={6} style={{ justifyContent: 'center' }}>
           {skipBody && <Icon name="checkmark" size={13} color={colors.cyan} />}
@@ -153,5 +171,5 @@ const styles = StyleSheet.create({
   tileOn: { borderColor: alpha(colors.cyan, 0.6), backgroundColor: alpha(colors.cyan, 0.08) },
   option: { flexDirection: 'row', alignItems: 'center', padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
   panel: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg },
-  dot: { height: 4, borderRadius: 2 },
+  dot: { height: 4, borderRadius: 1 },
 });

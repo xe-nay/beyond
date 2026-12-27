@@ -5,7 +5,9 @@ import { Alert, Platform, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
 import { ACTIVITY_ICON } from '../src/components/CardioPlanCard';
+import { SessionLine } from '../src/components/CardioVisuals';
 import { Icon } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Button, Card, Chip, Press, Row, Screen, Section, Segmented, Stepper, T, Toggle } from '../src/components/ui';
 import { CARDIO_ACTIVITIES } from '../src/domain/importer';
 import { cardioKcal, formatClock, pace, phaseCue, phasePace, segmentsOf, timeline, totalSeconds, type PhaseKind } from '../src/domain/intervals';
@@ -13,7 +15,7 @@ import { cueWords, formatPace, formatPaceRange, tracksDistance } from '../src/do
 import type { CardioSegment, IntervalPlan, MachineSettings, PaceRange } from '../src/domain/types';
 import { PRESETS } from '../src/cardioPresets';
 import { latestWeight, today, uid, useStore } from '../src/store';
-import { alpha, colors, space, type } from '../src/theme';
+import { alpha, colors, space, type, radius } from '../src/theme';
 
 
 type Source = { kind: 'planned' | 'saved'; id: string } | null;
@@ -154,7 +156,7 @@ export default function Cardio() {
 
           <Timeline plan={plan} />
           <Row gap={space.sm}>
-            <Button kind="secondary" icon={flash && !dirty ? 'checkmark' : 'square.and.arrow.down'} title={flash && !dirty ? 'Saved' : day || saved ? 'Save changes' : 'Save'} disabled={!!stored && !dirty} onPress={save} style={{ flex: 1 }} />
+            <Button kind="secondary" icon={flash && !dirty ? 'checkmark' : 'square.and.arrow.down'} title={flash && !dirty ? 'Saved' : day || saved ? 'Save' : 'Save'} disabled={!!stored && !dirty} onPress={save} style={{ flex: 1 }} />
             <Button icon="play.fill" title={`Start · ${formatClock(total)}`} onPress={start} disabled={!!s.cardioRun} style={{ flex: 1.4 }} />
           </Row>
           {(day || saved) && (
@@ -351,10 +353,10 @@ function SegmentsEditor({ plan, up }: { plan: IntervalPlan; up: (p: Partial<Inte
         const summary = [settingsText(g.settings), g.pace && gps ? formatPaceRange(g.pace, unit) : '', words].filter(Boolean).join(' · ');
         const cues = [...SEGMENT_CUES, ...(words && !SEGMENT_CUES.includes(words) ? [words] : [])];
         return (
-          <View key={i} style={{ borderRadius: 14, borderWidth: 1, borderColor: on ? alpha(colors.cyan, 0.5) : colors.hairline, padding: space.md, gap: space.md }}>
+          <Box key={i} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: on ? alpha(colors.cyan, 0.5) : colors.hairline, padding: space.md, gap: space.md }}>
             <Press onPress={() => setOpen(on ? null : i)} haptic={false} label={`Segment ${i + 1}, ${formatClock(g.seconds)}${summary ? `, ${summary}` : ''}`}>
               <Row style={{ alignItems: 'center' }}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: g.kind === 'recovery' ? colors.lime : colors.cyan }} />
+                <View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: g.kind === 'recovery' ? colors.lime : colors.cyan }} />
                 <View style={{ flex: 1 }}>
                   <T v="headline" style={type.num}>Segment {i + 1} · {formatClock(g.seconds)}</T>
                   {!!summary && <T v="footnote" color={colors.cyan} numberOfLines={2} style={type.num}>{summary}</T>}
@@ -385,7 +387,7 @@ function SegmentsEditor({ plan, up }: { plan: IntervalPlan; up: (p: Partial<Inte
                 </Row>
               </Animated.View>
             )}
-          </View>
+          </Box>
         );
       })}
       <Button kind="secondary" icon="plus" title="Add segment" onPress={add} disabled={segs.length >= MAX_SEGMENTS} />
@@ -491,12 +493,5 @@ function Targets({ plan, up }: { plan: IntervalPlan; up: (p: Partial<IntervalPla
 
 /** Proportional strip of the session's phases. */
 function Timeline({ plan }: { plan: IntervalPlan }) {
-  const phases = timeline(plan);
-  const total = totalSeconds(plan) || 1;
-  const color = { warmup: colors.steel, work: colors.cyan, recovery: colors.lime, cooldown: colors.steel };
-  return (
-    <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2 }}>
-      {phases.map((p, i) => <View key={i} style={{ flex: p.seconds / total, backgroundColor: color[p.kind], opacity: p.kind === 'warmup' || p.kind === 'cooldown' ? 0.5 : 1 }} />)}
-    </View>
-  );
+  return <SessionLine phases={timeline(plan)} height={12} />;
 }

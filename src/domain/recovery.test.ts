@@ -32,12 +32,12 @@ test('REC-01: no check-in is unknown, never fine; nothing defaults; no percentag
   assert.ok(!fatigueReport([done], [check({ energy: 4 })], Date.parse('2030-03-10T12:00:00Z')).signals.some((s) => s.label === 'Short sleep'));
 });
 
-test('REC-02: new or sharp pain: stop what provokes it, safe alternative, check-up advice; no push-through, no diagnosis', () => {
+test('REC-02: new or sharp pain: stop what provokes it, where to go with it; no other exercise, no push-through, no diagnosis', () => {
   const r = readiness([check({ painLevel: 'sharp', painNew: true, soreness: 2 })], [done], '2030-03-10');
   assert.equal(r.decision, 'stop');
-  assert.match(r.text, /Stop any exercise that brings the pain on/);
-  assert.match(r.text, /pain-free alternative/);
-  assert.match(r.text, /not a diagnosis/);
+  assert.match(r.text, /Stop any movement that brings it on/);
+  assert.match(r.text, /doctor today.*emergency care/);
+  assert.doesNotMatch(r.text, /alternative|swap|instead/i);
   assert.doesNotMatch(r.text, /push through|keep going/i);
   // Soreness alone is not pain.
   assert.equal(readiness([check({ soreness: 5, painLevel: 'none' })], [done], '2030-03-10').decision, 'warmup');

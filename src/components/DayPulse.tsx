@@ -1,10 +1,12 @@
 // The top of Today, at a glance. One card: the calories left (or over) large, and protein, carbs and fat as
-// three gauges filling toward their goals. Readiness is a small button beside the greeting: its word only
+// three rows of blades filling toward their goals. Readiness is a small button under the title: its word only
 // (domain/readiness.ts and the fatigue signals, no made-up score); the details are on its own screen.
 import { View } from 'react-native';
 
 import type { Readiness } from '../domain/readiness';
 import { alpha, colors, radius, space, type } from '../theme';
+import { Blades } from './Blades';
+import { Chrome } from './Chrome';
 import { Icon } from './Icon';
 import { Press, Row, T } from './ui';
 
@@ -21,34 +23,21 @@ export function FuelCard({ kcal, kcalGoal, macros, onPress }: {
   ];
   return (
     <Press onPress={onPress} label={`${Math.abs(left)} kcal ${over ? 'over' : 'left'}. ${items.map(([k, v, t]) => `${k} ${Math.round(v)} of ${t} grams`).join(', ')}`} style={styles.card}>
-      <View style={{ flex: 1, minWidth: 0, justifyContent: 'space-between' }}>
-        <T v="caption" color={colors.faint}>{over ? 'Over today' : 'Left today'}</T>
-        <View>
-          <T style={[type.num, { fontSize: 44, lineHeight: 48, fontWeight: '800', letterSpacing: -1, color: over ? colors.amber : colors.lime }]} numberOfLines={1}>
-            {Math.abs(left).toLocaleString()}
-          </T>
-          <T v="footnote" color={colors.dim} style={type.num}>kcal · {Math.round(kcal).toLocaleString()} of {kcalGoal.toLocaleString()}</T>
-        </View>
+      <View style={{ flexShrink: 1 }}>
+        <T v="footnote" color={colors.dim} style={{ fontWeight: '600' }}>{over ? 'Over today' : 'Left today'}</T>
+        {over ? <T style={[styles.big, { color: colors.amber }]} numberOfLines={1}>{Math.abs(left).toLocaleString('en')}</T> : <Chrome numberOfLines={1} style={styles.big}>{left.toLocaleString('en')}</Chrome>}
+        <T v="footnote" color={colors.dim} style={type.num}>kcal of {kcalGoal.toLocaleString('en')}</T>
       </View>
-      <Row gap={space.md} style={{ alignItems: 'flex-end' }}>
-        {items.map(([k, v, t, c]) => <Gauge key={k} label={k[0]} value={v} goal={t} color={c} />)}
-      </Row>
+      <View style={{ flex: 1, gap: 8 }}>
+        {items.map(([k, v, t, c]) => (
+          <Row key={k} gap={space.sm}>
+            <T style={[type.num, { width: 14, fontSize: 14, fontWeight: '700' }]}>{k[0]}</T>
+            <Blades n={10} share={t > 0 ? v / t : 0} color={c === colors.carbs ? undefined : c} style={{ flex: 1 }} />
+            <T style={[type.num, { minWidth: 30, textAlign: 'right', fontSize: 15, fontWeight: '700' }]}>{Math.round(v)}</T>
+          </Row>
+        ))}
+      </View>
     </Press>
-  );
-}
-
-/** A tall capsule filling toward the goal, the grams under it, the macro's letter on top. Past the goal it is full and ringed. */
-function Gauge({ label, value, goal, color }: { label: string; value: number; goal: number; color: string }) {
-  const share = goal > 0 ? value / goal : 0;
-  return (
-    <View style={{ alignItems: 'center', gap: 5 }}>
-      <T style={[type.num, { fontSize: 11, fontWeight: '800', color }]}>{label}</T>
-      <View style={[styles.capsule, share >= 1 && { borderColor: color }]}>
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${Math.min(1, share) * 100}%`, borderRadius: 7, backgroundColor: color }} />
-      </View>
-      <T style={[type.num, { fontSize: 13, fontWeight: '700', color: colors.text }]}>{Math.round(value)}</T>
-      <T style={[type.num, { fontSize: 10, color: colors.faint, marginTop: -4 }]}>/{goal}</T>
-    </View>
   );
 }
 
@@ -65,7 +54,7 @@ export function ReadyButton({ ready, status, checkedIn, onPress }: { ready: Read
 }
 
 const styles = {
-  card: { flexDirection: 'row' as const, gap: space.lg, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: alpha('#FFFFFF', 0.08) },
-  capsule: { width: 14, height: 64, borderRadius: 7, backgroundColor: colors.surface3, overflow: 'hidden' as const, borderWidth: 1, borderColor: 'transparent' },
-  pill: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 16, borderWidth: 1 },
+  card: { flexDirection: 'row' as const, gap: space.lg, padding: space.lg, alignItems: 'center' as const, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: alpha('#FFFFFF', 0.08) },
+  big: { ...type.num, fontSize: 46, lineHeight: 50, fontWeight: '700' as const, letterSpacing: -1 },
+  pill: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, paddingHorizontal: 12, height: 32, borderRadius: radius.md, borderWidth: 1 },
 };

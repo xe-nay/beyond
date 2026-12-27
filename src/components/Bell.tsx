@@ -18,7 +18,7 @@ export function Bell() {
     <Press onPress={() => router.push('/inbox')} hitSlop={10} label="Notifications">
       <View style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="bell" size={19} color={colors.text} />
-        {waiting && <View style={{ position: 'absolute', top: 5, right: 6, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.amber, borderWidth: 1.5, borderColor: colors.black }} />}
+        {waiting && <View style={{ position: 'absolute', top: 5, right: 6, width: 9, height: 9, borderRadius: 1, backgroundColor: colors.amber, borderWidth: 1.5, borderColor: colors.black }} />}
       </View>
     </Press>
   );

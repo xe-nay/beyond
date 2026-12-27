@@ -54,7 +54,8 @@
     "unlisted app.json:expo-updates",
     "unlisted babel.config.js:babel-preset-expo",
     "unlisted modules/body-camera/index.ts:expo-modules-core",
-    "unlisted modules/live-activity/index.ts:expo-modules-core"
+    "unlisted modules/live-activity/index.ts:expo-modules-core",
+    "unlisted modules/toned-image/index.ts:expo-modules-core"
   ],
   "jscpd": [
     "notifySounds.ts == notifySounds.web.ts ×1",

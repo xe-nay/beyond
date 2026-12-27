@@ -10,6 +10,8 @@ import { generateProgram, TEMPLATES } from './domain/program';
 import { doseNutrients, formatDose } from './domain/supplements';
 import { applyBlock, releaseBlock } from './domain/mesocycle';
 import { newKey } from './domain/steps';
+import { eased, easeOn, type YondMemory } from './domain/yond';
+import { settleMachines } from './domain/equipment';
 import { migrate, STATE_VERSION } from './domain/migrate';
 import { checkOn, defaultQueue } from './domain/bodyStudio';
 import { sameContext } from './domain/body';
@@ -71,6 +73,8 @@ interface Data {
   setups: Record<string, string>;
   /** The bar per exercise (equipment.barKey), when set by hand; else equipment.barOf decides. */
   bars?: Record<string, BarSetup>;
+  /** What Yond remembers, and how much he may say (domain/yond.ts). */
+  yond?: YondMemory;
   /** Machines and equipment with the weights they can be set to (domain/equipment.ts). */
   equipmentProfiles: EquipmentProfile[];
   /** Which profile each exercise uses, by exercise id. */
@@ -365,9 +369,9 @@ function dropUnused(assets: PhotoAsset[], removed: PhotoSession[], left: PhotoSe
 function load(saved: Partial<Data> | null, keep: boolean): Partial<Data> {
   if (!saved) return {};
   const m = migrate(saved);
-  if (!m.changed) return saved;
+  if (!m.changed) return settleMachines(saved);
   if (keep) saveJsonOnce(`state.v${m.from}.backup.json`, saved);
-  return m.state as Partial<Data>;
+  return settleMachines(m.state as Partial<Data>);
 }
 
 /** Photo files no saved record refers to (only once the state has loaded, so a failed load never lists everything). */
@@ -478,8 +482,10 @@ export const useStore = create<State>((set, get) => ({
     const s = get();
     const open = s.sessions.find((x) => x.id === (sessionId ?? s.activeSession) && !x.finishedAt);
     // No day and not "empty" means "resume"; an empty workout is always a new one.
+    // Made lighter once, as it starts, when you agreed to that for today.
+    const ease = easeOn(s.yond, today()), planned = (plan: Prescription[]) => (ease ? eased(plan, ease) : plan);
     if (open && (sessionId || (!dayId && !empty))) {
-      set({ activeSession: open.id, sessions: mapSession(s.sessions, open.id, (x) => ({ ...x, startedAt: x.startedAt ?? new Date().toISOString() })) });
+      set({ activeSession: open.id, sessions: mapSession(s.sessions, open.id, (x) => (x.startedAt ? x : { ...x, plan: x.sets.length ? x.plan : planned(x.plan), startedAt: new Date().toISOString() })) });
       return open.id;
     }
     // Starting something else: an untouched open workout is dropped, one with sets is saved.
@@ -491,7 +497,7 @@ export const useStore = create<State>((set, get) => ({
     const day = program?.days.find((d) => d.id === dayId);
     const session: Session = {
       id: uid(), programId: program?.id ?? null, dayId: day?.id ?? null, name: empty || !day ? 'Free workout' : day.name,
-      date: today(), plan: empty || !day ? [] : day.exercises.map((x) => ({ ...x })), sets: [],
+      date: today(), plan: empty || !day ? [] : planned(day.exercises.map((x) => ({ ...x }))), sets: [],
       startedAt: new Date().toISOString(), finishedAt: null, sessionRpe: null, notes: '', source: 'app',
     };
     set({ sessions: [...get().sessions, session], activeSession: session.id });
@@ -536,8 +542,9 @@ export const useStore = create<State>((set, get) => ({
   },
   saveProfile(p) { set((s) => ({ equipmentProfiles: [...s.equipmentProfiles.filter((x) => x.id !== p.id), p] })); },
   deleteProfile(id) {
-    // Sets keep the id they were logged with (history is not rewritten) and can be given to another machine
-    // (setMachine); exercises stop using it.
+    // Its sets stay, on no machine: they go on counting, and can be put on another one.
+    const ids = get().sessions.flatMap((x) => x.sets.filter((y) => y.profileId === id).map((y) => y.id));
+    if (ids.length) get().setMachine(ids);
     set((s) => ({ equipmentProfiles: s.equipmentProfiles.filter((x) => x.id !== id), profileUse: Object.fromEntries(Object.entries(s.profileUse).filter(([, u]) => u.profileId !== id)) }));
   },
   useProfile(exerciseId, use) {

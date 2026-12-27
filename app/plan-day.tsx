@@ -5,11 +5,13 @@ import { ScrollView, View } from 'react-native';
 import { longDate } from '../src/components/DayDetail';
 import { ACTIVITY_ICON } from '../src/components/CardioPlanCard';
 import { Icon, type IconName } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Press, Row, Segmented, T } from '../src/components/ui';
 import { PRESETS } from '../src/cardioPresets';
 import { formatClock, totalSeconds } from '../src/domain/intervals';
 import type { IntervalPlan, Prescription } from '../src/domain/types';
 import { activeProgram, uid, useStore } from '../src/store';
+import { dayLabel } from '../src/meals';
 import { alpha, colors, plural, radius, space } from '../src/theme';
 
 interface Pick { key: string; title: string; sub: string; icon: IconName; add: () => void }
@@ -44,7 +46,7 @@ export default function PlanDay() {
     key: `${p.id}-${d.id}`, title: d.name, sub: `${p.name} · ${plural(d.exercises.length, 'exercise')} · ${sets(d.exercises)}`, icon: 'dumbbell.fill' as IconName, add: () => strength(d.name, d.exercises),
   })));
   const fromPlans: Pick[] = [...s.sessions].filter((x) => x.plan.length).sort((a, b) => b.date.localeCompare(a.date)).filter((x) => once(x.name)).slice(0, 20).map((x) => ({
-    key: x.id, title: x.name, sub: `${x.finishedAt ? 'Done' : 'Planned'} ${x.date} · ${plural(x.plan.length, 'exercise')} · ${sets(x.plan)}`, icon: 'dumbbell.fill' as IconName, add: () => strength(x.name, x.plan),
+    key: x.id, title: x.name, sub: `${x.finishedAt ? 'Done' : 'Planned'} · ${dayLabel(x.date)} · ${plural(x.plan.length, 'exercise')} · ${sets(x.plan)}`, icon: 'dumbbell.fill' as IconName, add: () => strength(x.name, x.plan),
   }));
 
   // Cardio: saved workouts, the latest planned or done session of each name, then the ready-made ones.
@@ -54,7 +56,7 @@ export default function PlanDay() {
   const icon = (p: IntervalPlan) => ACTIVITY_ICON[p.activity] ?? 'figure.run';
   const saved: Pick[] = s.savedCardio.filter((x) => onceCardio(x.name)).map((x) => ({ key: x.id, title: x.name, sub: cardioSub(x.plan), icon: icon(x.plan), add: () => cardio(x.name, x.plan) }));
   const recent: Pick[] = [...s.cardio].filter((c) => c.plan).sort((a, b) => b.date.localeCompare(a.date)).filter((c) => onceCardio(c.name ?? c.activity)).slice(0, 15)
-    .map((c) => ({ key: c.id, title: c.name ?? c.activity, sub: `${c.completed ? 'Done' : 'Planned'} ${c.date} · ${cardioSub(c.plan!)}`, icon: icon(c.plan!), add: () => cardio(c.name ?? c.activity, c.plan!) }));
+    .map((c) => ({ key: c.id, title: c.name ?? c.activity, sub: `${c.completed ? 'Done' : 'Planned'} · ${dayLabel(c.date)} · ${cardioSub(c.plan!)}`, icon: icon(c.plan!), add: () => cardio(c.name ?? c.activity, c.plan!) }));
   const ready: Pick[] = PRESETS.filter((x) => onceCardio(x.name)).map((x) => ({ key: x.name, title: x.name, sub: cardioSub(x.plan), icon: icon(x.plan), add: () => cardio(x.name, x.plan) }));
 
   const groups = kind === 'strength'
@@ -79,12 +81,12 @@ export default function PlanDay() {
           <T v="caption" color={colors.faint}>{g.title}</T>
           {g.items.map((x) => (
             <Press key={x.key} onPress={x.add} label={`Plan ${x.title}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.hairline }}>
-              <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(kind === 'cardio' ? colors.lime : colors.cyan, 0.14) }}>
+              <Box style={{ width: 34, height: 34, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(kind === 'cardio' ? colors.lime : colors.cyan, 0.14) }}>
                 <Icon name={x.icon} size={15} color={kind === 'cardio' ? colors.lime : colors.cyan} />
-              </View>
+              </Box>
               <View style={{ flex: 1 }}>
                 <T v="headline" numberOfLines={1}>{x.title}</T>
-                <T v="footnote" color={colors.dim} numberOfLines={1}>{x.sub}</T>
+                <T v="footnote" color={colors.dim} numberOfLines={2}>{x.sub}</T>
               </View>
               <Icon name="plus" size={14} color={colors.faint} />
             </Press>

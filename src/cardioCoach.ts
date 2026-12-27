@@ -54,14 +54,14 @@ function coach(runId: string) {
       if (said.has(key) || !fits(text)) return;
       said.add(key);
       last = now;
-      say(text);
+      say(text, { yond: true });
     };
     // A run already over when the coach starts (the app reopened on an unsaved run) says nothing.
     const fresh = first;
     first = false;
     if (!pos.phase) {
       // After the closing tone.
-      if (!ended && !fresh) setTimeout(() => say(announce(run.plan, phases, phases.length)), 900);
+      if (!ended && !fresh) setTimeout(() => say(announce(run.plan, phases, phases.length), { yond: true }), 900);
       ended = true;
       return;
     }
@@ -91,9 +91,9 @@ function coach(runId: string) {
     if (v !== 'on' && held >= 8000 && now - last >= 40000 && fits(warning)) {
       last = now;
       warned = true;
-      say(warning);
+      say(warning, { yond: true });
     } else if (v === 'on' && held >= 6000 && now - last >= 8000) {
-      if (warned && fits('Back on pace.')) { warned = false; last = now; say('Back on pace.'); }
+      if (warned && fits('Back on pace.')) { warned = false; last = now; say('Back on pace.', { yond: true }); }
       else if (pos.phase.kind === 'work') speak(`on${pos.index}`, "You're on pace.");
     }
   };

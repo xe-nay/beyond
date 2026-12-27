@@ -10,6 +10,7 @@ import type { Supplement } from '../domain/types';
 import { today, useStore } from '../store';
 import { alpha, colors, radius, space, type } from '../theme';
 import { Icon } from './Icon';
+import { Box } from './Panel';
 import { Card, Press, Row, T } from './ui';
 
 export function DailyIntake({ date }: { date: string }) {
@@ -35,9 +36,9 @@ export function DailyIntake({ date }: { date: string }) {
     if (date < today()) return null;
     return (
       <Press onPress={() => router.push({ pathname: '/scan', params: { mode: 'intake' } })} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, borderStyle: 'dashed' }}>
-        <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.14) }}>
+        <Box style={{ width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.14) }}>
           <Icon name="pills.fill" size={16} color={colors.cyan} />
-        </View>
+        </Box>
         <View style={{ flex: 1 }}>
           <T v="headline">Add daily intake</T>
           <T v="footnote" color={colors.dim}>Creatine, vitamins… scan it, get a daily reminder</T>
@@ -69,9 +70,9 @@ export function DailyIntake({ date }: { date: string }) {
               {/* Tap ticks it; hold opens it to change. */}
               <Press onPress={() => tick(x.id)} onLongPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); router.push({ pathname: '/intake', params: { id: x.id } }); }} haptic={false} style={{ flex: 1 }} label={`${x.name}: tap to tick, hold to change`}>
                 <Row>
-                  <View style={{ width: 40, height: 40, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: x.image ? '#F3F5F9' : alpha(colors.cyan, 0.12) }}>
+                  <Box style={{ width: 40, height: 40, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: x.image ? '#F3F5F9' : alpha(colors.cyan, 0.12) }}>
                     {x.image ? <Image source={x.image} style={{ width: 40, height: 40 }} contentFit="contain" cachePolicy="disk" /> : <Icon name="pills.fill" size={16} color={colors.cyan} />}
-                  </View>
+                  </Box>
                   <View style={{ flex: 1 }}>
                     <T v="headline" numberOfLines={1} color={on ? colors.dim : colors.text}>{x.name}</T>
                     <T v="footnote" color={colors.faint}>{formatDose(x)}{x.paused ? ' · off, no reminders' : x.time ? ` · ${x.time}` : ''}{!on && s.skipped.some((k) => k.supplementId === x.id && k.date === date) ? ' · skipped' : ''}</T>
@@ -84,9 +85,9 @@ export function DailyIntake({ date }: { date: string }) {
               </Press>
               {x.stock && <Left x={x} />}
               <Press onPress={() => tick(x.id)} haptic={false} hitSlop={10}>
-                <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: on ? 0 : 2, borderColor: colors.hairlineStrong, backgroundColor: on ? colors.lime : 'transparent' }}>
+                <Box style={{ width: 30, height: 30, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: on ? 0 : 2, borderColor: colors.hairlineStrong, backgroundColor: on ? colors.lime : 'transparent' }}>
                   {on && <Animated.View entering={ZoomIn.springify().dampingRatio(0.55)}><Icon name="checkmark" size={14} color={colors.black} /></Animated.View>}
-                </View>
+                </Box>
               </Press>
             </Row>
           );

@@ -19,7 +19,8 @@ import { syntheticPlan } from '../src/domain/syntheticPlan';
 import { IMPORT_GUIDE } from '../src/importGuide';
 import { readUri } from '../src/storage';
 import { today, useStore } from '../src/store';
-import { alpha, colors, plural, space } from '../src/theme';
+import { alpha, colors, plural, space, radius } from '../src/theme';
+import { leave } from '../src/nav';
 
 /** One dated file for plans and history: past entries with results become history, the rest the plan. */
 // Ends the copied exercise list: the attachments lat pulldowns and seated cable rows can name.
@@ -28,7 +29,7 @@ const ATTACHMENT_NOTE = `Lat pulldowns and seated cable rows can name the cable 
 export default function Import() {
   const router = useRouter();
   // Opened from a beyond:// link there is no screen behind it: go to Today instead of staying here.
-  const leave = () => (router.canGoBack() ? router.back() : router.replace('/today'));
+  const away = () => leave(router);
   const s = useStore();
   // A plan shared as a link (beyond://import?text=…) opens here ready to review.
   // beyond://import?example=techniques opens the built-in sample plan that uses every technique, dated
@@ -102,7 +103,7 @@ export default function Import() {
     if (keep === null) return;
     const go = keepLogs(plan, keep, { sessions: s.sessions, cardio: s.cardio });
     s.importData(go.sessions, go.cardio, go.remove, go.rest, result?.source);
-    leave();
+    away();
   };
   const count = plan ? plan.sessions.length + plan.cardio.length : 0;
   const conflicts = mode === 'keep' ? result?.rows.filter(needsChoice) ?? [] : [];
@@ -166,7 +167,7 @@ export default function Import() {
                   </View>
                 ))}
               </Card>
-              <Button kind="lime" icon="checkmark" title={`Apply ${plural(patch.changes.length, 'change')}`} onPress={() => { const why = s.applyPatch(patch); if (why) Alert.alert('Not applied', why); else leave(); }} />
+              <Button kind="lime" icon="checkmark" title={`Apply ${plural(patch.changes.length, 'change')}`} onPress={() => { const why = s.applyPatch(patch); if (why) Alert.alert('Not applied', why); else away(); }} />
             </>
           )}
         </Animated.View>
@@ -274,7 +275,7 @@ export default function Import() {
         <View style={{ gap: space.sm }}>
           <T v="caption" color={colors.faint}>Or start from an example · copies the guide with it</T>
           {ASKS.map((a, i) => (
-            <Press key={a.title} onPress={() => copyAsk(i)} label={`Copy the guide with: ${a.text}`} style={{ borderRadius: 14, borderWidth: 1, borderColor: copied === i ? alpha(colors.cyan, 0.5) : colors.hairline, padding: space.md, gap: 4 }}>
+            <Press key={a.title} onPress={() => copyAsk(i)} label={`Copy the guide with: ${a.text}`} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: copied === i ? alpha(colors.cyan, 0.5) : colors.hairline, padding: space.md, gap: 4 }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <T v="headline">{a.title}</T>
                 <Icon name={copied === i ? 'checkmark' : 'square.on.square'} size={14} color={copied === i ? colors.cyan : colors.faint} />

@@ -1,54 +1,31 @@
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import Body, { type ExtendedBodyPart, type Slug } from 'react-native-body-highlighter';
 
+import { regionOf, type Part } from '../domain/anatomy';
+import type { Level } from '../domain/backFocus';
 import { REGION_NAMES } from '../domain/calc';
 import type { Region } from '../domain/types';
-import { alpha, colors, space } from '../theme';
+import { useStore } from '../store';
+import { colors, space } from '../theme';
+import { PlateBody, SHADES } from './AnatomyBody';
 import { PageDots, Row, Segmented, T } from './ui';
 
-const SKIN: Slug[] = ['head', 'hair', 'hands', 'feet', 'ankles', 'knees'];
-const ALL: Slug[] = [...SKIN, 'abs', 'adductors', 'biceps', 'calves', 'chest', 'deltoids', 'forearm', 'gluteal', 'hamstring', 'lower-back', 'neck', 'obliques', 'quadriceps', 'tibialis', 'trapezius', 'triceps', 'upper-back'];
-const BACK: Region[] =['trapezius', 'upper-back', 'lower-back', 'gluteal', 'hamstring', 'triceps', 'calves'];
+const BACK: Region[] = ['trapezius', 'upper-back', 'lower-back', 'gluteal', 'hamstring', 'triceps', 'calves'];
+const TALL = 420; // the body's height at scale 1
 
 /** Front/back muscle map. Either primary/secondary targets, or a heat value per region (0–1). */
 export function BodyMap({ primary = [], secondary = [], heat, onSelect, selected, scale = 0.9, toggle = true, showBoth = false, only }: {
   primary?: Region[]; secondary?: Region[]; heat?: Partial<Record<Region, number>>; onSelect?: (r: Region) => void; selected?: Region | null; scale?: number; toggle?: boolean; showBoth?: boolean; only?: 'front' | 'back';
 }) {
+  const sex = useStore((x) => x.profile.sex) === 'female' ? 'female' : 'male';
   const prefersBack = [...primary].some((r) => BACK.includes(r)) && !primary.some((r) => !BACK.includes(r));
   const [side, setSide] = useState<'front' | 'back'>(prefersBack ? 'back' : 'front');
-
-  // The library's own parts carry a hard-coded grey that beats `defaultFill`, so every part gets
-  // an explicit fill: navy at rest, cyan by intensity, lime for the selected muscle.
-  const palette = heat
-    ? [alpha(colors.cyan, 0.22), alpha(colors.cyan, 0.38), alpha(colors.cyan, 0.55), alpha(colors.cyan, 0.75), colors.cyan, colors.lime]
-    : [alpha(colors.cyan, 0.35), colors.cyan, colors.lime];
-  const level = new Map<string, number>();
-  if (heat) (Object.entries(heat) as [Region, number][]).forEach(([r, v]) => v > 0 && level.set(r, Math.max(1, Math.min(5, Math.ceil(v * 5)))));
-  else {
-    secondary.forEach((r) => level.set(r, 1));
-    primary.forEach((r) => level.set(r, 2));
-  }
-  if (selected) level.set(selected, heat ? 6 : 3);
-  const data: ExtendedBodyPart[] = ALL.map((slug) => {
-    const l = level.get(slug);
-    const fill = l ? palette[l - 1] : SKIN.includes(slug) ? '#1B2740' : '#141E31';
-    return { slug, styles: { fill, stroke: alpha('#8CAADC', 0.22), strokeWidth: 0.6 } };
-  });
-
-  const body = (s: 'front' | 'back') => (
-    <Body
-      data={data}
-      side={s}
-      scale={scale}
-      colors={palette}
-      border={alpha('#8CAADC', 0.25)}
-      defaultFill="#141E31"
-      defaultStroke={alpha('#8CAADC', 0.25)}
-      defaultStrokeWidth={0.6}
-      onBodyPartPress={(b) => b.slug && b.slug in REGION_NAMES && onSelect?.(b.slug as Region)}
-    />
-  );
+  const level = (p: Part): Level | undefined => {
+    const r = regionOf(p);
+    if (heat) { const v = heat[r] ?? 0; return v > 0 ? (Math.min(3, Math.ceil(v * 3)) as Level) : undefined; }
+    return primary.includes(r) ? 3 : secondary.includes(r) ? 1 : undefined;
+  };
+  const body = (s: 'front' | 'back') => <PlateBody level={level} picked={(p) => !!selected && regionOf(p) === selected} sex={sex} view={s === 'back' ? 'rear' : 'front'} height={TALL * scale} onPress={onSelect && ((p) => { const r = regionOf(p); if (r in REGION_NAMES) onSelect(r); })} />;
 
   if (only) return body(only);
 
@@ -64,8 +41,8 @@ export function BodyMap({ primary = [], secondary = [], heat, onSelect, selected
       )}
       {!heat && (primary.length > 0 || secondary.length > 0) && (
         <Row gap={space.lg}>
-          <Legend color={colors.cyan} label="Primary" />
-          {secondary.length > 0 && <Legend color={alpha(colors.cyan, 0.35)} label="Supporting" />}
+          <Legend color={SHADES[3]} label="Primary" />
+          {secondary.length > 0 && <Legend color={SHADES[1]} label="Supporting" />}
         </Row>
       )}
     </View>
@@ -75,7 +52,7 @@ export function BodyMap({ primary = [], secondary = [], heat, onSelect, selected
 function Legend({ color, label }: { color: string; label: string }) {
   return (
     <Row gap={6}>
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+      <View style={{ width: 8, height: 8, borderRadius: 1, backgroundColor: color }} />
       <T v="label" color={colors.dim}>{label}</T>
     </Row>
   );

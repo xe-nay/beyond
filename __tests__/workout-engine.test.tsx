@@ -23,6 +23,7 @@ jest.mock('react-native-reanimated', () => {
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useLocalSearchParams: () => ({}) }));
 
 import { Wheel } from '../src/components/deck/Wheel';
+import { PROVERBS } from '../src/domain/proverbs';
 import { syntheticPlan } from '../src/domain/syntheticPlan';
 
 const day = today();
@@ -208,6 +209,24 @@ test('superset: the transition after the first member, the round rest after the 
   expect(Math.round(restLeft())).toBe(90);
 });
 
+test.each([true, false])('a superset is one exercise for his proverb, which comes with its rest or, without one (automatic rest: %s), on its own', (auto) => {
+  start('upper');
+  act(() => { S().setTimer({ autoStart: auto }); for (const k of ['curl', 'pushdown']) S().patchPlan(session().id, entry(k), { sets: 1, setPlan: undefined }); });
+  const said = () => PROVERBS.filter((x) => screen.queryAllByText(x.text, { includeHiddenElements: true }).length).length;
+  open(/Incline Dumbbell Curl/);
+  enter('curl', { kg: 10, reps: 11, rir: 1, warmup: false });
+  tap(/Complete set 1/);
+  expect(said()).toBe(0); // the pushdown is still to come
+  tick();
+  enter('pushdown', { kg: 25, reps: 11, rir: 1, warmup: false });
+  fireEvent.press(screen.getAllByText(/Complete set 1/)[0]);
+  expect(said()).toBe(1);
+  expect(!!screen.queryByTestId('yond-pop')).toBe(!auto);
+  if (auto) aside(); else fireEvent.press(screen.getByText('Got it'));
+  tick();
+  expect(said()).toBe(0);
+});
+
 test('unknown RIR is logged as not assessed, never as the plan’s RIR', () => {
   start('upper');
   open(/Seated Cable Row/);
@@ -294,7 +313,7 @@ test('an exercise that is done for time counts time without a plan saying so', (
   const Workout = require('../app/workout').default;
   render(<Workout />);
   expect(session().plan[0].hold).toEqual({ minSeconds: 30, maxSeconds: 60 });
-  expect(screen.getAllByText('30–60 s').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('30–60').length).toBeGreaterThan(0);
   expect(screen.queryAllByLabelText('Reps')).toEqual([]);
   // Effort is the time itself: no reps in reserve on the card or the wheels.
   expect(screen.queryAllByLabelText('Reps in reserve')).toEqual([]);
@@ -378,16 +397,16 @@ test('the suggestion aims at the RIR of the next set, not of the first', () => {
   tap(/Complete set 1/);
   tick();
   // It stays on the card during the rest, when the next weight is put on.
-  expect(screen.getAllByLabelText(/^Why .* kg for \d+ reps at RIR 1$/).length).toBe(1);
-  expect(screen.getAllByText(/^× \d+ · RIR 1$/).length).toBe(1);
-  expect(screen.queryAllByLabelText(/^Why .* at RIR 2$/)).toHaveLength(0);
+  expect(screen.getAllByLabelText(/^Ask Yond: .* kg for \d+ reps at RIR 1$/).length).toBe(1);
+  expect(screen.getAllByLabelText(/RIR 1\b|1 in reserve|1 rep in reserve/).length).toBeGreaterThan(0);
+  expect(screen.queryAllByLabelText(/^Ask Yond: .* at RIR 2$/)).toHaveLength(0);
 });
 
 test('a machine profile: suggested weights only from what it has; other machines not compared', () => {
   start('upper');
   act(() => {
     S().saveProfile({ id: 'cable-l', name: 'Cable left', kind: 'stack', weights: { from: 5, to: 100, step: 5 }, createdAt: new Date().toISOString() });
-    S().useProfile('seated-cable-row', { profileId: 'cable-l', includesEarlier: false });
+    S().useProfile('seated-cable-row', { profileId: 'cable-l' });
   });
   open(/Seated Cable Row/);
   enter('row', { kg: 50, reps: 10, rir: 2, warmup: false });
@@ -571,7 +590,7 @@ test('last time on the front of the card: the same set with its RIR, and the dif
   act(() => { S().set({ sessions: [old, ...S().sessions] } as never); });
   open(/Seated Cable Row/);
   enter('row', { kg: 55, reps: 11, rir: null, warmup: false });
-  expect(screen.getAllByText(/^Last time · Mon/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/^Last · Mon/).length).toBeGreaterThan(0);
   expect(screen.getAllByLabelText(/Last time · Set 1.*50.*12.*2/).length).toBe(1);
   tap(/Complete set 1/);
   tick();

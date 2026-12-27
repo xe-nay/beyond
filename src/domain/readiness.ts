@@ -66,7 +66,7 @@ export function readiness(checks: RecoveryCheck[], sessions: Session[], today: s
   if (c && (c.painLevel === 'sharp' || c.painNew || c.painWorse)) {
     return {
       reported, observed, unknown, decision: 'stop', headline: 'Pain reported',
-      text: 'Stop any exercise that brings the pain on, and choose a pain-free alternative for it. If the pain is new, sharp or getting worse, have it checked by a clinician. This is not a diagnosis.',
+      text: 'Stop any movement that brings it on. Severe or getting worse: see a doctor today. After an injury, a part out of shape or new numbness: emergency care.',
     };
   }
   return {

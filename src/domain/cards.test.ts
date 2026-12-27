@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { doneRuns } from './calc.ts';
 import { setRuns } from './planV2.ts';
 import { planRegionSets } from './taxonomy.ts';
-import type { Exercise, SetTarget, WorkoutSet } from './types.ts';
+import type { Exercise, Session, SetTarget, WorkoutSet } from './types.ts';
 
 const set = (x: Partial<SetTarget> = {}): SetTarget => ({ id: `s${Math.random()}`, kind: 'working', minReps: 10, maxReps: 12, rir: 2, restSeconds: 90, load: { mode: 'auto' }, ...x });
 
@@ -33,13 +33,25 @@ test('CARDS-03 sets done the same way are one run; warm-ups out, a change of wei
   assert.deepEqual(runs.map((r) => [r.count, r.s.loadKg, r.s.reps, r.s.rir]), [[2, 12, 15, 2], [1, 12, 15, 1], [1, 12, 14, 1], [1, 14, 15, 2]]);
 });
 
-test('CARDS-04 an exercise is offered its own machines first; with none assigned, every machine', async () => {
+test('CARDS-04 an exercise shows its own machines and no other', async () => {
   const { machinesFor } = await import('./equipment.ts');
   const p = (id: string, name: string, exercises?: string[]) => ({ id, name, kind: 'stack' as const, weights: { from: 5, to: 50, step: 5 }, createdAt: '2030-01-01', exercises });
   const all = [p('b', 'Cable right', ['row']), p('a', 'Cable left', ['row', 'pushdown']), p('c', 'Leg press'), p('d', 'Pec deck')];
-  const row = machinesFor('row', all);
-  assert.deepEqual([row.mine.map((x) => x.id), row.others.map((x) => x.id)], [['a', 'b'], ['c', 'd']]);
+  assert.deepEqual(machinesFor('row', all).map((x) => x.id), ['a', 'b']);
   // The machine in use counts as its own even before it was assigned.
-  assert.deepEqual(machinesFor('fly', all, { profileId: 'd', includesEarlier: true }).mine.map((x) => x.id), ['d']);
-  assert.deepEqual(machinesFor('curl', all).mine.length, 4);
+  assert.deepEqual(machinesFor('fly', all, { profileId: 'd' }).map((x) => x.id), ['d']);
+  assert.deepEqual(machinesFor('curl', all), []);
+});
+
+test('CARDS-05 sets that followed the machine in use are written on it, once', async () => {
+  const { settleMachines } = await import('./equipment.ts');
+  const set = (id: string, exerciseId: string, profileId?: string) => ({ id, exerciseId, ...(profileId ? { profileId } : {}) }) as unknown as WorkoutSet;
+  const saved = {
+    profileUse: { press: { profileId: 'assisted', includesEarlier: true }, row: { profileId: 'cable', includesEarlier: false } },
+    sessions: [{ id: 's', sets: [set('1', 'press'), set('2', 'press', 'free'), set('3', 'row')] }] as unknown as Session[],
+  };
+  const now = settleMachines(saved);
+  assert.deepEqual(now.sessions![0].sets.map((x) => x.profileId), ['assisted', 'free', undefined]);
+  assert.deepEqual(now.profileUse, { press: { profileId: 'assisted' }, row: { profileId: 'cable' } });
+  assert.equal(settleMachines(now), now);
 });

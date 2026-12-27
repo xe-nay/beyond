@@ -120,6 +120,9 @@ check('Screens under the header start below it', () => {
   const root = readFileSync('app/_layout.tsx', 'utf8');
   const noHeader = new Set([...root.matchAll(/<Stack\.Screen name="([^"]+)" options=\{\{([^\n]*)\}\} \/>/g)]
     .filter((m) => /\.\.\.sheet|headerShown: false/.test(m[2])).map((m) => m[1]));
+  // Options shared by name (options={session}) are read where they are written: src/nav.ts.
+  const nav = readFileSync('src/nav.ts', 'utf8');
+  for (const [, screen, name] of root.matchAll(/<Stack\.Screen name="([^"]+)" options=\{(\w+)\} \/>/g)) if (new RegExp(`export const ${name} = \\{.*headerShown: false`).test(nav)) noHeader.add(screen);
   const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
   const bad = walk('app').filter((p) => p.endsWith('.tsx') && !/_layout\.tsx$/.test(p)).filter((p) => {
     const route = p.replace(/\\/g, '/').replace(/^app\//, '').replace(/\.tsx$/, '');

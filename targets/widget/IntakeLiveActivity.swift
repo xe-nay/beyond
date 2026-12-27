@@ -7,19 +7,22 @@ import WidgetKit
 // Taken and Skip (iOS 17+). At the due time it turns to "Due now" by itself (its stale date), since the
 // app may not be running to update it.
 
-private let lime = Color(red: 0.76, green: 0.98, blue: 0.36)
-private let cyan = Color(red: 0.25, green: 0.88, blue: 0.94)
-private let amber = Color(red: 1.0, green: 0.70, blue: 0.25)
-
 private struct Due: View {
   let state: IntakeActivityAttributes.ContentState
   let stale: Bool
+  var size: CGFloat
   var body: some View {
-    if stale || state.dueAt <= Date() {
-      Text("Due now").foregroundStyle(amber)
-    } else {
-      Text("Due \(state.dueAt, style: .time)").foregroundStyle(cyan)
+    Group {
+      if stale || state.dueAt <= Date() {
+        Text("Now").foregroundStyle(Yond.red)
+      } else {
+        Text(state.dueAt, style: .time).foregroundStyle(Yond.silver)
+      }
     }
+    .font(Yond.letters(size))
+    .monospacedDigit()
+    .lineLimit(1)
+    .minimumScaleFactor(0.6)
   }
 }
 
@@ -27,29 +30,47 @@ private struct Answers: View {
   let slot: String
   var body: some View {
     if #available(iOS 17.0, *) {
-      HStack(spacing: 10) {
+      HStack(spacing: 8) {
         Button(intent: IntakeAnswerIntent(slot: slot, answer: "skip")) {
-          Text("Skip").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+          Text("Skip").modifier(SteelKey(place: .left))
         }
-        .tint(.gray)
         Button(intent: IntakeAnswerIntent(slot: slot, answer: "taken")) {
-          Label("Taken", systemImage: "checkmark").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+          Label("Taken", systemImage: "checkmark").modifier(SteelKey(hot: true, place: .right))
         }
-        .tint(lime)
       }
-      .buttonStyle(.borderedProminent)
+      .buttonStyle(.plain)
     } else {
       Text("Open Beyond to tick it").font(.footnote).foregroundStyle(.secondary)
     }
   }
 }
 
-private struct Items: View {
+/// What to take, in tiles as those of the next set: the dose large, its name under it. More than three: the last tile counts the rest.
+private struct Doses: View {
   let items: [String]
+  private var tiles: [(dose: String, name: String)] {
+    let all = items.map { item -> (dose: String, name: String) in
+      let parts = item.components(separatedBy: " · ")
+      return parts.count > 1 ? (parts[parts.count - 1], parts.dropLast().joined(separator: " · ")) : ("", item)
+    }
+    return all.count <= 3 ? all : Array(all.prefix(2)) + [("+\(all.count - 2)", "more")]
+  }
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      ForEach(items.prefix(4), id: \.self) { Text($0).font(.subheadline).lineLimit(1) }
-      if items.count > 4 { Text("+\(items.count - 4) more").font(.footnote).foregroundStyle(.secondary) }
+    HStack(spacing: 6) {
+      ForEach(Array(tiles.enumerated()), id: \.offset) { i, tile in
+        let place = Place.of(i, tiles.count)
+        VStack(spacing: 0) {
+          if !tile.dose.isEmpty { Text(tile.dose).font(Yond.letters(18)).foregroundStyle(.white) }
+          Text(tile.name).font(.system(size: tile.dose.isEmpty ? 14 : 11, weight: .semibold)).foregroundStyle(.white.opacity(0.65))
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, minHeight: 40)
+        .background(Cut(corner: 9, place: place).fill(Yond.steel))
+        .overlay(Cut(corner: 9, place: place).stroke(Yond.edge, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+      }
     }
   }
 }
@@ -57,46 +78,47 @@ private struct Items: View {
 struct IntakeLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: IntakeActivityAttributes.self) { context in
-      VStack(alignment: .leading, spacing: 10) {
-        HStack {
-          Image(systemName: "pills.fill").foregroundStyle(cyan)
-          Text(context.attributes.title).font(.headline)
-          Spacer()
-          Due(state: context.state, stale: context.isStale).font(.subheadline.weight(.semibold))
+      VStack(spacing: 8) {
+        HStack(spacing: 10) {
+          Dose(size: 38)
+          Due(state: context.state, stale: context.isStale, size: 32)
+          Spacer(minLength: 6)
+          Text(context.attributes.title).font(Yond.letters(17)).foregroundStyle(.white).lineLimit(1)
         }
-        Items(items: context.state.items)
+        .frame(height: 38)
+        Doses(items: context.state.items)
         Answers(slot: context.state.slot)
       }
-      .padding(16)
-      .activityBackgroundTint(Color.black.opacity(0.85))
+      .padding(.horizontal, 14)
+      .padding(.vertical, 10)
+      .dynamicTypeSize(...DynamicTypeSize.large)
+      .background(Ground(light: Yond.red))
+      .activityBackgroundTint(Color(hex: "#07080A"))
       .activitySystemActionForegroundColor(.white)
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Image(systemName: "pills.fill").font(.title2).foregroundStyle(cyan).padding(.leading, 4)
+          Dose(size: 42).padding(.leading, 4)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          Due(state: context.state, stale: context.isStale).font(.subheadline.weight(.semibold))
+          Due(state: context.state, stale: context.isStale, size: 28).frame(height: 42)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          VStack(alignment: .leading, spacing: 8) {
-            Items(items: context.state.items)
+          VStack(spacing: 8) {
+            Doses(items: context.state.items)
             Answers(slot: context.state.slot)
           }
+          .padding(.horizontal, 4)
+          .dynamicTypeSize(...DynamicTypeSize.large)
         }
       } compactLeading: {
-        Image(systemName: "pills.fill").foregroundStyle(cyan)
+        Dose(size: 23)
       } compactTrailing: {
-        if context.isStale || context.state.dueAt <= Date() {
-          Text("Now").font(.caption2.weight(.bold)).foregroundStyle(amber)
-        } else {
-          Text(context.state.dueAt, style: .time).font(.caption2.weight(.semibold)).foregroundStyle(cyan)
-            .frame(maxWidth: 52)
-        }
+        Due(state: context.state, stale: context.isStale, size: 14).frame(maxWidth: 58)
       } minimal: {
-        Image(systemName: "pills.fill").foregroundStyle(context.isStale ? amber : cyan)
+        Dose(size: 23)
       }
-      .keylineTint(cyan)
+      .keylineTint(Yond.red)
     }
   }
 }

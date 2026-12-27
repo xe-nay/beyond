@@ -75,7 +75,7 @@ export function MuscleViews({ done, inRange, sets, width, unit }: { done: Sessio
       <View style={{ alignSelf: 'stretch' }}>
         {rows.map(({ r, value, color }) => (
           <Press key={r} onPress={() => setRegion(r === region ? null : r)} haptic={false} label={`${REGION_NAMES[r]}: ${value}`}>
-            <Row style={{ paddingVertical: space.sm, borderTopWidth: 0.5, borderTopColor: colors.hairline, backgroundColor: r === region ? alpha(colors.cyan, 0.06) : undefined }}>
+            <Row style={{ minHeight: 44, borderTopWidth: 0.5, borderTopColor: colors.hairline, backgroundColor: r === region ? alpha(colors.cyan, 0.06) : undefined }}>
               <T v="label" color={r === region ? colors.text : colors.dim} style={{ flex: 1 }}>{REGION_NAMES[r]}</T>
               <T v="label" color={color} style={[type.num, { fontWeight: '600' }]}>{value}</T>
             </Row>

@@ -34,7 +34,7 @@ export function Numbers({ sets, draft, unit, body, bodyweight, holding }: {
   return (
     <View style={{ gap: 2 }}>
       {items.map(([k, v, why]) => (
-        <Row key={k} style={{ paddingVertical: 7, alignItems: 'flex-start' }}>
+        <Row key={k} style={{ paddingVertical: 8, alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}>
             <T v="label">{k}</T>
             <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0, fontWeight: '400' }}>{why}</T>

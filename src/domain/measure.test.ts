@@ -84,7 +84,7 @@ test('MEAS-06: a missing photo is missing, not a contradiction; agree only when 
   assert.equal(noTape.reading, 'insufficient');
   // A different machine profile is never compared.
   const machines = [day('2030-01-02', [set(14, 10, { profileId: 'old' })]), day('2030-02-20', [set(30, 10, { profileId: 'new' })])];
-  assert.equal(regionEvidence('forearms', { ...x, sessions: machines, profileUse: { [press.id]: { profileId: 'new', includesEarlier: false } } }, '2030-01-01', '2030-02-28').performance.available, false);
+  assert.equal(regionEvidence('forearms', { ...x, sessions: machines, profileUse: { [press.id]: { profileId: 'new' } } }, '2030-01-01', '2030-02-28').performance.available, false);
 });
 
 test('exposure counts a working set once, warm-ups and chained steps left out', () => {

@@ -74,7 +74,7 @@ export interface Aim { kg: number; from: WorkoutSet; when: 'today' | 'last'; flo
  * (`floor`).
  */
 export function liveAim(today: WorkoutSet[], previous: WorkoutSet[], targetReps: number, targetRir: number): Aim | null {
-  const rated = (x: WorkoutSet) => x.rir !== null && x.loadKg > 0;
+  const rated = (x: WorkoutSet) => x.rir !== null && x.loadKg > 0 && !x.loose;
   const now = [...today].reverse().find(rated);
   const from = now ?? [...previous].reverse().find((x) => !x.warmup && rated(x));
   if (!from) return null;
@@ -151,26 +151,21 @@ export interface Signal { label: string; basis: string; level: 'watch' | 'high' 
 /** Seven-day fatigue review built from recorded sets and the latest check-in. */
 export function fatigueReport(sessions: Session[], checks: RecoveryCheck[], now = Date.now()) {
   const recent = sessions.filter((s) => within(s, now - 7 * DAY, now + 1));
-  const prior = sessions.filter((s) => within(s, now - 35 * DAY, now - 7 * DAY));
   const effort = effortSummary(recent.flatMap((s) => s.sets));
-  const priorWeekly = straight(prior.flatMap((s) => s.sets)).length / 4;
   const signals: Signal[] = [];
 
-  if (effort.rated >= 6 && effort.nearFailure / effort.rated >= 0.5)
-    signals.push({ label: 'Many sets near failure', basis: `${effort.nearFailure} of ${effort.rated} rated sets at 0–1 RIR`, level: 'watch' });
-  if (priorWeekly >= 6 && effort.sets >= priorWeekly * 1.3)
-    signals.push({ label: 'Workload jump', basis: `${effort.sets} sets vs ${Math.round(priorWeekly)}/week before (+${Math.round((effort.sets / priorWeekly - 1) * 100)}%)`, level: 'watch' });
+  const today = new Date(now - new Date(now).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const failed = unplannedFailures(sessions, today);
+  if (failed.length) signals.push({ label: 'Failure not planned', basis: `${failed.length} exercise${failed.length === 1 ? '' : 's'} taken to 0 left in two sessions, and the next set fell short`, level: 'watch' });
 
   const drops = recent.flatMap((s) => groupByExercise(s.sets).map((g) => repDrop(g.sets))).filter(Boolean) as { percent: number }[];
   const meanDrop = avg(drops.map((d) => d.percent));
   if (drops.length >= 3 && meanDrop !== null && meanDrop <= -25)
     signals.push({ label: 'Reps falling across sets', basis: `Average ${Math.round(meanDrop)}% from first to last set`, level: 'watch' });
 
-  // Performance dipping: the first working set of an exercise estimated weaker three sessions running
-  // (same attachment, reps + RIR when rated). Two lower readings in a row is past a bad day; the review
-  // it prompts starts with the least costly change (see `review`).
-  const dipping = performanceDips(sessions.filter((s) => s.finishedAt && within(s, now - 42 * DAY, now + 1)));
-  if (dipping.length) signals.push({ label: 'Performance dipping', basis: `${dipping.length} exercise${dipping.length === 1 ? '' : 's'} weaker three sessions running`, level: 'watch' });
+  // Against matched sets only (liftsDown): one bad day, a changed weight or another machine is not a lift going down.
+  const dipping = liftsDown(sessions, today);
+  if (dipping.length) signals.push({ label: 'Lifts going down', basis: `${dipping.length} exercise${dipping.length === 1 ? '' : 's'} two reps or more under usual, twice`, level: 'watch' });
 
   const check = [...checks].sort((a, b) => b.date.localeCompare(a.date))[0];
   const fresh = check && now - Date.parse(`${check.date}T00:00:00`) < 2 * DAY ? check : null;
@@ -185,7 +180,6 @@ export function fatigueReport(sessions: Session[], checks: RecoveryCheck[], now 
   return {
     recent: recent.length,
     effort,
-    priorWeekly,
     meanDrop,
     check: fresh,
     signals,
@@ -194,29 +188,75 @@ export function fatigueReport(sessions: Session[], checks: RecoveryCheck[], now 
     status: !recent.length && !fresh ? 'Not enough data' : signals.length >= 2 ? 'Ease off' : signals.length ? 'Watch' : 'Ready',
     dipping,
     // What to consider, least costly first; a suggestion only, the plan never changes by itself.
-    review: dipping.length || signals.length >= 2 ? ['Skip the drops and rest-pause steps for a session or two', 'Do one working set less on the exercises that dipped', 'Swap an exercise that keeps going down', 'Take a lighter week if it continues'] : [],
+    review: dipping.length || signals.length >= 2 ? ['Look first at what changed: sleep, food, stress, rest between sets', 'Then change one thing you can put back, and look again after two sessions'] : [],
   };
 }
 
-/** Exercises whose first working set was estimated weaker in each of their last three sessions. */
-export function performanceDips(sessions: Session[]): { exerciseId: string; values: number[] }[] {
-  const by = new Map<string, { date: string; v: number }[]>();
-  for (const s of [...sessions].sort((a, b) => a.date.localeCompare(b.date))) {
-    const seen = new Set<string>();
+/** Per exercise as it was done (handle, machine, place in the workout), the first working set of each session, in order. */
+function firstSets(sessions: Session[], today: string) {
+  const by = new Map<string, { date: string; x: WorkoutSet }[]>();
+  for (const s of [...sessions].filter((y) => y.finishedAt && !y.block?.week && y.date <= today).sort((a, b) => a.date.localeCompare(b.date))) {
+    const seen: string[] = [];
     for (const x of straight(s.sets)) {
-      const k = `${x.exerciseId}|${x.attachment ?? ''}`;
-      if (seen.has(k) || x.loadKg <= 0) continue;
-      seen.add(k);
-      const v = x.rir !== null ? e1rmWithRir(x.loadKg, x.reps, x.rir) : e1rm(x.loadKg, x.reps);
-      if (v) (by.get(k) ?? by.set(k, []).get(k)!).push({ date: s.date, v });
+      if (seen.includes(x.exerciseId)) continue;
+      seen.push(x.exerciseId);
+      if (x.reps <= 0 || x.loose) continue;
+      const k = `${x.exerciseId}|${x.attachment ?? ''}|${x.profileId ?? ''}|${seen.length}`;
+      (by.get(k) ?? by.set(k, []).get(k)!).push({ date: s.date, x });
     }
   }
-  const out: { exerciseId: string; values: number[] }[] = [];
-  for (const [k, list] of by) {
-    const last = list.slice(-3).map((x) => x.v);
-    if (last.length === 3 && last[1] < last[0] * 0.98 && last[2] < last[1] * 0.98) out.push({ exerciseId: k.split('|')[0], values: last.map((v) => Math.round(v * 10) / 10) });
+  return [...by.values()];
+}
+const middle = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
+
+/**
+ * Lifts that went down: the first working set of the last two sessions, each two reps or more under the median of the
+ * three sessions before them, at the same weight, the same reps left, on the same equipment and in the same place of
+ * the workout. One rep less is ordinary (Mitter et al.: about one rep of error at 70 %). A changed weight, a low-rep
+ * target or a set in a training block says nothing here.
+ */
+export function liftsDown(sessions: Session[], today: string): { exerciseId: string; kg: number; base: number; last: [number, number] }[] {
+  return firstSets(sessions, today).flatMap((list) => {
+    const five = list.slice(-5), now = five[4]?.x;
+    if (!now || five.some(({ x }) => totalLoad(x) !== totalLoad(now) || x.rir !== now.rir)) return [];
+    const base = middle(five.slice(0, 3).map(({ x }) => x.reps)), last: [number, number] = [five[3].x.reps, now.reps];
+    return base >= 5 && last.every((n) => n <= base - 2) ? [{ exerciseId: now.exerciseId, kg: totalLoad(now), base, last }] : [];
+  });
+}
+
+/** The exercise whose first set gained most reps at the same weight between its last two sessions, the latest in the last seven days. */
+export function repGain(sessions: Session[], today: string): { exerciseId: string; reps: number } | null {
+  const up = firstSets(sessions, today).flatMap((list) => {
+    const [a, b] = list.slice(-2);
+    return b && Date.parse(today) - Date.parse(b.date) < 7 * DAY && totalLoad(a.x) === totalLoad(b.x) && b.x.reps > a.x.reps ? [{ exerciseId: b.x.exerciseId, reps: b.x.reps - a.x.reps }] : [];
+  });
+  return up.sort((a, b) => b.reps - a.reps)[0] ?? null;
+}
+
+/** Exercises taken to failure (0 left) where the plan wanted some left, in two sessions or more of the last 14 days, each time with a later set under its range. One left is not failure. */
+export function unplannedFailures(sessions: Session[], today: string): { exerciseId: string; sessions: number; planned: number }[] {
+  const by = new Map<string, { sessions: number; planned: number }>();
+  for (const s of sessions) {
+    if (!s.finishedAt || s.date > today || Date.parse(today) - Date.parse(s.date) >= 14 * DAY) continue;
+    for (const { exerciseId, sets } of groupByExercise(straight(s.sets))) {
+      const at = sets.findIndex((x) => x.rir === 0 && (x.target?.rir ?? 0) >= 1);
+      if (at < 0 || !sets.slice(at + 1).some((x) => x.target && x.reps < x.target.minReps)) continue;
+      by.set(exerciseId, { sessions: (by.get(exerciseId)?.sessions ?? 0) + 1, planned: sets[at].target!.rir });
+    }
   }
-  return out;
+  return [...by].filter(([, v]) => v.sessions >= 2).map(([exerciseId, v]) => ({ exerciseId, ...v }));
+}
+
+/** The last two sessions of an exercise when, at the same weight, the last set of both fell under its range after less rest than planned; never for drops, circuits or supersets. */
+export function restTooShort(sessions: Session[], p: Prescription): { rests: [number, number] } | null {
+  if (p.superset || p.technique || p.setPlan?.some((t) => t.extensions?.length)) return null;
+  const two = sessions.filter((s) => s.finishedAt && s.sets.some((x) => x.exerciseId === p.exerciseId && !x.warmup)).sort((a, b) => a.finishedAt!.localeCompare(b.finishedAt!)).slice(-2);
+  const rests = two.map((s) => {
+    const own = s.sets.filter((x) => x.exerciseId === p.exerciseId && !x.warmup), last = own[own.length - 1];
+    const short = own.length > 1 && own.every((x) => !x.technique) && totalLoad(last) === totalLoad(own[0]) && last.reps > 0 && last.reps < (last.target?.minReps ?? p.minReps);
+    return short && last.restSeconds != null && last.restSeconds < p.restSeconds ? { rest: last.restSeconds, kg: totalLoad(last) } : null;
+  });
+  return rests.length === 2 && rests[0] && rests[1] && rests[0].kg === rests[1].kg ? { rests: [rests[0].rest, rests[1].rest] } : null;
 }
 
 export function groupByExercise(sets: WorkoutSet[]) {
@@ -383,9 +423,9 @@ const said = (n: number, bw: boolean) => (n < 0 ? `${-n} kg of help` : !bw ? `${
  * - Reps + RIR = reps possible (the RIR-based RPE scale, Zourdos et al. 2016; Helms et al. 2016), and
  *   load scales with reps possible as in Epley (loadForRir). Each set at last time's working weight
  *   gives the load for the reps you train at (last time's typical reps, kept inside the range) with the
- *   planned RIR; the median of those is the suggestion, so one odd set does not swing it. Sets done
- *   with more in reserve than planned move the weight up, harder ones move it down: autoregulating by
- *   RIR this way beat fixed loading (Graham & Cleather 2021, JSCR).
+ *   planned RIR; the median of those is the suggestion, so one odd set does not swing it. Harder sets
+ *   than planned move it down; it goes up only once every planned set reached the top of the range:
+ *   autoregulating by RIR this way beat fixed loading (Graham & Cleather 2021, JSCR).
  * - Double progression on top (the rule the rep range describes): every set at the top of the range
  *   with the planned RIR or more means at least one step up; most sets under the bottom, at least one
  *   step down. A change is at most 10% at once (beyond a single step).
@@ -432,7 +472,7 @@ export function startWeight(p: Prescription, sessions: Session[], stepKg = 2.5, 
   if (rule === 'fixed') return { kg: load, kind: 'reps', basis: `Last time ${kg(load)} × ${done}: the plan keeps this exercise fixed.` };
   // Unrated sets are judged by reps alone: they neither confirm nor deny the planned RIR.
   const enough = (x: WorkoutSet) => x.rir === null || x.rir >= p.rir;
-  const topped = at.length >= Math.min(2, p.sets) && at.every((x) => x.reps >= p.maxReps && enough(x));
+  const topped = at.length >= p.sets && at.every((x) => x.reps >= p.maxReps && enough(x));
   const short = at.filter((x) => x.reps < p.minReps).length * 2 >= at.length && at.some((x) => x.reps < p.minReps);
   const median = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
   const reps = Math.min(p.maxReps, Math.max(p.minReps, Math.round(median(at.map((x) => x.reps)))));
@@ -447,6 +487,7 @@ export function startWeight(p: Prescription, sessions: Session[], stepKg = 2.5, 
     const est = Math.min(load * 1.1, Math.max(load * 0.9, median(ests)));
     next = round(est);
     why = `for ${reps} reps at RIR ${p.rir} that is about ${kg(Math.round(est * 10) / 10)} (reps + RIR, Epley${unrated ? `; ${unrated} set${unrated === 1 ? '' : 's'} without RIR judged by reps only` : ''})`;
+    if (!topped && next > load) { next = load; why += `; a step up once every set reaches ${p.maxReps} with ${p.rir} left`; }
     if (topped && next < load + stepKg) { next = load + stepKg; why += `; every set reached the top of the range, so at least a step up`; }
     if (short && next > load - stepKg) { next = Math.max(least, load - stepKg); why += `; most sets fell under ${p.minReps} reps, so at least a step down`; }
   } else if (topped) {
@@ -515,7 +556,7 @@ export function startFor(history: Session[], p: Prescription, o: {
 }) {
   if (o.help && p.loadKg) p = { ...p, loadKg: -Math.abs(p.loadKg) };
   // This instance's own sets, on the same equipment only (a machine's weights do not compare with another's).
-  const pick = (s: Session) => sameInstance(s, p, o.place ?? 0).filter((x) => comparable(x, o.profile ? o.use : undefined));
+  const pick = (s: Session) => sameInstance(s, p, o.place ?? 0).filter((x) => !x.loose && comparable(x, o.profile ? o.use : undefined));
   // A stack without a profile: the weights logged on it, when they show the usual steps are not its own.
   const machine = (o.help ? helpProfile(o.profile) : o.profile) ?? (o.kind === 'stack' ? learnedWeights([...[...history].sort((a, b) => a.date.localeCompare(b.date)).map((s) => pick(s).map((x) => x.loadKg)), o.today ?? []], o.unit) : undefined);
   const usual = loadRounding(o.kind, o.unit, machine, o.bar && !o.bar.fixed ? o.bar.kg : undefined);
@@ -550,21 +591,21 @@ export interface PR {
 /** The better of two sets: more weight moved, then more reps. */
 const better = (a: WorkoutSet, b: WorkoutSet) => (totalLoad(b) > totalLoad(a) || (totalLoad(b) === totalLoad(a) && b.reps > a.reps) ? b : a);
 
-export interface MachineSets { profileId?: string; ids: string[]; count: number; last: string; best: WorkoutSet }
-/** An exercise's logged sets by the machine they were done on (none set: no `profileId`), the latest used first. */
-export function setsByMachine(sessions: Pick<Session, 'date' | 'sets'>[], exerciseId: string): MachineSets[] {
-  const by = new Map<string, MachineSets>();
-  for (const { date, sets } of sessions) for (const x of sets) {
+/** What was done of an exercise on one day on one machine (none set: no `profileId`). */
+export interface MachineDay { key: string; date: string; profileId?: string; ids: string[]; count: number; best: WorkoutSet }
+/** An exercise's logged sets by day and by the machine they were done on, the latest first. */
+export function machineDays(sessions: Pick<Session, 'id' | 'date' | 'sets'>[], exerciseId: string): MachineDay[] {
+  const by = new Map<string, MachineDay>();
+  for (const { id, date, sets } of sessions) for (const x of sets) {
     if (x.exerciseId !== exerciseId) continue;
-    const g = by.get(x.profileId ?? '');
-    if (!g) { by.set(x.profileId ?? '', { ...(x.profileId ? { profileId: x.profileId } : {}), ids: [x.id], count: x.warmup ? 0 : 1, last: date, best: x }); continue; }
+    const key = `${id}|${x.profileId ?? ''}`, g = by.get(key);
+    if (!g) { by.set(key, { key, date, ...(x.profileId ? { profileId: x.profileId } : {}), ids: [x.id], count: x.warmup ? 0 : 1, best: x }); continue; }
     g.ids.push(x.id);
     // A warm-up is the best one only while there is nothing else.
     g.best = x.warmup && g.count ? g.best : !x.warmup && !g.count ? x : better(g.best, x);
     if (!x.warmup) g.count += 1;
-    if (date > g.last) g.last = date;
   }
-  return [...by.values()].sort((a, b) => b.last.localeCompare(a.last));
+  return [...by.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /**
@@ -581,9 +622,12 @@ export function personalRecords(sessions: Session[], session: Session): PR[] {
   const end = session.finishedAt ?? '9999';
   const prior = sessions.filter((s) => s.id !== session.id && s.finishedAt && (s.date < session.date || (s.date === session.date && s.finishedAt < end)));
   return groupByExercise(straight(session.sets)).flatMap(({ exerciseId, sets }) => {
-    const done = sets.filter((x) => x.reps > 0);
-    if (!done.length) return [];
-    const before = prior.flatMap((s) => straight(s.sets).filter((x) => x.exerciseId === exerciseId && x.reps > 0));
+    const all = sets.filter((x) => x.reps > 0 && !x.loose);
+    if (!all.length) return [];
+    // Like with like: one machine's weights are not another's.
+    const on = all.reduce(better).profileId, done = all.filter((x) => x.profileId === on);
+    const ever = prior.flatMap((s) => straight(s.sets).filter((x) => x.exerciseId === exerciseId && x.reps > 0 && !x.loose)), before = ever.filter((x) => x.profileId === on);
+    if (ever.length && !before.length) return [];
     const top = done.reduce(better);
     const shown = (x: WorkoutSet) => ({ kg: setKg(x), implements: x.implements ?? 1, reps: x.reps });
     const pr = (kind: PRKind, value: number, previous: number | null, x = top, was?: WorkoutSet): PR[] => [{ exerciseId, kind, value, previous, loadKg: totalLoad(x), ...shown(x), was: was ? shown(was) : null }];

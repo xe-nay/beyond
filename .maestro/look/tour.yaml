@@ -1,0 +1,118 @@
+# The app's screens in turn, by their links, and the five tabs: what only the phone draws (the cut corners, the sheets).
+appId: app.beyond.fitness
+name: The screens
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Resume"
+    timeout: 60000
+- tapOn: "Today"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-today
+- tapOn: "Train"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-train
+- tapOn: "Food"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-food
+- tapOn: "Progress"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-progress
+- tapOn: "Profile"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-profile
+- launchApp
+- openLink: "beyond://body-studio"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-body-studio
+- launchApp
+- openLink: "beyond://measure"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-measure
+- launchApp
+- openLink: "beyond://photo-session"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-photo-session
+- launchApp
+- openLink: "beyond://food-search"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-food-search
+- launchApp
+- openLink: "beyond://target-review"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-target-review
+- launchApp
+- openLink: "beyond://timer-settings"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-timer-settings
+- launchApp
+- openLink: "beyond://program"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-program
+- launchApp
+- openLink: "beyond://blocks"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-blocks
+- launchApp
+- openLink: "beyond://equipment"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-equipment
+- launchApp
+- openLink: "beyond://check-in"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-check-in
+- launchApp
+- openLink: "beyond://cardio"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-cardio
+- launchApp
+- openLink: "beyond://library"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-library
+- launchApp
+- openLink: "beyond://exercise/bench-press"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-exercise-bench-press
+- launchApp
+- openLink: "beyond://food-trends"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-food-trends
+- launchApp
+- openLink: "beyond://inbox"
+- runFlow: ../sub/open.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: tour-inbox

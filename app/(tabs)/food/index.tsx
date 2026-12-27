@@ -1,15 +1,16 @@
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
-import { Bell } from '../../../src/components/Bell';
-import { DayFlash, shortDate } from '../../../src/components/DayFlash';
+import { Hero } from '../../../src/components/Hero';
+import { DayFlash } from '../../../src/components/DayFlash';
 import { DailyIntake } from '../../../src/components/DailyIntake';
 import { Icon, type IconName } from '../../../src/components/Icon';
 import { NutritionCard } from '../../../src/components/NutritionCard';
+import { Box } from '../../../src/components/Panel';
 import { Card, Chip, Press, Row, Screen, Section, T } from '../../../src/components/ui';
 import { daysBetween } from '../../../src/domain/dates';
 import { macroEnergy, mealTotal } from '../../../src/domain/nutrition';
@@ -20,6 +21,7 @@ import { alpha, colors, mealTint, radius, space, type } from '../../../src/theme
 import { useDaySwipe } from '../../../src/useDaySwipe';
 import { InnerSlider } from '../../../src/components/InnerSlider';
 import { DayByMeal } from '../../../src/components/DayByMeal';
+import { MealWord } from '../../../src/components/MealWord';
 import { MealBlock } from '../../../src/components/MealBlock';
 import { confirmRemove } from '../../../src/confirm';
 import { blockKey, blocks, mealShares, percents } from '../../../src/domain/foodDay';
@@ -64,10 +66,10 @@ export default function Food() {
   return (
     <GestureDetector gesture={swipe}>
     <View style={{ flex: 1 }}>
-    <Screen>
-      <Stack.Screen options={{ title: offset === 0 ? 'Food' : shortDate(date), headerRight: () => <Bell /> }} />
+    <Screen bleed>
+      <Hero title="Food" pose="shake" />
       {/* Day switcher */}
-      <Row style={{ justifyContent: 'space-between', marginTop: -space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
         <Press onPress={() => go(-1)} hitSlop={10}><Icon name="chevron.left" size={16} color={colors.dim} /></Press>
         {/* Two taps on the date go back to today. */}
         <Press haptic={false} label="Day; tap twice for today" onPress={() => { const now = Date.now(); if (now - lastTap.current < 400) setOffset(0); lastTap.current = now; }}>
@@ -125,10 +127,10 @@ export default function Food() {
             <View style={{ width: space.sm }} />
             {recent.map((f) => (
               <Press key={f.id} onPress={() => router.push({ pathname: '/food/[id]', params: { id: f.id, date } })} style={{ width: 104, gap: 6 }}>
-                <View style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: f.image ? '#F3F5F9' : colors.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+                <Box style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: f.image ? '#F3F5F9' : colors.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
                   {f.image ? <Image source={f.image} style={{ width: 104, height: 104 }} contentFit="contain" cachePolicy="disk" /> : <Icon name="fork.knife" size={26} color={colors.dim} />}
                   {f.favorite && <View style={{ position: 'absolute', top: 6, right: 6 }}><Icon name="star.fill" size={12} color={colors.amber} /></View>}
-                </View>
+                </Box>
                 <T v="label" numberOfLines={2}>{f.name}</T>
               </Press>
             ))}
@@ -146,7 +148,7 @@ export default function Food() {
         return (
           <View key={m.value} style={{ gap: space.sm }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', paddingHorizontal: 4 }}>
-              <Row gap={8}><View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: mealTint[m.value] }} /><T v="caption" color={colors.faint}>{m.label}</T></Row>
+              <Row gap={8}><View style={{ width: 9, height: 9, borderRadius: 1, backgroundColor: mealTint[m.value] }} /><T v="caption" color={colors.faint}>{m.label}</T></Row>
               {kcal > 0 && (
                 <View style={{ alignItems: 'flex-end' }}>
                   <T v="label" style={type.num}>{kcal} kcal</T>
@@ -158,7 +160,7 @@ export default function Food() {
               {kcal > 0 && (
                 <View style={{ paddingHorizontal: space.sm, paddingTop: space.xs, paddingBottom: space.sm, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.hairline, marginBottom: space.xs }} accessibilityLabel={`${m.label}: ${Math.round(share.n.protein)} g protein, ${Math.round(share.n.carbs)} g carbs, ${Math.round(share.n.fat)} g fat`}>
                   <View style={{ flexDirection: 'row', gap: 2, height: 6 }}>
-                    {([['p', e3.protein, colors.protein], ['c', e3.carbs, colors.carbs], ['f', e3.fat, colors.fat]] as const).filter(([, v]) => v > 0).map(([k, v, c]) => <View key={k} style={{ flex: v, backgroundColor: c, borderRadius: 3 }} />)}
+                    {([['p', e3.protein, colors.protein], ['c', e3.carbs, colors.carbs], ['f', e3.fat, colors.fat]] as const).filter(([, v]) => v > 0).map(([k, v, c]) => <Box key={k} style={{ flex: v, backgroundColor: c, borderRadius: radius.sm }} />)}
                   </View>
                   <Row gap={space.md}>
                     <T v="footnote" color={colors.dim}><T v="footnote" style={[type.num, { fontWeight: '600' }]}>{Math.round(share.n.protein)} g</T> protein</T>
@@ -198,6 +200,7 @@ export default function Food() {
       <T v="caption" color={colors.faint} style={{ textAlign: 'center', textTransform: 'none' }}>Food data from Open Food Facts (ODbL)</T>
       </Animated.View>
     </Screen>
+    <MealWord />
     <DayFlash date={date} />
     </View>
     </GestureDetector>
@@ -209,9 +212,9 @@ function EntryRow({ e, onPress }: { e: FoodEntry; onPress: () => void }) {
   return (
     <Press onPress={onPress} haptic={false} style={planned ? { opacity: 0.6 } : undefined}>
       <Row style={{ padding: space.sm }}>
-        <View style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: '#F3F5F9', overflow: 'hidden' }}>
+        <Box style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: e.image ? '#F3F5F9' : colors.surface2, overflow: 'hidden' }}>
           {e.image ? <Image source={e.image} style={{ flex: 1 }} contentFit="contain" cachePolicy="disk" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.cyan, 0.15) }}><Icon name="fork.knife" size={16} color={colors.cyan} /></View>}
-        </View>
+        </Box>
         <View style={{ flex: 1 }}>
           <T v="headline" numberOfLines={1}>{e.name}</T>
           <T v="label" color={planned ? colors.amber : colors.dim} numberOfLines={1}>{[planned ? `Planned ${e.time}` : e.time, e.from ?? e.brand, `${Math.round(e.amount)} ${e.basis}`].filter(Boolean).join(' · ')}</T>
@@ -228,7 +231,7 @@ function EntryRow({ e, onPress }: { e: FoodEntry; onPress: () => void }) {
 function AddButton({ icon, label, onPress, main }: { icon: IconName; label: string; onPress: () => void; main?: boolean }) {
   return (
     <Press onPress={onPress} label={label} style={{
-      flex: main ? 1.25 : 1, height: 52, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+      flex: main ? 1.25 : 1, height: 52, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
       backgroundColor: main ? colors.cyan : colors.surface2, borderWidth: main ? 0 : 1, borderColor: colors.hairline,
     }}>
       <Icon name={icon} size={main ? 19 : 16} color={main ? colors.black : colors.cyan} />

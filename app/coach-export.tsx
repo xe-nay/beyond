@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { exercises } from '../src/catalog';
+import { Box } from '../src/components/Panel';
 import { Button, Chip, Row, T, Toggle } from '../src/components/ui';
 import { buildCoachExport, MODULES, type Module } from '../src/domain/coachExport';
 import { cacheText } from '../src/storage';
@@ -51,7 +52,7 @@ export default function CoachExport() {
         <Row gap={space.sm}>{[4, 8, 12, 26].map((n) => <Chip key={n} label={`${n} weeks`} active={weeks === n} onPress={() => setWeeks(n)} />)}</Row>
         <T v="footnote" color={colors.dim}>{count.workouts} workouts · {count.sets} sets · plus the next two weeks of plan</T>
       </View>
-      <View style={styles.panel}>
+      <Box style={styles.panel}>
         {MODULES.map((m, i) => (
           <Row key={m.id} style={[{ paddingVertical: space.sm }, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline }]}>
             <View style={{ flex: 1, gap: 2 }}>
@@ -61,7 +62,7 @@ export default function CoachExport() {
             <Toggle value={mods.includes(m.id)} onChange={() => toggle(m.id)} />
           </Row>
         ))}
-      </View>
+      </Box>
       {mods.includes('readiness') && hasPain && (
         <Row style={styles.panel}>
           <View style={{ flex: 1, gap: 2, paddingVertical: space.sm }}>

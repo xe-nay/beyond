@@ -5,6 +5,7 @@ import { byId, EQUIPMENT_LABEL, exercises, helps, loadKind } from '../../src/cat
 import { barOf, profileOf } from '../../src/domain/equipment';
 import { MuscleDetail } from '../../src/components/MusclePeek';
 import { ExerciseImage } from '../../src/components/ExerciseImage';
+import { Box } from '../../src/components/Panel';
 import { Card, Chip, Press, Row, Screen, Section, Stat, T } from '../../src/components/ui';
 import { anatomy } from '../../src/domain/anatomy';
 import { bestSet, E1RM_MAX_REPS, E1RM_RULE, liftTrend, setKg, startFor } from '../../src/domain/calc';
@@ -13,7 +14,8 @@ import { formatWeight } from '../../src/domain/plates';
 import type { Prescription } from '../../src/domain/types';
 import { substitutes } from '../../src/domain/program';
 import { useStore } from '../../src/store';
-import { alpha, colors, space, type } from '../../src/theme';
+import { dayLabel } from '../../src/meals';
+import { alpha, colors, space, type, radius } from '../../src/theme';
 import { LineChart } from '../../src/components/Charts';
 
 export default function ExerciseDetail() {
@@ -63,7 +65,7 @@ export default function ExerciseDetail() {
             {sets.warmups.map((w, i) => (
               <Row key={`w${i}`} style={{ justifyContent: 'space-between' }}>
                 <Row gap={space.sm}>
-                  <View style={[styles.badge, { borderColor: alpha(colors.amber, 0.5) }]}><T v="caption" color={colors.amber}>W{i + 1}</T></View>
+                  <Box style={[styles.badge, { borderColor: alpha(colors.amber, 0.5) }]}><T v="caption" color={colors.amber}>W{i + 1}</T></Box>
                   <T v="callout" color={colors.dim}>Warm-up · {Math.round(w.share * 100)}%</T>
                 </Row>
                 <T v="headline" color={colors.dim} style={type.num}>{kg(w.kg)} × {w.reps}</T>
@@ -72,7 +74,7 @@ export default function ExerciseDetail() {
             {sets.working.map((w, i) => (
               <Row key={`s${i}`} style={{ justifyContent: 'space-between' }}>
                 <Row gap={space.sm}>
-                  <View style={[styles.badge, { borderColor: alpha(colors.cyan, 0.5) }]}><T v="caption" color={colors.cyan}>{i + 1}</T></View>
+                  <Box style={[styles.badge, { borderColor: alpha(colors.cyan, 0.5) }]}><T v="caption" color={colors.cyan}>{i + 1}</T></Box>
                   <T v="callout">{w.reps}{w.timed ? '' : ` reps · RIR ${w.rir}`}</T>
                 </Row>
                 <T v="headline" style={type.num}>{kg(sets.workKg)}</T>
@@ -91,9 +93,9 @@ export default function ExerciseDetail() {
             {!best && lift.kind === 'top' && trend.length > 0 && <Stat small label="Top set" value={`${formatWeight(setKg(trend[trend.length - 1].set), unit)}×${trend[trend.length - 1].set.reps}`} />}
           </Row>
           {/* Where the estimate comes from: the set, its day, its RIR and the machine, and the rule (the same on every screen). */}
-          {best && <T v="footnote" color={colors.dim}>From {formatWeight(setKg(best.set), unit)} {unit} × {best.set.reps} on {best.date}{best.set.rir !== null ? ` at RIR ${best.set.rir}` : best.set.rirUnknown ? ' (RIR not assessed)' : ' (no RIR logged)'}{best.set.target?.kind === 'topSet' ? ' · top set' : best.set.target?.kind === 'backOff' ? ' · back-off' : ''}{best.set.profileId ? ` · ${s.equipmentProfiles.find((x) => x.id === best.set.profileId)?.name ?? 'another machine'}` : ''}</T>}
+          {best && <T v="footnote" color={colors.dim}>From {formatWeight(setKg(best.set), unit)} {unit} × {best.set.reps} · {dayLabel(best.date)}{best.set.rir !== null ? ` at RIR ${best.set.rir}` : best.set.rirUnknown ? ' (RIR not assessed)' : ' (no RIR logged)'}{best.set.target?.kind === 'topSet' ? ' · top set' : best.set.target?.kind === 'backOff' ? ' · back-off' : ''}{best.set.profileId ? ` · ${s.equipmentProfiles.find((x) => x.id === best.set.profileId)?.name ?? 'another machine'}` : ''}</T>}
           {trend.length > 1 && <LineChart data={trend.map((t) => t.value)} height={90} />}
-          {trend.length > 1 && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{trend[0].date} → {trend[trend.length - 1].date} · {lift.kind === 'top' ? 'heaviest working set per workout' : 'best estimate per workout'}</T>}
+          {trend.length > 1 && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{dayLabel(trend[0].date)} → {dayLabel(trend[trend.length - 1].date)} · {lift.kind === 'top' ? 'heaviest working set per workout' : 'best estimate per workout'}</T>}
           <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{lift.kind === 'top' ? `The chart is the heaviest working set per workout: most sets are above ${E1RM_MAX_REPS} reps. ${E1RM_RULE}` : E1RM_RULE}</T>
         </Card>
       )}
@@ -146,5 +148,5 @@ export default function ExerciseDetail() {
 }
 
 const styles = StyleSheet.create({
-  badge: { minWidth: 28, height: 24, paddingHorizontal: 6, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  badge: { minWidth: 28, height: 24, paddingHorizontal: 6, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

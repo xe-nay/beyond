@@ -11,7 +11,7 @@ import { buzz, playOpening } from '../sound';
 import { useStore } from '../store';
 import { hold, Picture, shown } from './deck/Picture';
 
-const PICS = {
+export const PICS = {
   bar: require('../../assets/opening/bar.webp'), eye: require('../../assets/opening/eye.webp'), aura: require('../../assets/opening/aura.webp'),
   glow: require('../../assets/opening/glow.webp'), rays: require('../../assets/opening/rays.webp'), spark: require('../../assets/opening/spark.webp'),
   flash: require('../../assets/opening/flash.webp'), blaze: require('../../assets/opening/blaze.webp'),
@@ -32,9 +32,9 @@ const WIDE = 393, STAGE = 300, APART = 63.4;
 /** How much of an eye's light is its band; the rest is its lines. */
 const BAND = 0.39;
 
-const ease = (a: number, b: number, t: number) => { 'worklet'; const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+export const ease = (a: number, b: number, t: number) => { 'worklet'; const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 /** 1 the moment it happens, then dying away. */
-const fall = (t: number, at: number, ms: number) => { 'worklet'; return t < at ? 0 : Math.exp((at - t) / ms); };
+export const fall = (t: number, at: number, ms: number) => { 'worklet'; return t < at ? 0 : Math.exp((at - t) / ms); };
 const slow = (x: number) => { 'worklet'; return 1 - (1 - Math.min(1, Math.max(0, x))) ** 3; };
 /** A lamp that stutters before it holds. */
 const spark = (t: number, at: number) => { 'worklet'; const q = t - at; return q < 0 ? 0 : q < 38 ? 1 : q < 95 ? 0.08 : q < 130 ? 0.75 : q < 190 ? 0.2 : 1; };

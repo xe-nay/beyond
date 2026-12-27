@@ -1,14 +1,14 @@
 // Spider chart of sets per muscle. Each spoke is a muscle; the filled shape is the work done, the
 // dashed ring the target. The shape grows out from the centre when the data changes.
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, G, Line, Polygon, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Line, Polygon } from 'react-native-svg';
 
+import { Mark, Words } from './Charts';
 import { alpha, colors } from '../theme';
 
 const APolygon = Animated.createAnimatedComponent(Polygon);
-const FONT = Platform.OS === 'web' ? 'Inter, system-ui, sans-serif' : undefined;
 
 export interface Axis { key: string; label: string; value: number }
 
@@ -59,10 +59,10 @@ export function Radar({ axes, target, max, size, onSelect, selected }: {
         {/* Target ring */}
         {target?.some((t) => t) && <Polygon points={points(axes.map((_, i) => target[i] ?? 0))} fill="none" stroke={alpha(colors.lime, 0.55)} strokeWidth={1.2} strokeDasharray="4 4" />}
         {/* Work done */}
-        <APolygon animatedProps={shape} fill={alpha(colors.cyan, 0.22)} stroke={colors.cyan} strokeWidth={2} strokeLinejoin="round" />
+        <APolygon animatedProps={shape} fill={alpha(colors.cyan, 0.22)} stroke={colors.cyan} strokeWidth={2} />
         {axes.map((a, i) => {
           const [x, y] = at(i, a.value);
-          return a.value > 0 ? <Circle key={a.key} cx={x} cy={y} r={selected === a.key ? 5 : 3} fill={target?.[i] && a.value >= target[i]! ? colors.lime : colors.cyan} /> : null;
+          return a.value > 0 ? <Mark key={a.key} x={x} y={y} r={selected === a.key ? 5 : 3} fill={target?.[i] && a.value >= target[i]! ? colors.lime : colors.cyan} /> : null;
         })}
         {/* Labels outside the web, with the set count */}
         {axes.map((a, i) => {
@@ -72,8 +72,8 @@ export function Radar({ axes, target, max, size, onSelect, selected }: {
           const on = selected === a.key;
           return (
             <G key={a.key} onPress={() => onSelect?.(a.key)}>
-              <SvgText x={x} y={y - 2} fontSize={11} fontWeight="600" fontFamily={FONT} fill={on ? colors.lime : a.value ? colors.text : colors.faint} textAnchor="middle">{a.label}</SvgText>
-              <SvgText x={x} y={y + 11} fontSize={10} fontFamily={FONT} fill={target?.[i] && a.value >= target[i]! ? colors.lime : colors.dim} textAnchor="middle">{a.value % 1 ? a.value.toFixed(1) : a.value}{target?.[i] ? ` / ${target[i]}` : ''}</SvgText>
+              <Words x={x} y={y - 2} fontSize={11} fontWeight="600" fill={on ? colors.lime : a.value ? colors.text : colors.faint} textAnchor="middle">{a.label}</Words>
+              <Words x={x} y={y + 11} fontSize={11} fill={target?.[i] && a.value >= target[i]! ? colors.lime : colors.dim} textAnchor="middle">{a.value % 1 ? a.value.toFixed(1) : a.value}{target?.[i] ? ` / ${target[i]}` : ''}</Words>
             </G>
           );
         })}

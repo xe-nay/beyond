@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
+import { Box } from '../src/components/Panel';
 import { Button, Card, Row, T } from '../src/components/ui';
 import { readiness } from '../src/domain/readiness';
 import { today, useStore } from '../src/store';
@@ -8,10 +9,10 @@ import { alpha, colors, radius, space } from '../src/theme';
 
 function Column({ title, items, tint, empty }: { title: string; items: string[]; tint: string; empty: string }) {
   return (
-    <View style={[styles.col, { borderTopColor: tint }]}>
+    <Box style={[styles.col, { borderTopColor: tint }]}>
       <T v="caption" color={tint}>{title}</T>
       {items.length ? items.map((x) => <T key={x} v="footnote">{x}</T>) : <T v="footnote" color={colors.faint}>{empty}</T>}
-    </View>
+    </Box>
   );
 }
 
@@ -24,7 +25,7 @@ export default function Readiness() {
   const s = useStore();
   const r = readiness(s.checks, s.sessions, today());
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 80 }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 80 }}>
       <Card style={[{ gap: space.sm }, r.decision === 'stop' ? { borderWidth: 1, borderColor: colors.amber } : { backgroundColor: alpha(colors.cyan, 0.1) }]}>
         <T v="caption" color={r.decision === 'stop' ? colors.amber : colors.cyan}>{r.decision === 'stop' ? 'Pain first' : 'Today'}</T>
         <T v="title3">{r.decision === 'stop' ? 'Stop what brings the pain on' : 'Decide at the warm-up'}</T>

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Stop, Text, type PathProps, type TextProps } from 'react-native-svg';
 
-import { colors, type } from '../theme';
+import { colors, fonts, type } from '../theme';
+import { cut } from './Panel';
 import { Row, T } from './ui';
 
 /** Smooth line with a soft fill. Last point is marked. */
@@ -34,13 +35,22 @@ export function LineChart({ data, height = 120, color = colors.cyan }: { data: n
               </LinearGradient>
             </Defs>
             <Path d={area} fill="url(#fill)" />
-            <Path d={d} stroke={color} strokeWidth={2.5} fill="none" strokeLinecap="round" />
-            <Circle cx={x(data.length - 1)} cy={y(data[data.length - 1])} r={4.5} fill={color} />
+            <Path d={d} stroke={color} strokeWidth={2.5} fill="none" />
+            <Mark x={x(data.length - 1)} y={y(data[data.length - 1])} r={4} fill={color} />
           </Svg>
         </Animated.View>
       )}
     </View>
   );
+}
+
+/** Words inside a drawing, in the app's own letters. */
+export const Words = ({ fontWeight, ...rest }: TextProps) => <Text fontFamily={fontWeight ? fonts.rounded : fonts.strong} {...rest} />;
+
+/** A point on a chart: a small cut square, never a dot. */
+export function Mark({ x, y, r, ...paint }: { x: number; y: number; r: number } & Omit<PathProps, 'd' | 'x' | 'y' | 'r'>) {
+  const k = r * 0.65;
+  return <Path d={`M${x - r + k} ${y - r}H${x + r}V${y + r - k}L${x + r - k} ${y + r}H${x - r}V${y - r + k}Z`} {...paint} />;
 }
 
 /** Vertical bars with labels; the latest bar is highlighted. */
@@ -57,14 +67,14 @@ export function BarChart({ data, labels, height = 120, color = colors.cyan, form
             {data.map((v, i) => {
               const h = Math.max(3, (v / max) * (height - 18));
               const last = i === data.length - 1;
-              return <Rect key={i} x={i * (bw + gap)} y={height - h} width={bw} height={h} rx={Math.min(6, bw / 2)} fill={last ? color : colors.surface3} />;
+              return <Path key={i} transform={`translate(${i * (bw + gap)} ${height - h})`} d={cut(bw, h, Math.min(7, bw * 0.3, h * 0.3))} fill={last ? color : colors.surface3} />;
             })}
           </Svg>
         )}
       </View>
       <Row gap={gap} style={{ justifyContent: 'space-between' }}>
         {labels.map((l, i) => (
-          <T key={i} v="caption" color={i === labels.length - 1 ? colors.text : colors.faint} style={[{ flex: 1, textAlign: 'center', fontSize: 9, letterSpacing: 0 }, type.num]}>{l}</T>
+          <T key={i} v="caption" color={i === labels.length - 1 ? colors.text : colors.faint} style={[{ flex: 1, textAlign: 'center', fontSize: 11, letterSpacing: 0 }, type.num]}>{l}</T>
         ))}
       </Row>
       <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>Peak {format(max)}</T>

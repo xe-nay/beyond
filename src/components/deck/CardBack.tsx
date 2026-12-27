@@ -21,7 +21,7 @@ export function CardBack({ e, attachment, name, plan, width, actions, last, line
   const inner = width - 30, hero = Math.min(170, Math.round(inner * 0.48));
   return (
     <>
-      <Row gap={8} style={{ paddingHorizontal: 15, paddingTop: 12, paddingBottom: 8, alignItems: 'flex-start' }}>
+      <Row gap={8} style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, alignItems: 'flex-start' }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <T v="headline" numberOfLines={2}>{name}</T>
           <T v="footnote" color={colors.dim} numberOfLines={2}>{plan}</T>
@@ -29,16 +29,16 @@ export function CardBack({ e, attachment, name, plan, width, actions, last, line
         {actions.map((a) => <Press key={a.label} onPress={a.onPress} label={a.label} hitSlop={4} style={styles.round}><Icon name={a.icon} size={14} /></Press>)}
         <Press onPress={onTurn} label="Back to the set" hitSlop={6} style={styles.round}><Icon name="arrow.triangle.2.circlepath" size={14} color={colors.cyan} /></Press>
       </Row>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 15, paddingBottom: 14, gap: space.md }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: space.md }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
         <Row gap={8}>
           <ExerciseImage exercise={e} style={{ width: hero, height: hero, borderRadius: radius.md }} />
           <MusclePanel e={e} attachment={attachment} width={inner - 8 - hero} height={hero} />
         </Row>
         {last ? (
-          <View style={{ gap: 5 }}>
+          <View style={{ gap: 4 }}>
             <T v="caption" color={colors.faint}>Last time · {last.date}</T>
             {last.rows.map((r) => (
-              <Row key={r.id} gap={10} style={[styles.row, r.now && { backgroundColor: alpha(r.tint, 0.12), borderColor: alpha(r.tint, 0.5) }]}>
+              <Row key={r.id} gap={8} style={[styles.row, r.now && { backgroundColor: alpha(r.tint, 0.12), borderColor: alpha(r.tint, 0.5) }]}>
                 <T numberOfLines={1} style={{ ...type.num, width: 38, fontSize: 13, fontWeight: '700', color: r.tint }}>{r.tag}</T>
                 <T numberOfLines={1} style={{ ...type.num, flex: 1, fontSize: 15, fontWeight: '600' }}>{r.text}</T>
                 <T v="footnote" color={colors.dim} style={type.num}>{r.rir === null ? 'RIR –' : `RIR ${r.rir >= 5 ? '5+' : r.rir}`}</T>
@@ -55,6 +55,6 @@ export function CardBack({ e, attachment, name, plan, width, actions, last, line
 }
 
 const styles = StyleSheet.create({
-  round: { width: 32, height: 32, borderRadius: 16, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
-  row: { height: 34, paddingHorizontal: 10, borderRadius: 10, backgroundColor: alpha('#FFFFFF', 0.045), borderWidth: 1, borderColor: 'transparent' },
+  round: { width: 32, height: 32, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.08), alignItems: 'center', justifyContent: 'center' },
+  row: { height: 34, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.045), borderWidth: 1, borderColor: 'transparent' },
 });

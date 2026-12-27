@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { formatClock } from '../../domain/intervals';
-import { colors, type } from '../../theme';
+import { colors, type, radius } from '../../theme';
 import { Icon } from '../Icon';
 import { Press, T } from '../ui';
 import type { HoldClock } from './holdClock';
@@ -70,7 +70,7 @@ export function HoldButton({ clock, running, onPress }: { clock: HoldClock; runn
 
 const styles = StyleSheet.create({
   digit: { ...type.num, fontSize: 58, lineHeight: ROLL, height: ROLL, fontWeight: '700', letterSpacing: -1.5, textAlign: 'center' },
-  button: { flex: 1, height: 52, borderRadius: 26, overflow: 'hidden' },
+  button: { flex: 1, height: 52, borderRadius: radius.md, overflow: 'hidden' },
   face: { height: 52, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   fill: { position: 'absolute', left: 0, top: 0, height: 52, overflow: 'hidden', backgroundColor: colors.lime },
 });

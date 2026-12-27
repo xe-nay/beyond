@@ -1,11 +1,12 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Line, Path, Rect } from 'react-native-svg';
 
 import { Icon, type IconName } from '../src/components/Icon';
 import { PrivacyGate } from '../src/components/PrivacyGate';
+import { Mark, Words } from '../src/components/Charts';
+import { Box, type Side } from '../src/components/Panel';
 import { Card, Chip, Press, Row, Screen, Segmented, T } from '../src/components/ui';
 import { allViews, baselineOf, checkpoints, filterCheckpoints, NO_FILTER, POSES, poseName, standardized, tracks, type Checkpoint, type TimelineFilter } from '../src/domain/bodyStudio';
 import { DAY } from '../src/domain/dates';
@@ -14,6 +15,7 @@ import { dayLabel } from '../src/meals';
 import { photoExists, photoUri } from '../src/storage';
 import { today, useStore } from '../src/store';
 import { alpha, colors, plural, radius, space } from '../src/theme';
+import { Photo } from '../src/components/Photo';
 
 const WEEKS = 12;
 const dayNum = (d: string) => Date.parse(`${d}T12:00:00Z`) / DAY;
@@ -40,24 +42,24 @@ function Tracks({ width, from, baseline }: { width: number; from: string; baseli
       <Svg width={width} height={H}>
         {ticks.map((d) => <Line key={d} x1={X(d)} x2={X(d)} y1={6} y2={H - 24} stroke={colors.surface3} strokeWidth={1} />)}
         {[0, 1, 2].map((i) => i > 0 && <Line key={i} x1={0} x2={width} y1={lane(i) - 22} y2={lane(i) - 22} stroke={colors.hairline} />)}
-        {t.map((tr, i) => <SvgText key={tr.key} x={0} y={lane(i) + 4} fill={colors.dim} fontSize={11}>{tr.label}</SvgText>)}
-        {baseline && baseline >= from && <Rect x={X(baseline) - 1.5} y={2} width={3} height={H - 26} rx={1.5} fill={colors.cyan} />}
+        {t.map((tr, i) => <Words key={tr.key} x={0} y={lane(i) + 4} fill={colors.dim} fontSize={11}>{tr.label}</Words>)}
+        {baseline && baseline >= from && <Rect x={X(baseline) - 1.5} y={2} width={3} height={H - 26} fill={colors.cyan} />}
         {weights.length > 1 && <Path d={t[0].points.map((p, i) => `${i ? 'L' : 'M'}${X(p.date)} ${wy(p.value as number)}`).join(' ')} stroke={colors.lime} strokeWidth={2} fill="none" />}
-        {t[0].points.map((p) => <Circle key={p.date} cx={X(p.date)} cy={wy(p.value as number)} r={2.6} fill={colors.surface} stroke={colors.lime} strokeWidth={1.5} />)}
-        {t[1].points.map((p) => <Circle key={p.date} cx={X(p.date)} cy={ay(p.value as number)} r={3.6} fill={colors.cyan} />)}
-        {t[1].points.length < 3 && <SvgText x={L} y={lane(1) + 4} fill={colors.faint} fontSize={10}>{t[1].points.length ? 'not enough for a trend' : 'no waist readings'}</SvgText>}
+        {t[0].points.map((p) => <Mark key={p.date} x={X(p.date)} y={wy(p.value as number)} r={2.6} fill={colors.surface} stroke={colors.lime} strokeWidth={1.5} />)}
+        {t[1].points.map((p) => <Mark key={p.date} x={X(p.date)} y={ay(p.value as number)} r={3.6} fill={colors.cyan} />)}
+        {t[1].points.length < 3 && <Words x={L} y={lane(1) + 4} fill={colors.faint} fontSize={11}>{t[1].points.length ? 'not enough for a trend' : 'no waist readings'}</Words>}
         {t[2].points.map((p, i) => p.standardized
-          ? [0, 1, 2].map((k) => <Rect key={`${i}-${k}`} x={X(p.date) - 8 + k * 6} y={lane(2) - 10} width={4.5} height={20} rx={1.5} fill={colors.lime} />)
-          : <Rect key={i} x={X(p.date) - 5} y={lane(2) - 10} width={10} height={20} rx={2.5} fill="none" stroke={colors.steel} strokeDasharray="2 2" />)}
-        {ticks.map((d, i) => <SvgText key={d} x={X(d)} y={H - 8} fill={colors.faint} fontSize={10} textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}>{dayLabel(d)}</SvgText>)}
+          ? [0, 1, 2].map((k) => <Rect key={`${i}-${k}`} x={X(p.date) - 8 + k * 6} y={lane(2) - 10} width={4.5} height={20} fill={colors.lime} />)
+          : <Rect key={i} x={X(p.date) - 5} y={lane(2) - 10} width={10} height={20} fill="none" stroke={colors.steel} strokeDasharray="2 2" />)}
+        {ticks.map((d, i) => <Words key={d} x={X(d)} y={H - 8} fill={colors.faint} fontSize={11} textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}>{dayLabel(d)}</Words>)}
       </Svg>
     </View>
   );
 }
 
-function Action({ icon, title, detail, onPress, tint }: { icon: IconName; title: string; detail: string; onPress: () => void; tint?: boolean }) {
+function Action({ icon, title, detail, onPress, tint, side }: { side: Side; icon: IconName; title: string; detail: string; onPress: () => void; tint?: boolean }) {
   return (
-    <Press onPress={onPress} style={[styles.action, tint && { backgroundColor: alpha(colors.cyan, 0.14) }]} label={title}>
+    <Press onPress={onPress} side={side} style={[styles.action, tint && { backgroundColor: alpha(colors.cyan, 0.14) }]} label={title}>
       <Icon name={icon} size={22} color={colors.cyan} />
       <View style={{ gap: 2 }}><T v="headline">{title}</T><T v="footnote" color={colors.dim}>{detail}</T></View>
     </Press>
@@ -87,10 +89,10 @@ function CheckRow({ c, baselineId, onBaseline, showPhotos }: { c: Checkpoint; ba
         <Row gap={6}>{views.slice(0, 5).map((v) => photoExists(v.asset.path)
           // Long press: delete this one photo (the check, its weight and readings stay).
           ? <Press key={v.view.id} onPress={() => router.push({ pathname: '/photo-viewer', params: { view: v.view.id } })} onLongPress={() => removePhoto(v.session.id, v.view.id, poseName(v.view.pose))} label={`${poseName(v.view.pose)}. Tap to see it full screen; long press to delete it.`}>
-              <Image source={photoUri(v.asset.path)} style={styles.thumb} contentFit="cover" />
+              <Photo source={photoUri(v.asset.path)} style={styles.thumb} />
             </Press>
           // A record whose file is gone (deleted outside the app, a restore without photos): said, not hidden.
-          : <View key={v.view.id} style={[styles.thumb, { alignItems: 'center', justifyContent: 'center' }]} accessibilityLabel="Photo file missing"><Icon name="exclamationmark.triangle.fill" size={14} color={colors.amber} /></View>)}</Row>
+          : <Box key={v.view.id} style={[styles.thumb, { alignItems: 'center', justifyContent: 'center' }]} accessibilityLabel="Photo file missing"><Icon name="exclamationmark.triangle.fill" size={14} color={colors.amber} /></Box>)}</Row>
       )}
       {c.entry.weightKg !== null && <Row style={{ justifyContent: 'space-between' }}><T v="footnote" color={colors.dim}>Weight</T><T v="label">{formatWeight(c.entry.weightKg, s.profile.unit)} {s.profile.unit}</T></Row>}
       {c.readings > 0 && <Row style={{ justifyContent: 'space-between' }}><T v="footnote" color={colors.dim}>Readings</T><T v="label">{c.readings}</T></Row>}
@@ -170,7 +172,7 @@ export default function BodyStudio() {
               {latest && showPhotos ? (
                 <Row gap={6}>{latestViews.slice(0, 5).map((v) => (
                   <Press key={v.view.id} style={{ width: thumbW }} onPress={() => router.push({ pathname: '/photo-viewer', params: { view: v.view.id } })} label={`${poseName(v.view.pose)}. Tap to see it full screen.`}>
-                    <Image source={photoUri(v.asset.path)} style={[styles.thumb, { width: thumbW, height: thumbW / 0.75 }]} contentFit="cover" />
+                    <Photo source={photoUri(v.asset.path)} style={[styles.thumb, { width: thumbW, height: thumbW / 0.75 }]} />
                     <T v="footnote" color={colors.faint} numberOfLines={1}>{POSES.find((p) => p.id === v.view.pose)!.short}</T>
                   </Press>
                 ))}</Row>
@@ -179,9 +181,9 @@ export default function BodyStudio() {
               ) : <T v="footnote" color={colors.dim}>Photos hidden (Body Studio settings).</T>}
             </Card>
             <Row gap={space.sm} style={{ alignItems: 'stretch' }}>
-              <Action icon="camera.fill" title="Photos" detail="Guided session" tint onPress={() => router.push('/photo-session')} />
-              <Action icon="ruler.fill" title="Measure" detail="Optional" onPress={() => router.push('/measure')} />
-              <Action icon="arrow.left.arrow.right" title="Compare" detail="Any two dates" onPress={() => router.push('/body-compare')} />
+              <Action icon="camera.fill" side="left" title="Photos" detail="Guided session" tint onPress={() => router.push('/photo-session')} />
+              <Action icon="ruler.fill" side="middle" title="Measure" detail="Optional" onPress={() => router.push('/measure')} />
+              <Action icon="arrow.left.arrow.right" side="right" title="Compare" detail="Any two dates" onPress={() => router.push('/body-compare')} />
             </Row>
             {!s.bodyPrefs.hide.evidence && (
               <Press onPress={() => router.push('/body-evidence')} style={styles.row} label="Body evidence">

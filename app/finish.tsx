@@ -7,7 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../src/components/Icon';
 import { SummaryCard } from '../src/components/SummaryCard';
 import { Button, Press, Row, T } from '../src/components/ui';
+import { YondPop } from '../src/components/YondPop';
+import { useTalk } from '../src/components/YondTalk';
+import { exercise } from '../src/catalog';
 import { personalRecords } from '../src/domain/calc';
+import { formatWeight } from '../src/domain/plates';
+import { painIn, recordLine, talkOf } from '../src/domain/yond';
 import { useStore } from '../src/store';
 import { colors, radius, space } from '../src/theme';
 
@@ -23,15 +28,19 @@ export default function Finish() {
   const [rpe, setRpe] = useState<number | null>(7);
   // Frozen on open, so the card doesn't change while the sheet is up.
   const [finishedAt] = useState(() => new Date().toISOString());
-  const prs = useMemo(() => (session ? personalRecords(s.sessions, { ...session, finishedAt }) : []), [session?.id]);
+  const prs = useMemo(() => (session && !painIn(session).length ? personalRecords(s.sessions, { ...session, finishedAt }) : []), [session?.id]);
+  const [heard, setHeard] = useState(false), unit = s.profile.unit;
+  const line = heard ? null : recordLine(prs, (p) => `${exercise(p.exerciseId)?.name ?? 'That lift'}: ${p.kind === 'e1rm' ? `about ${formatWeight(p.value, unit)} ${unit} for one` : `${formatWeight(p.kg, unit)} ${unit} × ${p.reps}`}.`);
+  const yond = useTalk(line && talkOf(line, () => setHeard(true)));
   if (!session) return null;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/workout'));
   const cardWidth = Math.min(width - space.xl * 2, 380);
 
   return (
-    <ScrollView style={{ backgroundColor: colors.black }} contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl, paddingHorizontal: space.xl, gap: space.lg, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: colors.black }}>
+    <ScrollView contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl, paddingHorizontal: space.xl, gap: space.lg, alignItems: 'center' }}>
       {/* Back into the workout, nothing saved or lost: first on the screen, where a way back is looked for. */}
-      <Press onPress={back} hitSlop={8} label="Back to the workout" style={{ alignSelf: 'flex-start', height: 44, paddingLeft: 12, paddingRight: 18, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface2 }}>
+      <Press onPress={back} hitSlop={8} label="Back to the workout" style={{ alignSelf: 'flex-start', height: 44, paddingLeft: 12, paddingRight: 16, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface2 }}>
         <Icon name="chevron.left" size={15} color={colors.cyan} />
         <T v="headline" color={colors.cyan}>Back to workout</T>
       </Press>
@@ -70,5 +79,7 @@ export default function Finish() {
         ])}><T v="label" color={colors.red}>Discard</T></Press>
       </Row>
     </ScrollView>
+    {yond && <YondPop key={yond.talk.id} says={yond} />}
+    </View>
   );
 }

@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { exercises } from '../src/catalog';
 import { Icon } from '../src/components/Icon';
+import { Box } from '../src/components/Panel';
 import { Button, Card, Chip, Press, Row, T } from '../src/components/ui';
 import { groupsOf, readDecision, type DecisionPreview, type GroupKey } from '../src/domain/decision';
 import { readUri } from '../src/storage';
@@ -39,7 +40,7 @@ export default function Decision() {
   const last = s.decisions.find((r) => !r.undone);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 80 }}>
+    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 80 }}>
       <T v="title">Decision from your coach</T>
       <T v="footnote" color={colors.dim}>A “beyond-decision” file, made from a coach export of this iPhone. Nothing applies until you confirm, and past workouts are never changed.</T>
       <Row gap={space.sm}>
@@ -68,18 +69,18 @@ export default function Decision() {
               <Card key={g} style={{ gap: space.sm }}>
                 <Press onPress={() => setPick(on ? pick.filter((x) => x !== g) : [...pick, g])} label={`${on ? 'Untick' : 'Tick'} ${LABEL[g]}`}>
                   <Row gap={space.sm}>
-                    <View style={[styles.box, on && { backgroundColor: colors.cyan, borderColor: colors.cyan }]}>{on && <Icon name="checkmark" size={13} color={colors.black} />}</View>
+                    <Box style={[styles.box, on && { backgroundColor: colors.cyan, borderColor: colors.cyan }]}>{on && <Icon name="checkmark" size={13} color={colors.black} />}</Box>
                     <T v="headline">{LABEL[g]}</T>
                   </Row>
                 </Press>
                 {g === 'training' && d.training && d.training.changes.map((c, i) => (
-                  <View key={i} style={styles.diff}><T v="footnote" color={colors.cyan}>{c.date} · {c.title}</T><T v="footnote" color={colors.dim}>{c.detail}</T></View>
+                  <Box key={i} style={styles.diff}><T v="footnote" color={colors.cyan}>{c.date} · {c.title}</T><T v="footnote" color={colors.dim}>{c.detail}</T></Box>
                 ))}
                 {g === 'training' && d.training && <T v="footnote" color={colors.faint}>Plan revision {d.training.from} → {d.training.to}, applied whole.</T>}
                 {g === 'nutrition' && d.nutrition && (
                   <View style={{ gap: 2 }}>
-                    <View style={[styles.diff, { backgroundColor: alpha(colors.red, 0.12) }]}><T v="footnote" color="#ff9d97">− {d.nutrition.from.kcal} kcal · P {d.nutrition.from.protein} · C {d.nutrition.from.carbs} · F {d.nutrition.from.fat}</T></View>
-                    <View style={[styles.diff, { backgroundColor: alpha(colors.lime, 0.12) }]}><T v="footnote" color={colors.lime}>+ {d.nutrition.to.kcal} kcal · P {d.nutrition.to.protein} · C {d.nutrition.to.carbs} · F {d.nutrition.to.fat}</T></View>
+                    <Box style={[styles.diff, { backgroundColor: alpha(colors.red, 0.12) }]}><T v="footnote" color="#ff9d97">− {d.nutrition.from.kcal} kcal · P {d.nutrition.from.protein} · C {d.nutrition.from.carbs} · F {d.nutrition.from.fat}</T></Box>
+                    <Box style={[styles.diff, { backgroundColor: alpha(colors.lime, 0.12) }]}><T v="footnote" color={colors.lime}>+ {d.nutrition.to.kcal} kcal · P {d.nutrition.to.protein} · C {d.nutrition.to.carbs} · F {d.nutrition.to.fat}</T></Box>
                     <T v="footnote" color={colors.dim}>{d.nutrition.why}</T>
                   </View>
                 )}
@@ -121,6 +122,6 @@ export default function Decision() {
 }
 
 const styles = StyleSheet.create({
-  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 24, height: 24, borderRadius: radius.md, borderWidth: 2, borderColor: colors.surface3, alignItems: 'center', justifyContent: 'center' },
   diff: { borderRadius: radius.sm, backgroundColor: colors.surface2, paddingHorizontal: space.md, paddingVertical: 8 },
 });

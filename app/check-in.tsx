@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
+import { Field } from '../src/components/Panel';
 import { Button, Chip, Press, Row, Stepper, T, Toggle } from '../src/components/ui';
 import { REGION_NAMES, REGIONS } from '../src/domain/calc';
 import { sleepSpan } from '../src/domain/readiness';
@@ -108,8 +109,8 @@ export default function CheckIn() {
           <>
             <Row style={{ justifyContent: 'space-between' }}><T v="label">New</T><Toggle value={painNew} onChange={setPainNew} /></Row>
             <Row style={{ justifyContent: 'space-between' }}><T v="label">Getting worse</T><Toggle value={painWorse} onChange={setPainWorse} /></Row>
-            <TextInput value={note} onChangeText={setNote} placeholder="Where, and when it hurts (optional, stays on this iPhone)" placeholderTextColor={colors.faint}
-              style={{ paddingVertical: 11, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, fontSize: 15 }} />
+            <Field value={note} onChangeText={setNote} placeholder="Where, and when it hurts (optional, stays on this iPhone)" placeholderTextColor={colors.faint}
+              style={{ paddingVertical: 12, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, fontSize: 15 }} />
           </>
         )}
       </View>

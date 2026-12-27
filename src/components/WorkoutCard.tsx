@@ -3,7 +3,6 @@
 // marks, sets that ask the same thing stacked ×n, steps (drop, rest-pause...) as chips, rest as one clock;
 // superset members numbered A1, A2 and joined by a rail. Done: each set as done (weight, reps, RIR). A
 // finished card turns over (swipe it sideways) to its records. Swipe an exercise left to open it.
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
@@ -12,6 +11,7 @@ import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedVal
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { byId, exercise } from '../catalog';
+import { anatomy, PART_NAMES } from '../domain/anatomy';
 import { effortOf } from '../domain/deck';
 import { repsText } from '../domain/sides';
 import { doneRuns, groupByExercise, personalRecords, REGION_NAMES, sessionLeft, sessionMinutes, setKg, volumeLoad, type PR, straight } from '../domain/calc';
@@ -20,11 +20,13 @@ import { chainAt, groupLabel, setRuns, targetAt } from '../domain/planV2';
 import { planRegionSets, regionSets } from '../domain/taxonomy';
 import { formatClock, secondsSpan } from '../domain/intervals';
 import { formatWeight, toDisplay } from '../domain/plates';
-import type { Extension, Prescription, Region, Session, SetTarget, WorkoutSet } from '../domain/types';
+import type { Exercise, Extension, Prescription, Region, Session, SetTarget, WorkoutSet } from '../domain/types';
 import { today, useStore } from '../store';
 import { innerSwipe, releaseInner } from '../swipeGuard';
 import { alpha, colors, plural, radius, space, type } from '../theme';
+import { AnatomyBody, focusBox } from './AnatomyBody';
 import { BodyMap } from './BodyMap';
+import { Box, On, Shape } from './Panel';
 import { faceAfter, settle } from './cardTurn';
 import { menu } from './holdMenu';
 import { Icon } from './Icon';
@@ -37,12 +39,23 @@ const KIND: Record<string, string> = { first: 'First time', weight: 'Heaviest', 
 /** A deep navy surface with a soft light from the top corner; lime-edged once done. */
 export function Shell({ done, fill, children }: { done?: boolean; fill?: boolean; children: ReactNode }) {
   return (
-    <LinearGradient
-      colors={done ? ['#14261C', '#0B1220', '#070B14'] : ['#12223D', '#0B1220', '#070B14']}
-      start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }}
-      style={[styles.shell, fill && { flex: 1 }, { borderColor: alpha(done ? colors.lime : colors.cyan, 0.28) }]}>
-      {children}
-    </LinearGradient>
+    <View style={[styles.shell, fill && { flex: 1 }]}>
+      <Shape fill={done ? ['#23282F', '#0D0F13', '#08090B'] : ['#2A1311', '#0D0F13', '#08090B']} line={alpha(done ? colors.lime : colors.cyan, 0.34)} lit={alpha(done ? colors.lime : colors.cyan, 0.9)} corner={18} />
+      <On ground="#0D0F13">{children}</On>
+    </View>
+  );
+}
+
+/** Yond beside an exercise, cut down to what it works. */
+function Works({ e, tag }: { e: Exercise; tag: string }) {
+  const sex = useStore((s) => s.profile.sex) === 'female' ? 'female' : 'male';
+  const a = anatomy(e), at = a ? focusBox(a.parts, sex, 66 / 84) : null;
+  if (!a || !at) return null;
+  return (
+    <Box accessible accessibilityLabel={`Works ${a.parts.filter(([, l]) => l === 3).map(([p]) => PART_NAMES[p]).join(', ')}`} style={styles.works}>
+      <AnatomyBody fine parts={a.parts} sex={sex} box={at.box} width={66} height={84} />
+      <T style={[type.num, styles.worksTag]}>{tag}</T>
+    </Box>
   );
 }
 
@@ -61,10 +74,10 @@ function MuscleFocus({ items, done }: { items: { region: Region; sets: number }[
         <BodyMap heat={heat} scale={0.3} only="front" />
         <BodyMap heat={heat} scale={0.3} only="back" />
       </Row>
-      <View style={{ flex: 1, minWidth: 0, gap: 7 }} accessible accessibilityLabel={`Sets per muscle: ${top.map((x) => `${REGION_NAMES[x.region]} ${fmtSets(x.sets)}`).join(', ')}`}>
+      <View style={{ flex: 1, minWidth: 0, gap: 8 }} accessible accessibilityLabel={`Sets per muscle: ${top.map((x) => `${REGION_NAMES[x.region]} ${fmtSets(x.sets)}`).join(', ')}`}>
         <T v="caption" color={colors.faint}>Sets per muscle</T>
         {top.map((x) => (
-          <View key={x.region} style={{ gap: 3 }}>
+          <View key={x.region} style={{ gap: 4 }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <T v="footnote" numberOfLines={1} style={{ flexShrink: 1 }}>{REGION_NAMES[x.region]}</T>
               <T v="footnote" color={colors.dim} style={type.num}>{fmtSets(x.sets)}</T>
@@ -77,21 +90,21 @@ function MuscleFocus({ items, done }: { items: { region: Region; sets: number }[
   );
 }
 /** Superset members: their own colour, apart from the cyan sets and the amber steps. */
-export const SUPER = '#B8A2FF';
+export const SUPER = '#FFB9A6';
 const fmtSets = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 
 /** The number in the list, quiet. */
 function Step({ n, done, tint }: { n: number | string; done?: boolean; tint?: string }) {
-  return <T v="footnote" color={tint ?? (done ? colors.lime : colors.faint)} style={[type.num, { width: 22, fontWeight: '800', marginTop: 1 }]}>{n}</T>;
+  return <T v="footnote" color={tint ?? (done ? colors.lime : colors.faint)} style={[type.num, { width: 22, fontWeight: '800', marginTop: 2 }]}>{n}</T>;
 }
 
 export function Head({ label, title, sub, tint, hint }: { label: string; title: string; sub: string; tint: string; hint?: string }) {
   return (
     <View style={{ gap: 4 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <View style={[styles.chip, { backgroundColor: alpha(tint, 0.14), borderColor: alpha(tint, 0.45) }]}>
+        <Box style={[styles.chip, { backgroundColor: alpha(tint, 0.14), borderColor: alpha(tint, 0.45) }]}>
           <T v="caption" color={tint}>{label}</T>
-        </View>
+        </Box>
         {hint && <T v="caption" color={colors.faint} style={{ textTransform: 'none', letterSpacing: 0 }}>{hint}</T>}
       </Row>
       <T v="title">{title}</T>
@@ -128,13 +141,13 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
             <SwipeOpen key={`${x.exerciseId}-${i}`} onOpen={() => router.push({ pathname: '/exercise/[id]', params: { id: x.exerciseId, plan: JSON.stringify(x), place: String(ordinal(plan, i)) } })}>
               {sup && k === 1 && (
                 <Row gap={6} style={{ marginBottom: 6 }}>
-                  <View style={[styles.supTag]}><T style={[type.num, { fontSize: 10, fontWeight: '800', color: SUPER }]}>SUPERSET {sup}</T></View>
+                  <Box style={[styles.supTag]}><T style={[type.num, { fontSize: 11, fontWeight: '800', color: SUPER }]}>SUPERSET {sup}</T></Box>
                   <T v="footnote" color={colors.faint}>back and forth, rest after the round</T>
                 </Row>
               )}
               <Row style={{ alignItems: 'flex-start' }} gap={space.sm}>
                 {sup && <View style={[styles.rail, { top: k === 1 ? 4 : -space.lg, bottom: joined ? -space.lg : 4 }]} />}
-                <Step n={sup ? `${sup}${k}` : i + 1} tint={sup ? SUPER : undefined} />
+                {e ? <Works e={e} tag={sup ? `${sup}${k}` : `${i + 1}`} /> : <Step n={i + 1} />}
                 <View style={{ flex: 1, gap: 8 }}>
                   <Row gap={8} style={{ alignItems: 'flex-start' }}>
                     <T v="headline" style={{ flex: 1 }}>{e?.name ?? x.exerciseId}{x.unilateral ? <T v="footnote" color={colors.faint}>  L·R</T> : null}</T>
@@ -165,7 +178,7 @@ export function Effort({ rir, color }: { rir: number | null; color: string }) {
   const lit = rir === null ? 0 : Math.max(1, 5 - Math.min(rir, 4));
   return (
     <Row gap={2}>
-      {[0, 1, 2, 3, 4].map((i) => <View key={i} style={{ width: 7, height: 4, borderRadius: 2, backgroundColor: i < lit ? color : alpha('#FFFFFF', 0.14) }} />)}
+      {[0, 1, 2, 3, 4].map((i) => <View key={i} style={{ width: 7, height: 4, borderRadius: 1, backgroundColor: i < lit ? color : alpha('#FFFFFF', 0.14) }} />)}
     </Row>
   );
 }
@@ -185,11 +198,11 @@ function StepChips({ steps }: { steps: Extension[] }) {
   const text = stepLines(steps).map((y) => `• ${y.text}${y.optional ? ' (optional)' : ''}`).join('\n');
   return (
     <Press onPress={() => Alert.alert('After this set', `${text}\n\nThe rest after the set starts once its steps are done.`)} hitSlop={8} label={`Steps after this set: ${text}`}>
-      <Row gap={3} style={{ flexWrap: 'wrap', marginTop: 5 }}>
+      <Row gap={4} style={{ flexWrap: 'wrap', marginTop: 4 }}>
         {runs.map((r, i) => (
-          <View key={i} style={[styles.chipStep, r.optional && { borderStyle: 'dashed', backgroundColor: 'transparent' }]}>
-            <T style={[type.num, { fontSize: 10, fontWeight: '800', color: colors.amber }]}>{STEP_LABEL[r.kind].short}{r.n > 1 ? `×${r.n}` : ''}</T>
-          </View>
+          <Box key={i} style={[styles.chipStep, r.optional && { borderStyle: 'dashed', backgroundColor: 'transparent' }]}>
+            <T style={[type.num, { fontSize: 11, fontWeight: '800', color: colors.amber }]}>{STEP_LABEL[r.kind].short}{r.n > 1 ? `×${r.n}` : ''}</T>
+          </Box>
         ))}
       </Row>
     </Press>
@@ -206,15 +219,15 @@ function SetTile({ count = 1, big, small, corner, rir, tint, ghost, steps, label
   return (
     <View accessible accessibilityLabel={label} style={{ alignItems: 'flex-start' }}>
       <View style={{ paddingRight: 4, paddingTop: 4 }}>
-        {count > 2 && <View style={[styles.tile, styles.layer, { top: 0, left: 8, right: 0, bottom: 8, opacity: 0.35 }]} />}
-        {count > 1 && <View style={[styles.tile, styles.layer, { top: 2, left: 4, right: 2, bottom: 4, opacity: 0.6 }]} />}
-        <View style={[styles.tile, ghost && styles.ghost, !ghost && { borderColor: alpha(tint, 0.45) }]}>
-          {!!corner && <T style={[type.num, { fontSize: 10, lineHeight: 12, fontWeight: '700', color: ghost ? colors.faint : alpha(tint, 0.9) }]}>{corner}</T>}
+        {count > 2 && <Box style={[styles.tile, styles.layer, { top: 0, left: 8, right: 0, bottom: 8, opacity: 0.35 }]} />}
+        {count > 1 && <Box style={[styles.tile, styles.layer, { top: 2, left: 4, right: 2, bottom: 4, opacity: 0.6 }]} />}
+        <Box style={[styles.tile, ghost && styles.ghost, !ghost && { borderColor: alpha(tint, 0.45) }]}>
+          {!!corner && <T style={[type.num, { fontSize: 11, lineHeight: 13, fontWeight: '700', color: ghost ? colors.faint : alpha(tint, 0.9) }]}>{corner}</T>}
           <T style={[type.num, { fontSize: bigSize(big), fontWeight: '700', color: ghost ? colors.dim : colors.text, letterSpacing: -0.4 }]} numberOfLines={1}>{big}</T>
           {!!small && <T style={[type.num, { fontSize: 11, color: colors.dim }]} numberOfLines={1}>{small}</T>}
           {!ghost && <View style={{ marginTop: 4 }}><Effort rir={rir} color={tint} /></View>}
-        </View>
-        {count > 1 && <View style={[styles.count, { backgroundColor: ghost ? colors.surface3 : tint }]}><T style={[type.num, { fontSize: 11, fontWeight: '800', color: ghost ? colors.text : colors.black }]}>×{count}</T></View>}
+        </Box>
+        {count > 1 && <Box style={[styles.count, { backgroundColor: ghost ? colors.surface3 : tint }]}><T style={[type.num, { fontSize: 11, fontWeight: '800', color: ghost ? colors.text : colors.black }]}>×{count}</T></Box>}
       </View>
       {!!steps?.length && <StepChips steps={steps} />}
     </View>
@@ -278,9 +291,9 @@ function Runs({ x, warm }: { x: Prescription; warm: number }) {
 
 export function Pill({ text, strong, muted, tint }: { text: string; strong?: boolean; muted?: boolean; tint?: string }) {
   return (
-    <View style={[styles.pill, strong && { backgroundColor: alpha(colors.cyan, 0.12), borderColor: alpha(colors.cyan, 0.35) }, tint && { backgroundColor: alpha(tint, 0.14), borderColor: alpha(tint, 0.45) }]}>
+    <Box style={[styles.pill, strong && { backgroundColor: alpha(colors.cyan, 0.12), borderColor: alpha(colors.cyan, 0.35) }, tint && { backgroundColor: alpha(tint, 0.14), borderColor: alpha(tint, 0.45) }]}>
       <T v="footnote" color={tint ?? (muted ? colors.faint : strong ? colors.text : colors.dim)} style={type.num}>{text}</T>
-    </View>
+    </Box>
   );
 }
 
@@ -396,9 +409,9 @@ function doneText(r: { count: number; s: WorkoutSet }, unit: 'kg' | 'lb') {
 function RecordRow({ r, unit }: { r: PR; unit: 'kg' | 'lb' }) {
   return (
     <Row style={{ alignItems: 'flex-start' }}>
-      <View style={[styles.step, { borderColor: alpha(colors.lime, 0.6), backgroundColor: alpha(colors.lime, 0.12) }]}>
+      <Box style={[styles.step, { borderColor: alpha(colors.lime, 0.6), backgroundColor: alpha(colors.lime, 0.12) }]}>
         <Icon name="trophy.fill" size={12} color={colors.lime} />
-      </View>
+      </Box>
       <View style={{ flex: 1, gap: 2 }}>
         <T v="headline">{exercise(r.exerciseId)?.name ?? r.exerciseId}</T>
         <T v="footnote" color={colors.dim}>{KIND[r.kind]}{describeBefore(r, unit) ? ` · ${describeBefore(r, unit)}` : ''}</T>
@@ -411,7 +424,7 @@ function RecordRow({ r, unit }: { r: PR; unit: 'kg' | 'lb' }) {
 export function Figure({ label, value, unit, tint }: { label: string; value: string; unit?: string; tint?: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <Row gap={3} style={{ alignItems: 'baseline' }}>
+      <Row gap={4} style={{ alignItems: 'baseline' }}>
         <T v="title3" color={tint ?? colors.text} style={type.num}>{value}</T>
         {!!unit && <T v="footnote" color={colors.dim}>{unit}</T>}
       </Row>
@@ -431,20 +444,22 @@ function HoldArea({ onHold, fill, children }: { onHold: () => void; fill?: boole
 }
 
 const styles = StyleSheet.create({
-  shell: { borderRadius: radius.xl, borderWidth: 1, padding: space.lg, gap: space.lg, overflow: 'hidden' },
-  focus: { padding: space.md, borderRadius: radius.lg, backgroundColor: alpha('#0F1A2E', 0.6), alignItems: 'center' },
-  track: { height: 3, borderRadius: 1.5, backgroundColor: alpha('#FFFFFF', 0.08), overflow: 'hidden' },
-  fill: { height: 3, borderRadius: 1.5 },
+  works: { width: 66, height: 84, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: '#050608', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairlineStrong },
+  worksTag: { position: 'absolute', right: 5, top: 1, fontSize: 12, color: colors.dim },
+  shell: { padding: space.lg, gap: space.lg, overflow: 'hidden' },
+  focus: { padding: space.md, borderRadius: radius.lg, backgroundColor: alpha('#1B2026', 0.5), alignItems: 'center' },
+  track: { height: 3, borderRadius: 1, backgroundColor: alpha('#FFFFFF', 0.08), overflow: 'hidden' },
+  fill: { height: 3, borderRadius: 1 },
   coach: { padding: space.md, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.06), borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(colors.cyan, 0.25) },
   rail: { position: 'absolute', left: -9, width: 2.5, borderRadius: 1, backgroundColor: alpha(SUPER, 0.55) },
-  supTag: { paddingHorizontal: 7, height: 18, borderRadius: 9, justifyContent: 'center', backgroundColor: alpha(SUPER, 0.16) },
-  tile: { width: 76, height: 68, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.hairline, backgroundColor: '#121A2A', justifyContent: 'center' },
+  supTag: { paddingHorizontal: 8, height: 18, borderRadius: radius.sm, justifyContent: 'center', backgroundColor: alpha(SUPER, 0.16) },
+  tile: { width: 76, height: 68, paddingHorizontal: 8, paddingVertical: 6, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.hairline, backgroundColor: '#12151A', justifyContent: 'center' },
   layer: { position: 'absolute', minWidth: 0, height: undefined },
   ghost: { borderStyle: 'dashed', borderColor: alpha('#FFFFFF', 0.18), backgroundColor: 'transparent' },
-  count: { position: 'absolute', top: -4, right: -6, minWidth: 24, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  chipStep: { paddingHorizontal: 6, height: 17, borderRadius: 8.5, justifyContent: 'center', borderWidth: 1, borderColor: alpha(colors.amber, 0.5), backgroundColor: alpha(colors.amber, 0.14) },
-  chip: { paddingHorizontal: 10, height: 24, borderRadius: 12, borderWidth: 1, justifyContent: 'center' },
-  step: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: alpha(colors.cyan, 0.5), backgroundColor: alpha(colors.cyan, 0.08), alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  pill: { paddingHorizontal: 9, height: 26, borderRadius: 8, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: alpha('#FFFFFF', 0.04) },
+  count: { position: 'absolute', top: -4, right: -6, minWidth: 24, height: 18, paddingHorizontal: 4, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  chipStep: { paddingHorizontal: 6, height: 17, borderRadius: radius.sm, justifyContent: 'center', borderWidth: 1, borderColor: alpha(colors.amber, 0.5), backgroundColor: alpha(colors.amber, 0.14) },
+  chip: { paddingHorizontal: 12, height: 24, borderRadius: radius.sm, borderWidth: 1, justifyContent: 'center' },
+  step: { width: 28, height: 28, borderRadius: radius.md, borderWidth: 1.5, borderColor: alpha(colors.cyan, 0.5), backgroundColor: alpha(colors.cyan, 0.08), alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  pill: { paddingHorizontal: 8, height: 26, borderRadius: radius.sm, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, backgroundColor: alpha('#FFFFFF', 0.04) },
   stats: { paddingVertical: space.md, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.035) },
 });

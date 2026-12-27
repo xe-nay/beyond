@@ -6,11 +6,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { cardioKcal, formatClock, pace } from '../domain/intervals';
 import type { CardioSession } from '../domain/types';
 import { latestWeight, today, useStore } from '../store';
-import { alpha, colors, plural, space } from '../theme';
+import { alpha, colors, plural, space, radius } from '../theme';
 import { ACTIVITY_ICON } from './CardioPlanCard';
 import { menu } from './holdMenu';
 import { Icon } from './Icon';
 import { Figure, Head, Pill, Shell } from './WorkoutCard';
+import { Box } from './Panel';
 import { Row } from './ui';
 
 /** A finished cardio session in the same card as a workout: its numbers, how it was built; hold to edit. */
@@ -32,11 +33,11 @@ export function DoneCardioCard({ c }: { c: CardioSession }) {
             <View style={{ flex: 1 }}>
               <Head label={`✓ ${c.date === today() ? 'Completed today' : 'Completed'}`} title={c.name ?? c.activity} sub={`${c.activity} · hold to edit`} tint={colors.lime} />
             </View>
-            <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.lime, 0.14) }}>
+            <Box style={{ width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.lime, 0.14) }}>
               <Icon name={ACTIVITY_ICON[c.activity] ?? 'figure.run'} size={22} color={colors.lime} />
-            </View>
+            </Box>
           </Row>
-          <Row style={{ paddingVertical: space.md, borderRadius: 14, backgroundColor: alpha('#FFFFFF', 0.035) }}>
+          <Row style={{ paddingVertical: space.md, borderRadius: radius.md, backgroundColor: alpha('#FFFFFF', 0.035) }}>
             <Figure label="Time" value={`${c.minutes}`} unit="min" />
             {c.distanceKm ? <Figure label="Distance" value={c.distanceKm.toFixed(2)} unit="km" /> : null}
             {p ? <Figure label="Pace" value={p.replace(' /km', '')} unit="/km" /> : null}

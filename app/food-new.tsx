@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
+import { Box, Field } from '../src/components/Panel';
 import { Button, Chip, Row, T } from '../src/components/ui';
 import type { Food } from '../src/domain/types';
 import { uid, useStore } from '../src/store';
@@ -57,28 +58,28 @@ export default function NewFood() {
     <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 120 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <T v="title">{old ? 'Edit food' : 'Create food'}</T>
       <T v="footnote" color={colors.dim}>{barcode ? `Linked to ${barcode}: scanning it next time opens this food. ` : ''}Type the values per 100 {basis} from the label.</T>
-      <TextInput value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={colors.faint} style={styles.input} />
-      <TextInput value={brand} onChangeText={setBrand} placeholder="Brand (optional)" placeholderTextColor={colors.faint} style={styles.input} />
+      <Field value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={colors.faint} style={styles.input} />
+      <Field value={brand} onChangeText={setBrand} placeholder="Brand (optional)" placeholderTextColor={colors.faint} style={styles.input} />
       <Row gap={space.sm}>
         <Chip label="Per 100 g" active={basis === 'g'} onPress={() => setBasis('g')} />
         <Chip label="Per 100 ml" active={basis === 'ml'} onPress={() => setBasis('ml')} />
       </Row>
-      <View style={styles.panel}>
+      <Box style={styles.panel}>
         {FIELDS.map((f) => (
           <Row key={f.key} style={{ justifyContent: 'space-between', paddingLeft: f.sub ? space.md : 0 }}>
             <T v={f.sub ? 'footnote' : 'callout'} color={f.sub ? colors.dim : colors.text}>{f.label}{f.required ? '' : ' (optional)'}</T>
             <Row gap={6}>
-              <TextInput value={v[f.key] ?? ''} onChangeText={(t) => setV({ ...v, [f.key]: t })} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.faint} style={styles.value} />
+              <Field value={v[f.key] ?? ''} onChangeText={(t) => setV({ ...v, [f.key]: t })} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.faint} style={styles.value} />
               <T v="footnote" color={colors.dim} style={{ width: 30 }}>{f.unit}</T>
             </Row>
           </Row>
         ))}
         {kcal !== null && num('kcal')! > 900 && <T v="footnote" color={colors.cyan}>Read as kJ: {kcal} kcal</T>}
-      </View>
+      </Box>
       <Row style={{ justifyContent: 'space-between' }}>
         <T v="callout">Serving size (optional)</T>
         <Row gap={6}>
-          <TextInput value={serving} onChangeText={setServing} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={colors.faint} style={styles.value} />
+          <Field value={serving} onChangeText={setServing} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={colors.faint} style={styles.value} />
           <T v="footnote" color={colors.dim} style={{ width: 30 }}>{basis}</T>
         </Row>
       </Row>
@@ -90,7 +91,7 @@ export default function NewFood() {
 
 const styles = StyleSheet.create({
   // Sized by padding, not a fixed height, so iOS keeps the text and placeholder centred.
-  input: { paddingVertical: 13, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, paddingHorizontal: space.md, fontSize: 17 },
+  input: { paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, paddingHorizontal: space.md, fontSize: 17 },
   panel: { backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.lg, gap: space.md },
-  value: { minWidth: 76, paddingVertical: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, textAlign: 'right', paddingHorizontal: 10, fontSize: 16, ...(type.num as object) },
+  value: { minWidth: 76, paddingVertical: 8, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, textAlign: 'right', paddingHorizontal: 12, fontSize: 16, ...(type.num as object) },
 });

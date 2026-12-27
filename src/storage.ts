@@ -152,6 +152,15 @@ export function cacheText(name: string, text: string) {
   return f.uri;
 }
 
+/** Writes sound put together here to a cache file and returns its URI. */
+export function cacheBytes(name: string, bytes: Uint8Array) {
+  const f = new File(Paths.cache, name);
+  f.create({ overwrite: true });
+  f.write(bytes);
+  return f.uri;
+}
+export const readBytes = async (uri: string): Promise<Uint8Array> => new File(uri).bytes();
+
 export async function readUri(uri: string) {
   return new File(uri).text();
 }

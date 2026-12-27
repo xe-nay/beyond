@@ -4,6 +4,7 @@ import { withExercise } from '../src/domain/timed';
 
 import { byId, EQUIPMENT_LABEL, exercises } from '../src/catalog';
 import { regionsOf } from '../src/domain/taxonomy';
+import { Blades } from '../src/components/Blades';
 import { ExerciseImage } from '../src/components/ExerciseImage';
 import { Icon } from '../src/components/Icon';
 import { Press, Row, T } from '../src/components/ui';
@@ -12,7 +13,7 @@ import { fingerprint, substitutes } from '../src/domain/program';
 import { keyOf } from '../src/domain/steps';
 import { usePlanned } from '../src/planned';
 import { useStore } from '../src/store';
-import { alpha, colors, space } from '../src/theme';
+import { colors, space } from '../src/theme';
 
 /** Swap an exercise in the running session for one hitting the same muscles with your equipment. */
 export default function Swap() {
@@ -62,19 +63,23 @@ export default function Swap() {
               <T v="headline" numberOfLines={1}>{item.name}</T>
               <T v="label" color={colors.dim} numberOfLines={1}>{EQUIPMENT_LABEL[item.equipment]} · {regionsOf([item.id], byId).primary.map((r) => REGION_NAMES[r]).join(', ')}</T>
               {item.why ? <T v="caption" color={colors.cyan} style={{ textTransform: 'none' }}>In your plan · {why[item.why] ?? item.why}</T> : null}
-              {/* How it compares, item by item: same, different, or not known. Never a made-up overall score. */}
-              <Row gap={3} style={{ flexWrap: 'wrap', marginTop: 2 }}>
-                {fingerprint(e, item, s.profile.equipment).map((f) => (
-                  <View key={f.key} style={{ borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2, backgroundColor: alpha(f.match === 'same' ? colors.lime : f.match === 'different' ? colors.amber : colors.steel, 0.16) }} accessible accessibilityLabel={`${f.label}: ${f.match}`}>
-                    <T v="caption" color={f.match === 'same' ? colors.lime : f.match === 'different' ? colors.amber : colors.dim} style={{ textTransform: 'none', fontSize: 11 }}>{f.match === 'same' ? '✓' : f.match === 'different' ? '≠' : '?'} {f.label}</T>
-                  </View>
-                ))}
-              </Row>
+              <Compared items={fingerprint(e, item, s.profile.equipment)} />
             </View>
             <Icon name="arrow.left.arrow.right" size={14} color={colors.cyan} />
           </Row>
         </Press>
       )}
     />
+  );
+}
+
+/** How it compares, item by item, never a made-up overall score: a blade for each thing that is the same, and in words only what is not, or is not known. */
+function Compared({ items }: { items: ReturnType<typeof fingerprint> }) {
+  const same = items.filter((f) => f.match === 'same'), other = items.filter((f) => f.match !== 'same');
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap', marginTop: 4 }} accessible accessibilityLabel={`${same.length} of ${items.length} the same. ${other.map((f) => `${f.label}: ${f.match === 'different' ? 'different' : 'not known'}`).join('. ')}`}>
+      <Blades n={items.length} share={same.length / items.length} height={8} style={{ width: 84 }} />
+      {other.map((f) => <T key={f.key} v="footnote" color={f.match === 'different' ? colors.amber : colors.dim}>{f.match === 'different' ? '≠' : '?'} {f.label}</T>)}
+    </View>
   );
 }
