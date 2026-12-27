@@ -1,15 +1,20 @@
-import { useRouter } from 'expo-router';import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Chrome } from '../src/components/Chrome';
+import { Figure, useStage } from '../src/components/Figure';
 import { Icon, type IconName } from '../src/components/Icon';
 import { Box, Field } from '../src/components/Panel';
+import { RedLight } from '../src/components/RedLight';
 import { Button, Chip, Press, Row, Segmented, Stepper, T } from '../src/components/ui';
 import type { Equipment, Experience, Goal, Unit } from '../src/domain/types';
 import { startingTargets } from '../src/domain/nutrition';
-import { today, uid, useStore } from '../src/store';
-import { alpha, colors, radius, space } from '../src/theme';
+import { today, useStore } from '../src/store';
+import { alpha, colors, fonts, radius, space } from '../src/theme';
 
 const GOALS: { value: Goal; label: string; icon: IconName }[] = [
   { value: 'hypertrophy', label: 'Build muscle', icon: 'figure.strengthtraining.traditional' },
@@ -29,6 +34,18 @@ const EQUIPMENT: { value: Equipment; label: string }[] = [
   { value: 'cable', label: 'Cables' }, { value: 'machine', label: 'Machines' }, { value: 'band', label: 'Bands' }, { value: 'bodyweight', label: 'Bodyweight' },
 ];
 
+/** He is the first thing you see. What is asked stands on the dark under him, and over him while the keyboard is up. */
+function Greets() {
+  const pic = useStage('crossed'), { width: W } = useWindowDimensions(), w = W * 1.04, h = (w * pic.h) / pic.w, up = 120;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: space.lg - up, left: -space.xl, right: -space.xl, height: h + up }}>
+      <RedLight x={(W - w) / 2 + pic.eye[0] * w} y={up + pic.eye[1] * h} r={W * 0.8} strength={0.42} />
+      <Figure pic={pic} width={w} ignite style={{ position: 'absolute', left: (W - w) / 2, top: up }} />
+      <LinearGradient colors={['transparent', colors.black, colors.black]} locations={[0, 0.72, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.66 }} />
+    </View>
+  );
+}
+
 export default function Onboarding() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -41,10 +58,11 @@ export default function Onboarding() {
   const up = (patch: Partial<typeof p>) => setP((x) => ({ ...x, ...patch }));
 
   const steps = [
-    <View key="name" style={styles.step}>
-      <T v="largeTitle">Welcome to Beyond</T>
+    <View key="name" style={[styles.step, { flex: 1, justifyContent: 'flex-end', paddingBottom: space.xl }]}>
+      <Greets />
+      <Chrome header style={{ fontFamily: fonts.title, fontSize: 34, lineHeight: 38 }}>Welcome to Beyond</Chrome>
       <T color={colors.dim}>What should we call you?</T>
-      <Field value={p.name} onChangeText={(name) => up({ name })} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.input} autoFocus returnKeyType="next" onSubmitEditing={() => setStep(1)} />
+      <Field value={p.name} onChangeText={(name) => up({ name })} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.input} returnKeyType="next" onSubmitEditing={() => setStep(1)} />
       <Segmented options={[{ value: 'kg', label: 'Kilograms' }, { value: 'lb', label: 'Pounds' }]} value={p.unit} onChange={(unit) => up({ unit: unit as Unit })} />
     </View>,
     <View key="goal" style={styles.step}>

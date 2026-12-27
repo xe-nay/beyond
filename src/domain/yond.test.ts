@@ -73,7 +73,7 @@ test('protein: only at your time, only when the food is all in, and never from a
 test('the week on the day you choose, with its own numbers', () => {
   const sessions = [done(day(16), [set(8, 80)]), done(day(19), [set(10, 80)])];
   const l = say({ sessions, minute: 18 * 60 })!;
-  assert.deepEqual([l.say, l.more], ['Two sessions logged.', 'Row went up by 2 reps at the same weight.']);
+  assert.deepEqual([l.say, l.more], ['Two workouts logged.', 'Row went up by 2 reps at the same weight.']);
   assert.equal(say({ sessions, minute: 18 * 60 }, { said: [], reviewDay: 0 }), null);
 });
 test('news once', () => {
@@ -123,7 +123,7 @@ test('he answers from what was logged, and says so when nothing was', () => {
   assert.equal(eatLine({ eaten: { kcal: 2600, protein: 170 }, goal, ideas: ['Skyr, 200 g'] }).more, '200 kcal over your goal.');
   assert.equal(liftLine({ name: 'Bench press', title: 'Go to 82.5 kg', basis: 'All sets at the top.' }, false).more, 'Go to 82.5 kg. All sets at the top.');
   assert.equal(liftLine(null, true).say, 'Done for today.');
-  assert.equal(myWeek({ date: day(20), sessions: [], names: () => '' }).say, 'No session logged this week.');
+  assert.equal(myWeek({ date: day(20), sessions: [], names: () => '' }).say, 'No workout logged this week.');
   assert.match(myWeek({ date: day(20), sessions: [done(day(18))], names: () => '' }).say, /1|one/i);
 });
 test('a meal gets its grams and the day, no grade, and a snack gets nothing', () => {

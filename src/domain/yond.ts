@@ -92,7 +92,7 @@ function weekLine(x: Pick<Today, 'date' | 'sessions' | 'names'>): Line | null {
   const done = x.sessions.filter((s) => s.finishedAt), week = done.filter((s) => s.date > addDays(x.date, -7) && s.date <= x.date);
   if (!week.length) return null;
   const g = repGain(done, x.date), c = weekChange(done, x.date);
-  return { key: `week:${x.date}`, pose: 'tower', say: `${words(week.length)} session${week.length === 1 ? '' : 's'} logged.`,
+  return { key: `week:${x.date}`, pose: 'tower', say: `${words(week.length)} workout${week.length === 1 ? '' : 's'} logged.`,
     more: g ? `${x.names(g.exerciseId)} went up by ${many(g.reps, 'rep')} at the same weight.` : c && c.now !== c.before ? `${c.now} working sets, ${Math.abs(c.now - c.before)} ${c.now > c.before ? 'more' : 'fewer'} than your usual week.` : undefined,
     answers: [{ id: 'week', text: 'See my week', main: true }, { id: 'later', text: 'Later' }] };
 }
@@ -103,7 +103,7 @@ export const ASK: Line = { key: 'ask', pose: 'hips', say: 'What do you need?', a
 export const liftLine = (first: { name: string; title?: string; basis?: string } | null, done: boolean): Line => (first
   ? { key: 'lift', pose: 'point', say: `${first.name} first.`, more: [first.title && `${first.title}.`, first.basis].filter(Boolean).join(' ') || undefined, answers: [{ id: 'start', text: 'Start workout', main: true }, { id: 'later', text: 'Later' }] }
   : done ? { key: 'lift', pose: 'flex', say: 'Done for today.', more: 'Eat and sleep. That is the other half.', answers: [{ id: 'later', text: 'Good', main: true }] }
-    : { key: 'lift', pose: 'calm', say: 'Nothing planned today.', answers: [{ id: 'plan', text: 'Plan a workout', main: true }, { id: 'later', text: 'Rest day' }] });
+    : { key: 'lift', pose: 'calm', say: 'No lifting planned today.', answers: [{ id: 'plan', text: 'Plan a workout', main: true }, { id: 'later', text: 'Rest day' }] });
 /** From your own goals and foods. A day without food logged says nothing about what was eaten. */
 export function eatLine(x: { eaten: { kcal: number; protein: number }; goal: { kcal: number; protein: number }; ideas: string[] }): Line {
   if (x.eaten.kcal <= 0) return { key: 'eat', pose: 'shake', say: 'Nothing logged yet.', more: 'Log what you had, then I can tell you what is left.', answers: [{ id: 'food', text: 'Add food', main: true }, { id: 'later', text: 'Later' }] };
@@ -113,7 +113,7 @@ export function eatLine(x: { eaten: { kcal: number; protein: number }; goal: { k
 /** A meal was logged: what it brought and how far the day is. No grade. */
 export const mealLine = (protein: number, eaten: number, goal: number): Line | null => (Math.round(protein) < 10 ? null
   : { key: 'meal', pose: 'good', say: `${Math.round(protein)} g protein logged.`, more: eaten >= goal ? `${Math.round(eaten)} g today. Goal reached.` : `${Math.round(eaten)} of ${goal} g today.` });
-export const myWeek = (x: Pick<Today, 'date' | 'sessions' | 'names'>): Line => weekLine(x) ?? { key: 'week', pose: 'calm', say: 'No session logged this week.', answers: [{ id: 'later', text: 'I will change that', main: true }] };
+export const myWeek = (x: Pick<Today, 'date' | 'sessions' | 'names'>): Line => weekLine(x) ?? { key: 'week', pose: 'calm', say: 'No workout logged this week.', answers: [{ id: 'later', text: 'I will change that', main: true }] };
 
 /** What he may bring up by himself, the most useful first. */
 function onHisOwn(x: Today, m: YondMemory): Line[] {
