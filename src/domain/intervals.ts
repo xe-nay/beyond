@@ -86,65 +86,54 @@ export function progressDots(plan: Pick<IntervalPlan, 'rounds'>, phases: Phase[]
 /** A length as the voice says it: "45 seconds", "2 minutes", "2 minutes 30". */
 export function spokenTime(seconds: number) {
   const s = Math.round(seconds);
-  if (s <= 90) return `${s} seconds`;
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${m} ${m === 1 ? 'minute' : 'minutes'}${r ? ` ${r}` : ''}`;
+  if (s <= 90) return s === 1 ? '1 second' : `${s} seconds`;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60, minutes = `${m} ${m === 1 ? 'minute' : 'minutes'}`;
+  // A quarter, a half or three quarters of a minute belong to the sentence ("2 minutes 30"); any other time is two of them.
+  const parts = [h && (h === 1 ? '1 hour' : `${h} hours`), m && (r % 15 || h || m > 20 ? minutes : `${minutes}${r ? ` ${r}` : ''}`), r && (r % 15 || h || m > 20 || !m) && (r === 1 ? '1 second' : `${r} seconds`)];
+  return parts.filter(Boolean).join('. ');
 }
 
-/** "Target pace 7 30 per kilometre", or "Pace 7 15 to 8 15 per kilometre" for a window. */
-export function spokenTarget(r: PaceRange, unit: 'km' | 'mi' = 'km') {
-  const per = unit === 'mi' ? 'per mile' : 'per kilometre';
-  const a = spokenPace(r.fast, unit);
-  const b = spokenPace(r.slow, unit);
-  if (a === b) return `Target pace ${a} ${per}`;
-  // "10 to 12 minutes", not "10 minutes to 12 minutes".
-  return `Pace ${a.endsWith(' minutes') && b.endsWith(' minutes') ? a.slice(0, -8) : a} to ${b} ${per}`;
-}
+/** The pace to hold, "Aim for 7 45": the middle of its window. */
+export const spokenAim = (r: PaceRange, unit: 'km' | 'mi' = 'km') => `Aim for ${spokenPace((r.fast + r.slow) / 2, unit)}`;
 
 /**
- * What the voice coach says as a phase starts: the phase, its length, the round and how many are
- * left, the cue and the pace. With no phase (index past the end), the closing line.
+ * What the voice coach says as a phase starts, in short sentences, each one a recording of its own (yondVoice.ts): the round, the
+ * phase, its length, how many rounds are left, the cue, the machine and the pace. With no phase (index past the end), the closing line.
  */
 export function announce(plan: IntervalPlan, phases: Phase[], index: number, paced = true) {
   const p = phases[index];
-  if (!p) return 'Workout complete. Well done.';
-  const unit = plan.paceUnit ?? 'km';
-  const words = cueWords(p.cue);
-  const parts: string[] = [];
-  const round = (r: number) => (r === plan.rounds ? `Last round, ${r} of ${plan.rounds}` : `Round ${r} of ${plan.rounds}`);
-  if (p.kind === 'warmup') parts.push(`Warm-up, ${spokenTime(p.seconds)}`);
-  if (p.step) {
-    if (plan.rounds > 1 && p.step === 1) parts.push(round(p.round));
-    if ((p.steps ?? 1) > 1) parts.push(`${p.step === p.steps ? 'Last segment' : `Segment ${p.step} of ${p.steps}`}, ${spokenTime(p.seconds)}`);
-    else parts.push(`${p.kind === 'recovery' ? 'Easy' : 'Work'}, ${spokenTime(p.seconds)}`);
-  } else if (p.kind === 'work') {
-    if (plan.rounds > 1) parts.push(round(p.round));
-    parts.push(`Work, ${spokenTime(p.seconds)}`);
-  }
-  if (p.kind === 'recovery' && !p.step) {
-    const left = plan.rounds - p.round;
-    parts.push(`Recover, ${spokenTime(p.seconds)}`, `${left} ${left === 1 ? 'round' : 'rounds'} to go`);
-  }
-  if (p.kind === 'cooldown') parts.push(plan.rounds > 1 ? 'All rounds done' : 'Work done', `Cool-down, ${spokenTime(p.seconds)}`);
-  if (words) parts.push(words);
-  // On a machine, what to set it to: all of it at the start, then what changes ("Incline up to 12 percent").
+  if (!p) return 'Workout complete. You earned it.';
+  const say: string[] = [], left = plan.rounds - p.round;
+  if (plan.rounds > 1 && p.round > 0 && (p.step ? p.step === 1 : p.kind === 'work')) say.push(!left ? 'Last round' : plan.rounds > 12 ? `Round ${p.round}` : `Round ${p.round} of ${plan.rounds}`);
+  if (p.kind === 'cooldown') say.push(plan.rounds > 1 ? 'All rounds done' : 'Work done');
+  const steps = p.steps ?? 1;
+  say.push(steps > 1 ? (p.step === steps ? 'Last segment' : steps > 6 ? `Segment ${p.step}` : `Segment ${p.step} of ${steps}`) : p.step && p.kind === 'recovery' ? 'Easy' : LABELS[p.kind], spokenTime(p.seconds));
+  if (p.kind === 'recovery' && !p.step && left) say.push(`${left} ${left === 1 ? 'round' : 'rounds'} to go`);
+  const cue = cueWords(p.cue);
+  if (cue && !say.includes(cue)) say.push(cue);
+  // On a machine, what to set it to: all of it at the start, then only what changes.
   const set = spokenChange(phases[index - 1]?.settings, p.settings);
-  if (set) parts.push(set);
-  if (paced && p.pace && !indoorPlan(plan)) parts.push(spokenTarget(p.pace, unit));
-  return `${parts.join('. ')}.`;
+  if (set) say.push(set);
+  if (paced && p.pace && !indoorPlan(plan)) say.push(spokenAim(p.pace, plan.paceUnit ?? 'km'));
+  return `${say.join('. ')}.`;
+}
+
+/** Halfway through a long phase: the minutes left when they are whole ones, else a word to hold on. */
+export function halfway(kind: PhaseKind, remaining: number) {
+  const m = Math.round(remaining / 60), whole = Math.abs(remaining - m * 60) < 3 && m >= 2 && m <= 30;
+  return `Halfway. ${whole ? `${m} minutes left` : kind === 'work' ? "Don't slow down now" : 'Breathe'}.`;
 }
 
 /**
- * A heads-up before the machine has to change, so there is time to reach the console: "Coming up:
- * incline up to 12 percent". Null when the next phase changes no setting.
+ * A heads-up before the machine has to change, so there is time to reach the console: "Coming up. Incline 12 percent". Null when the
+ * next phase changes no setting.
  */
 export function upNext(phases: Phase[], index: number): string | null {
   const p = phases[index];
   const n = phases[index + 1];
   if (!p || !n?.settings) return null;
   const change = spokenChange(p.settings, n.settings);
-  return change ? `Coming up: ${change.charAt(0).toLowerCase()}${change.slice(1)}.` : null;
+  return change ? `Coming up. ${change}.` : null;
 }
 
 /** Roughly how far a plan goes at the middle of each phase's pace window, in km; null without paces. */

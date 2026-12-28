@@ -67,5 +67,5 @@ export function Overview({ session, index, tiles, onSelect, onMove, onRemove, on
 const styles = StyleSheet.create({
   row: { gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
   more: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  add: { height: 48, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: alpha(colors.cyan, 0.45), alignItems: 'center', justifyContent: 'center' },
+  add: { height: 48, alignItems: 'center', justifyContent: 'center' },
 });

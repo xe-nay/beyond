@@ -92,16 +92,21 @@ public class LiveActivityModule: Module {
     AsyncFunction("planIntakes") { (title: String, plans: [IntakePlan]) -> [String] in
       guard #available(iOS 16.2, *) else { return [] }
       let wanted = Set(plans.map { $0.slot })
-      for activity in Activity<IntakeActivityAttributes>.activities where !wanted.contains(activity.content.state.slot) {
-        await activity.end(nil, dismissalPolicy: .immediate)
+      // After an update iOS still lists the reminders the app before it made, but nothing shows them: they are made anew.
+      let updated = !Self.madeHere
+      for activity in Activity<IntakeActivityAttributes>.activities {
+        let slot = activity.content.state.slot
+        beyondLog.notice("intake: found \(slot, privacy: .public) \(String(describing: activity.activityState), privacy: .public) made before an update: \(updated)")
+        if updated || !wanted.contains(slot) || !Self.lives(activity) { await activity.end(nil, dismissalPolicy: .immediate) }
       }
+      UserDefaults.standard.set(Self.install, forKey: Self.intakeInstallKey)
       var covered: [String] = []
       for plan in plans {
         let due = Date(timeIntervalSince1970: plan.dueAt / 1000)
         let state = IntakeActivityAttributes.ContentState(items: plan.items, dueAt: due, slot: plan.slot)
         // Stale at the due time: the reminder turns to "Due now" by itself.
         let content = ActivityContent(state: state, staleDate: due, relevanceScore: Self.intakeRelevance)
-        if let running = Activity<IntakeActivityAttributes>.activities.first(where: { $0.content.state.slot == plan.slot }) {
+        if let running = Activity<IntakeActivityAttributes>.activities.first(where: { $0.content.state.slot == plan.slot && Self.lives($0) }) {
           if running.content.state != state { await running.update(content) }
           covered.append(plan.slot)
           continue
@@ -134,7 +139,8 @@ public class LiveActivityModule: Module {
     /// The times the intake reminders cover: shown, or scheduled and waiting to start.
     Function("intakeSlots") { () -> [String] in
       guard #available(iOS 16.2, *) else { return [] }
-      return Activity<IntakeActivityAttributes>.activities.map { $0.content.state.slot }
+      guard Self.madeHere else { return [] }
+      return Activity<IntakeActivityAttributes>.activities.filter { Self.lives($0) }.map { $0.content.state.slot }
     }
 
     /// Closes the intake reminder (all of them, or the one for a slot).
@@ -221,6 +227,21 @@ public class LiveActivityModule: Module {
         await activity.end(nil, dismissalPolicy: .immediate)
       }
       beyondLog.notice("end")
+    }
+  }
+
+  static let intakeInstallKey = "beyond.intakeInstall"
+  /// This copy of the app: iOS puts each update in a new place.
+  static var install: String { Bundle.main.bundleURL.path }
+  /// Whether this copy of the app made the intake reminders iOS lists.
+  static var madeHere: Bool { UserDefaults.standard.string(forKey: intakeInstallKey) == install }
+
+  /// Shown, or waiting to start. iOS goes on listing one it ended itself (after eight hours) or that was swiped away.
+  @available(iOS 16.2, *)
+  static func lives(_ activity: Activity<IntakeActivityAttributes>) -> Bool {
+    switch activity.activityState {
+    case .ended, .dismissed: return false
+    default: return true
     }
   }
 

@@ -7,15 +7,15 @@ import { REGION_NAMES } from '../domain/calc';
 import type { Region } from '../domain/types';
 import { useStore } from '../store';
 import { colors, space } from '../theme';
-import { PlateBody, SHADES } from './AnatomyBody';
+import { PlateBody, SHADES, viewOf } from './AnatomyBody';
 import { PageDots, Row, Segmented, T } from './ui';
 
 const BACK: Region[] = ['trapezius', 'upper-back', 'lower-back', 'gluteal', 'hamstring', 'triceps', 'calves'];
 const TALL = 420; // the body's height at scale 1
 
 /** Front/back muscle map. Either primary/secondary targets, or a heat value per region (0–1). */
-export function BodyMap({ primary = [], secondary = [], heat, onSelect, selected, scale = 0.9, toggle = true, showBoth = false, only }: {
-  primary?: Region[]; secondary?: Region[]; heat?: Partial<Record<Region, number>>; onSelect?: (r: Region) => void; selected?: Region | null; scale?: number; toggle?: boolean; showBoth?: boolean; only?: 'front' | 'back';
+export function BodyMap({ primary = [], secondary = [], heat, onSelect, selected, scale = 0.9, toggle = true, showBoth = false, legend = true, only, fit }: {
+  primary?: Region[]; secondary?: Region[]; heat?: Partial<Record<Region, number>>; onSelect?: (r: Region) => void; selected?: Region | null; scale?: number; toggle?: boolean; showBoth?: boolean; /** What the two reds mean, under the body. */ legend?: boolean; only?: 'front' | 'back'; /** Both bodies as large as fit in this width and height, instead of `scale`. */ fit?: [number, number];
 }) {
   const sex = useStore((x) => x.profile.sex) === 'female' ? 'female' : 'male';
   const prefersBack = [...primary].some((r) => BACK.includes(r)) && !primary.some((r) => !BACK.includes(r));
@@ -25,7 +25,8 @@ export function BodyMap({ primary = [], secondary = [], heat, onSelect, selected
     if (heat) { const v = heat[r] ?? 0; return v > 0 ? (Math.min(3, Math.ceil(v * 3)) as Level) : undefined; }
     return primary.includes(r) ? 3 : secondary.includes(r) ? 1 : undefined;
   };
-  const body = (s: 'front' | 'back') => <PlateBody level={level} picked={(p) => !!selected && regionOf(p) === selected} sex={sex} view={s === 'back' ? 'rear' : 'front'} height={TALL * scale} onPress={onSelect && ((p) => { const r = regionOf(p); if (r in REGION_NAMES) onSelect(r); })} />;
+  const wide = (['front', 'rear'] as const).reduce((n, v) => { const [, , w, h] = viewOf(sex, v); return n + w / h; }, 0), tall = fit ? Math.min(fit[1], fit[0] / wide) : TALL * scale;
+  const body = (s: 'front' | 'back') => <PlateBody level={level} picked={(p) => !!selected && regionOf(p) === selected} sex={sex} view={s === 'back' ? 'rear' : 'front'} height={tall} onPress={onSelect && ((p) => { const r = regionOf(p); if (r in REGION_NAMES) onSelect(r); })} />;
 
   if (only) return body(only);
 
@@ -39,7 +40,7 @@ export function BodyMap({ primary = [], secondary = [], heat, onSelect, selected
       {toggle && !showBoth && (
         <Segmented style={{ width: 200 }} options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }]} value={side} onChange={(v) => setSide(v as 'front' | 'back')} />
       )}
-      {!heat && (primary.length > 0 || secondary.length > 0) && (
+      {legend && !heat && (primary.length > 0 || secondary.length > 0) && (
         <Row gap={space.lg}>
           <Legend color={SHADES[3]} label="Primary" />
           {secondary.length > 0 && <Legend color={SHADES[1]} label="Supporting" />}

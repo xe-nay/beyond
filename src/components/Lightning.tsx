@@ -1,65 +1,28 @@
-// Time to work: lightning strikes the screen, twice, and it is gone in under a second. The bolts are drawn anew each time; one
-// clock on the UI thread lights them, and nothing under them is kept from a finger.
+// Time to work: lightning over the whole screen, from above its top edge to under its bottom one, and it is gone in little more than
+// a second. A bolt comes down one side, one down the other, then all of them at once. The strikes are pictures (loaded while the rest
+// or the cardio still runs) that one clock on the UI thread only lights and moves; nothing under them is kept from a finger.
 import { memo, useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { create } from 'zustand';
 
+import { useStore } from '../store';
 import { colors } from '../theme';
-import { Picture } from './deck/Picture';
-import { ease, fall, PICS } from './Opening';
+import { hold, Picture } from './deck/Picture';
+import { ease, fall } from './Opening';
 
-/** The moments, in milliseconds: the first strike, the second and harder one, it is over. */
-const FIRST = 40, SECOND = 210, GONE = 1000;
-type Point = [number, number];
+const BOLTS = { one: require('../../assets/lightning/one.webp'), two: require('../../assets/lightning/two.webp'), all: require('../../assets/lightning/all.webp') };
+/** The moments, in milliseconds: down the left, down the right, all of it, it is over. */
+const ONE = 30, TWO = 150, ALL = 290, GONE = 1250;
 
-/** A jagged line between two points: halved again and again, each half thrown a little aside. */
-function jag(a: Point, b: Point, wild: number): Point[] {
-  let line = [a, b];
-  for (let off = Math.hypot(b[0] - a[0], b[1] - a[1]) * wild; off > 2.5; off *= 0.52) {
-    line = line.flatMap((p, i) => {
-      const q = line[i + 1];
-      if (!q) return [p];
-      const d = (Math.random() - 0.5) * 2 * off, len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, at = 0.4 + Math.random() * 0.2;
-      return [p, [p[0] + (q[0] - p[0]) * at - ((q[1] - p[1]) / len) * d, p[1] + (q[1] - p[1]) * at + ((q[0] - p[0]) / len) * d] as Point];
-    });
-  }
-  return line;
-}
-const path = (line: Point[]) => line.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
-
-interface Bolt { trunk: string; arms: string[] }
-/** One bolt from above the screen to where it hits, with arms that leave it on the way down. */
-function bolt(from: Point, to: Point, arms: number): Bolt {
-  const trunk = jag(from, to, 0.11);
-  return { trunk: path(trunk), arms: Array.from({ length: arms }, (_, k) => {
-    const p = trunk[Math.floor(trunk.length * (0.12 + (0.7 * (k + Math.random() * 0.6)) / arms))], side = k % 2 ? 1 : -1, long = (to[1] - from[1]) * (0.12 + 0.16 * Math.random());
-    return path(jag(p, [p[0] + side * long * (0.5 + 0.6 * Math.random()), p[1] + long], 0.13));
-  }) };
-}
-
-/** Light around a white core: the same line, thinner and brighter each time. */
-const COATS = [{ w: 46, o: 0.07 }, { w: 26, o: 0.13 }, { w: 13, o: 0.3 }, { w: 6.5, o: 0.95 }];
-function Drawn({ b, width, height, thick }: { b: Bolt; width: number; height: number; thick: number }) {
-  return (
-    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-      {COATS.map(({ w, o }) => <Path key={w} d={b.trunk + b.arms.join('')} stroke={colors.accent} strokeOpacity={o} strokeWidth={w * thick * 0.6} strokeLinejoin="round" fill="none" />)}
-      {COATS.map(({ w, o }) => <Path key={w} d={b.trunk} stroke={colors.accent} strokeOpacity={o} strokeWidth={w * thick} strokeLinejoin="round" fill="none" />)}
-      <Path d={b.arms.join('')} stroke="#FFFFFF" strokeWidth={1.3 * thick} strokeLinejoin="miter" fill="none" />
-      <Path d={b.trunk} stroke="#FFFFFF" strokeWidth={3.2 * thick} strokeLinejoin="miter" fill="none" />
-    </Svg>
-  );
-}
-
-/** What flies off where it hits. */
-function Spark({ t, at, angle, far }: { t: SharedValue<number>; at: Point; angle: number; far: number }) {
-  const flies = useAnimatedStyle(() => {
-    const q = Math.max(0, t.get() - SECOND), out = 1 - Math.exp(-q / 160);
-    return { opacity: q > 0 ? Math.exp(-q / 210) : 0, transform: [{ translateX: Math.cos(angle) * far * out }, { translateY: Math.sin(angle) * far * out + 0.00042 * q * q }, { rotate: `${angle}rad` }, { scaleX: 1 - 0.7 * out }] };
-  });
-  return <Animated.View style={[{ position: 'absolute', left: at[0] - 13, top: at[1] - 1, width: 26, height: 2, backgroundColor: '#FFD9D3' }, flies]} />;
+/** Loads the strikes ahead of the moment they are for. */
+export function useBolts(soon: boolean) {
+  useEffect(() => {
+    if (!soon) return;
+    const leave = Object.values(BOLTS).map((src) => hold(src, () => {}));
+    return () => leave.forEach((f) => f());
+  }, [soon]);
 }
 
 /** How many rests ran out before your eyes (RestEngine). The workout strikes for them itself: on a phone it is a screen of its own,
@@ -67,38 +30,39 @@ function Spark({ t, at, angle, far }: { t: SharedValue<number>; at: Point; angle
 export const useStrikes = create<{ n: number }>(() => ({ n: 0 }));
 export const Strikes = memo(function Strikes() {
   const n = useStrikes((x) => x.n), [seen, setSeen] = useState(n);
+  useBolts(useStore((s) => s.rest.endsAt !== null));
   return n > seen ? <Lightning key={n} done={() => setSeen(n)} /> : null;
 });
 
 export function Lightning({ done }: { done?: () => void }) {
   const still = useReducedMotion();
-  const { width, height } = useWindowDimensions();
-  const [{ hit, one, two, sparks }] = useState(() => {
-    const hit: Point = [width * (0.42 + 0.16 * Math.random()), height * 0.64], side = Math.random() < 0.5 ? 0.2 : 0.8;
-    return {
-      hit, one: bolt([width * side, -20], [hit[0] + (side - 0.5) * 90, height * 0.5], 4), two: bolt([width * (1 - side), -20], hit, 7),
-      sparks: Array.from({ length: 16 }, (_, i) => ({ angle: -Math.PI * (0.04 + (0.92 * (i + Math.random())) / 16), far: 60 + 130 * Math.random() })),
-    };
-  });
+  // Seen from the other side now and then, so it is not the same strike every time.
+  const [side] = useState(() => (Math.random() < 0.5 ? 1 : -1));
   const t = useSharedValue(0);
   useEffect(() => { t.set(withTiming(GONE, { duration: GONE, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, () => { if (done) scheduleOnRN(done); })); }, [t, done]);
-  const dark = useAnimatedStyle(() => ({ opacity: (still ? 0.4 : 0.9) * ease(0, 30, t.get()) * (1 - ease(SECOND + 120, 820, t.get())) }));
-  const first = useAnimatedStyle(() => ({ opacity: still ? 0 : fall(t.get(), FIRST, 55) }));
-  // The second one flickers as it dies.
-  const second = useAnimatedStyle(() => { const q = t.get() - SECOND; return { opacity: q < 0 ? 0 : still ? fall(q, 0, 260) : q < 70 ? 1 : q < 105 ? 0.35 : q < 160 ? 1 : Math.exp((160 - q) / 120) }; });
-  const flash = useAnimatedStyle(() => ({ opacity: (still ? 0.15 : 1) * Math.min(0.85, 0.45 * fall(t.get(), FIRST, 60) + 0.8 * fall(t.get(), SECOND, 110)) }));
-  const burn = useAnimatedStyle(() => ({ opacity: fall(t.get(), SECOND, 260), transform: [{ scale: 0.7 + 0.5 * ease(SECOND, SECOND + 300, t.get()) }] }));
-  const shakes = useAnimatedStyle(() => { const q = t.get() - SECOND, s = still || q < 0 ? 0 : 10 * Math.exp(-q / 110); return { transform: [{ translateX: s * Math.sin(q / 11) }, { translateY: s * Math.cos(q / 9) }] }; });
+  const dark = useAnimatedStyle(() => ({ opacity: (still ? 0.5 : 0.94) * ease(0, 30, t.get()) * (1 - ease(ALL + 340, GONE - 100, t.get())) }));
+  const one = useAnimatedStyle(() => ({ opacity: still ? 0 : fall(t.get(), ONE, 90), transform: [{ scaleX: side }] }));
+  const two = useAnimatedStyle(() => ({ opacity: still ? 0 : fall(t.get(), TWO, 90), transform: [{ scaleX: side }] }));
+  // It stands, drops once, strikes the same way again and dies.
+  const all = useAnimatedStyle(() => {
+    const q = t.get() - ALL;
+    return { opacity: q < 0 ? 0 : still ? fall(q, 0, 320) : q < 110 ? 1 : q < 150 ? 0.45 : q < 260 ? 1 : Math.exp((260 - q) / 190), transform: [{ scaleX: side * (1 + (still ? 0 : 0.03 * ease(0, 700, q))) }, { scaleY: 1 + (still ? 0 : 0.03 * ease(0, 700, q)) }] };
+  });
+  // The whole screen lights up once.
+  const flash = useAnimatedStyle(() => ({ opacity: (still ? 0.15 : 0.62) * fall(t.get(), ALL, 150) }));
+  const shakes = useAnimatedStyle(() => { const q = t.get() - ALL, s = still || q < 0 ? 0 : 12 * Math.exp(-q / 130); return { transform: [{ translateX: s * Math.sin(q / 11) }, { translateY: s * Math.cos(q / 9) }] }; });
   return (
     <View testID="lightning" pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { overflow: 'hidden', zIndex: 80 }]}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dark]} />
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.black }, dark]} />
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent }, flash]} />
-      <Animated.View style={[StyleSheet.absoluteFill, shakes]}>
-        <Animated.View style={[{ position: 'absolute', left: hit[0] - 450, top: hit[1] - 280, width: 900, height: 560 }, burn]}><Picture src={PICS.glow} style={StyleSheet.absoluteFill} /></Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, first]}><Drawn b={one} width={width} height={height} thick={0.7} /></Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, second]}><Drawn b={two} width={width} height={height} thick={1.15} /></Animated.View>
-        {!still && sparks.map((s, i) => <Spark key={i} t={t} at={hit} {...s} />)}
+      {/* A little larger than the screen, so its shake never shows an edge. */}
+      <Animated.View style={[styles.over, shakes]}>
+        <Animated.View style={[StyleSheet.absoluteFill, one]}><Picture src={BOLTS.one} style={StyleSheet.absoluteFill} /></Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, two]}><Picture src={BOLTS.two} style={StyleSheet.absoluteFill} /></Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, all]}><Picture src={BOLTS.all} style={StyleSheet.absoluteFill} /></Animated.View>
       </Animated.View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({ over: { position: 'absolute', left: -14, right: -14, top: -14, bottom: -14 } });

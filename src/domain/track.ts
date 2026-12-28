@@ -124,12 +124,10 @@ export function formatPaceRange(r: PaceRange, unit: 'km' | 'mi' = 'km') {
   return `${a === b ? a : `${a}–${b}`} /${unit}`;
 }
 
-/** A pace as the voice should say it: "7 30", "8 minutes", "7 oh 5". */
+/** A pace as the voice says it: "7 30", "7 05", "8 flat"; to 5 seconds, and to 10 from ten minutes on. */
 export function spokenPace(secPerKm: number, unit: 'km' | 'mi' = 'km') {
-  const v = Math.round(inUnit(secPerKm, unit));
-  const m = Math.floor(v / 60);
-  const s = v % 60;
-  return s === 0 ? `${m} minutes` : `${m} ${s < 10 ? `oh ${s}` : s}`;
+  const exact = inUnit(secPerKm, unit), near = exact < 597.5 ? 5 : 10, v = Math.round(exact / near) * near, s = v % 60;
+  return `${Math.floor(v / 60)} ${s ? String(s).padStart(2, '0') : 'flat'}`;
 }
 
 export function formatPace(secPerKm: number | null) {
