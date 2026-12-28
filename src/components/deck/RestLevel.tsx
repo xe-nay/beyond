@@ -68,7 +68,6 @@ export function RestLevel({ name, next, folded, onFold, onHurt, room = 0, behind
   const pulled = useAnimatedStyle(() => ({ transform: [{ translateY: pull.get() }] }));
   if (!open) return null;
 
-  const gone = 1 - Math.min(1, rest.left / Math.max(1, rest.total)), color = restColor(gone);
   const time = formatClock(rest.left);
   const size = Math.min(time.length > 5 ? 84 : time.length > 4 ? 104 : 128, width * 0.33);
   const taken = Math.max(room, children ? TIP : 0);
@@ -106,7 +105,7 @@ export function RestLevel({ name, next, folded, onFold, onHurt, room = 0, behind
     <Animated.View entering={reduced ? undefined : FadeIn.duration(180)} exiting={reduced ? undefined : FadeOut.duration(180)} style={[StyleSheet.absoluteFill, { zIndex: 60 }]} accessibilityViewIsModal={!behind} accessibilityElementsHidden={behind} importantForAccessibility={behind ? 'no-hide-descendants' : 'auto'} onAccessibilityEscape={onFold}>
       <GestureDetector gesture={drag}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.black, overflow: 'hidden' }, pulled]}>
-      <Level gone={rest.f} color={color} strike={rest.final && !rest.paused && rest.left <= 5 ? Math.ceil(rest.left) : null} />
+      <Level gone={rest.f} strike={rest.final && !rest.paused && rest.left <= 5 ? Math.ceil(rest.left) : null} />
       {face}
       {children && <View style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12) + 74 }}>{children}</View>}
       </Animated.View>
@@ -115,11 +114,12 @@ export function RestLevel({ name, next, folded, onFold, onHurt, room = 0, behind
   );
 }
 
-/** The rest still running while the workout is open over it: the same level lying down, running out to the left, and the way back to it. */
-export function RestButton({ onPress }: { onPress: () => void }) {
-  const rest = useRestClock();
-  const over = useAnimatedStyle(() => ({ transform: [{ translateX: -rest.f.get() * WIDE }] }));
-  const back = useAnimatedStyle(() => ({ transform: [{ translateX: rest.f.get() * WIDE }] }));
+/** The rest still running while the workout is open over it: the same level lying down, running out to the left, and the way back to it.
+ *  `hidden`: under the rest itself it keeps up once a second and no more. */
+export function RestButton({ onPress, hidden }: { onPress: () => void; hidden?: boolean }) {
+  const rest = useRestClock(), still = hidden ? 1 - Math.min(1, rest.left / Math.max(1, rest.total)) : null;
+  const over = useAnimatedStyle(() => ({ transform: [{ translateX: -(still ?? rest.f.get()) * WIDE }] }), [still]);
+  const back = useAnimatedStyle(() => ({ transform: [{ translateX: (still ?? rest.f.get()) * WIDE }] }), [still]);
   if (!rest.active) return null;
   const time = formatClock(rest.left);
   const face = (ink: string) => <View style={styles.face}><YondMark ink={ink} /><T style={[styles.act, { color: ink, opacity: rest.paused ? 0.55 : 1 }]}>{time}</T></View>;

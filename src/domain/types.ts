@@ -76,7 +76,7 @@ export interface TimerSettings {
   pauseMusic?: boolean; // pause other audio during voice clips instead of lowering it
   wheelSounds?: boolean; // the click of the workout's wheels and the clank of its weights; default on
   voiceCoach?: boolean; // cardio: spoken phases, rounds left and pace; default on
-  proverbs?: boolean; // a line from Yond now and then when an exercise is done; default on
+  proverbs?: boolean; // a line from Yond in every rest; default on
 }
 
 export interface Prescription {

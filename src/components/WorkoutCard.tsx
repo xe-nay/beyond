@@ -36,6 +36,9 @@ import { Button, Press, Row, T } from './ui';
 
 const KIND: Record<string, string> = { first: 'First time', weight: 'Heaviest', e1rm: 'Best max', reps: 'Most reps', volume: 'Best set' };
 
+/** The picture beside an exercise: its width, and the height of a row with one line of sets, until it is measured. */
+const WIDE = 66, ROW = 101;
+
 /** A deep navy surface with a soft light from the top corner; lime-edged once done. */
 export function Shell({ done, fill, children }: { done?: boolean; fill?: boolean; children: ReactNode }) {
   return (
@@ -46,14 +49,15 @@ export function Shell({ done, fill, children }: { done?: boolean; fill?: boolean
   );
 }
 
-/** Yond beside an exercise, cut down to what it works. */
+/** Yond beside an exercise, cut down to what it works: as tall as its row, down to the line under its sets. */
 function Works({ e, tag }: { e: Exercise; tag: string }) {
   const sex = useStore((s) => s.profile.sex) === 'female' ? 'female' : 'male';
-  const a = anatomy(e), at = a ? focusBox(a.parts, sex, 66 / 84) : null;
+  const [tall, setTall] = useState(ROW);
+  const a = anatomy(e), at = a ? focusBox(a.parts, sex, WIDE / tall) : null;
   if (!a || !at) return null;
   return (
-    <Box accessible accessibilityLabel={`Works ${a.parts.filter(([, l]) => l === 3).map(([p]) => PART_NAMES[p]).join(', ')}`} style={styles.works}>
-      <AnatomyBody fine parts={a.parts} sex={sex} box={at.box} width={66} height={84} />
+    <Box onLayout={(x) => setTall(Math.round(x.nativeEvent.layout.height) || ROW)} accessible accessibilityLabel={`Works ${a.parts.filter(([, l]) => l === 3).map(([p]) => PART_NAMES[p]).join(', ')}`} style={styles.works}>
+      <View style={StyleSheet.absoluteFill}><AnatomyBody fine parts={a.parts} sex={sex} box={at.box} width={WIDE} height={tall} /></View>
       <T style={[type.num, styles.worksTag]}>{tag}</T>
     </Box>
   );
@@ -444,7 +448,7 @@ function HoldArea({ onHold, fill, children }: { onHold: () => void; fill?: boole
 }
 
 const styles = StyleSheet.create({
-  works: { width: 66, height: 84, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: '#050608', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairlineStrong },
+  works: { width: WIDE, minHeight: 84, alignSelf: 'stretch', borderRadius: radius.sm, overflow: 'hidden', backgroundColor: '#050608', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairlineStrong },
   worksTag: { position: 'absolute', right: 5, top: 1, fontSize: 12, color: colors.dim },
   shell: { padding: space.lg, gap: space.lg, overflow: 'hidden' },
   focus: { padding: space.md, borderRadius: radius.lg, backgroundColor: alpha('#1B2026', 0.5), alignItems: 'center' },

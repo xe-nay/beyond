@@ -2,13 +2,13 @@
 // kept awake (keepAlive.ts). The last seconds always beep; in voice mode the chosen clip plays when the
 // rest is over. A notification is sent only when the app could not be kept awake.
 import { usePathname } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { exercise } from '../catalog';
 import { awake, buzz, cancelEnd, COUNTDOWN_READY, countdownTo, playCountdown, playVoice, preloadVoices, scheduleEnd, stopCue } from '../sound';
 import { useStore } from '../store';
-import { Lightning } from './Lightning';
+import { useStrikes } from './Lightning';
 
 export function RestEngine() {
   const rest = useStore((s) => s.rest);
@@ -19,8 +19,6 @@ export function RestEngine() {
   // Over while the workout is in front: lightning sends you back to it.
   const inWorkout = usePathname() === '/workout', here = useRef(inWorkout);
   useEffect(() => { here.current = inWorkout; }, [inWorkout]);
-  const [struck, setStruck] = useState(false);
-  const calm = useCallback(() => setStruck(false), []);
 
   useEffect(() => {
     // Moved during its countdown (15 seconds more): the beeps for the old end stop.
@@ -59,7 +57,7 @@ export function RestEngine() {
           else if (!fired.current || countdown === 0) playCountdown(0, 'end');
         }
         if (shown) buzz('end');
-        if (shown && here.current && remaining > -1.5) setStruck(true);
+        if (shown && here.current && remaining > -1.5) useStrikes.setState((x) => ({ n: x.n + 1 }));
         ended.current = true;
         cancelEnd();
         useStore.getState().stopRest();
@@ -70,5 +68,5 @@ export function RestEngine() {
     return () => clearInterval(id);
   }, [rest.endsAt, countdown, cue]);
 
-  return struck ? <Lightning done={calm} /> : null;
+  return null;
 }

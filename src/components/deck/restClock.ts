@@ -11,15 +11,15 @@ const LAST = 10;
 
 export function useRestClock() {
   const rest = useStore((s) => s.rest);
-  const [, tick] = useState(0);
+  const [, second] = useState(0);
   const f = useSharedValue(1);
   const active = rest.endsAt !== null || rest.paused !== null;
   const left = rest.endsAt !== null ? restLeft() : (rest.paused ?? 0) / 1000;
   useEffect(() => {
     if (rest.endsAt === null) return;
-    // Drawn again the moment a second passes, so the clock and the beeps change together.
+    // Drawn again the moment a second passes, so the clock and the beeps change together, and at no other time.
     let id: ReturnType<typeof setTimeout>;
-    const next = () => { id = setTimeout(() => { tick((n) => n + 1); next(); }, Math.min(250, (restLeft() * 1000) % 1000 || 250) + 3); };
+    const next = () => { id = setTimeout(() => { second(Math.ceil(restLeft())); next(); }, Math.min(250, (restLeft() * 1000) % 1000 || 250) + 3); };
     next();
     return () => clearTimeout(id);
   }, [rest.endsAt]);

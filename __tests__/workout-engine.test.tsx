@@ -4,7 +4,7 @@
 // as it should; double taps log once; rests and transitions start when they should; closing the app
 // and opening it again resumes at the same step with the same rest deadline.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 
 import { exercises } from '../src/catalog';
 import { applyChoices, parseTrainingFile } from '../src/domain/importer';
@@ -20,8 +20,11 @@ jest.mock('react-native-reanimated', () => {
   // A wheel's scroll events reach it, as on the phone.
   return { ...require('react-native-reanimated/mock'), cubicBezier: () => 'ease', useReducedMotion: () => true, useSharedValue, useAnimatedScrollHandler: (on: (e: unknown) => void) => (e: { nativeEvent: unknown }) => on(e.nativeEvent) };
 });
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useLocalSearchParams: () => ({}) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useLocalSearchParams: () => ({}), usePathname: () => '/workout' }));
 
+// The strike stays: the fake clock of the animations ends it at once.
+jest.mock('../src/components/Lightning', () => { const { View } = require('react-native'), real = jest.requireActual('../src/components/Lightning'); return { ...real, Strikes: () => (real.useStrikes((x: { n: number }) => x.n) ? <View testID="lightning" /> : null) }; });
+import { RestEngine } from '../src/components/RestEngine';
 import { Wheel } from '../src/components/deck/Wheel';
 import { PROVERBS } from '../src/domain/proverbs';
 import { syntheticPlan } from '../src/domain/syntheticPlan';
@@ -36,6 +39,8 @@ const tick = (ms = 800) => act(() => { jest.advanceTimersByTime(ms); });
 /** The rest covers the workout: it is put aside, and goes on. */
 const aside = () => screen.queryAllByLabelText(/^Back to the workout/).forEach((x) => fireEvent.press(x));
 const tap = (text: RegExp | string) => { fireEvent.press(screen.getAllByText(text)[0]); aside(); };
+/** The same, the rest left open over the workout. */
+const tap2 = (text: RegExp | string) => { fireEvent.press(screen.getAllByText(text)[0]); };
 const enter = (key: string, patch: Record<string, unknown>) => act(() => {
   S().patchSession(session().id, { drafts: { ...session().drafts, [key]: { ...(draft(key) ?? {}), ...patch, auto: undefined } as never } });
 });
@@ -209,22 +214,59 @@ test('superset: the transition after the first member, the round rest after the 
   expect(Math.round(restLeft())).toBe(90);
 });
 
-test.each([true, false])('a superset is one exercise for his proverb, which comes with its rest or, without one (automatic rest: %s), on its own', (auto) => {
+const said = () => PROVERBS.filter((x) => screen.queryAllByText(x.text, { includeHiddenElements: true }).length).map((x) => x.text);
+test('a proverb in every rest, another one each time, also in a superset, after a warm-up and in a pause between small sets; none without a rest or once he is quiet', () => {
   start('upper');
-  act(() => { S().setTimer({ autoStart: auto }); for (const k of ['curl', 'pushdown']) S().patchPlan(session().id, entry(k), { sets: 1, setPlan: undefined }); });
-  const said = () => PROVERBS.filter((x) => screen.queryAllByText(x.text, { includeHiddenElements: true }).length).length;
+  tap2(/Log warm-up/);
+  const first = said();
+  expect(first).toHaveLength(1);
+  act(() => S().addRest(15));
+  expect(said()).toEqual(first);
+  aside();
+  expect(said()).toEqual([]);
+  tick();
   open(/Incline Dumbbell Curl/);
   enter('curl', { kg: 10, reps: 11, rir: 1, warmup: false });
-  tap(/Complete set 1/);
-  expect(said()).toBe(0); // the pushdown is still to come
-  tick();
-  enter('pushdown', { kg: 25, reps: 11, rir: 1, warmup: false });
-  fireEvent.press(screen.getAllByText(/Complete set 1/)[0]);
-  expect(said()).toBe(1);
-  expect(!!screen.queryByTestId('yond-pop')).toBe(!auto);
-  if (auto) aside(); else fireEvent.press(screen.getByText('Got it'));
-  tick();
-  expect(said()).toBe(0);
+  tap2(/Complete set 1/);
+  const second = said();
+  expect(second).toHaveLength(1);
+  expect(second).not.toEqual(first);
+  // Sent away: quiet for this rest, and back in the next one.
+  fireEvent.press(screen.getByLabelText(/^Yond says: /));
+  expect(said()).toEqual([]);
+  act(() => S().startRest(60, null, S().activeSession));
+  expect(said()).toHaveLength(1);
+  act(() => S().setTimer({ proverbs: false }));
+  expect(said()).toEqual([]);
+});
+
+test('what he asks in a rest comes first, and once it is answered the proverb takes its place', () => {
+  start('upper');
+  open(/Seated Cable Row/);
+  // Far too light: he means another weight for the next set.
+  enter('row', { kg: 30, reps: 12, rir: 5, warmup: false });
+  tap2(/Complete set 1/);
+  expect(said()).toEqual([]);
+  fireEvent.press(screen.getAllByLabelText(/^Keep /)[0]);
+  tick(2000);
+  expect(said()).toHaveLength(1);
+});
+
+test('a rest that runs out strikes on the workout itself, which on a phone lies over everything around the screens; a skipped one does not', () => {
+  const view = start('upper'), Workout = require('../app/workout').default, strikes = () => view.queryAllByTestId('lightning', { includeHiddenElements: true }).length;
+  AppState.currentState = 'active';
+  render(<RestEngine />);
+  act(() => S().startRest(30, 'row', S().activeSession));
+  tick(1000);
+  act(() => S().stopRest());
+  tick(200);
+  view.rerender(<Workout />);
+  expect(strikes()).toBe(0);
+  act(() => S().startRest(5, 'row', S().activeSession));
+  for (let i = 0; i < 52; i++) tick(100);
+  expect(S().rest.endsAt).toBeNull();
+  view.rerender(<Workout />);
+  expect(strikes()).toBe(1);
 });
 
 test('unknown RIR is logged as not assessed, never as the plan’s RIR', () => {

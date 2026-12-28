@@ -4,8 +4,7 @@ import WidgetKit
 
 // Live session on the Lock Screen and in the Dynamic Island.
 // Lifting: Yond's head, his eyes burning, with the session time beside it. Resting: his head is a level that sinks
-// as the rest runs out and a bar of blades goes out one by one, the green first and the red last. Cardio: the same in the
-// phase colour. The clocks, the level and the blades are drawn by the system, so they keep running while the app sleeps.
+// as the rest runs out and a bar of blades goes out one by one, all of it red. Cardio: the same in the phase colour. The clocks, the level and the blades are drawn by the system, so they keep running while the app sleeps.
 
 private typealias State = BeyondActivityAttributes.ContentState
 
@@ -52,23 +51,6 @@ private func clockWidth(_ s: State, size: CGFloat) -> CGFloat {
   return size * 3.3
 }
 
-/// What a countdown colours: a rest runs from green down to red, a phase of cardio keeps its colour. Laid over a white bar on dark.
-private struct Heat: ViewModifier {
-  let state: State
-  var up = false
-  func body(content: Content) -> some View {
-    content
-      .overlay {
-        if state.mode == "rest" {
-          LinearGradient(gradient: Yond.heat, startPoint: up ? .bottom : .leading, endPoint: up ? .top : .trailing).blendMode(.multiply)
-        } else {
-          Color(hex: state.accent).blendMode(.multiply)
-        }
-      }
-      .compositingGroup()
-  }
-}
-
 /// Yond's head. Working: chrome with red eyes. While a countdown runs: dark, filled with its colour from the chin up to what is left.
 private struct Badge: View {
   let state: State
@@ -80,12 +62,11 @@ private struct Badge: View {
         // The system's own countdown bar, stood up and cut to the head: the one thing it animates by itself.
         ProgressView(timerInterval: end.addingTimeInterval(-state.total)...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
           .progressViewStyle(.linear)
-          .tint(.white)
+          .tint(Color(hex: state.accent))
           .frame(width: size, height: size)
           .scaleEffect(x: 1, y: 14)
           .rotationEffect(.degrees(-90))
           .frame(width: size, height: size)
-          .modifier(Heat(state: state, up: true))
           .mask(YondFace())
         YondEyes().fill(.white)
       } else {
@@ -105,11 +86,10 @@ private struct Drain: View {
     if let end = state.endsAt, end > Date(), state.total > 0 {
       ProgressView(timerInterval: end.addingTimeInterval(-state.total)...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
         .progressViewStyle(.linear)
-        .tint(.white)
+        .tint(Color(hex: state.accent))
         .scaleEffect(x: 1, y: 6)
         .frame(height: 8)
         .background(Yond.off)
-        .modifier(Heat(state: state))
         .mask(Blades())
         .accessibilityHidden(true)
     }
@@ -205,7 +185,7 @@ private struct BigClock: View {
     Clock(state: state)
       .font(Yond.letters(size))
       .monospacedDigit()
-      .foregroundStyle(state.mode == "rest" ? Color.white : Color(hex: state.accent))
+      .foregroundStyle(Color(hex: state.accent))
       .multilineTextAlignment(side == .leading ? .leading : .trailing)
       .lineLimit(1)
       .minimumScaleFactor(0.7)

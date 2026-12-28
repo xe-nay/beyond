@@ -27,11 +27,6 @@ enum Yond {
     .init(color: Color(hex: "#FF8468"), location: 0), .init(color: Color(hex: "#FF4632"), location: 0.3),
     .init(color: Color(hex: "#EC2A18"), location: 0.62), .init(color: Color(hex: "#A3170C"), location: 1),
   ], startPoint: .top, endPoint: .bottom)
-  /// A rest from its end back to its start: red when it is time to work, green when it begins (restColor in src/components/Visor.tsx).
-  static let heat = Gradient(stops: [
-    .init(color: Color(hex: "#FF3B2A"), location: 0), .init(color: Color(hex: "#FF3B2A"), location: 0.12), .init(color: Color(hex: "#FFA22E"), location: 0.4),
-    .init(color: Color(hex: "#C8F53B"), location: 0.65), .init(color: Color(hex: "#3BF58C"), location: 1),
-  ])
   static let edge = LinearGradient(stops: [
     .init(color: Color(hex: "#E9EFF5"), location: 0), .init(color: Color(hex: "#4A535D"), location: 0.2),
     .init(color: Color(hex: "#1B2026"), location: 0.62), .init(color: Color(hex: "#C3CCD6"), location: 1),

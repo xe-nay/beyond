@@ -1,10 +1,11 @@
 // Time to work: lightning strikes the screen, twice, and it is gone in under a second. The bolts are drawn anew each time; one
 // clock on the UI thread lights them, and nothing under them is kept from a finger.
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
+import { create } from 'zustand';
 
 import { colors } from '../theme';
 import { Picture } from './deck/Picture';
@@ -60,6 +61,14 @@ function Spark({ t, at, angle, far }: { t: SharedValue<number>; at: Point; angle
   });
   return <Animated.View style={[{ position: 'absolute', left: at[0] - 13, top: at[1] - 1, width: 26, height: 2, backgroundColor: '#FFD9D3' }, flies]} />;
 }
+
+/** How many rests ran out before your eyes (RestEngine). The workout strikes for them itself: on a phone it is a screen of its own,
+ *  over everything the app draws around the screens. */
+export const useStrikes = create<{ n: number }>(() => ({ n: 0 }));
+export const Strikes = memo(function Strikes() {
+  const n = useStrikes((x) => x.n), [seen, setSeen] = useState(n);
+  return n > seen ? <Lightning key={n} done={() => setSeen(n)} /> : null;
+});
 
 export function Lightning({ done }: { done?: () => void }) {
   const still = useReducedMotion();

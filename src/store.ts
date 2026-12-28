@@ -630,7 +630,8 @@ export const useStore = create<State>((set, get) => ({
   },
 
   startRest(seconds, exerciseId, sessionId) {
-    set({ rest: { endsAt: Date.now() + seconds * 1000, total: seconds, paused: null, exerciseId, sessionId } });
+    const { yond } = get();
+    set({ rest: { endsAt: Date.now() + seconds * 1000, total: seconds, paused: null, exerciseId, sessionId }, yond: { ...yond, said: yond?.said ?? [], rests: (yond?.rests ?? 0) + 1 } });
   },
   pauseRest() {
     const r = get().rest;
