@@ -101,10 +101,13 @@ function WorkoutScreen() {
     const x = useStore.getState().sessions.find((y) => y.id === useStore.getState().activeSession);
     return Math.max(0, x ? currentExercise(x)?.index ?? 0 : 0);
   });
-  // What Yond says over the rest after a finished exercise, now and then.
-  /** What he says after a finished exercise; `rest`: over the rest that follows it, and only that one. */
-  // The rest whose proverb was sent away, and whether the next exercise is about to be opened.
-  const [quiet, setQuiet] = useState(0), [moving, setMoving] = useState(false);
+  // The rest whose proverb was sent away, and the exercise about to be opened, a moment after the last set of this one.
+  const [quiet, setQuiet] = useState(-1), [moving, setMoving] = useState<number | null>(null);
+  useEffect(() => {
+    if (moving === null) return;
+    const t = setTimeout(() => { setIndex(moving); setMoving(null); }, 350);
+    return () => clearTimeout(t);
+  }, [moving]);
   // Pain was told: he stops everything else. The exercise he was asked about, and the weights already talked over.
   const [hurts, setHurts] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
@@ -320,7 +323,7 @@ function WorkoutScreen() {
     : e.kind === 'partials' ? Math.min(e.maxReps, 5) : Math.min(e.maxReps, fromReps));
   const chainStart = (steps: ReturnType<typeof chainAt>, from: { kg: number; reps: number }, of: number) => {
     const first = steps[0];
-    if (first.restBeforeSeconds > 0) s.startRest(first.restBeforeSeconds, p!.exerciseId, session.id); else s.stopRest();
+    if (first.restBeforeSeconds > 0) s.startRest(first.restBeforeSeconds, p!.exerciseId, session.id, true); else s.stopRest();
     return {
       technique: first.kind, step: 1, count: steps.length, chainOf: of, workKg: from.kg, rir: null, rirUnknown: undefined,
       pct: 100 - (first.loadPercent ?? 80), pause: first.restBeforeSeconds,
@@ -355,7 +358,7 @@ function WorkoutScreen() {
     const kindOf = ext?.kind ?? d.technique!;
     const pct = ext ? 100 - (ext.loadPercent ?? 80) : d.pct ?? 20;
     const pause = ext?.restBeforeSeconds ?? (kindOf === 'drop' ? 0 : d.pause ?? 15);
-    if (pause > 0) s.startRest(pause, p!.exerciseId, session.id); else s.stopRest();
+    if (pause > 0) s.startRest(pause, p!.exerciseId, session.id, true); else s.stopRest();
     // A series step keeps the reps just done (a cluster its planned bout); a new kind of step starts from its own target.
     const reps = ext ? (ext.kind === d.technique && ext.kind !== 'cluster' ? Math.min(ext.maxReps, d.reps) : repsFor(ext, d.reps)) : d.reps;
     setDraft({ step, technique: kindOf, pct, pause, kg: ext ? weightFor(lastKg, ext) : kindOf === 'drop' ? dropFrom(lastKg, 100 - pct) ?? lastKg : lastKg, rir: null, rirUnknown: undefined, reps });
@@ -462,7 +465,7 @@ function WorkoutScreen() {
     if (!from) return;
     const t = p.technique?.kind === kindOf ? p.technique : undefined;
     s.stopRest();
-    if (kindOf === 'restPause') s.startRest(t?.restSeconds ?? 15, p.exerciseId, session.id);
+    if (kindOf === 'restPause') s.startRest(t?.restSeconds ?? 15, p.exerciseId, session.id, true);
     const pct = t?.dropPercent ?? 20;
     setDraft({ technique: kindOf, step: 1, count: t?.count ?? (kindOf === 'drop' ? 2 : 3), pct, pause: t?.restSeconds ?? 15, workKg: from.loadKg, chainOf: undefined,
       kg: kindOf === 'drop' ? dropFrom(from.loadKg, 100 - pct) ?? from.loadKg : from.loadKg, reps: kindOf === 'drop' ? from.reps : Math.max(3, Math.round(from.reps / 3)), rir: null, warmup: false });
@@ -496,7 +499,7 @@ function WorkoutScreen() {
     if (s.timer.autoStart && left(index) >= 0 && anyLeft) s.startRest(group ? roundRest(group, p, setNo) + extra : rest, p.exerciseId, session.id);
     if (left(index) <= 0) {
       const nextIdx = plan.findIndex((_, i) => i > index && left(i) > 0);
-      if (nextIdx >= 0) { setMoving(true); setTimeout(() => { setIndex(nextIdx); setMoving(false); }, 350); }
+      if (nextIdx >= 0) setMoving(nextIdx);
     }
   };
 
@@ -512,7 +515,7 @@ function WorkoutScreen() {
     if (a.action === 'addRestSeconds' && a.amount) {
       // During a drop or rest-pause chain the timer is the chain's own pause: the extra goes on the normal rest after it.
       if (draft.technique) setDraft({ addRest: (draft.addRest ?? 0) + a.amount });
-      else s.startRest(Math.max(5, Math.round(restLeft() + a.amount)), a.exerciseId, session.id);
+      else s.startRest(Math.max(5, Math.round(restLeft() + a.amount)), a.exerciseId, session.id, true);
     }
     if (a.action === 'changeLoadPercent' && a.amount && p) setDraft({ kg: snap(draft.kg * (1 + a.amount / 100)) });
   };
@@ -845,7 +848,7 @@ function WorkoutScreen() {
       if (id === 'take') s.patchPlan(session.id, idx, { restSeconds: p.restSeconds + 60, ...(p.setPlan ? { setPlan: p.setPlan.map((t) => ({ ...t, restSeconds: t.restSeconds + 60 })) } : {}) });
     })
     // Nothing to ask, or all of it answered: a proverb, another one in every rest.
-    : restOpen && !moving && s.timer.proverbs !== false && rests !== quiet ? talkOf(proverbLine(proverbAt(rests)), () => setQuiet(rests)) : null;
+    : restOpen && moving === null && s.timer.proverbs !== false && rests !== quiet ? talkOf(proverbLine(proverbAt(rests)), () => setQuiet(rests)) : null;
   const yond = useTalk(talk);
   const nextSet = view && !editing && card ? { chip: view.chip, text: `${kgText(kgOn)}${kgText(kgOn) === formatWeight(kgOn, unit) ? ` ${unit}` : ''}${card.ask ? ` × ${card.ask}` : ''}` } : null;
   const canChain = !!doneWork.length && !draft.technique && !editing;

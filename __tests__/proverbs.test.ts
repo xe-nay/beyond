@@ -13,10 +13,12 @@ test('there are enough of them for a month and more with one in every rest, and 
   expect(N).toBeGreaterThanOrEqual(600);
   for (const p of PROVERBS) { expect(p.text.length).toBeLessThanOrEqual(104); expect(p.text).not.toMatch(/["']|—/); expect(proverbLine(p).title).toBeTruthy(); }
 });
-test('every rest that starts brings the next one; 15 seconds more is the same rest', () => {
+test('every rest that starts brings the next one; 15 seconds more is the same rest, and the pauses inside a set keep the last one', () => {
   const s = useStore.getState(), rests = () => useStore.getState().yond?.rests ?? 0, before = rests();
   s.startRest(60, null, null); s.addRest(15); s.pauseRest(); s.resumeRest(); s.stopRest();
   expect(rests()).toBe(before + 1);
   s.startRest(60, null, null); s.stopRest();
+  expect(rests()).toBe(before + 2);
+  for (let i = 0; i < 3; i++) { s.startRest(15, null, null, true); s.stopRest(); }
   expect(rests()).toBe(before + 2);
 });

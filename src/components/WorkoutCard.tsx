@@ -150,8 +150,8 @@ export function PlanCard({ title, label, plan, unit, onStart, notes, onRemove, r
                 </Row>
               )}
               <Row style={{ alignItems: 'flex-start' }} gap={space.sm}>
-                {sup && <View style={[styles.rail, { top: k === 1 ? 4 : -space.lg, bottom: joined ? -space.lg : 4 }]} />}
                 {e ? <Works e={e} tag={sup ? `${sup}${k}` : `${i + 1}`} /> : <Step n={i + 1} />}
+                {sup && <View style={[styles.rail, { bottom: joined ? -space.lg : 0 }]} />}
                 <View style={{ flex: 1, gap: 8 }}>
                   <Row gap={8} style={{ alignItems: 'flex-start' }}>
                     <T v="headline" style={{ flex: 1 }}>{e?.name ?? x.exerciseId}{x.unilateral ? <T v="footnote" color={colors.faint}>  L·R</T> : null}</T>
@@ -455,7 +455,8 @@ const styles = StyleSheet.create({
   track: { height: 3, borderRadius: 1, backgroundColor: alpha('#FFFFFF', 0.08), overflow: 'hidden' },
   fill: { height: 3, borderRadius: 1 },
   coach: { padding: space.md, borderRadius: radius.md, backgroundColor: alpha(colors.cyan, 0.06), borderWidth: StyleSheet.hairlineWidth, borderColor: alpha(colors.cyan, 0.25) },
-  rail: { position: 'absolute', left: -9, width: 2.5, borderRadius: 1, backgroundColor: alpha(SUPER, 0.55) },
+  /** On the left edge of the pictures, in one line from the first member to the last. */
+  rail: { position: 'absolute', left: 0, top: 0, width: 2.5, backgroundColor: SUPER },
   supTag: { paddingHorizontal: 8, height: 18, borderRadius: radius.sm, justifyContent: 'center', backgroundColor: alpha(SUPER, 0.16) },
   tile: { width: 76, height: 68, paddingHorizontal: 8, paddingVertical: 6, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.hairline, backgroundColor: '#12151A', justifyContent: 'center' },
   layer: { position: 'absolute', minWidth: 0, height: undefined },
