@@ -44,6 +44,7 @@ name: Your plan, end to end
 - runFlow: yond.yaml
 - tapOn: "Today"
 - waitForAnimationToEnd
+- runFlow: yond.yaml
 # Today lists what is already done first; the planned workout is further down.
 - scrollUntilVisible:
     element: "Test Upper"
