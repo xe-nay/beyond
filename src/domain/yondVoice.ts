@@ -4,7 +4,7 @@
 export type Has = (key: string) => boolean;
 
 /** The breath between two sentences. */
-export const BREATH = '_';
+const BREATH = '_';
 export const LOOK = 'check the screen';
 
 /** A sentence as his recordings are named: its words and numbers, nothing else. */
