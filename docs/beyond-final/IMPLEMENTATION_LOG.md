@@ -399,4 +399,9 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - Dynamic Island and Lock Screen: a rest is red from start to end, the head draining and the blades going out, as first drawn.
 - A tap late for "Skip rest" logs nothing; a workout put away before its last small sets stays on that exercise.
 - The picture beside an exercise is as tall as its row; the line of a superset lies on the edge of the pictures, in one piece. The pauses
-  inside a set (cluster, rest-pause) keep the proverb of the rest before them.
+  inside a set (cluster, rest-pause, between two sides) keep the proverb of the rest before them.
+- The supplement reminder has its own mark: a capsule in 3D, its cap with his carved eyes. Two pictures (`assets/widget/`), 46 and 25 points,
+  at the pixels they are shown at: iOS may refuse an activity whose picture is larger than its place.
+- Add exercise could open without its row of muscles: in a free workout, on the second exercise, and it was back on the next opening. React
+  Native keeps closed scroll views and gives them to the next screen, with what they still carry. Not reproduced on the simulator, so the
+  way in is closed instead: no scroll view is reused (`modules/fresh-scroll`).
