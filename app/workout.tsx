@@ -4,7 +4,7 @@
 // that draw it are in src/components/deck.
 import { useRouter } from 'expo-router';
 import { useScreenOn } from '../src/keepAwake';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { defaultImplements, exercise, helps, loadKind, withBand } from '../src/catalog';
@@ -121,7 +121,7 @@ function WorkoutScreen() {
   // A coach rule's suggestion after a set (plan v2 rules): taken or dismissed, never applied by itself.
   const [advice2, setAdvice2] = useState<(Suggestion & { exerciseId: string; source?: 'plan' | 'app' }) | null>(null);
   // One log per tap: a second tap within a moment (or a double tap) is ignored.
-  const lastLog = useRef(0);
+  const lastLog = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The set whose timer was just stopped, until its seconds are saved; `of`: its exercise.
   const [held, setHeld] = useState<(Held & { of: string }) | null>(null);
   const [, tick] = useState(0);
@@ -360,9 +360,15 @@ function WorkoutScreen() {
   const warmRest = p?.warmups?.[warmLogged]?.rest ?? (ramp[warmLogged + 1] ? WARM_REST : LAST_WARM_REST);
   /** A double tap counts once: it logs one set, and starts a timer without stopping it. */
   const once = () => {
-    lastLog.current = 1;
-    setTimeout(() => { lastLog.current = 0; }, 700);
+    clearTimeout(lastLog.current);
+    lastLog.current = setTimeout(() => { lastLog.current = undefined; }, 700);
   };
+  // "Skip rest" stands where the set is logged: a second tap on it, or one as the rest runs out, is not for the set.
+  const covered = useRef(false);
+  useLayoutEffect(() => {
+    if (covered.current && !resting) once();
+    covered.current = resting && !folded && !editing;
+  }, [resting, folded, editing]);
   const complete = () => {
     if (!p) return;
     if (lastLog.current) return;

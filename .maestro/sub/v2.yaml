@@ -95,7 +95,13 @@ name: Beyond 2.0 techniques
 - tapOn:
     text: "(.*, )?Skip rest"
     optional: true
-- tapOn: ".*Complete set 2.*"
+# On a slow machine the tap on "Skip rest" can come seconds after the rest ran out, on the button under it: set 2 is then
+# logged already. What follows it is checked either way.
+- runFlow:
+    when:
+      visible: ".*Complete set 2.*"
+    commands:
+      - tapOn: ".*Complete set 2.*"
 # The short pause covers the workout and goes away by itself. It is waited for: its button to put it aside is where the
 # workout has its own, so a slow tap put the workout away.
 - extendedWaitUntil:
@@ -139,7 +145,11 @@ name: Beyond 2.0 techniques
 - tapOn:
     text: "(.*, )?Skip rest"
     optional: true
-- tapOn: ".*Complete set 2.*"
+- runFlow:
+    when:
+      visible: ".*Complete set 2.*"
+    commands:
+      - tapOn: ".*Complete set 2.*"
 - assertVisible: "Log .*drop 1 of 3.*"
 - takeScreenshot: 48-drop-chain
 - tapOn: "Log .*drop 1 of 3.*"
@@ -240,9 +250,11 @@ name: Beyond 2.0 techniques
 - runFlow: open.yaml
 - waitForAnimationToEnd
 - takeScreenshot: 61-progress
+# A long page: every muscle is listed above it.
 - scrollUntilVisible:
     element: "Sets per muscle"
     direction: DOWN
+    timeout: 90000
 - takeScreenshot: 62-radar
 - openLink: "beyond://volume-targets"
 - runFlow: open.yaml

@@ -634,6 +634,30 @@ test('the rest: over the whole workout with what comes next, paused, put aside a
   expect(S().rest.endsAt).toBeNull();
 });
 
+test('a tap late for "Skip rest" logs nothing: the button under it is the one that logs the set', () => {
+  start('upper');
+  open(/Seated Cable Row/);
+  enter('row', { kg: 50, reps: 10, rir: 2, warmup: false });
+  fireEvent.press(screen.getAllByText(/Complete set 1/)[0]);
+  tick();
+  // Skipped with a double tap: the second one lands on the workout.
+  fireEvent.press(screen.getByLabelText('Skip rest'));
+  fireEvent.press(screen.getAllByText(/Complete set 2/)[0]);
+  expect(setsOf('row')).toHaveLength(1);
+  // Run out by itself just before the tap: the same.
+  act(() => { S().startRest(30, 'row', S().activeSession); });
+  act(() => { jest.advanceTimersByTime(30_000); S().stopRest(); });
+  fireEvent.press(screen.getAllByText(/Complete set 2/)[0]);
+  expect(setsOf('row')).toHaveLength(1);
+  // The rest put aside, its end changes nothing under the finger: the set is logged at once.
+  act(() => { S().startRest(30, 'row', S().activeSession); });
+  fireEvent.press(screen.getByLabelText(/^Next: /));
+  tick();
+  act(() => { S().stopRest(); });
+  fireEvent.press(screen.getAllByText(/Complete set 2/)[0]);
+  expect(setsOf('row')).toHaveLength(2);
+});
+
 test('two wheels rolling when the set is logged: both numbers count, on the next set and on a logged one', () => {
   start('upper');
   open(/Seated Cable Row/);
