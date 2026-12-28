@@ -8,7 +8,9 @@ public class TonedImageModule: Module {
   private static let side = 33
   private let context = CIContext(options: [.cacheIntermediates: false])
   private var cubes: [String: Data] = [:]
-  private let lock = NSLock()
+  /// Recolouring keeps a thread waiting. Two dozen at once took every thread Swift shares out, and none came back: one at a time, on
+  /// a thread of its own.
+  private let work = DispatchQueue(label: "app.beyond.toned", qos: .userInitiated)
 
   private func file(_ key: String) -> URL {
     let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("toned", isDirectory: true)
@@ -16,10 +18,9 @@ public class TonedImageModule: Module {
     return folder.appendingPathComponent(key.replacingOccurrences(of: "/", with: "_") + ".jpg")
   }
 
-  /// What every colour of the cube turns into: the matrices in turn, each result cut to 0...1.
+  /// What every colour of the cube turns into: the matrices in turn, each result cut to 0...1. Only called on `work`.
   private func cube(_ steps: [[Double]]) -> Data {
     let name = steps.description
-    lock.lock(); defer { lock.unlock() }
     if let made = cubes[name] { return made }
     let n = Self.side
     var out = [Float](); out.reserveCapacity(n * n * n * 4)
@@ -47,18 +48,25 @@ public class TonedImageModule: Module {
       let f = self.file(key)
       if FileManager.default.fileExists(atPath: f.path) { return f.absoluteString }
       let (data, response) = try await URLSession.shared.data(from: url)
-      guard (response as? HTTPURLResponse)?.statusCode ?? 200 == 200, let source = UIImage(data: data)?.cgImage,
-            let space = CGColorSpace(name: CGColorSpace.sRGB),
-            let filter = CIFilter(name: "CIColorCubeWithColorSpace") else { throw TonedImageFailed() }
-      filter.setValue(CIImage(cgImage: source), forKey: kCIInputImageKey)
-      filter.setValue(Self.side, forKey: "inputCubeDimension")
-      filter.setValue(self.cube(steps), forKey: "inputCubeData")
-      filter.setValue(space, forKey: "inputColorSpace")
-      guard let made = filter.outputImage, let cg = self.context.createCGImage(made, from: made.extent, format: .RGBA8, colorSpace: space),
-            let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.88) else { throw TonedImageFailed() }
-      try jpeg.write(to: f, options: .atomic)
-      return f.absoluteString
+      guard (response as? HTTPURLResponse)?.statusCode ?? 200 == 200 else { throw TonedImageFailed() }
+      return try await withCheckedThrowingContinuation { done in
+        self.work.async { done.resume(with: Result { try self.recolour(data, steps, to: f) }) }
+      }
     }
+  }
+
+  private func recolour(_ data: Data, _ steps: [[Double]], to f: URL) throws -> String {
+    if FileManager.default.fileExists(atPath: f.path) { return f.absoluteString }
+    guard let source = UIImage(data: data)?.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let filter = CIFilter(name: "CIColorCubeWithColorSpace") else { throw TonedImageFailed() }
+    filter.setValue(CIImage(cgImage: source), forKey: kCIInputImageKey)
+    filter.setValue(Self.side, forKey: "inputCubeDimension")
+    filter.setValue(cube(steps), forKey: "inputCubeData")
+    filter.setValue(space, forKey: "inputColorSpace")
+    guard let made = filter.outputImage, let cg = context.createCGImage(made, from: made.extent, format: .RGBA8, colorSpace: space),
+          let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.88) else { throw TonedImageFailed() }
+    try jpeg.write(to: f, options: .atomic)
+    return f.absoluteString
   }
 }
 

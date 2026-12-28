@@ -405,3 +405,5 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - Add exercise could open without its row of muscles: in a free workout, on the second exercise, and it was back on the next opening. React
   Native keeps closed scroll views and gives them to the next screen, with what they still carry. Not reproduced on the simulator, so the
   way in is closed instead: no scroll view is reused (`modules/fresh-scroll`).
+- Exercise pictures seen for the first time could stay black until the app was opened again: two dozen recoloured at once took every thread
+  there was. Now one after another (`modules/toned-image`). Seen on the simulator.
