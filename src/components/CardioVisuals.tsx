@@ -3,12 +3,12 @@
 import * as Haptics from 'expo-haptics';
 import { type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { PhaseKind } from '../domain/intervals';
-import { alpha, colors } from '../theme';
-import { Frame, Panel, type Side, type Tone } from './Panel';
+import { alpha } from '../theme';
+import { Panel, type Side, type Tone } from './Panel';
 import { PHASE } from './Level';
 
 /** The whole session as one line, cut at every phase, each as long as it lasts. In the colours of the phases; while it runs (`index`) what is done is steel and what is to come is dim. */
@@ -25,9 +25,9 @@ export function SessionLine({ phases, index, height = 4 }: { phases: { kind: Pha
 export function RunButton({ side, flex, tone = 'quiet', hold, onPress, label, children }: { side: Side; flex: number; tone?: Tone; hold?: boolean; onPress: () => void; label: string; children: ReactNode }) {
   const s = useSharedValue(1), fill = useSharedValue(0);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));
+  // The red rises as a window over a red button that stands still: it has the button's own shape at every height, on any colour under it.
   const rise = useAnimatedStyle(() => ({ transform: [{ translateY: TALL_ROW * (1 - fill.get()) }] }));
-  // The black of the cut corners, only over the red that rises under a finger.
-  const held = useAnimatedStyle(() => ({ opacity: fill.get() > 0 ? 1 : 0 }));
+  const stays = useAnimatedStyle(() => ({ transform: [{ translateY: TALL_ROW * (fill.get() - 1) }] }));
   const done = () => {
     if (Platform.OS !== 'web') (hold ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning) : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)).catch(() => {});
     onPress();
@@ -36,7 +36,7 @@ export function RunButton({ side, flex, tone = 'quiet', hold, onPress, label, ch
     <Pressable style={{ flex }} accessibilityRole="button" accessibilityLabel={label} onAccessibilityTap={done} onPress={hold ? undefined : done}
       onPressIn={() => {
         s.set(withTiming(0.97, { duration: 110 }));
-        if (hold) fill.set(withTiming(1, { duration: 800, easing: Easing.linear }, (whole) => { 'worklet'; if (whole) scheduleOnRN(done); }));
+        if (hold) fill.set(withTiming(1, { duration: 800, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (whole) => { 'worklet'; if (whole) scheduleOnRN(done); }));
       }}
       onPressOut={() => {
         s.set(withSpring(1, { duration: 380, dampingRatio: 1 }));
@@ -44,7 +44,7 @@ export function RunButton({ side, flex, tone = 'quiet', hold, onPress, label, ch
       }}>
       <Animated.View style={[{ height: TALL_ROW, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, st]}>
         <Panel tone={tone} side={side} corner={18} />
-        {hold && <><Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent, opacity: 0.7 }, rise]} /><Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, held]}><Frame corner={18} side={side} /></Animated.View></>}
+        {hold && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, rise]}><Animated.View style={[StyleSheet.absoluteFill, stays]}><Panel tone="red" side={side} corner={18} /></Animated.View></Animated.View>}
         {children}
       </Animated.View>
     </Pressable>

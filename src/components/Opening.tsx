@@ -11,7 +11,7 @@ import { buzz, playOpening } from '../sound';
 import { useStore } from '../store';
 import { hold, Picture, shown } from './deck/Picture';
 
-export const PICS = {
+const PICS = {
   bar: require('../../assets/opening/bar.webp'), eye: require('../../assets/opening/eye.webp'), aura: require('../../assets/opening/aura.webp'),
   glow: require('../../assets/opening/glow.webp'), rays: require('../../assets/opening/rays.webp'), spark: require('../../assets/opening/spark.webp'),
   flash: require('../../assets/opening/flash.webp'), blaze: require('../../assets/opening/blaze.webp'),

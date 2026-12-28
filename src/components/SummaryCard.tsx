@@ -1,6 +1,6 @@
 // The end-of-workout card. Front: exercises with set counts, PRs and total weight. Swipe (or tap)
 // and it turns over like a real card to show the muscles trained and the PRs.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -11,7 +11,7 @@ import { groupByExercise, REGION_NAMES, volumeLoad, working, type PR, type PRKin
 import { regionsOf } from '../domain/taxonomy';
 import { formatClock } from '../domain/intervals';
 import { formatWeight, toDisplay } from '../domain/plates';
-import type { Region, Session, Unit } from '../domain/types';
+import type { Session, Unit } from '../domain/types';
 import { alpha, colors, plural, radius, space, type } from '../theme';
 import { BodyMap } from './BodyMap';
 import { faceAfter, settle } from './cardTurn';
@@ -47,6 +47,8 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
   const turn = useSharedValue(0); // 0 = front, 1 = back
   const start = useSharedValue(0);
   const height = width * 1.38;
+  /** The height left for the two bodies between the title and what stands under them: they take all of it and no more. */
+  const [room, setRoom] = useState(0);
 
   const flipTo = (to: number, velocity = 0) => {
     'worklet';
@@ -140,14 +142,14 @@ export function SummaryCard({ session, prs, unit, width }: { session: Session; p
                 <T v="caption" color={colors.cyan}>Muscles trained</T>
                 <YondHead size={30} />
               </Row>
-              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                <BodyMap primary={primary} secondary={secondary} showBoth scale={width / 560} toggle={false} />
+              <View style={{ flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+                {room > 0 && <BodyMap primary={primary} secondary={secondary} showBoth legend={false} fit={[width - 2 * space.xl, room]} toggle={false} />}
               </View>
-              <T v="label" color={colors.dim} style={{ textAlign: 'center', marginBottom: space.md }} numberOfLines={2}>{primary.map((r) => REGION_NAMES[r]).join(' · ')}</T>
+              <T v="label" color={colors.dim} style={{ textAlign: 'center', marginTop: space.sm }} numberOfLines={1}>{primary.map((r) => REGION_NAMES[r]).join(' · ')}</T>
               <View style={styles.rule} />
               {prs.length ? (
                 prs.slice(0, 4).map((p) => (
-                  <Row key={p.exerciseId} style={{ paddingVertical: 4 }}>
+                  <Row key={p.exerciseId} style={{ paddingVertical: 3 }}>
                     <Icon name="trophy.fill" size={13} color={colors.lime} />
                     <View style={{ flex: 1 }}>
                       <T v="body" numberOfLines={1}>{exercise(p.exerciseId)?.name}</T>

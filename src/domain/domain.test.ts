@@ -312,12 +312,12 @@ test('voice coach lines: phase, length, round, rounds left, cue and pace', async
     workCue: 'Jog', recoveryCue: 'Easy walk 10:00–12:00 min/km', countdown: 5, workPace: { fast: 450, slow: 450 },
   };
   const t = timeline(p);
-  assert.equal(announce(p, t, 0), 'Warm-up, 5 minutes. Easy.');
-  assert.equal(announce(p, t, 1), 'Round 1 of 3. Work, 90 seconds. Jog. Target pace 7 30 per kilometre.');
-  assert.equal(announce(p, t, 2), 'Recover, 2 minutes. 2 rounds to go. Easy walk. Pace 10 to 12 minutes per kilometre.');
-  assert.equal(announce(p, t, 5), 'Last round, 3 of 3. Work, 90 seconds. Jog. Target pace 7 30 per kilometre.');
-  assert.equal(announce(p, t, 6), 'All rounds done. Cool-down, 5 minutes. Ease down.');
-  assert.equal(announce(p, t, 7), 'Workout complete. Well done.');
+  assert.equal(announce(p, t, 0), 'Warm-up. 5 minutes. Easy.');
+  assert.equal(announce(p, t, 1), 'Round 1 of 3. Work. 90 seconds. Jog. Aim for 7 30.');
+  assert.equal(announce(p, t, 2), 'Recover. 2 minutes. 2 rounds to go. Easy walk. Aim for 11 flat.');
+  assert.equal(announce(p, t, 5), 'Last round. Work. 90 seconds. Jog. Aim for 7 30.');
+  assert.equal(announce(p, t, 6), 'All rounds done. Cool-down. 5 minutes. Ease down.');
+  assert.equal(announce(p, t, 7), 'Workout complete. You earned it.');
 });
 
 test('supplement pack: what is left, days left and when to say buy it again', async () => {
@@ -637,7 +637,7 @@ test('cardio machines: settings per phase, spoken and shown; indoor means no GPS
   assert.equal(usesGps(walk), false); // a treadmill walk is timed, not measured by GPS
   assert.equal(settingsText(walk.workSettings), '5.2 km/h · 10% incline');
   const t = timeline(walk);
-  assert.equal(announce(walk, t, 1), 'Work, 25 minutes. Speed up to 5.2 kilometres an hour. Incline up to 10 percent.');
+  assert.equal(announce(walk, t, 1), 'Work. 25 minutes. Speed 5.2. Incline 10 percent.');
 
   // The StepMill sets its own activity; a range reads lowest-highest.
   const stairs = readIntervals({ machine: 'StairMaster', workSeconds: 60, workSettings: { level: 12, stepsPerMin: '95-101' } }) as any;
@@ -646,7 +646,7 @@ test('cardio machines: settings per phase, spoken and shown; indoor means no GPS
   // Rower split in m:ss, spoken with a pause.
   const row = readIntervals({ machine: 'concept2', workSeconds: 240, workSettings: { damper: 4, split500: '2:00-2:05' } }) as any;
   assert.equal(settingsText(row.workSettings), 'Damper 4 · 2:00–2:05 /500 m');
-  assert.match(announce(row, timeline(row), 0), /Damper 4\. Split 2 00 to 2 05 per 500/);
+  assert.match(announce(row, timeline(row), 0), /Damper 4\. Split 2 03/);
   // A treadmill pace becomes a belt speed: 7:30 per km = 8 km/h.
   const run = readIntervals({ machine: 'treadmill', workSeconds: 600, workPace: '7:30' }) as any;
   assert.equal(settingsText(run.workSettings), '8 km/h');
@@ -694,10 +694,10 @@ test('cardio segments: changing settings inside one session, on any machine', as
   assert.equal(settingsText(t[2].settings), '5.5 km/h · 10% incline');
   assert.equal(phaseTitle(hills, t[2]), 'Segment 2/2');
   // The voice says what changes, and which way; unchanged speed is left out.
-  assert.equal(announce(hills, t, 1), 'Segment 1 of 2, 10 minutes. Hill. Speed up to 5.5 kilometres an hour. Incline up to 6 percent.');
-  assert.equal(announce(hills, t, 2), 'Last segment, 10 minutes. Steeper. Incline up to 10 percent.');
-  assert.equal(upNext(t, 1), 'Coming up: incline up to 10 percent.');
-  assert.equal(upNext(t, 2), 'Coming up: speed down to 4.5 kilometres an hour. Incline down to 0 percent.');
+  assert.equal(announce(hills, t, 1), 'Segment 1 of 2. 10 minutes. Hill. Speed 5.5. Incline 6 percent.');
+  assert.equal(announce(hills, t, 2), 'Last segment. 10 minutes. Steeper. Incline 10 percent.');
+  assert.equal(upNext(t, 1), 'Coming up. Incline 10 percent.');
+  assert.equal(upNext(t, 2), 'Coming up. Speed 4.5. Incline 0 percent.');
   assert.deepEqual(progressDots(hills, t, 2), { count: 2, current: 2, done: 1 });
   assert.deepEqual(progressDots(hills, t, 3), { count: 2, current: 0, done: 2 });
   // Distance from each segment's own speed: 5 min at 5, 20 at 5.5, 5 at 4.5 km/h.
@@ -707,10 +707,10 @@ test('cardio segments: changing settings inside one session, on any machine', as
   const ladder = readIntervals(blocks[2].intervals) as any;
   const l = timeline(ladder);
   assert.deepEqual(l.map((p) => (p.step ? `${p.round}.${p.step}` : p.kind)), ['warmup', '1.1', '1.2', '1.3', 'recovery', '2.1', '2.2', '2.3', 'cooldown']);
-  assert.equal(announce(ladder, l, 1), 'Round 1 of 2. Segment 1 of 3, 4 minutes. Level up to 6. 59 steps a minute.');
-  assert.equal(announce(ladder, l, 2), 'Segment 2 of 3, 4 minutes. Level up to 8. Up to 73 steps a minute.');
-  assert.equal(announce(ladder, l, 4), 'Recover, 2 minutes. 1 round to go. Easy. Level down to 4.');
-  assert.equal(announce(ladder, l, 5), 'Last round, 2 of 2. Segment 1 of 3, 4 minutes. Level up to 6. 59 steps a minute.');
+  assert.equal(announce(ladder, l, 1), 'Round 1 of 2. Segment 1 of 3. 4 minutes. Level 6. 59 steps a minute.');
+  assert.equal(announce(ladder, l, 2), 'Segment 2 of 3. 4 minutes. Level 8. 73 steps a minute.');
+  assert.equal(announce(ladder, l, 4), 'Recover. 2 minutes. 1 round to go. Easy. Level 4.');
+  assert.equal(announce(ladder, l, 5), 'Last round. Segment 1 of 3. 4 minutes. Level 6. 59 steps a minute.');
   assert.equal(phaseTitle(ladder, l[6]), 'Segment 2/3 · round 2/2');
   assert.deepEqual(progressDots(ladder, l, 4), { count: 2, current: 1, done: 1 });
   assert.deepEqual(progressDots(ladder, l, 6), { count: 2, current: 2, done: 1 });
@@ -722,13 +722,13 @@ test('cardio segments: changing settings inside one session, on any machine', as
   // Outdoors, each segment's pace is coached by GPS.
   const prog = readIntervals(blocks[4].intervals) as any;
   assert.equal(usesGps(prog), true);
-  assert.match(announce(prog, timeline(prog), 0), /^Segment 1 of 3, 10 minutes\. Easy\. Pace /);
-  assert.equal(announce(prog, timeline(prog), 0, false), 'Segment 1 of 3, 10 minutes. Easy.');
+  assert.match(announce(prog, timeline(prog), 0), /^Segment 1 of 3\. 10 minutes\. Easy\. Aim for /);
+  assert.equal(announce(prog, timeline(prog), 0, false), 'Segment 1 of 3. 10 minutes. Easy.');
 
   // A treadmill pace in a segment becomes its belt speed; one segment alone is just "Work".
   const one = readIntervals({ machine: 'treadmill', segments: [{ minutes: 10, pace: '7:30' }] }) as any;
   assert.equal(settingsText(one.segments[0].settings), '8 km/h');
-  assert.equal(announce(one, timeline(one), 0), 'Work, 10 minutes. Speed 8 kilometres an hour.');
+  assert.equal(announce(one, timeline(one), 0), 'Work. 10 minutes. Speed 8.');
   assert.equal(progressDots(one, timeline(one), 0).count, 1); // one dot: none are drawn
 
   // Mistakes say which segment and what is wrong.

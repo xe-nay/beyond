@@ -17,7 +17,7 @@ export const STAGE = {
     flexside: { body: require('../../assets/yond/stage/flexside.webp'), eyes: require('../../assets/yond/stage/flexside-eyes.webp'), w: 508, h: 947, eye: [0.477, 0.201] },
     tower: { body: require('../../assets/yond/stage/tower.webp'), eyes: require('../../assets/yond/stage/tower-eyes.webp'), w: 602, h: 874, eye: [0.589, 0.048] },
     back: { body: require('../../assets/yond/stage/back.webp'), eyes: require('../../assets/yond/stage/back-eyes.webp'), w: 847, h: 965, eye: [0.5, 0.1] },
-    bar: { body: require('../../assets/yond/stage/bar.webp'), eyes: require('../../assets/yond/stage/bar-eyes.webp'), w: 989, h: 946, eye: [0.498, 0.055] },
+    bar: { body: require('../../assets/yond/stage/bar.webp'), eyes: require('../../assets/yond/stage/bar-eyes.webp'), w: 882, h: 895, eye: [0.536, 0.054] },
   },
   female: {
     crossed: { body: require('../../assets/yond/stage/crossed-f.webp'), eyes: require('../../assets/yond/stage/crossed-f-eyes.webp'), w: 646, h: 914, eye: [0.498, 0.114] },
@@ -35,6 +35,6 @@ export const STAGE = {
     flex: { body: require('../../assets/yond/stage/flex-f.webp'), eyes: require('../../assets/yond/stage/flex-f-eyes.webp'), w: 770, h: 931, eye: [0.461, 0.185] },
     side: { body: require('../../assets/yond/stage/side-f.webp'), eyes: require('../../assets/yond/stage/side-f-eyes.webp'), w: 565, h: 896, eye: [0.266, 0.091] },
     tower: { body: require('../../assets/yond/stage/tower-f.webp'), eyes: require('../../assets/yond/stage/tower-f-eyes.webp'), w: 692, h: 965, eye: [0.608, 0.086] },
-    bar: { body: require('../../assets/yond/stage/bar-f.webp'), eyes: require('../../assets/yond/stage/bar-f-eyes.webp'), w: 984, h: 890, eye: [0.53, 0.057] },
+    bar: { body: require('../../assets/yond/stage/bar-f.webp'), eyes: require('../../assets/yond/stage/bar-f-eyes.webp'), w: 884, h: 881, eye: [0.539, 0.057] },
   },
 } as const;

@@ -32,7 +32,7 @@ const LIT = {
 } as const;
 type Tint = keyof typeof LIT;
 
-const viewOf = (sex: Sex, view: View2 | 'both'): Box => { const { w, h } = MAPS[sex]; return [view === 'rear' ? w : 0, 0, view === 'both' ? w * 2 : w, h]; };
+export const viewOf = (sex: Sex, view: View2 | 'both'): Box => { const { w, h } = MAPS[sex]; return [view === 'rear' ? w : 0, 0, view === 'both' ? w * 2 : w, h]; };
 const partsOf = (p: Plate): Part[] => p.u ?? (p.m ? [p.m] : []);
 
 /** The view (front or back) where the work is, cut down to the lit parts, for a small picture. */

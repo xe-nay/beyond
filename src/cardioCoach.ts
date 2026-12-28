@@ -4,10 +4,10 @@
 // starts (length, round, rounds left, cue, pace), halfway through long phases, and when the GPS pace
 // leaves the phase's pace window.
 import { usesGps } from './domain/machines';
-import { announce, elapsed, position, spokenTime, timeline, upNext } from './domain/intervals';
-import { paceVerdict, rollingPace, spokenPace, tracksDistance } from './domain/track';
+import { announce, elapsed, halfway, position, spokenAim, timeline, upNext } from './domain/intervals';
+import { paceVerdict, rollingPace, spokenPace } from './domain/track';
 import { gps } from './gps';
-import { COUNTDOWN_READY, countdownTo, lineSeconds, play, say } from './sound';
+import { COUNTDOWN_READY, countdownTo, lineSeconds, play, prepareYond, say } from './sound';
 import { useStore } from './store';
 
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -72,7 +72,7 @@ function coach(runId: string) {
     const outdoor = usesGps(run.plan);
     // Just after the change tone; not when the app comes back mid-phase.
     if (into >= (pos.index === 0 ? 0.3 : 0.9) && into < 6 && !quiet) speak(`phase${pos.index}`, announce(run.plan, phases, pos.index, outdoor));
-    if (pos.phase.seconds >= 240 && into >= pos.phase.seconds / 2 && pos.remaining > 20 && !quiet) speak(`half${pos.index}`, `Halfway. ${spokenTime(pos.remaining)} to go.`);
+    if (pos.phase.seconds >= 240 && into >= pos.phase.seconds / 2 && pos.remaining > 20 && !quiet) speak(`half${pos.index}`, halfway(pos.phase.kind, pos.remaining));
     // Before a machine change (a new incline, speed or level), a heads-up with time to reach the
     // console; in phases long enough that it does not run into the phase's own announcement.
     const ahead = upNext(phases, pos.index);
@@ -86,8 +86,7 @@ function coach(runId: string) {
     if (v !== verdict) { verdict = v; since = now; }
     const held = now - since;
     const unit = run.plan.paceUnit ?? 'km';
-    const aim = range.fast === range.slow ? spokenPace(range.fast, unit) : `${spokenPace(range.fast, unit)} to ${spokenPace(range.slow, unit)}`;
-    const warning = `${v === 'slow' ? 'Pick it up' : 'Ease off'}. You're at ${spokenPace(live, unit)}. Aim for ${aim}.`;
+    const warning = `${v === 'slow' ? 'Pick it up' : 'Ease off'}. You're at ${spokenPace(live, unit)}. ${spokenAim(range, unit)}.`;
     if (v !== 'on' && held >= 8000 && now - last >= 40000 && fits(warning)) {
       last = now;
       warned = true;
@@ -104,5 +103,6 @@ useStore.subscribe((s) => {
   if (id === following) return;
   following = id;
   if (timer) clearInterval(timer);
+  if (id) prepareYond();
   timer = id ? setInterval(coach(id), 200) : null;
 });

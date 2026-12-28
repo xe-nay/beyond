@@ -13,7 +13,7 @@ import { downloadVoice, voiceUri } from './storage';
 import { useStore } from './store';
 import { countdownSound, installSounds } from './notifySounds';
 import { pack, type Clip } from './voices';
-import { recorded, secondsOf, yondLine } from './yondLine';
+import { load, recorded, secondsOf, yondLine } from './yondLine';
 
 const S = {
   tick: require('../assets/sounds/tick.wav'),
@@ -405,30 +405,29 @@ export function say(text: string, opts: { latest?: boolean; yond?: boolean } = {
     if (current && current !== players.get('silence')) await finished(current);
     // The silent clip would close the session in the middle of the line when it ends.
     else if (current) { try { current.pause(); } catch {} current = null; quietAt = Date.now(); }
-    for (const part of opts.yond ? yondSays(text, recorded) : [{ words: text }]) {
-      if (g !== gen) return;
-      const voice = 'words' in part ? await voiceFor() : undefined;
-      if (g !== gen) return;
-      if (keeper) await duck(true);
-      else await openSession();
-      if (g !== gen) return;
-      if ('clips' in part) { await sayRecorded(part.clips, g, volume); continue; }
-      await new Promise<void>((resolve) => {
-        // Never wait forever on a lost callback: about half a second a word, and some margin.
-        const t = setTimeout(resolve, (part.words.split(/\s+/).length * 0.5 + 3) * 1000);
-        const done = () => { clearTimeout(t); resolve(); };
-        try {
-          Speech.speak(part.words, { language: 'en-US', voice, rate: 0.95, pitch: opts.yond ? 0.8 : 1, volume, useApplicationAudioSession: true, onDone: done, onStopped: done, onError: done });
-        } catch { done(); }
-      });
-    }
+    const voice = opts.yond ? undefined : await voiceFor();
+    if (g !== gen) return;
+    if (keeper) await duck(true);
+    else await openSession();
+    if (g !== gen) return;
+    if (opts.yond) return sayRecorded(yondSays(text, recorded), g, volume);
+    await new Promise<void>((resolve) => {
+      // Never wait forever on a lost callback: about half a second a word, and some margin.
+      const t = setTimeout(resolve, (text.split(/\s+/).length * 0.5 + 3) * 1000);
+      const done = () => { clearTimeout(t); resolve(); };
+      try {
+        Speech.speak(text, { language: 'en-US', voice, rate: 0.95, pitch: 1, volume, useApplicationAudioSession: true, onDone: done, onStopped: done, onError: done });
+      } catch { done(); }
+    });
   }).catch(() => {}).finally(() => { speaking--; release(); });
   lane = mine;
   return mine;
 }
 
-/** How long a line takes to say (the cardio coach starts one only if it ends before a countdown): his recordings are known, the phone's voice is guessed. */
-export const lineSeconds = (text: string) => yondSays(text, recorded).reduce((n, x) => n + ('clips' in x ? secondsOf(x.clips) + 0.3 : x.words.split(/\s+/).length * 0.42 + 0.8), 0);
+/** How long Yond takes to say a line (the cardio coach starts one only if it ends before a countdown). */
+export const lineSeconds = (text: string) => secondsOf(yondSays(text, recorded)) + 0.3;
+/** Has his recordings ready, so his first line is not late. */
+export const prepareYond = () => { load().catch(() => {}); };
 
 /** One file holding N ticks and the closing tone; N is rounded down to an available length. */
 const countdownFile = (seconds: number, ending: 'end' | 'phase') => {
