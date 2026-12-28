@@ -55,7 +55,13 @@ const ask = async (path, body) => {
     } catch (e) { if (i >= 4) throw e; await nap(2000); }
   }
 };
-const json = async (path, body) => (await ask(path, body)).json();
+// A question may be asked again when the line answers with a page of its own; an order may not, it could run twice.
+const json = async (path, body) => {
+  for (let i = 0; ; i++) {
+    const text = await (await ask(path, body)).text();
+    try { return JSON.parse(text); } catch (e) { if (body !== undefined || i >= 30) throw new Error('The line to the simulator is down', { cause: e }); await nap(3000); }
+  }
+};
 const run = async (x) => { let r = await json('/_live/run', JSON.stringify(x)); while (r.code === null) r = await json(`/_live/job?id=${r.id}`); return r; };
 const say = (r) => { if (r.out) console.log(r.out.trimEnd()); process.exitCode = r.code ? 1 : 0; };
 const sim = (...a) => run({ tool: 'simctl', args: a });

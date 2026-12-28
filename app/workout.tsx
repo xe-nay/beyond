@@ -547,6 +547,7 @@ function WorkoutScreen() {
 
   /** Opens a logged set to change it: its own numbers on the wheels, the next set's kept as they are. */
   const editSet = (set: WorkoutSet, of = key) => {
+    setMoving(null);
     stopWheels();
     const sd = set.sides;
     const base = { rir: set.rir, rirUnknown: set.rirUnknown, warmup: set.warmup, implements: set.implements ?? 1, attachment: set.attachment };
@@ -738,7 +739,7 @@ function WorkoutScreen() {
     if (restLeftNow > 0) pills.push({ text: `Rest ${formatClock(restLeftNow)}`, icon: 'timer', tint: colors.cyan, label: 'Back to the rest', onPress: () => { setEdit(null); setFolded(false); } });
     if (draft.technique && !editing) pills.push({ text: 'Skip step', icon: 'forward.end', onPress: skipStep }, { text: 'End chain', icon: 'xmark', onPress: () => endChain(draft, true) });
     if (profile?.unavailable) pills.push({ text: 'Machine unavailable', tint: colors.amber, icon: 'exclamationmark.triangle.fill', label: `${profile.name} is unavailable: swap the exercise or pick another machine`, onPress: () => goMachine() });
-    if (p.unilateral?.sideRestSeconds) pills.push({ text: `Between sides · ${p.unilateral.sideRestSeconds}s`, label: `Rest between sides, ${p.unilateral.sideRestSeconds} seconds`, icon: 'timer', tint: colors.cyan, onPress: () => restNow(p.unilateral!.sideRestSeconds) });
+    if (p.unilateral?.sideRestSeconds) pills.push({ text: `Between sides · ${p.unilateral.sideRestSeconds}s`, label: `Rest between sides, ${p.unilateral.sideRestSeconds} seconds`, icon: 'timer', tint: colors.cyan, onPress: () => restNow(p.unilateral!.sideRestSeconds, true) });
     if (attach) pills.push({ text: attachment(attach)?.name ?? attach, label: `Handle: ${attachment(attach)?.full ?? attach}. Change it`, onPress: () => setSheet('handle') });
     if (mySetup || setup.length) pills.push({ text: mySetup || setup[0], icon: 'slider.horizontal.3', label: `Setup: ${[mySetup, ...setup].filter(Boolean).join(', ')}`, onPress: () => setSheet('setup') });
     else if (kind === 'stack' && !profile && ex.load !== 'thing') pills.push({ text: 'Set the machine', icon: 'gearshape', label: 'Machine or equipment profile: set its weights', onPress: () => goMachine() });
@@ -760,7 +761,7 @@ function WorkoutScreen() {
   })();
 
   // ---- moving about ----
-  const open = (i: number) => { stopWheels(); setIndex(i); setEdit(null); setTurned(false); };
+  const open = (i: number) => { stopWheels(); setMoving(null); setIndex(i); setEdit(null); setTurned(false); };
   const goMachine = () => { setSheet(null); router.push({ pathname: '/equipment', params: { exercise: p.exerciseId } }); };
   const goSwap = (i: number) => { setSheet(null); router.push({ pathname: '/swap', params: { session: session.id, index: i } }); };
   const goSets = () => { setSheet(null); router.push({ pathname: '/prescription', params: { session: session.id, index } }); };
@@ -809,7 +810,8 @@ function WorkoutScreen() {
   const day = today(), checked = s.checks.find((c) => c.date === day);
   const noted = (what: string, answer: string) => s.set({ yond: remember(useStore.getState().yond, what, day, answer) });
   /** Pain on this exercise: kept with the workout, its sets too, and what is left of it goes. */
-  const restNow = (seconds: number) => { s.startRest(seconds, p!.exerciseId, session.id); };
+  /** `sides`: the pause between the two sides of a set. */
+  const restNow = (seconds: number, sides = false) => { s.startRest(seconds, p!.exerciseId, session.id, sides); };
   const painHere = (id: string) => {
     setHurts(false);
     if (id === 'close') return;
@@ -965,7 +967,7 @@ function WorkoutScreen() {
                 }} />}
                 {paired && <Option icon="dumbbell.fill" title={kind === 'dumbbell' ? 'Dumbbells' : 'Kettlebells'} right={<Segmented<1 | 2> value={shown.implements} options={[{ value: 1, label: 'One' }, { value: 2, label: 'Two' }]} onChange={(n) => change({ implements: n })} />} />}
                 {oneSide && !holding && <Option icon="arrow.left.arrow.right" title="Sides" right={<Segmented<'same' | 'own'> value={split ? 'own' : 'same'} options={[{ value: 'same', label: 'Same weight' }, { value: 'own', label: 'Each its own' }]} onChange={(v) => change(v === 'own' ? { kgR: shown.kg, side: 'r' } : { kgR: undefined, side: undefined })} />} />}
-                {!!p.unilateral?.sideRestSeconds && <Option icon="timer" title="Rest between sides" value={`${p.unilateral.sideRestSeconds}s`} onPress={() => { restNow(p.unilateral!.sideRestSeconds); setSheet(null); }} />}
+                {!!p.unilateral?.sideRestSeconds && <Option icon="timer" title="Rest between sides" value={`${p.unilateral.sideRestSeconds}s`} onPress={() => { restNow(p.unilateral!.sideRestSeconds, true); setSheet(null); }} />}
                 {!!editing && <Option icon="exclamationmark.triangle.fill" title="My form broke" value="no weight or record from it" right={<Toggle value={!!done.find((x) => x.id === editing)?.loose} onChange={(v) => s.updateSet(session.id, editing, { loose: v || undefined })} />} />}
                 {!!editing && plan.length > 1 && <Option icon="arrow.turn.down.right" title="Move this set to another exercise" onPress={() => setSheet('move')} />}
                 {!!editing && <Option icon="trash" tint={colors.red} title="Delete this set" onPress={deleteEdited} />}

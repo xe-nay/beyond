@@ -80,12 +80,12 @@ struct IntakeLiveActivity: Widget {
     ActivityConfiguration(for: IntakeActivityAttributes.self) { context in
       VStack(spacing: 8) {
         HStack(spacing: 10) {
-          Dose(size: 38)
+          Dose(size: 42)
           Due(state: context.state, stale: context.isStale, size: 32)
           Spacer(minLength: 6)
           Text(context.attributes.title).font(Yond.letters(17)).foregroundStyle(.white).lineLimit(1)
         }
-        .frame(height: 38)
+        .frame(height: 42)
         Doses(items: context.state.items)
         Answers(slot: context.state.slot)
       }
@@ -98,10 +98,10 @@ struct IntakeLiveActivity: Widget {
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Dose(size: 42).padding(.leading, 4)
+          Dose().padding(.leading, 4)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          Due(state: context.state, stale: context.isStale, size: 28).frame(height: 42)
+          Due(state: context.state, stale: context.isStale, size: 28).frame(height: Dose.large)
         }
         DynamicIslandExpandedRegion(.bottom) {
           VStack(spacing: 8) {
@@ -112,11 +112,11 @@ struct IntakeLiveActivity: Widget {
           .dynamicTypeSize(...DynamicTypeSize.large)
         }
       } compactLeading: {
-        Dose(size: 23)
+        Dose(size: Dose.small)
       } compactTrailing: {
         Due(state: context.state, stale: context.isStale, size: 14).frame(maxWidth: 58)
       } minimal: {
-        Dose(size: 23)
+        Dose(size: Dose.small)
       }
       .keylineTint(Yond.red)
     }

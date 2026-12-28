@@ -95,23 +95,18 @@ struct Blades: Shape {
   }
 }
 
-/// Yond with a capsule between his jaws: the supplements, beside the head of a workout and never taken for it.
+/// The supplements: a capsule in 3D whose cap has his carved eyes. Two pictures made for the two sizes it is shown at: iOS may
+/// refuse to start an activity with a picture larger than its place.
 struct Dose: View {
-  var size: CGFloat
+  static let large: CGFloat = 46
+  static let small: CGFloat = 25
+  var size: CGFloat = Dose.large
   var body: some View {
-    ZStack {
-      YondFace().fill(Yond.chrome)
-      YondEyes().fill(Yond.red)
-      HStack(spacing: size * 0.02) {
-        Rectangle().fill(Yond.hot)
-        Rectangle().fill(Color.white)
-      }
-      .frame(width: size * 0.4, height: size * 0.15)
-      .overlay(Rectangle().stroke(Color.black, lineWidth: max(1, size * 0.045)))
-      .offset(y: size * 0.24)
-    }
-    .frame(width: size, height: size)
-    .accessibilityHidden(true)
+    Image(size > Dose.small ? "Pill" : "PillSmall")
+      .resizable()
+      .interpolation(.high)
+      .frame(width: size, height: size)
+      .accessibilityHidden(true)
   }
 }
 
