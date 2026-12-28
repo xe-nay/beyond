@@ -1,7 +1,7 @@
 // Time to work: lightning over the whole screen, from above its top edge to under its bottom one, and it is gone in little more than
 // a second. A bolt comes down one side, one down the other, then all of them at once. The strikes are pictures (loaded while the rest
 // or the cardio still runs) that one clock on the UI thread only lights and moves; nothing under them is kept from a finger.
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -39,7 +39,13 @@ export function Lightning({ done }: { done?: () => void }) {
   // Seen from the other side now and then, so it is not the same strike every time.
   const [side] = useState(() => (Math.random() < 0.5 ? 1 : -1));
   const t = useSharedValue(0);
-  useEffect(() => { t.set(withTiming(GONE, { duration: GONE, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, () => { if (done) scheduleOnRN(done); })); }, [t, done]);
+  // One strike from beginning to end, whatever is drawn again around it.
+  const over = useRef(done);
+  useEffect(() => { over.current = done; });
+  useEffect(() => {
+    const end = () => over.current?.();
+    t.set(withTiming(GONE, { duration: GONE, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (whole) => { if (whole) scheduleOnRN(end); }));
+  }, [t]);
   const dark = useAnimatedStyle(() => ({ opacity: (still ? 0.5 : 0.94) * ease(0, 30, t.get()) * (1 - ease(ALL + 340, GONE - 100, t.get())) }));
   const one = useAnimatedStyle(() => ({ opacity: still ? 0 : fall(t.get(), ONE, 90), transform: [{ scaleX: side }] }));
   const two = useAnimatedStyle(() => ({ opacity: still ? 0 : fall(t.get(), TWO, 90), transform: [{ scaleX: side }] }));

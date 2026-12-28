@@ -3,7 +3,7 @@
 import { announce, halfway, spokenAim, spokenTime } from '../../src/domain/intervals.ts';
 import { SETTINGS } from '../../src/domain/machines.ts';
 import { spokenPace } from '../../src/domain/track.ts';
-import { keyOf } from '../../src/domain/yondVoice.ts';
+import { keyOf, LOOK } from '../../src/domain/yondVoice.ts';
 
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 const small = (n) => (n < 20 ? ONES[n] : TENS[Math.floor(n / 10) - 2] + (n % 10 ? `-${ONES[n % 10]}` : ''));
@@ -11,8 +11,9 @@ const read = (n) => (n >= 1000 ? 'one thousand' : n >= 100 ? `${ONES[Math.floor(
 /** Numbers as they are said: 12.5 is "twelve point five", 05 is "oh five". */
 const aloud = (text) => text.replace(/\d+(?:\.\d+)?/g, (d) => (/^0\d/.test(d) ? `oh ${ONES[+d]}` : d.split('.').map((x, i) => (i ? `point ${ONES[+x]}` : read(+x))).join(' ')));
 const all = new Map();
+const capital = (t) => t[0].toUpperCase() + t.slice(1);
 /** Adds each sentence of a line. */
-const add = (line) => line.split(/\.(?!\d)\s*/).filter(Boolean).forEach((s) => all.has(keyOf(s)) || all.set(keyOf(s), `${aloud(s)}.`));
+const add = (line) => line.split(/\.(?!\d)\s*/).filter(Boolean).forEach((s) => all.has(keyOf(s)) || all.set(keyOf(s), `${capital(aloud(s))}.`));
 const range = (a, b, step = 1) => Array.from({ length: Math.floor((b - a) / step + 1e-6) + 1 }, (_, i) => Math.round((a + i * step) * 10) / 10);
 
 for (const s of [...range(1, 90), ...range(2, 60).map((m) => m * 60), ...range(1, 20).flatMap((m) => [15, 30, 45].map((r) => m * 60 + r)), 3600, 7200, 10800, 3660]) add(spokenTime(s));
@@ -24,7 +25,7 @@ for (const m of range(2, 30)) add(halfway('work', m * 60));
 add(halfway('work', 150)); add(halfway('recovery', 150));
 for (const p of [...range(180, 595, 5), ...range(600, 1190, 10)]) { add(`You're at ${spokenPace(p)}`); add(spokenAim({ fast: p, slow: p })); }
 add(announce({ rounds: 1 }, [], 0));
-for (const line of ['Last round', 'Last segment', 'All rounds done', 'Work done', 'Warm-up', 'Work', 'Recover', 'Cool-down', 'Easy', 'Coming up', 'Check the screen', 'Pick it up', 'Ease off', "You're on pace", 'Back on pace']) add(line);
+for (const line of ['Last round', 'Last segment', 'All rounds done', 'Work done', 'Warm-up', 'Work', 'Recover', 'Cool-down', 'Easy', 'Coming up', LOOK, 'Pick it up', 'Ease off', "You're on pace", 'Back on pace']) add(line);
 
 const said = { speedKmh: [...range(1, 16, 0.1), ...range(16.5, 30, 0.5)], inclinePct: [...range(-6, 15, 0.5), ...range(16, 40)], level: range(1, 40), damper: range(1, 10), strokeRate: range(16, 40), cadenceRpm: range(50, 120), powerW: [...range(20, 400, 5), ...range(450, 1000, 50)], stepsPerMin: range(20, 140), strideRate: range(40, 200, 5) };
 for (const [k, values] of Object.entries(said)) for (const v of values) add(SETTINGS[k].spoken(String(v)));

@@ -93,11 +93,10 @@ function Run() {
   // Here: a tap of the haptic engine on each countdown second, and the end of the run.
   useEffect(() => {
     if (!run || run.resumedAt === null || done) return;
-    const lead = run.plan.countdown;
     const look = () => {
       const pos = spot(run, phases);
       if (!pos.phase) return end();
-      if (lead > 0 && pos.remaining <= lead) {
+      if (counts(run, pos.remaining)) {
         const w = Math.ceil(pos.remaining);
         if (tickRef.current !== w) { tickRef.current = w; buzz('tick'); }
       }

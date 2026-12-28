@@ -5,7 +5,7 @@ export type Has = (key: string) => boolean;
 
 /** The breath between two sentences. */
 export const BREATH = '_';
-const LOOK = 'check the screen';
+export const LOOK = 'check the screen';
 
 /** A sentence as his recordings are named: its words and numbers, nothing else. */
 export const keyOf = (sentence: string) => (sentence.toLowerCase().replace(/’/g, "'").match(/\d+(?:\.\d+)?|[a-z']+/g) ?? []).join(' ');
@@ -15,7 +15,7 @@ export function yondSays(text: string, has: Has): string[] {
   const out: string[] = [];
   for (const sentence of text.match(/(?:[^.!?]|\.(?=\d))+/g) ?? []) {
     const own = keyOf(sentence), key = !own || has(own) ? own : LOOK;
-    if (key && !(key === LOOK && out.includes(LOOK))) out.push(...(out.length ? [BREATH] : []), key);
+    if (has(key) && !(key === LOOK && out.includes(LOOK))) out.push(...(out.length && has(BREATH) ? [BREATH] : []), key);
   }
   return out;
 }
