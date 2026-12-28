@@ -46,16 +46,24 @@ if (cmd === 'up') {
 }
 
 const s = JSON.parse(readFileSync(saved, 'utf8'));
+// Asked again when the line breaks, except an order: it may have been carried out already, and would run twice.
 const ask = async (path, body) => {
+  const tries = path === '/_live/run' ? 0 : 4;
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(s.at + path, { method: body === undefined ? 'GET' : 'POST', body, headers: { 'x-key': s.key } });
-      if (r.status >= 502 && i < 4) { await nap(2000); continue; }
+      if (r.status >= 502 && i < tries) { await nap(2000); continue; }
       return r;
-    } catch (e) { if (i >= 4) throw e; await nap(2000); }
+    } catch (e) { if (i >= tries) throw e; await nap(2000); }
   }
 };
-const json = async (path, body) => (await ask(path, body)).json();
+// The line may also answer with a page of its own.
+const json = async (path, body) => {
+  for (let i = 0; ; i++) {
+    const text = await (await ask(path, body)).text();
+    try { return JSON.parse(text); } catch (e) { if (body !== undefined || i >= 30) throw new Error('The line to the simulator is down', { cause: e }); await nap(3000); }
+  }
+};
 const run = async (x) => { let r = await json('/_live/run', JSON.stringify(x)); while (r.code === null) r = await json(`/_live/job?id=${r.id}`); return r; };
 const say = (r) => { if (r.out) console.log(r.out.trimEnd()); process.exitCode = r.code ? 1 : 0; };
 const sim = (...a) => run({ tool: 'simctl', args: a });

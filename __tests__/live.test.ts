@@ -1,6 +1,8 @@
 /// <reference types="jest" />
 // The Lock Screen / Dynamic Island follows the workout: what it is sent, in what order.
 import { startLive, updateLive } from '../modules/live-activity';
+import { currentExercise } from '../src/components/WorkoutDock';
+import { stepNow } from '../src/domain/steps';
 import '../src/live';
 import { today, useStore } from '../src/store';
 
@@ -71,4 +73,13 @@ test('the Lock Screen follows the exercise that is open, and shows the next set 
   // The open one finished: the next one after it.
   const done = { ...set, id: 'b' }, done2 = { ...set, id: 'c' };
   expect(state({ ...session, plan: [ex('incline-db-curl'), ex('tricep-pushdown'), ex('cable-lateral-raise')], sets: [set, done, done2] }).subtitle).toBe('Cable Lateral Raise');
+  // Its last set is done but its small sets are not: it is still the one being worked on.
+  const small = { kg: 15, reps: 4, rir: null, warmup: false, implements: 1, technique: 'cluster', step: 1, count: 3, chainOf: 2 };
+  const chain = { ...session, plan: [ex('incline-db-curl'), ex('tricep-pushdown'), ex('cable-lateral-raise')], sets: [set, done, done2] };
+  const mid = state({ ...chain, drafts: { 'tricep-pushdown': small } });
+  expect([mid.subtitle, mid.setReps]).toEqual(['Cable Tricep Pushdown', '4']);
+  expect(currentExercise({ ...chain, drafts: { 'tricep-pushdown': small } } as any)).toMatchObject({ index: 1, set: 3, of: 3 });
+  // The strip and the Lock Screen name the small set the same way.
+  expect(mid.setTag).toBe(stepNow(chain.plan[1] as any, small as any)!.tag);
+  expect(stepNow(chain.plan[1] as any, small as any)).toMatchObject({ tag: 'C1', words: 'Cluster 1 of 3' });
 });

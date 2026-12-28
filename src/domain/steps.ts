@@ -111,6 +111,13 @@ export const STEP_LABEL: Record<StepKind, { short: string; name: string; one: st
   partials: { short: 'P', name: 'Partials', one: 'partials' },
 };
 
+/** The small set to do now after a set, from what is set up on the workout screen: "C1" and "Cluster 1 of 3"; null for a set. */
+export function stepNow(p: Pick<Prescription, 'technique'>, d: { technique?: StepKind; step?: number; count?: number } | undefined) {
+  if (!d?.technique) return null;
+  const { short, name } = STEP_LABEL[d.technique], step = d.step ?? 1;
+  return { step, tag: `${short}${step}`, words: `${name} ${step} of ${d.count ?? p.technique?.count ?? 1}` };
+}
+
 /** Steps that keep the weight unless the plan says otherwise. */
 const SAME_WEIGHT: StepKind[] = ['restPause', 'myoRep', 'cluster', 'partials', 'mechanicalDrop'];
 

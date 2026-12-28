@@ -9,7 +9,7 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { exercise } from '../catalog';
 import { straight, warmupAhead } from '../domain/calc';
-import { keyOf, setsOf } from '../domain/steps';
+import { keyOf, setsOf, stepNow } from '../domain/steps';
 import type { Session } from '../domain/types';
 import { elapsed, formatClock, phaseTitle, position, timeline } from '../domain/intervals';
 import { settingsText } from '../domain/machines';
@@ -23,10 +23,11 @@ import { Press, T } from './ui';
 import { YondHead, YondLevel } from './YondHead';
 
 /**
- * The exercise being worked on: the one open on the workout screen while it has sets left, else the next
- * one with sets left after it (as the screen moves on), from the top when none is after it.
+ * The exercise being worked on: the one open on the workout screen while it has sets left, or small sets (a drop, a
+ * cluster) after its last one; else the next one with sets left after it (as the screen moves on), from the top when
+ * none is after it.
  */
-export function currentExercise(session: Pick<Session, 'plan' | 'sets' | 'current'>) {
+export function currentExercise(session: Pick<Session, 'plan' | 'sets' | 'current' | 'drafts'>) {
   const n = session.plan.length;
   const at = session.current ? session.plan.findIndex((p) => keyOf(p) === session.current) : -1;
   const from = Math.max(0, at);
@@ -34,7 +35,7 @@ export function currentExercise(session: Pick<Session, 'plan' | 'sets' | 'curren
     const i = (from + k) % n;
     const p = session.plan[i];
     const done = straight(setsOf(session, i)).length;
-    if (done < p.sets) return { exerciseId: p.exerciseId, index: i, set: done + 1, of: p.sets };
+    if (done < p.sets || (i === at && session.drafts?.[keyOf(p)]?.technique)) return { exerciseId: p.exerciseId, index: i, set: Math.min(done + 1, p.sets), of: p.sets };
   }
   const last = session.sets[session.sets.length - 1];
   return last ? { exerciseId: last.exerciseId, index: -1, set: 0, of: 0 } : null;
@@ -132,10 +133,11 @@ export function WorkoutDock({ width }: { width: number }) {
     time = pos.phase ? formatClock(pos.remaining) : null;
   } else {
     const s = session!, now = currentExercise(s), warm = now?.of ? warmupAhead(s, now.index, useStore.getState().sessions.filter((x) => x.finishedAt)) : null;
+    const p = now?.of ? s.plan[now.index] : null, small = p && stepNow(p, s.drafts?.[keyOf(p)]);
     name = now ? exercise(now.exerciseId)?.name ?? '' : s.name;
     skips = !!level.color;
-    over = skips ? `${rest.paused !== null ? 'Rest paused' : 'Rest'}${warm ? ` · next warm-up ${warm.n}/${warm.of}` : now?.of ? ` · next set ${now.set}/${now.of}` : ''}`
-      : warm ? `Warm-up ${warm.n} of ${warm.of}` : now?.of ? `Set ${now.set} of ${now.of}` : 'In progress';
+    over = skips ? `${rest.paused !== null ? 'Rest paused' : 'Rest'}${small ? ` · next ${small.words}` : warm ? ` · next warm-up ${warm.n}/${warm.of}` : now?.of ? ` · next set ${now.set}/${now.of}` : ''}`
+      : small ? small.words : warm ? `Warm-up ${warm.n} of ${warm.of}` : now?.of ? `Set ${now.set} of ${now.of}` : 'In progress';
     time = formatClock(skips ? level.seconds : s.startedAt ? (nowMs() - Date.parse(s.startedAt)) / 1000 : 0);
   }
 

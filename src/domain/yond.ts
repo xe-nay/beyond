@@ -20,6 +20,8 @@ export interface YondMemory {
   said: { key: string; date: string; answer?: string }[];
   /** Things he may bring up by himself in a day (0, 1 or 2). What today's workout needs is not counted, but at 0 he only answers. */
   aDay?: 0 | 1 | 2;
+  /** How many rests were started: which proverb comes next. */
+  rests?: number;
   /** The day of the weekly look back, 0 = Monday. */
   reviewDay?: number;
   /** When he may ask about protein, "19:00"; off without it. */
@@ -208,6 +210,7 @@ export function warmLine(check: RecoveryCheck | undefined): Line | null {
 const ABOUT: Record<Proverb['about'], [title: string, pose: Pose]> = {
   life: ['On life', 'crossed'], love: ['On love', 'hips'], decision: ['On choosing', 'think'], hard: ['Listen', 'point'], family: ['On family', 'calm'],
   friends: ['On friends', 'fist'], money: ['On money', 'think'], pain: ['On hard times', 'sit'], respect: ['On respect', 'crossed'], time: ['On time', 'watch'],
+  fear: ['On fear', 'point'], alone: ['On being alone', 'calm'], work: ['On your work', 'fist'],
 };
 /** One of his proverbs, over a rest. */
 export const proverbLine = (p: Proverb): Line => ({ key: `proverb:${p.text}`, title: ABOUT[p.about][0], pose: ABOUT[p.about][1], say: p.text });

@@ -4,7 +4,7 @@
 // that draw it are in src/components/deck.
 import { useRouter } from 'expo-router';
 import { useScreenOn } from '../src/keepAwake';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { defaultImplements, exercise, helps, loadKind, withBand } from '../src/catalog';
@@ -13,6 +13,7 @@ import { shortDate } from '../src/components/DayFlash';
 import { CardBack } from '../src/components/deck/CardBack';
 import { DeckCard, type CardView } from '../src/components/deck/DeckCard';
 import { HELD_ROOM, HeldCard, type Held } from '../src/components/deck/HeldCard';
+import { Strikes } from '../src/components/Lightning';
 import { useHoldClock } from '../src/components/deck/holdClock';
 import { HoldButton } from '../src/components/deck/HoldTime';
 import { NumberPad, type PadField } from '../src/components/deck/NumberPad';
@@ -24,7 +25,7 @@ import { Sheet } from '../src/components/deck/Sheet';
 import { RestButton, RestLevel } from '../src/components/deck/RestLevel';
 import { YondPop } from '../src/components/YondPop';
 import { useTalk, YondBand } from '../src/components/YondTalk';
-import { proverbAfter, type Proverb } from '../src/domain/proverbs';
+import { proverbAt } from '../src/domain/proverbs';
 import { bigStepLine, heard, holdLine, PAIN, painIn, proverbLine, remember, restLine, ruleLine, startLine, talkOf, warmLine, weightLine, type Line, type Talk, type WeightAsk } from '../src/domain/yond';
 import { RirWheel, type Effort } from '../src/components/deck/RirWheel';
 import { stopWheels, Wheel, type WheelProps } from '../src/components/deck/Wheel';
@@ -100,9 +101,13 @@ function WorkoutScreen() {
     const x = useStore.getState().sessions.find((y) => y.id === useStore.getState().activeSession);
     return Math.max(0, x ? currentExercise(x)?.index ?? 0 : 0);
   });
-  // What Yond says over the rest after a finished exercise, now and then.
-  /** What he says after a finished exercise; `rest`: over the rest that follows it, and only that one. */
-  const [proverb, setProverb] = useState<{ line: Proverb; rest: boolean } | null>(null);
+  // The rest whose proverb was sent away, and the exercise about to be opened, a moment after the last set of this one.
+  const [quiet, setQuiet] = useState(-1), [moving, setMoving] = useState<number | null>(null);
+  useEffect(() => {
+    if (moving === null) return;
+    const t = setTimeout(() => { setIndex(moving); setMoving(null); }, 350);
+    return () => clearTimeout(t);
+  }, [moving]);
   // Pain was told: he stops everything else. The exercise he was asked about, and the weights already talked over.
   const [hurts, setHurts] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
@@ -121,7 +126,9 @@ function WorkoutScreen() {
   // A coach rule's suggestion after a set (plan v2 rules): taken or dismissed, never applied by itself.
   const [advice2, setAdvice2] = useState<(Suggestion & { exerciseId: string; source?: 'plan' | 'app' }) | null>(null);
   // One log per tap: a second tap within a moment (or a double tap) is ignored.
-  const lastLog = useRef(0);
+  const lastLog = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The rest is over the whole workout. */
+  const covered = useRef(false);
   // The set whose timer was just stopped, until its seconds are saved; `of`: its exercise.
   const [held, setHeld] = useState<(Held & { of: string }) | null>(null);
   const [, tick] = useState(0);
@@ -131,7 +138,8 @@ function WorkoutScreen() {
 
   useEffect(() => {
     prepareAudio();
-    const id = setInterval(() => tick((n) => n + 1), 1000);
+    // Under the rest nothing of it is seen: it is drawn again when the rest is put aside or over.
+    const id = setInterval(() => { if (!covered.current) tick((n) => n + 1); }, 1000);
     return () => clearInterval(id);
   }, []);
   // The session keeps which exercise is open: the Lock Screen and the dock show it, a reopened workout starts on it.
@@ -315,7 +323,7 @@ function WorkoutScreen() {
     : e.kind === 'partials' ? Math.min(e.maxReps, 5) : Math.min(e.maxReps, fromReps));
   const chainStart = (steps: ReturnType<typeof chainAt>, from: { kg: number; reps: number }, of: number) => {
     const first = steps[0];
-    if (first.restBeforeSeconds > 0) s.startRest(first.restBeforeSeconds, p!.exerciseId, session.id); else s.stopRest();
+    if (first.restBeforeSeconds > 0) s.startRest(first.restBeforeSeconds, p!.exerciseId, session.id, true); else s.stopRest();
     return {
       technique: first.kind, step: 1, count: steps.length, chainOf: of, workKg: from.kg, rir: null, rirUnknown: undefined,
       pct: 100 - (first.loadPercent ?? 80), pause: first.restBeforeSeconds,
@@ -350,7 +358,7 @@ function WorkoutScreen() {
     const kindOf = ext?.kind ?? d.technique!;
     const pct = ext ? 100 - (ext.loadPercent ?? 80) : d.pct ?? 20;
     const pause = ext?.restBeforeSeconds ?? (kindOf === 'drop' ? 0 : d.pause ?? 15);
-    if (pause > 0) s.startRest(pause, p!.exerciseId, session.id); else s.stopRest();
+    if (pause > 0) s.startRest(pause, p!.exerciseId, session.id, true); else s.stopRest();
     // A series step keeps the reps just done (a cluster its planned bout); a new kind of step starts from its own target.
     const reps = ext ? (ext.kind === d.technique && ext.kind !== 'cluster' ? Math.min(ext.maxReps, d.reps) : repsFor(ext, d.reps)) : d.reps;
     setDraft({ step, technique: kindOf, pct, pause, kg: ext ? weightFor(lastKg, ext) : kindOf === 'drop' ? dropFrom(lastKg, 100 - pct) ?? lastKg : lastKg, rir: null, rirUnknown: undefined, reps });
@@ -360,9 +368,14 @@ function WorkoutScreen() {
   const warmRest = p?.warmups?.[warmLogged]?.rest ?? (ramp[warmLogged + 1] ? WARM_REST : LAST_WARM_REST);
   /** A double tap counts once: it logs one set, and starts a timer without stopping it. */
   const once = () => {
-    lastLog.current = 1;
-    setTimeout(() => { lastLog.current = 0; }, 700);
+    clearTimeout(lastLog.current);
+    lastLog.current = setTimeout(() => { lastLog.current = undefined; }, 700);
   };
+  // "Skip rest" stands where the set is logged: a second tap on it, or one as the rest runs out, is not for the set.
+  useLayoutEffect(() => {
+    if (covered.current && !resting) once();
+    covered.current = resting && !folded && !editing;
+  }, [resting, folded, editing]);
   const complete = () => {
     if (!p) return;
     if (lastLog.current) return;
@@ -389,7 +402,6 @@ function WorkoutScreen() {
     if (held !== undefined && card) setHeld({ id: logged.id, chip: card.name, name: ex!.name, seconds: held, target: goFor, rated: holdRated(p), of: key });
     thud();
     setFolded(false);
-    setProverb(null); // the last one has been said
     setPulse((n) => n + 1);
     // Inside a chain: the next step straight away, or back to the plan after the last. A myo-rep series
     // ends when a mini-set falls under the plan's floor (the steps left are kept as skipped, with why).
@@ -453,7 +465,7 @@ function WorkoutScreen() {
     if (!from) return;
     const t = p.technique?.kind === kindOf ? p.technique : undefined;
     s.stopRest();
-    if (kindOf === 'restPause') s.startRest(t?.restSeconds ?? 15, p.exerciseId, session.id);
+    if (kindOf === 'restPause') s.startRest(t?.restSeconds ?? 15, p.exerciseId, session.id, true);
     const pct = t?.dropPercent ?? 20;
     setDraft({ technique: kindOf, step: 1, count: t?.count ?? (kindOf === 'drop' ? 2 : 3), pct, pause: t?.restSeconds ?? 15, workKg: from.loadKg, chainOf: undefined,
       kg: kindOf === 'drop' ? dropFrom(from.loadKg, 100 - pct) ?? from.loadKg : from.loadKg, reps: kindOf === 'drop' ? from.reps : Math.max(3, Math.round(from.reps / 3)), rir: null, warmup: false });
@@ -486,12 +498,8 @@ function WorkoutScreen() {
     const anyLeft = plan.some((_, i) => left(i) > 0);
     if (s.timer.autoStart && left(index) >= 0 && anyLeft) s.startRest(group ? roundRest(group, p, setNo) + extra : rest, p.exerciseId, session.id);
     if (left(index) <= 0) {
-      // An exercise is done, and the exercises of a superset are one: now and then Yond has a line for it.
-      const units = [...new Set(plan.map((x, i) => x.superset ?? i))], done = (u: string | number) => plan.every((x, i) => (x.superset ?? i) !== u || left(i) <= 0);
-      const line = anyLeft && s.timer.proverbs !== false && done(p.superset ?? index) ? proverbAfter(history.length, units.filter(done).length) : null;
-      setProverb(line && { line, rest: s.timer.autoStart });
       const nextIdx = plan.findIndex((_, i) => i > index && left(i) > 0);
-      if (nextIdx >= 0) setTimeout(() => setIndex(nextIdx), 350);
+      if (nextIdx >= 0) setMoving(nextIdx);
     }
   };
 
@@ -507,7 +515,7 @@ function WorkoutScreen() {
     if (a.action === 'addRestSeconds' && a.amount) {
       // During a drop or rest-pause chain the timer is the chain's own pause: the extra goes on the normal rest after it.
       if (draft.technique) setDraft({ addRest: (draft.addRest ?? 0) + a.amount });
-      else s.startRest(Math.max(5, Math.round(restLeft() + a.amount)), a.exerciseId, session.id);
+      else s.startRest(Math.max(5, Math.round(restLeft() + a.amount)), a.exerciseId, session.id, true);
     }
     if (a.action === 'changeLoadPercent' && a.amount && p) setDraft({ kg: snap(draft.kg * (1 + a.amount / 100)) });
   };
@@ -539,6 +547,7 @@ function WorkoutScreen() {
 
   /** Opens a logged set to change it: its own numbers on the wheels, the next set's kept as they are. */
   const editSet = (set: WorkoutSet, of = key) => {
+    setMoving(null);
     stopWheels();
     const sd = set.sides;
     const base = { rir: set.rir, rirUnknown: set.rirUnknown, warmup: set.warmup, implements: set.implements ?? 1, attachment: set.attachment };
@@ -730,7 +739,7 @@ function WorkoutScreen() {
     if (restLeftNow > 0) pills.push({ text: `Rest ${formatClock(restLeftNow)}`, icon: 'timer', tint: colors.cyan, label: 'Back to the rest', onPress: () => { setEdit(null); setFolded(false); } });
     if (draft.technique && !editing) pills.push({ text: 'Skip step', icon: 'forward.end', onPress: skipStep }, { text: 'End chain', icon: 'xmark', onPress: () => endChain(draft, true) });
     if (profile?.unavailable) pills.push({ text: 'Machine unavailable', tint: colors.amber, icon: 'exclamationmark.triangle.fill', label: `${profile.name} is unavailable: swap the exercise or pick another machine`, onPress: () => goMachine() });
-    if (p.unilateral?.sideRestSeconds) pills.push({ text: `Between sides · ${p.unilateral.sideRestSeconds}s`, label: `Rest between sides, ${p.unilateral.sideRestSeconds} seconds`, icon: 'timer', tint: colors.cyan, onPress: () => restNow(p.unilateral!.sideRestSeconds) });
+    if (p.unilateral?.sideRestSeconds) pills.push({ text: `Between sides · ${p.unilateral.sideRestSeconds}s`, label: `Rest between sides, ${p.unilateral.sideRestSeconds} seconds`, icon: 'timer', tint: colors.cyan, onPress: () => restNow(p.unilateral!.sideRestSeconds, true) });
     if (attach) pills.push({ text: attachment(attach)?.name ?? attach, label: `Handle: ${attachment(attach)?.full ?? attach}. Change it`, onPress: () => setSheet('handle') });
     if (mySetup || setup.length) pills.push({ text: mySetup || setup[0], icon: 'slider.horizontal.3', label: `Setup: ${[mySetup, ...setup].filter(Boolean).join(', ')}`, onPress: () => setSheet('setup') });
     else if (kind === 'stack' && !profile && ex.load !== 'thing') pills.push({ text: 'Set the machine', icon: 'gearshape', label: 'Machine or equipment profile: set its weights', onPress: () => goMachine() });
@@ -752,7 +761,7 @@ function WorkoutScreen() {
   })();
 
   // ---- moving about ----
-  const open = (i: number) => { stopWheels(); setIndex(i); setEdit(null); setTurned(false); };
+  const open = (i: number) => { stopWheels(); setMoving(null); setIndex(i); setEdit(null); setTurned(false); };
   const goMachine = () => { setSheet(null); router.push({ pathname: '/equipment', params: { exercise: p.exerciseId } }); };
   const goSwap = (i: number) => { setSheet(null); router.push({ pathname: '/swap', params: { session: session.id, index: i } }); };
   const goSets = () => { setSheet(null); router.push({ pathname: '/prescription', params: { session: session.id, index } }); };
@@ -801,8 +810,8 @@ function WorkoutScreen() {
   const day = today(), checked = s.checks.find((c) => c.date === day);
   const noted = (what: string, answer: string) => s.set({ yond: remember(useStore.getState().yond, what, day, answer) });
   /** Pain on this exercise: kept with the workout, its sets too, and what is left of it goes. */
-  /** A rest you start yourself: what he had for the one before is past. */
-  const restNow = (seconds: number) => { setProverb(null); s.startRest(seconds, p!.exerciseId, session.id); };
+  /** `sides`: the pause between the two sides of a set. */
+  const restNow = (seconds: number, sides = false) => { s.startRest(seconds, p!.exerciseId, session.id, sides); };
   const painHere = (id: string) => {
     setHurts(false);
     if (id === 'close') return;
@@ -810,7 +819,8 @@ function WorkoutScreen() {
     s.stopRest();
     setAdvice2(null);
     s.patchSession(session.id, { skipped: [...(session.skipped ?? []), { id: key, at, reason: 'pain' }],
-      ...(id !== 'leave' ? {} : { plan: doneWork.length ? plan.map((x, i) => (i === idx ? { ...x, sets: doneWork.length, ...(x.setPlan ? { setPlan: x.setPlan.slice(0, doneWork.length) } : {}) } : x)) : plan.filter((_, i) => i !== idx) }) });
+      // Its small sets are left too.
+      ...(id !== 'leave' ? {} : { drafts: Object.fromEntries(Object.entries(session.drafts ?? {}).filter(([k]) => k !== key)), plan: doneWork.length ? plan.map((x, i) => (i === idx ? { ...x, sets: doneWork.length, ...(x.setPlan ? { setPlan: x.setPlan.slice(0, doneWork.length) } : {}) } : x)) : plan.filter((_, i) => i !== idx) }) });
     if (id === 'end') router.push('/finish');
     else if (nextUp >= 0 && nextUp !== idx) open(doneWork.length || nextUp < idx ? nextUp : nextUp - 1);
   };
@@ -822,10 +832,10 @@ function WorkoutScreen() {
   const restOpen = resting && !folded && !editing && !!ex;
   // Nothing comes over a set you are in, numbers you are typing, the drops of a set or a rest you put aside; tapped, he answers there too.
   const busy = !restOpen && (running || !!pad || !!sheet || !!held || ((resting || !!draft.technique) && asked !== key));
+  const rests = s.yond?.rests ?? 0;
   const talk: Talk | null = !p || editing ? null
     : hurts ? talkOf(PAIN, painHere)
     : hurt || busy ? null
-    : proverb && proverb.rest === restOpen ? talkOf(proverbLine(proverb.line), () => setProverb(null))
     : night && !heard(s.yond, night.key, day) ? talkOf(night, (id) => {
       noted(night.key, id);
       if (id === 'heavy') setDraft({ kg: snap(draft.kg - stepAt(draft.kg)) });
@@ -838,7 +848,9 @@ function WorkoutScreen() {
     : longerRest && !heard(s.yond, longerRest.key, day) ? talkOf(longerRest, (id) => {
       noted(longerRest.key, id);
       if (id === 'take') s.patchPlan(session.id, idx, { restSeconds: p.restSeconds + 60, ...(p.setPlan ? { setPlan: p.setPlan.map((t) => ({ ...t, restSeconds: t.restSeconds + 60 })) } : {}) });
-    }) : null;
+    })
+    // Nothing to ask, or all of it answered: a proverb, another one in every rest.
+    : restOpen && moving === null && s.timer.proverbs !== false && rests !== quiet ? talkOf(proverbLine(proverbAt(rests)), () => setQuiet(rests)) : null;
   const yond = useTalk(talk);
   const nextSet = view && !editing && card ? { chip: view.chip, text: `${kgText(kgOn)}${kgText(kgOn) === formatWeight(kgOn, unit) ? ` ${unit}` : ''}${card.ask ? ` × ${card.ask}` : ''}` } : null;
   const canChain = !!doneWork.length && !draft.technique && !editing;
@@ -923,7 +935,7 @@ function WorkoutScreen() {
             ) : (
               <>
                 {view && !running && <Square icon="keyboard" label="Type the numbers" onPress={() => setPad('kg')} />}
-                {resting && <RestButton onPress={() => setFolded(false)} />}
+                {resting && <RestButton hidden={restOpen} onPress={() => setFolded(false)} />}
               </>
             )}
             {timing ? <HoldButton clock={clock} running={running} onPress={running ? complete : startHold} /> :
@@ -955,7 +967,7 @@ function WorkoutScreen() {
                 }} />}
                 {paired && <Option icon="dumbbell.fill" title={kind === 'dumbbell' ? 'Dumbbells' : 'Kettlebells'} right={<Segmented<1 | 2> value={shown.implements} options={[{ value: 1, label: 'One' }, { value: 2, label: 'Two' }]} onChange={(n) => change({ implements: n })} />} />}
                 {oneSide && !holding && <Option icon="arrow.left.arrow.right" title="Sides" right={<Segmented<'same' | 'own'> value={split ? 'own' : 'same'} options={[{ value: 'same', label: 'Same weight' }, { value: 'own', label: 'Each its own' }]} onChange={(v) => change(v === 'own' ? { kgR: shown.kg, side: 'r' } : { kgR: undefined, side: undefined })} />} />}
-                {!!p.unilateral?.sideRestSeconds && <Option icon="timer" title="Rest between sides" value={`${p.unilateral.sideRestSeconds}s`} onPress={() => { restNow(p.unilateral!.sideRestSeconds); setSheet(null); }} />}
+                {!!p.unilateral?.sideRestSeconds && <Option icon="timer" title="Rest between sides" value={`${p.unilateral.sideRestSeconds}s`} onPress={() => { restNow(p.unilateral!.sideRestSeconds, true); setSheet(null); }} />}
                 {!!editing && <Option icon="exclamationmark.triangle.fill" title="My form broke" value="no weight or record from it" right={<Toggle value={!!done.find((x) => x.id === editing)?.loose} onChange={(v) => s.updateSet(session.id, editing, { loose: v || undefined })} />} />}
                 {!!editing && plan.length > 1 && <Option icon="arrow.turn.down.right" title="Move this set to another exercise" onPress={() => setSheet('move')} />}
                 {!!editing && <Option icon="trash" tint={colors.red} title="Delete this set" onPress={deleteEdited} />}
@@ -1046,6 +1058,7 @@ function WorkoutScreen() {
         </>
       )}
       {yond && (hurts || !restOpen) && <YondPop key={yond.talk.id} says={yond} />}
+      <Strikes />
     </View>
   );
 }

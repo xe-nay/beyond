@@ -27,11 +27,6 @@ enum Yond {
     .init(color: Color(hex: "#FF8468"), location: 0), .init(color: Color(hex: "#FF4632"), location: 0.3),
     .init(color: Color(hex: "#EC2A18"), location: 0.62), .init(color: Color(hex: "#A3170C"), location: 1),
   ], startPoint: .top, endPoint: .bottom)
-  /// A rest from its end back to its start: red when it is time to work, green when it begins (restColor in src/components/Visor.tsx).
-  static let heat = Gradient(stops: [
-    .init(color: Color(hex: "#FF3B2A"), location: 0), .init(color: Color(hex: "#FF3B2A"), location: 0.12), .init(color: Color(hex: "#FFA22E"), location: 0.4),
-    .init(color: Color(hex: "#C8F53B"), location: 0.65), .init(color: Color(hex: "#3BF58C"), location: 1),
-  ])
   static let edge = LinearGradient(stops: [
     .init(color: Color(hex: "#E9EFF5"), location: 0), .init(color: Color(hex: "#4A535D"), location: 0.2),
     .init(color: Color(hex: "#1B2026"), location: 0.62), .init(color: Color(hex: "#C3CCD6"), location: 1),
@@ -100,23 +95,18 @@ struct Blades: Shape {
   }
 }
 
-/// Yond with a capsule between his jaws: the supplements, beside the head of a workout and never taken for it.
+/// The supplements: a capsule in 3D whose cap has his carved eyes. Two pictures made for the two sizes it is shown at: iOS may
+/// refuse to start an activity with a picture larger than its place.
 struct Dose: View {
-  var size: CGFloat
+  static let large: CGFloat = 46
+  static let small: CGFloat = 25
+  var size: CGFloat = Dose.large
   var body: some View {
-    ZStack {
-      YondFace().fill(Yond.chrome)
-      YondEyes().fill(Yond.red)
-      HStack(spacing: size * 0.02) {
-        Rectangle().fill(Yond.hot)
-        Rectangle().fill(Color.white)
-      }
-      .frame(width: size * 0.4, height: size * 0.15)
-      .overlay(Rectangle().stroke(Color.black, lineWidth: max(1, size * 0.045)))
-      .offset(y: size * 0.24)
-    }
-    .frame(width: size, height: size)
-    .accessibilityHidden(true)
+    Image(size > Dose.small ? "Pill" : "PillSmall")
+      .resizable()
+      .interpolation(.high)
+      .frame(width: size, height: size)
+      .accessibilityHidden(true)
   }
 }
 

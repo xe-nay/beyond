@@ -367,7 +367,7 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - Yond is the app's character. What he has to say takes the whole screen (`YondPop`): he comes out of the dark, says one thing,
   you answer and he is gone. The workout card carries no strip of his. Over a rest he stands under the level (`YondBand`).
   He never comes over a running set, typed numbers, the drops of a set or a rest put aside.
-- A proverb after the first finished exercise of every workout, three at most. A superset counts as one exercise. Without an
+- (Until 1.0.90) A proverb after the first finished exercise of every workout, three at most. A superset counts as one exercise. Without an
   automatic rest it comes on its own.
 - He is asked by tapping him on Today: the lift, what to eat, the week. A word after a meal, and the muscles behind the
   others on Progress. How much he talks is in Profile.
@@ -388,3 +388,22 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
   training day either.
 - On iOS `flex: 1` in a column without a height of its own has no height at all, where a browser gives it its content: the macros on Food
   lay on each other. The preview now measures as the phone does.
+
+### After 1.0.90
+
+- A proverb in every rest, once what he asks is answered: 690 of them on 13 sides of life. Which one follows from the rests ever started.
+- A gradient view is painted by the processor, a whole screen at a time: the light of the rest had three that changed colour 40 times a
+  rest. Now they are black, painted once, over one plain colour that the UI thread changes (`Level`); under the rest the workout is not drawn.
+- The workout is a transparent modal: on iOS it lies over whatever the root layout draws around the screens. Lightning drawn there was never
+  seen on a phone; the workout draws it itself (`useStrikes`).
+- Dynamic Island and Lock Screen: a rest is red from start to end, the head draining and the blades going out, as first drawn.
+- A tap late for "Skip rest" logs nothing; a workout put away before its last small sets stays on that exercise.
+- The picture beside an exercise is as tall as its row; the line of a superset lies on the edge of the pictures, in one piece. The pauses
+  inside a set (cluster, rest-pause, between two sides) keep the proverb of the rest before them.
+- The supplement reminder has its own mark: a capsule in 3D, its cap with his carved eyes. Two pictures (`assets/widget/`), 46 and 25 points,
+  at the pixels they are shown at: iOS may refuse an activity whose picture is larger than its place.
+- Add exercise could open without its row of muscles: in a free workout, on the second exercise, and it was back on the next opening. React
+  Native keeps closed scroll views and gives them to the next screen, with what they still carry. Not reproduced on the simulator, so the
+  way in is closed instead: no scroll view is reused (`modules/fresh-scroll`).
+- Exercise pictures seen for the first time could stay black until the app was opened again: two dozen recoloured at once took every thread
+  there was. Now one after another (`modules/toned-image`). Seen on the simulator.

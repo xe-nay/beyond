@@ -28,6 +28,17 @@ name: Your plan, end to end
 # iOS may ask before a link opens the app.
 - runFlow: open.yaml
 - waitForAnimationToEnd
+# iOS can lose the link on a slow machine ("Open" pressed, nothing sent to the app): it is opened again.
+- extendedWaitUntil:
+    visible: "Test Upper"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Test Upper"
+    commands:
+      - openLink: ${PLAN_URL}
+      - runFlow: open.yaml
 # The app may still be opening.
 - extendedWaitUntil:
     visible: "Test Upper"
@@ -113,8 +124,11 @@ name: Your plan, end to end
     start: "50%, 12%"
     end: "50%, 92%"
 - waitForAnimationToEnd
-- assertVisible: ".*Egg, whole.*"
 - takeScreenshot: 37-food-logged
+- scrollUntilVisible: # under the card of the day
+    element: ".*Egg, whole.*"
+    direction: DOWN
+    timeout: 30000
 # The food shows twice now: its Quick add tile, and the diary entry ("time · Basic food · 50 g"), which is
 # the one to open. Tapped by the entry's own text, once the list has settled: a tap by position could land
 # on a row still being redrawn after the sheet closed. The day's status row and its chips sit above the

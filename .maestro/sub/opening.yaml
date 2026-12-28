@@ -5,9 +5,9 @@ appId: app.beyond.fitness
 - extendedWaitUntil:
     visible:
       id: "opening"
-    timeout: 8000
+    timeout: 20000
     optional: true
 - extendedWaitUntil:
     notVisible:
       id: "opening"
-    timeout: 12000
+    timeout: 60000

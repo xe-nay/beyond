@@ -1,10 +1,11 @@
 // Time as a level: the screen is full of light and its surface sinks as the time runs, green to red in a rest, the colour of the
 // phase in cardio. It lies under everything on the screen. The last seconds beat through it, and what follows is a strike of
-// lightning (Lightning).
+// lightning (Lightning). A gradient is painted by the phone's processor, the whole screen at a time, so none here ever changes
+// its colour: under a shade of black painted once lies one plain colour, and only that one moves and changes, on the UI thread.
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, interpolateColor, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import type { PhaseKind } from '../domain/intervals';
 import { alpha, phaseTint } from '../theme';
@@ -34,22 +35,30 @@ export function useGone(on: string | number, seconds: number, left: number, runn
   return gone;
 }
 
-/** Fills what holds it. `gone`: what is over of the time, 0 to 1. `strike`: the second of the last ones, null before them. */
-export function Level({ gone, color, strike }: { gone: SharedValue<number>; color: string; strike: number | null }) {
+const HEAT_AT = Array.from({ length: 13 }, (_, i) => i / 12), HEAT = HEAT_AT.map(restColor);
+/** What the black lets through of the colour: nothing far above the surface, most of it at the surface, a third at the bottom. */
+const dim = (...through: number[]) => through.map((x) => alpha('#000000', 1 - x)) as [string, string, ...string[]];
+const OVER = dim(0, 0.34), UNDER = dim(0.72, 0.46, 0.34), DEEP = [0, 0.35, 1] as const;
+/** The line of the surface. */
+const EDGE = 2;
+
+/** Fills what holds it, over black. `gone`: what is over of the time, 0 to 1. `color`: without one, a rest's own, green to red.
+ *  `strike`: the second of the last ones, null before them. */
+export const Level = memo(function Level({ gone, color, strike }: { gone: SharedValue<number>; color?: string; strike: number | null }) {
   const { height } = useWindowDimensions(), still = useReducedMotion();
   const beat = useSharedValue(0);
   useEffect(() => { if (strike === null) return; beat.set(withSequence(withTiming(1, { duration: 0 }), withTiming(0, { duration: 760, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.Never }))); }, [strike, beat]);
-  const sinks = useAnimatedStyle(() => ({ transform: [{ translateY: gone.get() * height }] }));
+  const sinks = useAnimatedStyle(() => ({ transform: [{ translateY: gone.get() * height }], backgroundColor: color ?? interpolateColor(gone.get(), HEAT_AT, HEAT) }));
   const last = strike === null ? 0 : 0.22;
   const beats = useAnimatedStyle(() => ({ opacity: (still ? 0.25 : 0.6) * beat.get() + last }));
+  const hot = color ?? HEAT[HEAT.length - 1];
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-      <Animated.View style={[StyleSheet.absoluteFill, sinks]}>
-        <LinearGradient colors={[alpha(color, 0), alpha(color, 0.34)]} style={{ position: 'absolute', left: 0, right: 0, top: -HAZE, height: HAZE }} />
-        <LinearGradient colors={[alpha(color, 0.72), alpha(color, 0.46), alpha(color, 0.34)]} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
-        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 2, backgroundColor: color }} />
+      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: -HAZE, bottom: 0 }, sinks]}>
+        <LinearGradient colors={OVER} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: HAZE }} />
+        <LinearGradient colors={UNDER} locations={DEEP} style={{ position: 'absolute', left: 0, right: 0, top: HAZE + EDGE, bottom: 0 }} />
       </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, beats]}><LinearGradient colors={[alpha(color, 0.1), alpha(color, 0.8)]} style={StyleSheet.absoluteFill} /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, beats]}><LinearGradient colors={[alpha(hot, 0.1), alpha(hot, 0.8)]} style={StyleSheet.absoluteFill} /></Animated.View>
     </View>
   );
-}
+});

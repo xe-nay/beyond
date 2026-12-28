@@ -227,7 +227,8 @@ interface Actions {
   patchSession(sessionId: string, patch: Partial<Session>): void;
   finishSession(sessionId: string, rpe: number | null): void;
   discardSession(sessionId: string): void;
-  startRest(seconds: number, exerciseId: string | null, sessionId: string | null): void;
+  /** `same`: a pause inside a set, or the running rest made longer or shorter; what Yond says over it stays. */
+  startRest(seconds: number, exerciseId: string | null, sessionId: string | null, same?: boolean): void;
   pauseRest(): void;
   resumeRest(): void;
   addRest(seconds: number, at?: number): void;
@@ -629,8 +630,9 @@ export const useStore = create<State>((set, get) => ({
     }));
   },
 
-  startRest(seconds, exerciseId, sessionId) {
-    set({ rest: { endsAt: Date.now() + seconds * 1000, total: seconds, paused: null, exerciseId, sessionId } });
+  startRest(seconds, exerciseId, sessionId, same) {
+    const { yond } = get();
+    set({ rest: { endsAt: Date.now() + seconds * 1000, total: seconds, paused: null, exerciseId, sessionId }, yond: { ...yond, said: yond?.said ?? [], rests: (yond?.rests ?? 0) + (same ? 0 : 1) } });
   },
   pauseRest() {
     const r = get().rest;
