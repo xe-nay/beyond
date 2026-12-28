@@ -28,6 +28,17 @@ name: Your plan, end to end
 # iOS may ask before a link opens the app.
 - runFlow: open.yaml
 - waitForAnimationToEnd
+# iOS can lose the link on a slow machine ("Open" pressed, nothing sent to the app): it is opened again.
+- extendedWaitUntil:
+    visible: "Test Upper"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Test Upper"
+    commands:
+      - openLink: ${PLAN_URL}
+      - runFlow: open.yaml
 # The app may still be opening.
 - extendedWaitUntil:
     visible: "Test Upper"

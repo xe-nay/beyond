@@ -189,7 +189,7 @@ vs displayed estimate); week-level fatigue signals vs per-muscle recent load; ca
 | C2 | three rounding copies | `equipment.loadRounding` | workout, exercise detail, LoadVisual | same results (test) | Done |
 | C3 | `planV2.dropWeight` | `steps.stepWeight` | tests | | Done |
 | C4 | catalog lists in counting | `taxonomy.regionRoles` | regionSets, groupSets, muscleFatigue, muscleStrength, coverage (shared `parentsOf`), MuscleViews (Worked list), report | catalog used when the anatomy has no rule | Done |
-| C5 | four step-name spots | `steps.STEP_LABEL`, `stepLines` | workout, live, planV2 patch preview | | Done |
+| C5 | four step-name spots | `steps.STEP_LABEL`, `stepLines`, `stepNow` (the small set to do now: strip and Lock Screen) | workout, live, planV2 patch preview | | Done |
 | C6 | screen rule | `rules.appSuggestion` | workout | | Done |
 | C7 | `calc.previousSets` | `previousInstanceSets` | none left | | Done |
 | C8 | two clash builders | `importer.clashesOf` | importer, planV2 | same results (tests) | Done (C37) |

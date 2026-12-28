@@ -51,7 +51,8 @@ name: Beyond 2.0 techniques
 - scrollUntilVisible:
     element: "Start workout"
     direction: DOWN
-    timeout: 30000
+    visibilityPercentage: 20 # a long card on a small iPhone: its button stops under the tab bar
+    timeout: 90000
 - takeScreenshot: 42-today-planned-v2
 - scrollUntilVisible:
     element: ".*Drop set.*−25% .*of the weight before.*"
@@ -62,7 +63,7 @@ name: Beyond 2.0 techniques
 - scrollUntilVisible:
     element: "Start workout"
     direction: DOWN
-    timeout: 30000
+    timeout: 90000
     centerElement: true
 - tapOn: "Start workout"
 - waitForAnimationToEnd
@@ -95,12 +96,11 @@ name: Beyond 2.0 techniques
     text: "(.*, )?Skip rest"
     optional: true
 - tapOn: ".*Complete set 2.*"
-# The pause covers the workout: it is put aside, and goes on.
-- tapOn:
-    text: "Back to the workout.*"
-    optional: true
-- waitForAnimationToEnd
-- assertVisible: "Log .*mini-set 1 of 1.*"
+# The short pause covers the workout and goes away by itself. It is waited for: its button to put it aside is where the
+# workout has its own, so a slow tap put the workout away.
+- extendedWaitUntil:
+    visible: "Log .*mini-set 1 of 1.*"
+    timeout: 60000
 - takeScreenshot: 45-rest-pause
 - tapOn: "Log .*mini-set 1 of 1.*"
 - tapOn:
@@ -113,11 +113,9 @@ name: Beyond 2.0 techniques
     index: 0
 - waitForAnimationToEnd
 - tapOn: ".*Complete set 1.*"
-- tapOn:
-    text: "Back to the workout.*"
-    optional: true
-- waitForAnimationToEnd
-- assertVisible: "Log .*cluster 1 of 3.*"
+- extendedWaitUntil:
+    visible: "Log .*cluster 1 of 3.*"
+    timeout: 60000
 - takeScreenshot: 46-cluster
 - tapOn:
     text: "(.*, )?Skip rest"

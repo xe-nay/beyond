@@ -810,7 +810,8 @@ function WorkoutScreen() {
     s.stopRest();
     setAdvice2(null);
     s.patchSession(session.id, { skipped: [...(session.skipped ?? []), { id: key, at, reason: 'pain' }],
-      ...(id !== 'leave' ? {} : { plan: doneWork.length ? plan.map((x, i) => (i === idx ? { ...x, sets: doneWork.length, ...(x.setPlan ? { setPlan: x.setPlan.slice(0, doneWork.length) } : {}) } : x)) : plan.filter((_, i) => i !== idx) }) });
+      // Its small sets are left too.
+      ...(id !== 'leave' ? {} : { drafts: Object.fromEntries(Object.entries(session.drafts ?? {}).filter(([k]) => k !== key)), plan: doneWork.length ? plan.map((x, i) => (i === idx ? { ...x, sets: doneWork.length, ...(x.setPlan ? { setPlan: x.setPlan.slice(0, doneWork.length) } : {}) } : x)) : plan.filter((_, i) => i !== idx) }) });
     if (id === 'end') router.push('/finish');
     else if (nextUp >= 0 && nextUp !== idx) open(doneWork.length || nextUp < idx ? nextUp : nextUp - 1);
   };

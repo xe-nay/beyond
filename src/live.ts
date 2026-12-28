@@ -8,7 +8,7 @@ import { exercise } from './catalog';
 import { currentExercise } from './components/WorkoutDock';
 import { straight, warmupAhead } from './domain/calc';
 import { chainAt, targetAt } from './domain/planV2';
-import { keyOf, setsOf, STEP_LABEL } from './domain/steps';
+import { keyOf, setsOf, stepNow } from './domain/steps';
 import { elapsed, phaseTitle, position, secondsSpan, timeline } from './domain/intervals';
 import { formatWeight } from './domain/plates';
 import type { Session } from './domain/types';
@@ -36,23 +36,21 @@ function nextSet(session: Session, unit: 'kg' | 'lb', history: Session[] = []): 
 
   const w = (kg: number) => `${formatWeight(kg, unit)} ${unit}${d?.implements === 2 ? ' each' : ''}`;
   const tile = { load: d?.kg ? formatWeight(d.kg, unit) : null, loadLabel: `${unit.toUpperCase()}${d?.implements === 2 ? ' EACH' : ''}`, repsLabel: 'REPS' };
-  if (d?.technique) {
+  const small = stepNow(p, d);
+  if (d?.technique && small) {
     // A step (drop, rest-pause mini-set, myo-rep, cluster bout, easier variation, partials): its weight, the
     // reps set up for it with the plan's cap, and its RIR, as for a set. The step belongs to the set it
     // was chained to (by hand: chainOf), else to the last working set done.
-    const n = d.count ?? p.technique?.count ?? 1;
-    const step = d.step ?? 1;
     const at = d.chainOf ?? Math.max(0, straight(setsOf(session, now.index)).length - 1);
     // Only the planned step of the same kind: a drop started by hand on a set with a planned rest-pause is not it.
-    const e0 = chainAt(p, at)[step - 1];
+    const e0 = chainAt(p, at)[small.step - 1];
     const e = e0?.kind === d.technique ? e0 : undefined;
-    const label = `${STEP_LABEL[d.technique].short}${step} · ${STEP_LABEL[d.technique].name} ${step} of ${n}`;
     const reps = d.reps > 0 ? `${d.reps}${e && e.maxReps !== d.reps ? ` (up to ${e.maxReps})` : ''}` : e ? `up to ${e.maxReps}` : '';
     const load = d.kg ? w(d.kg) : '';
     const what = load ? [load, reps].filter(Boolean).join(' × ') : reps ? `${reps} reps` : '';
     return {
-      ...tile, text: [label, what || null, e ? `RIR ${e.rir}` : null].filter(Boolean).join(' · '),
-      tag: `${STEP_LABEL[d.technique].short}${step}`, warm: false,
+      ...tile, text: [`${small.tag} · ${small.words}`, what || null, e ? `RIR ${e.rir}` : null].filter(Boolean).join(' · '),
+      tag: small.tag, warm: false,
       reps: d.reps > 0 ? String(d.reps) : e ? `≤${e.maxReps}` : '—', rir: e ? String(e.rir) : '—',
     };
   }
