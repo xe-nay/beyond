@@ -13,12 +13,12 @@ interface Reply { id: string; text: string; /** His word back. */ reply?: string
 export interface Line { /** The topic, and the exercise or day it is about: not brought up again for a while. */ key: string; pose: Pose; title?: string; say: string; more?: string; why?: string; answers?: Reply[] }
 /** A line with what each answer does. */
 export interface Talk extends Omit<Line, 'key' | 'answers'> { id: string; answers?: (Omit<Reply, 'id'> & { /** It only sends him away. */ closes?: boolean; go: () => void })[]; onClose?: () => void }
-export const talkOf = (l: Line, act: (id: string) => void): Talk => ({ ...l, id: `${l.key}|${l.say}`, answers: l.answers?.map(({ id, ...a }) => ({ ...a, closes: id === 'close', go: () => act(id) })), onClose: () => act('close') });
+export const talkOf = (l: Line, act: (id: string) => void): Talk => ({ ...l, id: `${l.key}|${l.say}`, answers: l.answers?.map(({ id, ...a }) => ({ ...a, closes: id === 'close' || id === 'skip', go: () => act(id) })), onClose: () => act('close') });
 
 /** What he remembers, kept in the state: when he said what and the answer, and how you want him. */
 export interface YondMemory {
   said: { key: string; date: string; answer?: string }[];
-  /** Things he may bring up by himself in a day (0, 1 or 2). What today's workout needs is not counted. */
+  /** Things he may bring up by himself in a day (0, 1 or 2). What today's workout needs is not counted, but at 0 he only answers. */
   aDay?: 0 | 1 | 2;
   /** The day of the weekly look back, 0 = Monday. */
   reviewDay?: number;
@@ -87,6 +87,12 @@ function forToday(x: Today): Line[] {
   return out;
 }
 
+/** What an answer says about the day, for its check-in; null when he was sent away: what was not answered stays unknown. */
+export function checkFrom(key: string, id: string): { energy: number } | { sleepHours: number } | null {
+  if (key.startsWith('checkin:')) return id === 'ready' ? { energy: 4 } : id === 'tired' ? { energy: 2 } : null;
+  return key.startsWith('sleep:') && Number.isFinite(Number(id)) ? { sleepHours: Number(id) } : null;
+}
+
 /** The last seven days, in their own numbers; null when nothing was logged. */
 function weekLine(x: Pick<Today, 'date' | 'sessions' | 'names'>): Line | null {
   const done = x.sessions.filter((s) => s.finishedAt), week = done.filter((s) => s.date > addDays(x.date, -7) && s.date <= x.date);
@@ -141,7 +147,7 @@ export const heard = (m: YondMemory | undefined, key: string, date: string) => !
 export function lineToday(x: Today, m: YondMemory = { said: [] }): Line | null {
   if (x.training) return null;
   const answered = (k: string) => m.said.some((s) => s.key === k && s.answer !== undefined);
-  const first = forToday(x).find((l) => !answered(l.key));
+  const first = m.aDay === 0 ? null : forToday(x).find((l) => !answered(l.key));
   if (first) return first;
   const open = (k: string) => m.said.some((s) => s.key === k && s.date === x.date && s.answer === undefined);
   const lately = (k: string) => heard({ said: m.said.filter((s) => s.date !== x.date || s.answer !== undefined) }, k, x.date);

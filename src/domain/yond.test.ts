@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Prescription, RecoveryCheck, Session, WorkoutSet } from './types.ts';
-import { behind, bigStepLine, eased, easeAfter, easeOn, eatLine, liftLine, lineToday, mealLine, myWeek, PAIN, proteinIdeas, painIn, recordLine, remember, restLine, warmLine, weekChange, weightLine, type Today, type YondMemory } from './yond.ts';
+import { behind, bigStepLine, checkFrom, eased, easeAfter, easeOn, eatLine, liftLine, lineToday, mealLine, myWeek, PAIN, proteinIdeas, painIn, recordLine, remember, restLine, talkOf, warmLine, weekChange, weightLine, type Today, type YondMemory } from './yond.ts';
 
 const day = (n: number) => `2030-01-${String(n).padStart(2, '0')}`;
 const set = (reps: number, kg: number, x: Partial<WorkoutSet> = {}) => ({ id: `${reps}${kg}${Math.random()}`, exerciseId: 'row', loadKg: kg, reps, rir: 2, warmup: false, completedAt: '2030-01-01T10:00:00Z', restSeconds: null, ...x }) as WorkoutSet;
@@ -19,6 +19,18 @@ test('the check-in is asked once, sleep after it, and a skipped answer stays unk
   const m = remember(undefined, `sleep:${day(20)}`, day(20), 'skip');
   assert.equal(say({ planned: 'Legs', checks: [check(day(20), { sleepHours: null })] }, m), null);
   assert.equal(say(), null, 'nothing planned, nothing to say');
+});
+test('only an answer is written down for the day: sent away, nothing is', () => {
+  const ready = `checkin:${day(20)}`, sleep = `sleep:${day(20)}`;
+  assert.deepEqual([checkFrom(ready, 'ready'), checkFrom(ready, 'tired'), checkFrom(sleep, '7')], [{ energy: 4 }, { energy: 2 }, { sleepHours: 7 }]);
+  for (const id of ['close', 'skip', 'hurts']) assert.deepEqual([checkFrom(ready, id), checkFrom(sleep, id)], [null, null], id);
+  assert.equal(checkFrom('down:row', '5'), null);
+  assert.equal(say({ planned: 'Legs' }, remember(undefined, ready, day(20), 'close')), null, 'not asked again today');
+});
+test('one Skip on a question that has its own', () => {
+  const own = (l: ReturnType<typeof say>) => talkOf(l!, () => {}).answers!.some((a) => a.closes);
+  assert.ok(own(say({ planned: 'Legs', checks: [check(day(20), { sleepHours: null })] })));
+  assert.ok(!own(say({ planned: 'Legs' })));
 });
 test('he waits while you train', () => assert.equal(say({ planned: 'Legs', training: true, news: '2' }), null));
 test('a short night is a question at the warm-up, not a ban', () => {
@@ -56,6 +68,7 @@ test('one thing by himself in a day, two or none as you choose, and not again fo
   assert.equal(say(all, m), null);
   assert.equal(say(all, { ...m, aDay: 2 })?.key, 'down:row');
   assert.equal(say(all, { said: [], aDay: 0 }), null);
+  assert.equal(say({ ...all, planned: 'Legs' }, { said: [], aDay: 0 }), null, 'never is never, on a training day too');
   const n = remember({ said: [] }, 'down:row', day(15), 'food');
   assert.equal(say({ sessions: slip }, n), null);
 });

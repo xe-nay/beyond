@@ -4,7 +4,7 @@ import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { exercise } from '../catalog';
-import { ASK, easeAfter, eatLine, liftLine, lineToday, myWeek, proteinIdeas, remember, talkOf, type Line } from '../domain/yond';
+import { ASK, checkFrom, easeAfter, eatLine, liftLine, lineToday, myWeek, proteinIdeas, remember, talkOf, type Line } from '../domain/yond';
 import { daysBetween, addDays } from '../domain/dates';
 import { NEWS } from '../news';
 import { eatenOn, nowMs, today, useStore } from '../store';
@@ -42,16 +42,15 @@ export function useYondToday({ planned, missed, first, start, plan }: { /** Toda
     }
     const topic = line.key.split(':')[0], check = s.checks.find((c) => c.date === date);
     keep(id);
-    if (topic === 'checkin') {
-      if (id === 'hurts') return router.push('/check-in');
-      s.saveCheck({ energy: id === 'ready' ? 4 : 2, soreness: null, sleepHours: null, ...check, date });
-    }
-    if (topic === 'sleep' && id !== 'skip' && check) s.saveCheck({ ...check, sleepHours: Number(id) });
+    if (topic === 'checkin' && id === 'hurts') return router.push('/check-in');
+    const told = checkFrom(line.key, id);
+    if (told) s.saveCheck({ energy: null, soreness: null, sleepHours: null, ...check, ...told, date });
     const ease = (to: string, e: { share: number; rir: number }) => s.set({ yond: { ...useStore.getState().yond!, ease: { from: date, to, ...e } } });
     if (topic === 'break' && id === 'break') ease(date, easeAfter(daysBetween(line.key.slice(6), date))!);
     if (id === 'light') ease(addDays(date, 6), { share: 2 / 3, rir: 3 });
-    if (topic === 'missed' && missed) {
-      const at = id === 'did' ? null : missed.open();
+    // Opening it writes it down: only for an answer that needs it.
+    if (topic === 'missed' && missed && (id === 'move' || id === 'leave')) {
+      const at = missed.open();
       if (id === 'move' && at) router.push({ pathname: '/reschedule', params: { id: at } });
       if (id === 'leave' && at) s.patchSession(at, { missed: new Date().toISOString() });
     }

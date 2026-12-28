@@ -14,7 +14,10 @@ name: Your plan, end to end
     commands:
       - tapOn: ".*Running.*"
       - waitForAnimationToEnd
-      - longPressOn: "End session"
+      # A slow machine may take so long that the session is over by itself: then it asks to be saved already.
+      - longPressOn:
+          text: "End session"
+          optional: true
       - waitForAnimationToEnd
       - tapOn: "Discard"
       - tapOn: "Discard session"
@@ -38,8 +41,10 @@ name: Your plan, end to end
 - waitForAnimationToEnd
 
 # Today shows the imported workout with its body map and every exercise.
+- runFlow: yond.yaml
 - tapOn: "Today"
 - waitForAnimationToEnd
+- runFlow: yond.yaml
 # Today lists what is already done first; the planned workout is further down.
 - scrollUntilVisible:
     element: "Test Upper"

@@ -384,3 +384,7 @@ interruptions (call, background), Lock Screen buttons, Files backup and restore,
 - 334 proverbs on ten sides of life, one of them hard on you: no line comes back before 111 workouts, no subject twice in a row,
   104 characters at most; past 64 his words go one size down.
 - He drinks from a gallon jug held by its post, with his chrome head on it and no writing. On Food he stands further in, so the hand is seen.
+- Sent away, he writes nothing down: Skip on "Ready?" was kept as tired until 1.0.89 (`checkFrom`). Set to never, he does not ask on a
+  training day either.
+- On iOS `flex: 1` in a column without a height of its own has no height at all, where a browser gives it its content: the macros on Food
+  lay on each other. The preview now measures as the phone does.
