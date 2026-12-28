@@ -79,8 +79,12 @@ jobs:
           path: ios/Pods
           key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
+      # Kept pods say "release is in place" for the picture libraries, while pod install puts the debug ones back:
+      # the build then left them (1.0.88 and 1.0.90 were 2 MB larger). Without the note it puts release in again.
       - name: Install pods
-        run: cd ios && pod install
+        run: |
+          [ ! -d ios/Pods ] || find ios/Pods -name '*.last_config' -delete
+          cd ios && pod install
 
       - name: Check the native modules are registered
         run: |
