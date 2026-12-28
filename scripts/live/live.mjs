@@ -46,16 +46,18 @@ if (cmd === 'up') {
 }
 
 const s = JSON.parse(readFileSync(saved, 'utf8'));
+// Asked again when the line breaks, except an order: it may have been carried out already, and would run twice.
 const ask = async (path, body) => {
+  const tries = path === '/_live/run' ? 0 : 4;
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(s.at + path, { method: body === undefined ? 'GET' : 'POST', body, headers: { 'x-key': s.key } });
-      if (r.status >= 502 && i < 4) { await nap(2000); continue; }
+      if (r.status >= 502 && i < tries) { await nap(2000); continue; }
       return r;
-    } catch (e) { if (i >= 4) throw e; await nap(2000); }
+    } catch (e) { if (i >= tries) throw e; await nap(2000); }
   }
 };
-// A question may be asked again when the line answers with a page of its own; an order may not, it could run twice.
+// The line may also answer with a page of its own.
 const json = async (path, body) => {
   for (let i = 0; ; i++) {
     const text = await (await ask(path, body)).text();
