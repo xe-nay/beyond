@@ -16,6 +16,9 @@ name: First run only
       - tapOn: "Continue"
       - waitForAnimationToEnd
 - tapOn: ".*Build my program.*"
+# On a training day he asks "Ready?" over it first.
 - extendedWaitUntil:
-    visible: "Today"
-    timeout: 15000
+    visible: "Today|Skip"
+    timeout: 30000
+- runFlow: yond.yaml
+- assertVisible: "Today"

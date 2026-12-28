@@ -25,9 +25,12 @@ name: First run, workout, food, progress and cardio
       - waitForAnimationToEnd
 - tapOn: ".*Build my program.*"
 # Today shows only today's plan, which depends on the date, so the walkthrough starts its workout from Train.
+# On a training day he asks "Ready?" over it first.
 - extendedWaitUntil:
-    visible: "Today"
-    timeout: 15000
+    visible: "Today|Skip"
+    timeout: 30000
+- runFlow: sub/yond.yaml
+- assertVisible: "Today"
 - takeScreenshot: 05-today
 - swipe:
     start: "15%, 50%"
